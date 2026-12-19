@@ -35,6 +35,7 @@ import com.smnexstudio.panelglass.core.ocr.TextDetector
 import com.smnexstudio.panelglass.core.ocr.raster.Gray
 import com.smnexstudio.panelglass.core.render.RegionRenderer
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -42,7 +43,11 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.ensureActive
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.joinAll
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -140,6 +145,12 @@ class TranslationPipeline @Inject constructor(
     private val series = SeriesResolver(glossary)
     /** The reader's per-group translate cap ([STAGE_TIMEOUT_MS]); tests shorten it. */
     internal var stageTimeoutMs = STAGE_TIMEOUT_MS
+
+    /**
+     * Whether the per-minute budget is holding a request back right now. The watchdog does not charge that time. A
+     * seam so a test can stand in for a wait it cannot provoke in one image.
+     */
+    internal var budgetWaiting: () -> Boolean = { com.smnexstudio.panelglass.core.engine.CallThrottle.isWaiting }
 
     /** Current size and generation, not the cache keys or page contents. */
     suspend fun readerCacheReport(privateWindow: Boolean): String {
@@ -639,12 +650,34 @@ class TranslationPipeline @Inject constructor(
      * permit or for the single-session on-device runtime, and one slow call would then fail every image
      * queued behind it. A timeout surfaces as a typed failure for this image only; the stage's work is
      * cancelled, which the engines honour.
+     *
+     * A wait on the per-minute budget is not counted against the cap: it is the app holding its own request back, and a
+     * spent minute must pause the page, not fail it.
      */
     private suspend fun <T> watchdog(stage: Stage, engineId: EngineId, timeoutMs: Long = STAGE_TIMEOUT_MS, block: suspend () -> T): T =
-        try { withTimeout(timeoutMs) { block() } }
-        catch (e: TimeoutCancellationException) {
-            android.util.Log.w(TAG, "Watchdog: ${stage.name.lowercase()} exceeded ${timeoutMs} ms")
-            throw EngineException(EngineFailure.Unavailable(engineId, "Watchdog: ${stage.name.lowercase()} ${timeoutMs / 1000}s"), e)
+        coroutineScope {
+            val work = async { block() }
+            val expired = java.util.concurrent.atomic.AtomicBoolean(false)
+            val guard = launch {
+                var left = timeoutMs
+                while (isActive) {
+                    delay(WATCHDOG_TICK_MS)
+                    // A wait on the per-minute budget is the app holding its own request back, not an engine that has
+                    // stalled: that time is not charged, so a spent minute pauses the page instead of failing it.
+                    if (budgetWaiting()) continue
+                    left -= WATCHDOG_TICK_MS
+                    if (left <= 0) { expired.set(true); work.cancel(); return@launch }
+                }
+            }
+            try {
+                work.await()
+            } catch (e: CancellationException) {
+                if (!expired.get()) throw e
+                android.util.Log.w(TAG, "Watchdog: ${stage.name.lowercase()} exceeded ${timeoutMs} ms")
+                throw EngineException(EngineFailure.Unavailable(engineId, "Watchdog: ${stage.name.lowercase()} ${timeoutMs / 1000}s"), e)
+            } finally {
+                guard.cancel()
+            }
         }
 
     companion object {
@@ -682,6 +715,8 @@ class TranslationPipeline @Inject constructor(
         private const val PAGE_ID_CHARS = 16
         private const val TAG = "TranslationPipeline"
         const val STAGE_TIMEOUT_MS = 50_000L
+        /** How often the watchdog checks its cap and whether a budget wait is in progress. */
+        private const val WATCHDOG_TICK_MS = 100L
         /** The unchanged cap for Studio groups handled by engines other than the local LLMs. */
         const val STUDIO_TIMEOUT_MS = 240_000L
         private const val STUDIO_LOCAL_TIMEOUT_MS = 420_000L

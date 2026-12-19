@@ -45,8 +45,25 @@ class CallThrottle @Inject constructor() {
                 }
             }
             if (wait <= 0L) return
-            delay(wait)
+            // A wait is not a slow call: it is the app holding a request back on purpose, so the stage watchdog is told
+            // about it and gives that time back instead of failing the page for it.
+            waiting.incrementAndGet()
+            try {
+                delay(wait)
+            } finally {
+                waiting.decrementAndGet()
+            }
         }
     }
 
+    companion object {
+        /**
+         * How many per-minute budget waits are in progress right now, across every engine and every screen.
+         *
+         * The stage watchdog reads this to leave the wait out of its cap: a page that is waiting for its own limit to
+         * open is not a page whose engine has stalled. Read-only outside this class.
+         */
+        private val waiting = java.util.concurrent.atomic.AtomicInteger()
+        val isWaiting: Boolean get() = waiting.get() > 0
+    }
 }

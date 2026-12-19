@@ -107,7 +107,7 @@ class TranslationPipelineTest {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         val settings = SettingsRepository(MemoryDataStore())
         val keys = SecureKeyStore(MemoryDataStore(), Plain)
-        val http = HttpEngineSupport(OkHttpClient(), Json { ignoreUnknownKeys = true })
+        val http = HttpEngineSupport(OkHttpClient(), Json { ignoreUnknownKeys = true }, httpsOnly = false)
         locals = LocalEngines(context, ModelStores(context, SystemDownloads(context)))
         registry = EngineRegistry(
             locals, GeminiEngine(http, keys, settings), com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine(http, keys, settings),
@@ -191,6 +191,16 @@ class TranslationPipelineTest {
         override suspend fun complete(prompt: ChatPrompt): String {
             if (prompt.user == WARM_UP) return "OK"
             calls++
+            return item.findAll(prompt.user).joinToString("\n") { m -> "${m.groupValues[1]}: T:${m.groupValues[2]}" }
+        }
+    }
+
+    /** Answers like [EchoRunner], but takes longer than a short watchdog cap to do it. */
+    private class SlowRunner(private val delayMs: Long = 900) : LlmRunner {
+        private val item = Regex("(?m)^(\\d+): (?:\\(SFX\\) )?(.*)$")
+        override suspend fun complete(prompt: ChatPrompt): String {
+            if (prompt.user == WARM_UP) return "OK"
+            delay(delayMs)
             return item.findAll(prompt.user).joinToString("\n") { m -> "${m.groupValues[1]}: T:${m.groupValues[2]}" }
         }
     }
@@ -399,6 +409,35 @@ class TranslationPipelineTest {
         assertTrue("got $f", f is EngineFailure.Unavailable && f.reason.startsWith("Watchdog: translate"))
         assertTrue(patches.isEmpty())
         withTimeout(5_000) { runner.cancelled.await() }
+    }
+
+    /**
+     * A page waiting on the per-minute budget is not a page whose engine has stalled: the wait is the app's own and is
+     * not charged against the cap, so a spent minute pauses the page instead of failing it.
+     */
+    @Test fun aBudgetWaitIsNotChargedAgainstTheWatchdog() = runBlocking<Unit> {
+        useRunner(SlowRunner())
+        pipeline.stageTimeoutMs = 300
+        val real = pipeline.budgetWaiting
+        pipeline.budgetWaiting = { true }
+        try {
+            val (r, patches) = run()
+            assertTrue("a wait on the budget failed the page: ${r.exceptionOrNull()}", r.isSuccess)
+            assertTrue("the page translated nothing while waiting", patches.isNotEmpty())
+        } finally {
+            pipeline.budgetWaiting = real
+        }
+    }
+
+    /** And the cap still bites: the same slow call, with nothing waiting, fails as it always did. */
+    @Test fun theSameSlowCallWithoutAWaitStillFails() = runBlocking<Unit> {
+        useRunner(SlowRunner())
+        pipeline.stageTimeoutMs = 300
+        val (r, _) = run()
+        val e = r.exceptionOrNull()
+        assertTrue("got $e", e is EngineException)
+        val f = (e as EngineException).failure
+        assertTrue("got $f", f is EngineFailure.Unavailable && f.reason.startsWith("Watchdog: translate"))
     }
 
     @Test fun aBrokenEngineIsATypedFailureNotACrash() = runBlocking<Unit> {

@@ -49,6 +49,7 @@ class OfflineEnginesTest {
     private val offline = HttpEngineSupport(
         OkHttpClient.Builder().addInterceptor { chain -> synchronized(attempted) { attempted += chain.request().url.host }; throw IOException("airplane mode") }.build(),
         Json { ignoreUnknownKeys = true },
+        httpsOnly = false,
     )
     private val locals = LocalEngines(context, ModelStores(context, SystemDownloads(context)))
     private val google = GoogleTranslateEngine().apply {

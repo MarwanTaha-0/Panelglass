@@ -2,6 +2,8 @@ package com.smnexstudio.panelglass.core.engine.http
 
 import android.util.Log
 import com.smnexstudio.panelglass.core.data.di.HttpsOnly
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.engine.CallThrottle
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -55,8 +57,27 @@ class HttpEngineSupport(
     val json: Json,
     httpsOnly: Boolean,
     maxReplyBytes: Long = MAX_REPLY_BYTES,
+    /**
+     * Taken before every request this class sends, so the per-minute budget counts requests and not calls: a probe, a
+     * thinking mechanism, a contract step and a per-line call each cost one unit instead of hiding inside one call.
+     *
+     * The production constructor always supplies the real one. A test that drives the HTTP layer directly passes
+     * nothing, and then no limit is in force, which is what those tests mean.
+     */
+    private val beforeRequest: suspend () -> Unit = {},
 ) {
-    @Inject constructor(shared: OkHttpClient, json: Json) : this(shared, json, httpsOnly = true)
+    @Inject constructor(
+        shared: OkHttpClient,
+        json: Json,
+        throttle: CallThrottle,
+        settings: SettingsRepository,
+    ) : this(
+        shared, json, httpsOnly = true,
+        beforeRequest = {
+            val s = settings.current()
+            throttle.acquire(if (s.rateLimitPerMinuteOn) s.rateLimitPerMinute else 0)
+        },
+    )
 
     val okHttp: OkHttpClient = shared.newBuilder()
         .followRedirects(false)
@@ -80,6 +101,9 @@ class HttpEngineSupport(
     @Volatile var onUsage: ((engine: EngineId, model: String, input: Int, output: Int, reasoning: Int) -> Unit)? = null
 
     suspend fun post(engine: EngineId, url: String, headers: Map<String, String>, body: JsonObject): JsonElement {
+        // Before the call, not inside it: the wait is the app's own and the request has not started, so no request
+        // timeout is running while it waits. A cancellation here (Stop) simply ends the call.
+        beforeRequest()
         val resp = try {
             api.post(url, headers, body)
         } catch (e: IOException) {

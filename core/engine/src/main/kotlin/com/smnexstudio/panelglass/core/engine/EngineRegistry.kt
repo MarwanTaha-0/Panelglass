@@ -43,7 +43,6 @@ class EngineRegistry @Inject constructor(
     google: GoogleTranslateEngine, openRouter: OpenRouterEngine,
     private val keys: SecureKeyStore,
     private val settings: SettingsRepository,
-    private val throttle: CallThrottle = CallThrottle(),
 ) : EngineResolver {
     private val engines: Map<EngineId, TranslationEngine> =
         (listOf(gemini, custom, deepL, google, openRouter) + locals.all).associateBy { it.id }
@@ -138,15 +137,6 @@ class EngineRegistry @Inject constructor(
      * Translates with [id] whatever the reader is set to: Settings' Try box tests the choice it is on, and a batch
      * names its own engine through the request's config rather than through the browsing choice.
      */
-    /**
-     * Waits until the per-minute budget allows one more call, when he has that limit on. Every path that reaches an
-     * engine passes here first: the reader's pipeline, the studio's batches, and a test call.
-     */
-    suspend fun acquireCallBudget() {
-        val s = settings.current()
-        throttle.acquire(if (s.rateLimitPerMinuteOn) s.rateLimitPerMinute else 0)
-    }
-
     suspend fun translate(req: TranslateRequest, id: EngineId): TranslationOutcome {
         val engine = when (val r = resolve(id)) {
             is EngineResolution.Ready -> r.engine
@@ -156,7 +146,6 @@ class EngineRegistry @Inject constructor(
         var attempt = 0
         while (true) {
             try {
-                acquireCallBudget()
                 return TranslationOutcome(engine.id, engine.translate(req), System.currentTimeMillis() - started)
             } catch (e: EngineException) {
                 val wait = EngineRetry.delayFor(e.failure, ++attempt) ?: throw e
