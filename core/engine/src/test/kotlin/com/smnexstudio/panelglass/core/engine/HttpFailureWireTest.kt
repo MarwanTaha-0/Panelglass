@@ -24,6 +24,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -179,6 +181,28 @@ class HttpFailureWireTest {
         call.await()
         assertTrue("the registry slept on the provider's Retry-After without saying it was waiting", seen)
         assertFalse("the wait was still counted after the call returned", ProviderWait.isWaiting)
+    }
+
+    /**
+     * The repair call carries the montage only when a missing item is one of its cells: the repair note no longer names
+     * the cells, so a montage attached to a page whose missing items are ordinary bubbles is a picture the call pays for
+     * and nothing in it ever refers to. Robolectric because the image is base64'd through android.util.Base64.
+     */
+    @Test fun theRepairCallSendsTheMontageOnlyForAMissingCell() = runBlocking<Unit> {
+        // Item 0 is the montage's cell and comes back in the first reply; item 1 is an ordinary bubble and does not.
+        val page = TranslateRequest(
+            listOf(RegionItem(0, "img", RegionKind.ENCLOSED, "invented line"), RegionItem(1, "img", RegionKind.ENCLOSED, "another line")),
+            Lang.JA, Lang.EN, sfxMontage = ByteArray(8), sfxMontageIndices = listOf(0),
+        )
+        server.enqueue(MockResponse().setBody(ok))
+        server.enqueue(MockResponse().setBody("""{"candidates":[{"content":{"parts":[{"text":"[{\"i\":1,\"text\":\"Thanks\"}]"}]}}]}"""))
+
+        gemini().translate(page)
+
+        server.takeRequest()
+        val retry = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        val parts = retry["contents"]!!.jsonArray[0].jsonObject["parts"]!!.jsonArray
+        assertEquals("the repair call carried a picture nothing in it refers to: $parts", 1, parts.size)
     }
 
     @Test fun rateLimitsCarryTheServersRetryAfter() = runBlocking<Unit> {

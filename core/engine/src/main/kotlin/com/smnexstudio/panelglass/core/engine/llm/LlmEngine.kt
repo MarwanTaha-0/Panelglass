@@ -112,7 +112,11 @@ abstract class LlmEngine(
                     ),
                     read.isNotEmpty(),
                 ),
-                montage, crops.filter { (label, _) -> label.removePrefix("Item ").toIntOrNull() in missingIds },
+                // The montage rides only when a missing item is one of its cells. The repair note no longer names the
+                // cells, so a montage attached to a page whose missing items are ordinary bubbles is a picture the call
+                // pays for and nothing in it ever refers to.
+                if (req.sfxMontageIndices.any { it in missingIds }) montage else null,
+                crops.filter { (label, _) -> label.removePrefix("Item ").toIntOrNull() in missingIds },
             ))
             // The repair call is never given less room than the first one had: a smaller ceiling is how a left-over
             // item ended up with 420 tokens and was cut again in the same place.
