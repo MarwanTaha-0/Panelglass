@@ -242,7 +242,7 @@
     <string name="reader_scan_gaps">Partes da página não traduzidas: %1$d</string>
     <string name="reader_rate_limited_waiting">Limite de requisições, aguardando %1$s s</string>
     <string name="reader_budget_waiting">Aguardando o limite de requisições</string>
-    <string name="reader_rate_limited_stopped">%1$s limita as requisições, a varredura parou aqui. Retomar continua deste ponto.</string>
+    <string name="reader_rate_limited_stopped">%1$s atingiu o limite de requisições, a varredura parou aqui. Retomar continua deste ponto.</string>
     <string name="reader_scan_no_scroll">Esta página não rola como um todo, então só a parte visível foi traduzida</string>
     <string name="reader_scan_paused">Verificação interrompida: mantenha o app aberto enquanto ela é feita</string>
     <string name="reader_scan_confirm_title">Traduzir a página inteira?</string>

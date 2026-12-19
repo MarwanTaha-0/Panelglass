@@ -237,7 +237,7 @@
     <string name="reader_scan_gaps">Phần của trang chưa dịch được: %1$d</string>
     <string name="reader_rate_limited_waiting">Bị giới hạn tốc độ, chờ %1$s giây</string>
     <string name="reader_budget_waiting">Đang chờ giới hạn yêu cầu</string>
-    <string name="reader_rate_limited_stopped">%1$s giới hạn tốc độ, nên quét dừng tại đây. Tiếp tục sẽ chạy tiếp từ chỗ này.</string>
+    <string name="reader_rate_limited_stopped">%1$s đã chạm giới hạn tốc độ, nên quét dừng tại đây. Tiếp tục sẽ chạy tiếp từ chỗ này.</string>
     <string name="reader_scan_no_scroll">Trang này không cuộn như một khối, nên chỉ phần đang hiển thị được dịch</string>
     <string name="reader_scan_paused">Đã dừng quét: hãy giữ ứng dụng mở trong khi quét</string>
     <string name="reader_scan_confirm_title">Dịch toàn bộ trang?</string>
