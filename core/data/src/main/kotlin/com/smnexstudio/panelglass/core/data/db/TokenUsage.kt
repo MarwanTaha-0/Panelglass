@@ -4,6 +4,7 @@ import androidx.room.Dao
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.Insert
+import androidx.room.OnConflictStrategy
 import androidx.room.PrimaryKey
 import androidx.room.Query
 
@@ -72,7 +73,11 @@ interface TokenUsageDao {
     @Query("SELECT model FROM token_usage_hidden ORDER BY model")
     suspend fun hidden(): List<String>
 
-    @Insert
+    /**
+     * Hides a model. IGNORE, because hiding is a state and not an event: a second tap on the same row arrives before the
+     * list has redrawn, and an ABORT there would throw a constraint failure inside the view model and take the app down.
+     */
+    @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun hide(row: TokenUsageHidden)
 
     @Query("DELETE FROM token_usage_hidden WHERE model = :model")

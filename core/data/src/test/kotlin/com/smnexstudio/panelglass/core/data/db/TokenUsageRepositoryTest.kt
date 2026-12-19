@@ -48,6 +48,28 @@ class TokenUsageRepositoryTest {
         assertEquals(1450L, view.total)
     }
 
+    /** A second Hide on the same row is the tap landing twice, not a second action: it must not throw or move anything. */
+    @Test
+    fun hidingTheSameModelTwiceChangesNothingAndDoesNotThrow() = runBlocking {
+        val now = 1_000_000_000L
+        db.tokenUsage().record(row("nvidia/some-big-model", 900, 400, now - 2_000))
+        db.tokenUsage().record(row("google/gemma-3-12b-it", 100, 50, now - 1_000))
+        repo.hide("nvidia/some-big-model")
+        val afterFirst = repo.view(TokenRange.H1, now)
+        // The second tap: before the fix this threw SQLiteConstraintException out of the view model's coroutine.
+        repo.hide("nvidia/some-big-model")
+        val afterSecond = repo.view(TokenRange.H1, now)
+        assertEquals(listOf("nvidia/some-big-model"), afterSecond.hidden)
+        assertEquals(afterFirst.lines.map { it.model }, afterSecond.lines.map { it.model })
+        assertEquals(afterFirst.total, afterSecond.total)
+        // And Show still brings it back, once, with its own numbers.
+        repo.unhide("nvidia/some-big-model")
+        val shown = repo.view(TokenRange.H1, now)
+        assertEquals(emptyList<String>(), shown.hidden)
+        assertEquals(listOf("nvidia/some-big-model", "google/gemma-3-12b-it"), shown.lines.map { it.model })
+        assertEquals(1450L, shown.total)
+    }
+
     @Test
     fun hidingAModelLeavesItOutOfTheListAndInTheTotal() = runBlocking {
         val now = 1_000_000_000L
