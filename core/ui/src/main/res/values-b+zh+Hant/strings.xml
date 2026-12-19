@@ -312,6 +312,9 @@
     <string name="studio_status_cancelled">已腰斬</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">已停止</string>
+    <string name="studio_page_ignore">忽略</string>
+    <string name="studio_page_ignore_rest">忽略其餘</string>
+    <string name="studio_ignored">已忽略</string>
     <string name="studio_field_number">話數</string>
     <string name="studio_field_volume">集</string>
     <string name="studio_field_chapter_title">章節標題</string>

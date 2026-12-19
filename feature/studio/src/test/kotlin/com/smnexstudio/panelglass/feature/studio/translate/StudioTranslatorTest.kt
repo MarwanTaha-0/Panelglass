@@ -239,6 +239,40 @@ class StudioTranslatorTest {
         assertTrue("the pauses moved the clock, not the work: $clock", clock > 5_000L)
     }
 
+    /**
+     * A page he has accepted as it is is not a page that failed: the run finishes, so the chapter can be written, and
+     * the page is not paid for a second time. Before this, one bad page held the whole chapter out of the save folder,
+     * because a run with any failed page ends failed and only a finished run is written.
+     */
+    @Test fun anIgnoredPageLetsTheChapterFinishAndIsNotPaidForAgain() = runBlocking {
+        val ch = chapter(3)
+        stages.failOn["p2"] = EngineFailure.Network(EngineId.GOOGLE)
+        // By its own file, not by position: the import decides the indices, and a test that picked the wrong page would
+        // prove nothing about the one that fails.
+        val p2 = pages(ch).first { repo.files.file(it.file).readText() == "p2" }
+        settings.ignoreStudioPages(ch, listOf(p2.id))
+        assertTrue("the ignore is stored for this chapter", settings.studioIgnoredPages().of(ch).contains(p2.id))
+        val t = translator()
+        t.run(ch)
+        val run = t.runs.value.getValue(ch)
+        assertEquals("failure=${run.failure} log=${stages.log} pages=${pages(ch).map { it.file }}", RunPhase.DONE, run.phase)
+        assertEquals(0, run.failedPages)
+        // Not attempted at all: accepting a page costs nothing, it does not pay for the page again.
+        assertEquals(listOf("translate p1", "translate p3"), stages.log.filter { it.startsWith("translate") })
+    }
+
+    /** The same chapter without the ignore: the page fails, and the run is the one that keeps the chapter out of the save. */
+    @Test fun theSameChapterWithoutTheIgnoreStillFails() = runBlocking {
+        val ch = chapter(3)
+        stages.failOn["p2"] = EngineFailure.Network(EngineId.GOOGLE)
+        val t = translator()
+        t.run(ch)
+        val run = t.runs.value.getValue(ch)
+        assertEquals(RunPhase.FAILED, run.phase)
+        assertEquals(1, run.failedPages)
+        assertTrue("the page that fails was attempted", stages.log.any { it == "translate p2" })
+    }
+
     @Test fun aStoppedRunResumesFromThePageMissingAStage() = runBlocking {
         val ch = chapter(3)
         stages.failOn["p2"] = EngineFailure.Network(EngineId.GOOGLE)

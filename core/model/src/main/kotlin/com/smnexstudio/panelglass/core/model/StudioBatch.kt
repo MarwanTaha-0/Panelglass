@@ -420,3 +420,36 @@ data class BatchProblem(
  */
 @Serializable
 data class StudioCovers(val byKey: Map<String, String> = emptyMap())
+
+/**
+ * The pages the user accepted as they are, per chapter, so a chapter with one bad page can still be written.
+ *
+ * A page he has told the Studio to ignore is not a page that failed: it is a page he has looked at and decided to keep
+ * as it is. Without this, one bad page held the whole chapter out of the save folder, because a run with any failed
+ * page ends failed and only a finished run is written.
+ *
+ * Kept per chapter rather than per page, and kept after the chapter is written: a retry has to know exactly which pages
+ * to attempt again, and those are the ones he ignored. A JSON map rather than a column, so the page rows need no schema
+ * change, and a settings backup carries it with the rest.
+ */
+@Serializable
+data class StudioIgnoredPages(val byChapter: Map<Long, List<Long>> = emptyMap()) {
+    /** The pages ignored in [chapterId]; empty when he has ignored none there. */
+    fun of(chapterId: Long): Set<Long> = byChapter[chapterId]?.toSet().orEmpty()
+
+    /** This map with [pageIds] ignored in [chapterId], the ones already there left alone. */
+    fun plus(chapterId: Long, pageIds: Collection<Long>): StudioIgnoredPages {
+        if (pageIds.isEmpty()) return this
+        return StudioIgnoredPages(byChapter + (chapterId to (of(chapterId) + pageIds).toList()))
+    }
+
+    /**
+     * This map with [pageIds] no longer ignored in [chapterId], or with the whole chapter forgotten when [pageIds] is
+     * null; a chapter left with nothing ignored leaves the map, so a finished chapter costs no preference at all.
+     */
+    fun minus(chapterId: Long, pageIds: Collection<Long>? = null): StudioIgnoredPages {
+        val left = if (pageIds == null) emptySet() else of(chapterId) - pageIds.toSet()
+        return if (left.isEmpty()) StudioIgnoredPages(byChapter - chapterId)
+        else StudioIgnoredPages(byChapter + (chapterId to left.toList()))
+    }
+}

@@ -81,6 +81,10 @@ internal fun TranslationCard(
     onContinue: (Set<Long>) -> Unit,
     onTranslateAgain: () -> Unit,
     onCancel: () -> Unit,
+    /** The pages he has already accepted as they are, so the card does not offer to accept them twice. */
+    ignoredPages: Set<Long> = emptySet(),
+    /** Accepts failed pages as they are; the chapter is then run once more and written with them left alone. */
+    onIgnore: (Set<Long>) -> Unit = {},
     userPaused: Boolean = false,
     onPause: () -> Unit = {},
     onResume: () -> Unit = {},
@@ -91,6 +95,9 @@ internal fun TranslationCard(
 ) {
     val remaining = pages.filterNot { StudioStage.TRANSLATED in it.stages }
     val translated = pages.size - remaining.size
+    // The pages that failed and that he has not already accepted: what the ignore action is about. A page he accepted is
+    // still marked failed on its row, which is the truth about it, so it has to be taken out here rather than counted.
+    val failedPages = pages.filter { it.failed != null && it.id !in ignoredPages }
     val reviewed = pages.count { it.reviewed }
     // Inside the page grid, whose own padding lines it up with the page tiles.
     Column(Modifier.padding(vertical = 6.dp)) {
@@ -187,6 +194,18 @@ internal fun TranslationCard(
                         }
                         Spacer(Modifier.height(10.dp))
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                            // One bad page he can accept on its own; several, in one action that accepts the rest. Both
+                            // are offered only once the run is over: during a run a page that has not been reached yet
+                            // is not a page that failed, and accepting it would be accepting nothing.
+                            if (failedPages.isNotEmpty() && run?.active != true) {
+                                TextAction(
+                                    stringResource(
+                                        if (failedPages.size > 1) UiR.string.studio_page_ignore_rest else UiR.string.studio_page_ignore,
+                                    ),
+                                    Tokens.InkSoft,
+                                ) { onIgnore(failedPages.mapTo(linkedSetOf()) { it.id }) }
+                                Spacer(Modifier.width(8.dp))
+                            }
                             if (pages.isNotEmpty() && remaining.isEmpty()) {
                                 TextAction(stringResource(UiR.string.studio_retranslate_chapter), Tokens.InkSoft, onTranslateAgain)
                                 Spacer(Modifier.width(8.dp))

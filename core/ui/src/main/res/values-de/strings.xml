@@ -317,6 +317,9 @@
     <string name="studio_status_cancelled">Abgebrochen</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">Angehalten</string>
+    <string name="studio_page_ignore">Ignorieren</string>
+    <string name="studio_page_ignore_rest">Rest ignorieren</string>
+    <string name="studio_ignored">Ignoriert</string>
     <string name="studio_field_number">Kapitel-Nr.</string>
     <string name="studio_field_volume">Band</string>
     <string name="studio_field_chapter_title">Kapiteltitel</string>

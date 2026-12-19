@@ -19,6 +19,7 @@ import com.smnexstudio.panelglass.core.model.PrivateWindowTint
 import com.smnexstudio.panelglass.core.model.BubbleFont
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.StudioCovers
+import com.smnexstudio.panelglass.core.model.StudioIgnoredPages
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.CpuThreads
@@ -224,6 +225,8 @@ class SettingsRepository @Inject constructor(
         val studioProblems = reg(stringPreferencesKey("studioProblems"))
         /** The cover picked for each series, by the series' name key; one JSON map. */
         val studioCovers = reg(stringPreferencesKey("studioCovers"))
+        /** The pages the user accepted as they are, per chapter; JSON, so the page rows need no column. */
+        val studioIgnoredPages = reg(stringPreferencesKey("studioIgnoredPages"))
         /** The user's own OpenAI-compatible server for the "Custom AI" engine; an address, not a secret. */
         val customBaseUrl = reg(stringPreferencesKey("customBaseUrl"))
         /** His own OpenAI-compatible servers, in his order, as JSON: the "Custom AI" engine's entries. */
@@ -844,6 +847,49 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * The pages the user accepted as they are, per chapter: a page in here is not a page that failed, and a run that
+     * only failed on pages in here finishes, so its chapter is written.
+     */
+    suspend fun studioIgnoredPages(): StudioIgnoredPages =
+        dataStore.data.first()[K.studioIgnoredPages]?.let { json ->
+            runCatching { batchJson.decodeFromString(StudioIgnoredPages.serializer(), json) }.getOrDefault(StudioIgnoredPages())
+        } ?: StudioIgnoredPages()
+
+    /** The ignored pages as they change: a chapter row reads this to mark a chapter written with pages left as they are. */
+    fun studioIgnoredPagesFlow(): Flow<StudioIgnoredPages> = dataStore.data.map { p ->
+        p[K.studioIgnoredPages]?.let { json ->
+            runCatching { batchJson.decodeFromString(StudioIgnoredPages.serializer(), json) }.getOrDefault(StudioIgnoredPages())
+        } ?: StudioIgnoredPages()
+    }
+
+    /** Accepts [pageIds] of [chapterId] as they are, on top of whatever was accepted there before. */
+    suspend fun ignoreStudioPages(chapterId: Long, pageIds: Collection<Long>) {
+        if (pageIds.isEmpty()) return
+        dataStore.edit { p ->
+            val current = p[K.studioIgnoredPages]?.let { json ->
+                runCatching { batchJson.decodeFromString(StudioIgnoredPages.serializer(), json) }.getOrDefault(StudioIgnoredPages())
+            } ?: StudioIgnoredPages()
+            val next = current.plus(chapterId, pageIds)
+            p[K.studioIgnoredPages] = batchJson.encodeToString(StudioIgnoredPages.serializer(), next)
+        }
+    }
+
+    /**
+     * Forgets the ignore on [pageIds] of [chapterId], or on the whole chapter when [pageIds] is null. A retry calls this
+     * for the pages it is about to redo, so a page that failed once is attempted again rather than skipped for good.
+     */
+    suspend fun clearStudioIgnoredPages(chapterId: Long, pageIds: Collection<Long>? = null) {
+        dataStore.edit { p ->
+            val current = p[K.studioIgnoredPages]?.let { json ->
+                runCatching { batchJson.decodeFromString(StudioIgnoredPages.serializer(), json) }.getOrDefault(StudioIgnoredPages())
+            } ?: StudioIgnoredPages()
+            val next = current.minus(chapterId, pageIds)
+            if (next.byChapter.isEmpty()) p.remove(K.studioIgnoredPages)
+            else p[K.studioIgnoredPages] = batchJson.encodeToString(StudioIgnoredPages.serializer(), next)
+        }
+    }
+
     // Unused: the run service follows StudioBatchRunner's queue, not this; kept as the read-only view of the record.
     val studioBatchFlow: Flow<BatchQueue?> = dataStore.data.map { it[K.studioBatch]?.let(::batchOf) }
 
@@ -1380,6 +1426,7 @@ class SettingsRepository @Inject constructor(
             "studioBatchWaiting" to "the batches waiting behind it, for the same reason",
             "studioProblems" to "the chapters a batch could not finish, for the same reason",
             "studioCovers" to "the sound-effect art picked for each series, keyed by a manga id only this phone numbers",
+            "studioIgnoredPages" to "the pages he chose to keep as they are, per chapter, for the same reason",
             "mihonTreeUri" to "a folder permission this phone granted; the folder's name travels in the file's own field",
             "studioSaveTreeUri" to "a folder permission this phone granted; the folder's name travels in the file's own field",
             "studioExportFolder" to "a folder permission this phone granted; the folder's name travels in the file's own field",

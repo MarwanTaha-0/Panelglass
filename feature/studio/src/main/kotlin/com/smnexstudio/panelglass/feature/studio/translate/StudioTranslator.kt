@@ -552,8 +552,15 @@ class StudioTranslator @Inject constructor(
         // One read of the chapter for both the translating and the cleaning that follows: the stages the read pass
         // just saved are what both of them filter on, and neither pass changes the other's filter.
         val pages = repo.pageList(chapterId)
+        // The pages he has accepted as they are: a page in here is not a page that failed, so a chapter whose only bad
+        // pages are these finishes, and a finished chapter is the only kind that is written out. Read once for the run:
+        // an ignore he adds while a run is going belongs to the next run, not to this one.
+        val ignored = settings.studioIgnoredPages().of(chapterId)
         val toTranslate = pages.count { selected(it) && StudioStage.TRANSLATED !in it.stages }
-        val chapterClean = if (targetPageIds == null) pages.filter { StudioStage.DETECTED in it.stages && needsCurrentClean(it) } else null
+        // A page he has accepted as it is is left exactly as it is, in this pass too: cleaning it would rewrite the very
+        // image he said to keep, and a clean that cannot be made for a page with nothing translated would stop the run
+        // on a page he has already answered for.
+        val chapterClean = if (targetPageIds == null) pages.filter { it.id !in ignored && StudioStage.DETECTED in it.stages && needsCurrentClean(it) } else null
         // The context of the pages this run skips: their bubbles in one query for the chapter, not one query per page.
         // A page already translated is not written again by this run, so its bubbles cannot change under the map.
         val skipped = repo.bubblesOfPages(pages.filter { StudioStage.TRANSLATED in it.stages }.map { it.id }).groupBy { it.pageId }
@@ -571,13 +578,17 @@ class StudioTranslator @Inject constructor(
                 continue
             }
             if (!selected(page)) continue
+            // A page he has accepted as it is is not attempted at all: accepting a page must not pay for it a second
+            // time, and the engine's answer about it is the one he has already given.
+            if (page.id in ignored) continue
             ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, last, failedPages, cachedPages = cachedPages), at = place)
             // A page the read pass could not decode carries no detected regions at all, so translating it would do
             // nothing but mark it translated: the chapter would read as finished with an untranslated page inside it,
             // and the mark the read pass left on that page would be cleared on the way. It counts as a page that failed
             // and stays unmarked, so the next run tries it again and the chapter is left unsaved rather than half-done.
             if (StudioStage.DETECTED !in page.stages) {
-                failedPages++
+                // Ignored, it is one of the pages he decided to keep as it is, so it does not hold the chapter back.
+                if (page.id !in ignored) failedPages++
                 continue
             }
             // A connection that goes away under a page is the one failure the run can wait out: [ready] holds the run
@@ -609,12 +620,16 @@ class StudioTranslator @Inject constructor(
                         publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, f, failedPages + 1))
                         return
                     }
-                    failedPages++
-                    last = f
+                    // A page he has accepted as it is does not count as a failure and does not count towards the run of
+                    // failures that stops the chapter: it is the answer he gave, not the engine's behaviour.
+                    if (page.id !in ignored) {
+                        failedPages++
+                        last = f
+                    }
                     // One page that cannot be read is that page's: it is recorded and the chapter carries on. A run of
                     // them is the engine, so the run stops on a failure the batch stops on, and the chapters behind
                     // this one are held for the user instead of being paid for one at a time.
-                    if (++inARow >= PAGES_IN_A_ROW_BEFORE_STOP) {
+                    if (page.id !in ignored && ++inARow >= PAGES_IN_A_ROW_BEFORE_STOP) {
                         publish(
                             ChapterRun(
                                 chapterId, RunPhase.FAILED, done, toTranslate,
@@ -630,7 +645,9 @@ class StudioTranslator @Inject constructor(
         }
         // ---- clean: every read page in scope whose clean layer is missing or out of date -----------------------
         // For a page retry, use its just-saved row: a translated sound effect may have invalidated its old layer.
-        val toClean = chapterClean ?: repo.pageList(chapterId).filter { selected(it) && StudioStage.DETECTED in it.stages && needsCurrentClean(it) }
+        val toClean = chapterClean ?: repo.pageList(chapterId).filter {
+            it.id !in ignored && selected(it) && StudioStage.DETECTED in it.stages && needsCurrentClean(it)
+        }
         try {
             for ((i, page) in toClean.withIndex()) {
                 ready(ChapterRun(chapterId, RunPhase.CLEANING, i, toClean.size, last, failedPages), at = placeOf.getValue(page.id))
@@ -650,8 +667,10 @@ class StudioTranslator @Inject constructor(
                         publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, failure, failedPages + 1))
                         return
                     }
-                    failedPages++
-                    last = failure
+                    if (page.id !in ignored) {
+                        failedPages++
+                        last = failure
+                    }
                 }
             }
         } finally {

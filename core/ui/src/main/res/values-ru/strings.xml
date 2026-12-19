@@ -327,6 +327,9 @@
     <string name="studio_status_cancelled">Прекращена</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">Остановлено</string>
+    <string name="studio_page_ignore">Пропустить</string>
+    <string name="studio_page_ignore_rest">Пропустить остальные</string>
+    <string name="studio_ignored">Пропущено</string>
     <string name="studio_field_number">№ главы</string>
     <string name="studio_field_volume">Том</string>
     <string name="studio_field_chapter_title">Название главы</string>
