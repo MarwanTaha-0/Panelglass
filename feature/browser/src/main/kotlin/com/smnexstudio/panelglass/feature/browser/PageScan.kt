@@ -14,7 +14,14 @@ data class ScanProgress(val step: Int, val steps: Int, val gaps: Int = 0)
  * A rate limit the scan is sitting out: how many seconds are left, counted from the wait the provider asked for. The
  * bar says it is waiting and for how long, and Stop stays live, so the pause is the app's own and not a hung run.
  */
-data class ScanWait(val seconds: Int)
+data class ScanWait(val seconds: Int, val until: Long = 0L)
+
+/**
+ * The seconds still to wait, from the deadline rather than from a counter that ticks: a late or skipped tick then costs
+ * nothing, because the next one reads the clock again. Rounded up, so it never says 0 while it is still waiting.
+ */
+fun remainingWaitSeconds(until: Long, now: Long): Int =
+    (((until - now).coerceAtLeast(0L)) + 999L).toInt() / 1000
 
 /** The page as measured now, in view pixels at the current zoom. */
 data class PageMetrics(val pageHeight: Int, val viewportHeight: Int, val scrollY: Int)

@@ -2366,7 +2366,8 @@ class ReaderViewModel @Inject constructor(
     /** The bar's wait line, in whole seconds rounded up so it never says 0 while it is still waiting. */
     private fun showWait(ms: Long) {
         val seconds = ((ms + 999L) / 1000L).toInt()
-        _screen.update { it.copy(wait = ScanWait(seconds), error = null) }
+        // The deadline, so the line can count down from the clock instead of from a number frozen when the wait began.
+        _screen.update { it.copy(wait = ScanWait(seconds, until = System.currentTimeMillis() + ms), error = null) }
     }
 
     private fun clearWait() = _screen.update { it.copy(wait = null) }
