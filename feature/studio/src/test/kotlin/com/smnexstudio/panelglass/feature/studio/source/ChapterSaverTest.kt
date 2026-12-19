@@ -105,6 +105,35 @@ class ChapterSaverTest {
         assertTrue(File(mihon, "local/M/.nomedia").exists())
     }
 
+    /**
+     * A chapter whose source has its own ComicInfo: the written one is that file, not four fields rebuilt from the
+     * database. Everything the source said survives, the language and the page count are added because a real Mihon
+     * file carries neither, and the marker is there once.
+     */
+    @Test
+    fun aSavedChapterCopiesItsSourcesComicInfoInsteadOfRebuildingIt() = runBlocking<Unit> {
+        val id = chapter(2)
+        val source = "<ComicInfo xmlns:ty=\"http://www.w3.org/2001/XMLSchema\"><Title>الفصل ١ - عنوان</Title>" +
+            "<Series>M</Series><Number>1</Number><Summary>An English blurb.</Summary><Writer>Writer Name</Writer>" +
+            "<Genre>Action, Drama</Genre><Web>https://example.invalid/1</Web>" +
+            "<ty:PublishingStatusTachiyomi>Ongoing</ty:PublishingStatusTachiyomi></ComicInfo>"
+        val tree = FakeSourceTree().folder("local/M/Ch001").text("local/M/Ch001/ComicInfo.xml", source)
+        val saver = ChapterSaver(
+            repo, settings, SaveDestination(targets), FakeComposer { page -> page.file.substringAfterLast('/') }, MihonScan(tree),
+        )
+        val saved = saver.save(id, sourceChapter = "content://mihon/local/M/Ch001")
+        assertTrue("$saved", saved is ChapterSave.Saved)
+        val written = File(mihon, "local/M").walkTopDown()
+            .first { it.isFile && it.name == "ComicInfo.xml" && it.parentFile.name.startsWith("Ch") }.readText()
+        for (said in listOf(
+            "<Title>الفصل ١ - عنوان</Title>", "<Writer>Writer Name</Writer>", "<Genre>Action, Drama</Genre>",
+            "<Web>https://example.invalid/1</Web>", "<ty:PublishingStatusTachiyomi>Ongoing</ty:PublishingStatusTachiyomi>",
+        )) assertTrue("$said is missing from the written file:\n$written\nreads=${tree.read}", said in written)
+        assertTrue("the target language is added", "<LanguageISO>en</LanguageISO>" in written)
+        assertTrue("the real page count is added", "<PageCount>2</PageCount>" in written)
+        assertEquals("the marker is there once", 1, Regex("<pg:Panelglass").findAll(written).count())
+    }
+
     @Test
     fun theArchiveShapeWritesOneFileBesideTheSeries() = runBlocking<Unit> {
         val id = chapter(2, format = SaveFormat.CBZ)

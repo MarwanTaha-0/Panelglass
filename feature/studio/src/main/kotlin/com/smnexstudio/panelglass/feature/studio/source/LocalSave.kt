@@ -94,6 +94,8 @@ class LocalSave(private val target: ExportTarget) {
         pages: List<String>,
         seriesInfo: ByteArray? = null,
         replace: Boolean = false,
+        /** The chapter's own ComicInfo.xml, copied from the source and corrected; null builds the four fields instead. */
+        chapterInfo: ByteArray? = null,
         body: suspend (index: Int, out: OutputStream) -> Unit,
     ): Written {
         if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
@@ -145,13 +147,13 @@ class LocalSave(private val target: ExportTarget) {
             // Mihon's local source reads a chapter's number and title from this file; only a folder this call created
             // gets one, so a folder that was already there keeps whatever it had.
             if (!reusedChapter) {
-                val info = ComicInfo(
+                val info = chapterInfo ?: ComicInfo(
                     series = series.trim(),
                     number = chapter.numberLabel.orEmpty(),
                     title = chapter.title,
                     pageCount = pages.size,
-                ).toXml()
-                write(dir, COMIC_INFO, "text/xml", created) { out -> out.write(info.toByteArray()) }
+                ).toXml().toByteArray()
+                write(dir, COMIC_INFO, "text/xml", created) { out -> out.write(info) }
             }
         } catch (e: CancellationException) {
             // The user cancelled while this chapter was being written. Cancellation is not a failure to report, but it
@@ -314,6 +316,8 @@ class LocalSave(private val target: ExportTarget) {
         seriesInfo: ByteArray? = null,
         extension: String = "cbz",
         replace: Boolean = false,
+        /** As [chapter]'s: the source chapter's own file, copied and corrected, or null for the four fields. */
+        chapterInfo: ByteArray? = null,
         body: suspend (index: Int, out: OutputStream) -> Unit,
     ): Written {
         if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
@@ -353,8 +357,9 @@ class LocalSave(private val target: ExportTarget) {
                 }
                 zip.putNextEntry(ZipEntry(COMIC_INFO))
                 zip.write(
-                    ComicInfo(series = series.trim(), number = chapter.numberLabel.orEmpty(), title = chapter.title, pageCount = pages.size)
-                        .toXml().toByteArray(),
+                    chapterInfo ?: ComicInfo(
+                        series = series.trim(), number = chapter.numberLabel.orEmpty(), title = chapter.title, pageCount = pages.size,
+                    ).toXml().toByteArray(),
                 )
                 zip.closeEntry()
                 zip.putNextEntry(ZipEntry(OURS))

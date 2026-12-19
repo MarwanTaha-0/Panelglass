@@ -243,6 +243,21 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
         series.copy(chapters = filled)
     }
 
+    /**
+     * A chapter's own `ComicInfo.xml`, as the file holds it, from a folder or from inside an archive; null when it has
+     * none it can read. Read, never written: the copy the app makes of it goes into its own output, and the source
+     * folder is not the app's to change.
+     */
+    suspend fun chapterInfoXml(uri: String): String? = withContext(Dispatchers.IO) {
+        val chapter = Uri.parse(uri)
+        val children = runCatching { tree.children(chapter) }.getOrNull()
+        if (children != null) {
+            val own = children.firstOrNull { !it.directory && it.name.equals(COMIC_INFO, ignoreCase = true) }
+            if (own != null) return@withContext tree.read(own.uri, ComicInfo.MAX_BYTES)
+        }
+        runCatching { tree.archive(chapter) }.getOrNull()?.xml
+    }
+
     /** A folder's own `ComicInfo.xml`, or null when it has none it can read. */
     private suspend fun comicInfo(directory: Uri): ComicInfo? {
         val children = runCatching { tree.children(directory) }.getOrNull() ?: return null

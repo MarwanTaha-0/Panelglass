@@ -30,6 +30,25 @@ object ComicInfoXml {
     }
 
 
+    private val PAGE_COUNT = Regex("<PageCount>\\s*([0-9]+)\\s*</PageCount>")
+
+    /**
+     * [xml] with `PageCount` set to [pages]: added when the file has none, corrected when it says another number, and
+     * left byte for byte when it already says this one.
+     *
+     * A real Mihon chapter file carries no `PageCount` at all - the file the user sent has none - so a copy that only
+     * corrected an existing number would write every chapter with no count at all. Adding it is not an invention: it is
+     * the number of pages this app just wrote, which the file has no other way of saying.
+     */
+    fun withPageCount(xml: String, pages: Int): String {
+        val said = PAGE_COUNT.find(xml)?.groupValues?.get(1)?.toIntOrNull()
+        if (said == pages) return xml
+        if (said != null) return PAGE_COUNT.replace(xml) { "<PageCount>$pages</PageCount>" }
+        val close = xml.lastIndexOf("</ComicInfo>")
+        if (close < 0) return xml
+        return xml.substring(0, close) + "<PageCount>$pages</PageCount>" + xml.substring(close)
+    }
+
     /**
      * The marker a chapter carries when this app translated it: one element, one constant value.
      *

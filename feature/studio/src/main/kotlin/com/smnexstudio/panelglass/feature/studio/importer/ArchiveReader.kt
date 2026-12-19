@@ -51,8 +51,10 @@ class ArchiveReader(private val limits: ImportLimits, private val scratch: File)
         onImage: (name: String, stream: InputStream) -> Unit,
         onSkip: (name: String, reason: SkipReason) -> Unit = { _, _ -> },
         onComicInfo: (folder: String, info: ComicInfo) -> Unit = { _, _ -> },
+        /** The first ComicInfo's own text, as the file holds it, for a caller that has to copy it rather than read it. */
+        onXml: (xml: String) -> Unit = {},
     ): ComicInfo? {
-        val run = Run(onImage, onSkip, onComicInfo)
+        val run = Run(onImage, onSkip, onComicInfo, onXml)
         run.archive(channel, prefix = "", depth = 0)
         return run.info
     }
@@ -61,6 +63,7 @@ class ArchiveReader(private val limits: ImportLimits, private val scratch: File)
         val onImage: (String, InputStream) -> Unit,
         val onSkip: (String, SkipReason) -> Unit,
         val onComicInfo: (String, ComicInfo) -> Unit,
+        val onXml: (String) -> Unit,
     ) {
         var info: ComicInfo? = null
         var entries = 0
@@ -176,8 +179,14 @@ class ArchiveReader(private val limits: ImportLimits, private val scratch: File)
             when (kind) {
                 Kind.IGNORED -> Unit
                 Kind.COMIC_INFO -> open().use {
-                    val parsed = readComicInfo(EntryStream(it, limits.maxFileBytes, total)) ?: return@use
-                    if (info == null) info = parsed
+                    val xml = readComicInfoText(EntryStream(it, limits.maxFileBytes, total)) ?: return@use
+                    val parsed = ComicInfo.parse(xml)
+                    if (info == null) {
+                        info = parsed
+                        // The text of the first one, kept whole: a copy of this file has to keep the fields this app
+                        // does not model, and a parsed model cannot give those back.
+                        onXml(xml)
+                    }
                     onComicInfo(pageName(prefix, name).substringBeforeLast('/', ""), parsed)
                 }
                 Kind.RAR -> onSkip(prefix + name, SkipReason.UNSUPPORTED_FORMAT)
@@ -230,10 +239,10 @@ class ArchiveReader(private val limits: ImportLimits, private val scratch: File)
             }
         }
 
-        private fun readComicInfo(body: InputStream): ComicInfo? {
+        private fun readComicInfoText(body: InputStream): String? {
             val bytes = body.readAtMost(ComicInfo.MAX_BYTES + 1)
             if (bytes.size > ComicInfo.MAX_BYTES) return null
-            return ComicInfo.parse(String(bytes, Charsets.UTF_8).removePrefix("﻿"))
+            return String(bytes, Charsets.UTF_8).removePrefix("﻿")
         }
     }
 
