@@ -925,9 +925,7 @@ private fun ReaderBottomBar(
                 scanSteps = screen.scan?.steps ?: 0,
                 waitSeconds = screen.wait?.seconds,
                 // A rate limit stopped the scan: the same Start that began it carries on from the stop it gave up at.
-                onResume = if (screen.scan == null && screen.failure is EngineFailure.RateLimited) {
-                    ({ vm.startScreen(captureScreen) })
-                } else null,
+                onResume = if (screen.offersResume()) ({ vm.startScreen(captureScreen) }) else null,
                 patchCount = screen.patches.size,
                 engineLabel = engineLine(vm),
                 note = vm.prefetchNote(),
@@ -957,3 +955,13 @@ private fun ReaderBottomBar(
         }
     }
 }
+
+/**
+ * Whether the bar offers Resume: a stop left a place to carry on from, and no scan is running.
+ *
+ * Keyed on the stop itself rather than on the failure that made it, because two failures stop a walk and both leave
+ * that place behind: one provider refusing (a rate limit) and every one of his own keys refusing the same way. The
+ * message he reads promises Resume in both, so the control follows the remembered stop and cannot fall out of step
+ * with the words above it.
+ */
+internal fun ScreenSession.offersResume(): Boolean = scan == null && scanStoppedAt != null
