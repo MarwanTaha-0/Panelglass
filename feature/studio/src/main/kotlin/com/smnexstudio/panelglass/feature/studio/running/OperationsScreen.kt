@@ -86,6 +86,8 @@ data class OperationsRow(
      * also reads as waiting between two chapters, and its cancel is the run's own: the two must not share a button.
      */
     val queued: Boolean = false,
+    /** Chapters this batch has already written: what the stop question says it would keep. */
+    val saved: Int = 0,
     /**
      * Whether this row is a batch the record still holds and nothing is driving: the process died under it, so no
      * queue in memory describes it. Its Resume carries on the record, and its Cancel drops it.
@@ -120,11 +122,24 @@ fun OperationsScreen(
         onPause = vm::pause,
         onResume = vm::resume,
         onStop = vm::stop,
+        onAskStop = vm::askStop,
         onOpenSeries = onOpenSeries,
         onCancelWaiting = vm::cancelWaiting,
         onResumeStored = vm::resumeStored,
         onDismissStored = vm::dismissStored,
     )
+    // The same question the batch sheet asks, drawn here because the sheet is not on this screen: the chip above only
+    // raises it, and nothing stops until one of these answers is given.
+    val cancelAsked by vm.cancelAsked.collectAsStateWithLifecycle()
+    val running = rows.firstOrNull { it.state == OperationsState.RUNNING }
+    if (cancelAsked && running != null) {
+        com.smnexstudio.panelglass.feature.studio.source.CancelAskSheet(
+            saved = running.saved,
+            onStop = { vm.stop(running.startedAt) },
+            onStopAndRemove = { vm.stop(running.startedAt, removeSaved = true) },
+            onKeep = vm::keepRunning,
+        )
+    }
 }
 
 /** The list itself, without the view model: what the screen draws, so a test can draw it too. */
@@ -133,6 +148,7 @@ internal fun OperationsList(
     rows: List<OperationsRow>,
     onPause: () -> Unit,
     onResume: () -> Unit,
+    onAskStop: () -> Unit = {},
     onStop: (Long) -> Unit,
     onOpenSeries: (Long) -> Unit = {},
     /** Stops one batch that is waiting its turn, named by the stamp it was created with. */
@@ -166,7 +182,7 @@ internal fun OperationsList(
             // Two rows can name the same chapter - the batch that is working, and one waiting its turn that sits on the
             // same chapter - so the key is the batch's own stamp rather than the chapter's id.
             items(rows, key = { "${it.startedAt}:${it.chapterId}" }) { row ->
-                OperationsCard(row, onPause, onResume, onStop, onOpenSeries, onCancelWaiting, onResumeStored, onDismissStored)
+                OperationsCard(row, onPause, onResume, onStop, onAskStop, onOpenSeries, onCancelWaiting, onResumeStored, onDismissStored)
             }
         }
     }
@@ -178,6 +194,7 @@ private fun OperationsCard(
     onPause: () -> Unit,
     onResume: () -> Unit,
     onStop: (Long) -> Unit,
+    onAskStop: () -> Unit,
     onOpenSeries: (Long) -> Unit,
     onCancelWaiting: (Long) -> Unit,
     onResumeStored: () -> Unit,
@@ -244,7 +261,9 @@ private fun OperationsCard(
             when (row.state) {
                 OperationsState.RUNNING -> {
                     RowChip(stringResource(UiR.string.studio_progress_pause), filled = true, onClick = onPause)
-                    RowChip(stringResource(UiR.string.studio_progress_cancel), filled = false, onClick = { onStop(row.startedAt) })
+                    // It asks first, the way the sheet's own cancel does: stopping a batch is the one thing here that
+                    // cannot be taken back, and a chip a thumb lands on between pages is not an answer.
+                    RowChip(stringResource(UiR.string.studio_progress_cancel), filled = false, onClick = onAskStop)
                 }
                 OperationsState.PAUSED -> {
                     // A stored row is the record of a batch the process died under: its Resume carries the record on and
@@ -355,6 +374,7 @@ class OperationsViewModel @Inject constructor(
             state = state,
             startedAt = queue.startedAt,
             queued = !working,
+            saved = queue.items.count { it.wrote != null },
             pausedBy = pausedBy,
         )
     }
@@ -363,8 +383,17 @@ class OperationsViewModel @Inject constructor(
 
     fun resume() = runner.resume()
 
+    /** Raises the stop question for the running batch. Nothing stops until it is answered. */
+    fun askStop() = runner.askCancel()
+
+    /** Whether that question is up: it lives on the runner, so the notification's own Cancel asks it too. */
+    val cancelAsked: StateFlow<Boolean> = runner.cancelAsked
+
+    /** The question answered with "keep it running". */
+    fun keepRunning() = runner.keepRunning()
+
     /** The cancel on a row: the batch that row was drawn for, by the stamp it was drawn with. */
-    fun stop(startedAt: Long) = runner.cancel(startedAt)
+    fun stop(startedAt: Long, removeSaved: Boolean = false) = runner.cancel(startedAt, removeSaved)
 
     /** The cancel on a waiting row: that batch goes, the one that is running is untouched. */
     fun cancelWaiting(startedAt: Long) = runner.cancelWaiting(startedAt)

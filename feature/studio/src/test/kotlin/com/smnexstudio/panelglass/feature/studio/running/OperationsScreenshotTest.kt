@@ -27,6 +27,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
@@ -38,6 +39,7 @@ import com.smnexstudio.panelglass.core.ui.PillNavBar
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import java.io.File
+import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -109,6 +111,29 @@ class OperationsScreenshotTest {
         }
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_progress_pause)).assertHeightIsAtLeast(48.dp)
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_progress_cancel)).assertHeightIsAtLeast(48.dp)
+    }
+
+    /**
+     * The stop chip asks before anything stops. It used to cancel on the spot, while the sheet's own cancel asked - and
+     * the chip sits under a thumb between pages, which is where an answer never gets read.
+     */
+    @Test
+    fun theStopChipAsksBeforeAnythingStops() {
+        var asked = 0
+        var stopped = 0
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                OperationsList(
+                    rows = listOf(
+                        OperationsRow(1L, "Solo Leveling", chapter = 3, chapters = 12, pagesDone = 118, pagesTotal = 240, state = OperationsState.RUNNING, startedAt = 1_000L),
+                    ),
+                    onPause = {}, onResume = {}, onStop = { stopped++ }, onAskStop = { asked++ },
+                )
+            }
+        }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_progress_cancel)).performClick()
+        assertEquals("the chip stopped the batch without asking", 0, stopped)
+        assertEquals("the chip did not raise the question", 1, asked)
     }
 
     @Composable
