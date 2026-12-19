@@ -89,6 +89,7 @@ internal class SettingsRig(private val context: Context) {
         val offline = HttpEngineSupport(
             OkHttpClient.Builder().addInterceptor { synchronized(attempted) { attempted += it.request().url.host }; throw IOException("offline") }.build(),
             Json { ignoreUnknownKeys = true },
+            httpsOnly = false,
         )
         val downloads = SystemDownloads(context)
         val gemini = GeminiEngine(offline, keys, settings)

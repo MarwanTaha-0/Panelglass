@@ -144,7 +144,7 @@ internal class ReaderRig(private val context: Context) {
     val runner = EchoRunner()
 
     init {
-        val http = HttpEngineSupport(offline(), Json { ignoreUnknownKeys = true })
+        val http = HttpEngineSupport(offline(), Json { ignoreUnknownKeys = true }, httpsOnly = false)
         val keys = SecureKeyStore(MemoryDataStore(), Plain)
         registry = EngineRegistry(
             locals,
