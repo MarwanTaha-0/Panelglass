@@ -1418,6 +1418,7 @@
     <string name="reason_pages_in_a_row">%1$d страниц подряд не удалось перевести</string>
     <string name="reason_blocked">%1$s заблокировал эту страницу (%2$s)</string>
     <string name="reason_unexpected">непредвиденная ошибка</string>
+    <string name="reason_page_request_cap">Эта страница запросила больше попыток, чем разрешено одной странице. Запустите её снова.</string>
     <string name="reason_model_load_failed">Не удалось загрузить модель на устройстве</string>
     <string name="reason_http">Провайдер ответил HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">Только Wi-Fi</string>

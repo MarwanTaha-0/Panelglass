@@ -1331,6 +1331,7 @@
     <string name="reason_pages_in_a_row">連續 %1$d 頁未能翻譯</string>
     <string name="reason_blocked">%1$s 攔截了這一頁（%2$s）</string>
     <string name="reason_unexpected">意外錯誤</string>
+    <string name="reason_page_request_cap">此頁請求的次數超過了一頁允許的次數。請重新執行它。</string>
     <string name="reason_model_load_failed">裝置上的模型沒能載入</string>
     <string name="reason_http">服務商回傳了 HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">僅限 Wi-Fi</string>

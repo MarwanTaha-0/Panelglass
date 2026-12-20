@@ -1332,6 +1332,7 @@
     <string name="reason_pages_in_a_row">%1$d halaman berturut-turut gagal diterjemahkan</string>
     <string name="reason_blocked">%1$s memblokir halaman ini (%2$s)</string>
     <string name="reason_unexpected">kesalahan tak terduga</string>
+    <string name="reason_page_request_cap">Halaman ini meminta lebih banyak percobaan daripada yang boleh dimiliki satu halaman. Jalankan lagi.</string>
     <string name="reason_model_load_failed">Model di perangkat tidak bisa dimuat</string>
     <string name="reason_http">Penyedia menjawab dengan HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">Hanya Wi-Fi</string>

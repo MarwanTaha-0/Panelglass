@@ -138,6 +138,7 @@
     <string name="reason_pages_in_a_row">%1$d pages in a row could not be translated</string>
     <string name="reason_blocked">%1$s blocked this page (%2$s)</string>
     <string name="reason_unexpected">unexpected error</string>
+    <string name="reason_page_request_cap">this page asked for more tries than one page may have. Run it again.</string>
     <string name="reason_model_load_failed">The on-device model could not be loaded</string>
     <string name="reason_http">The provider answered with HTTP %1$d</string>
 

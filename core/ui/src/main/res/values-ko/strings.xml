@@ -1331,6 +1331,7 @@
     <string name="reason_pages_in_a_row">연속 %1$d페이지를 번역하지 못했습니다</string>
     <string name="reason_blocked">%1$s이(가) 이 페이지를 차단했습니다(%2$s)</string>
     <string name="reason_unexpected">예기치 않은 오류</string>
+    <string name="reason_page_request_cap">이 페이지가 페이지에 허용된 횟수보다 더 많은 시도를 요청했습니다. 다시 실행하세요.</string>
     <string name="reason_model_load_failed">기기 내 모델을 불러오지 못했습니다</string>
     <string name="reason_http">제공자가 HTTP %1$d(으)로 응답했습니다</string>
     <string name="set_prefetch_wifi_only">Wi-Fi에서만</string>

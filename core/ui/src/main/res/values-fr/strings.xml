@@ -1358,6 +1358,7 @@
     <string name="reason_pages_in_a_row">%1$d pages d’affilée n’ont pas pu être traduites</string>
     <string name="reason_blocked">%1$s a bloqué cette page (%2$s)</string>
     <string name="reason_unexpected">erreur inattendue</string>
+    <string name="reason_page_request_cap">Cette page a demandé plus d’essais qu’une page ne peut en avoir. Relancez-la.</string>
     <string name="reason_model_load_failed">Le modèle sur l’appareil n’a pas pu être chargé</string>
     <string name="reason_http">Le fournisseur a répondu HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">Wi-Fi uniquement</string>

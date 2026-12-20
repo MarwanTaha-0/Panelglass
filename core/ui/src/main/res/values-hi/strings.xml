@@ -1358,6 +1358,7 @@
     <string name="reason_pages_in_a_row">लगातार %1$d पेज का अनुवाद नहीं हो सका</string>
     <string name="reason_blocked">%1$s ने इस पेज को ब्लॉक किया (%2$s)</string>
     <string name="reason_unexpected">अनपेक्षित त्रुटि</string>
+    <string name="reason_page_request_cap">इस पेज ने एक पेज के लिए अनुमत संख्या से ज़्यादा प्रयास मांगे। इसे फिर चलाएँ।</string>
     <string name="reason_model_load_failed">डिवाइस पर मौजूद मॉडल लोड नहीं हो सका</string>
     <string name="reason_http">प्रदाता ने HTTP %1$d के साथ जवाब दिया</string>
     <string name="set_prefetch_wifi_only">सिर्फ़ Wi-Fi पर</string>

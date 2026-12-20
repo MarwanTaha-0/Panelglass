@@ -1334,6 +1334,7 @@
     <string name="reason_pages_in_a_row">Không dịch được %1$d trang liên tiếp</string>
     <string name="reason_blocked">%1$s đã chặn trang này (%2$s)</string>
     <string name="reason_unexpected">lỗi không mong đợi</string>
+    <string name="reason_page_request_cap">Trang này đã yêu cầu nhiều lần thử hơn mức một trang được phép. Hãy chạy lại.</string>
     <string name="reason_model_load_failed">Không nạp được mô hình trên máy</string>
     <string name="reason_http">Nhà cung cấp trả lời HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">Chỉ Wi-Fi</string>

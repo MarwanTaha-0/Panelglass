@@ -1331,6 +1331,7 @@
     <string name="reason_pages_in_a_row">連続する %1$d ページを翻訳できませんでした</string>
     <string name="reason_blocked">%1$s がこのページをブロックしました（%2$s）</string>
     <string name="reason_unexpected">予期しないエラー</string>
+    <string name="reason_page_request_cap">このページは1ページに許された回数を超えて試行しました。もう一度実行してください。</string>
     <string name="reason_model_load_failed">端末上のモデルを読み込めませんでした</string>
     <string name="reason_http">プロバイダーは HTTP %1$d を返しました</string>
     <string name="set_prefetch_wifi_only">Wi-Fi のみ</string>
