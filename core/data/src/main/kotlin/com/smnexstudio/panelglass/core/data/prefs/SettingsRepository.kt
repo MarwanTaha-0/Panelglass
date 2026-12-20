@@ -1348,12 +1348,20 @@ class SettingsRepository @Inject constructor(
                 val cap = if (key in LONG_STRINGS) MAX_LONG_SETTING_CHARS else MAX_SETTING_CHARS
                 if (it.length > cap) refused += key.name else p[key] = it
             }
-            for (key in BACKUP_INTS) values[key.name]?.toIntOrNull()?.takeIf { it >= 0 }?.let { p[key] = it }
+            // Every number comes back inside the range its own setting allows, the way its setter writes it: a file
+            // from another phone, or one written by a version with a wider range, must not leave a value behind that no
+            // screen could have set. A thread count that is not one this app offers comes back as Automatic, which is
+            // how the setter stores "no choice" and how the reader reads one.
+            for (key in BACKUP_INTS + BACKUP_CLAMPED) values[key.name]?.toIntOrNull()?.let { v ->
+                val range = INT_RANGES[key] ?: return@let
+                if (key == K.localCpuThreads) {
+                    val count = CpuThreads.stored(v)
+                    if (count == null) p.remove(key) else p[key] = count
+                } else {
+                    p[key] = v.coerceIn(range)
+                }
+            }
             for (key in BACKUP_BOOLS) values[key.name]?.toBooleanStrictOrNull()?.let { p[key] = it }
-            values[K.pageCacheMb.name]?.toIntOrNull()?.let { p[K.pageCacheMb] = it.coerceIn(PAGE_CACHE_MB) }
-            values[K.readerPrefetch.name]?.toIntOrNull()?.let { p[K.readerPrefetch] = it.coerceIn(0, READER_PREFETCH_MAX) }
-            values[K.studioTrashDays.name]?.toIntOrNull()?.let { p[K.studioTrashDays] = it.coerceIn(TRASH_DAYS) }
-            values[K.studioTrashCapMb.name]?.toIntOrNull()?.let { p[K.studioTrashCapMb] = it.coerceIn(TRASH_CAP_MB) }
         }
         return refused
     }
@@ -1406,15 +1414,33 @@ class SettingsRepository @Inject constructor(
             K.studioExportFormat, K.studioExportQuality, K.studioExportContent, K.studioSaveFormat,
             K.qwenBackend, K.customBaseUrl, K.fontFavourites, K.customKeys, K.customSelectedId,
         )
-        private val BACKUP_INTS: List<Preferences.Key<Int>> =
+        internal val BACKUP_INTS: List<Preferences.Key<Int>> =
             listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages, K.rateLimitPerMinute)
         private val BACKUP_BOOLS: List<Preferences.Key<Boolean>> = listOf(
             K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.sendImages, K.autoUpdateCheck,
             K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause, K.rateLimitPerMinuteOn, K.autoSwitchCustom,
         )
         /** The four with a range of their own: written back through the same clamp each setting's own setter applies. */
-        private val BACKUP_CLAMPED: List<Preferences.Key<Int>> =
+        internal val BACKUP_CLAMPED: List<Preferences.Key<Int>> =
             listOf(K.pageCacheMb, K.readerPrefetch, K.studioTrashDays, K.studioTrashCapMb)
+
+        /**
+         * The range each number setting allows, taken from the same constants its setter clamps to. Every key in the two
+         * number lists is here; the test beside this repository fails on one that is not, so a new number cannot be
+         * restored without its range being decided.
+         */
+        internal val INT_RANGES: Map<Preferences.Key<Int>, IntRange> = mapOf(
+            K.quality to 0..100,
+            K.pageBudget to PAGE_BUDGET_MIN..PAGE_BUDGET_MAX,
+            K.localCpuThreads to 1..CpuThreads.MAX,
+            K.studioPageGap to STUDIO_PAGE_GAP_SECONDS,
+            K.studioPageGapPages to STUDIO_PAGE_GAP_PAGES,
+            K.rateLimitPerMinute to RATE_LIMIT_PER_MINUTE,
+            K.pageCacheMb to PAGE_CACHE_MB,
+            K.readerPrefetch to 0..READER_PREFETCH_MAX,
+            K.studioTrashDays to TRASH_DAYS,
+            K.studioTrashCapMb to TRASH_CAP_MB,
+        )
 
         /**
          * Every setting the app stores that a backup does not carry, and why it does not.

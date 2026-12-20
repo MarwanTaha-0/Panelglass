@@ -138,7 +138,7 @@ class BackupRoundTripTest {
         )
         val INTS = mapOf(
             "patchQuality" to 91,
-            "pagePixelBudget" to 2048,
+            "pagePixelBudget" to 12_000_000,
             "localCpuThreads" to 6,
             "studioPageGap" to 5,
             "studioPageGapPages" to 4,
