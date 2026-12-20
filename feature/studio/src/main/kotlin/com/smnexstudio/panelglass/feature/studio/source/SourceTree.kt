@@ -231,4 +231,6 @@ abstract class SourceTreeModule {
     abstract fun chapterWriter(impl: ChapterSaver): ChapterWriter
     @Binds
     abstract fun chapterCopier(impl: SourceCopier): ChapterCopier
+    @Binds
+    abstract fun summarySource(impl: SummaryTranslator): SummarySource
 }

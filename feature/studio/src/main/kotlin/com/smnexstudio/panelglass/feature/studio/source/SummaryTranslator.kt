@@ -13,6 +13,16 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
+ * The one call a series' description costs, as the save needs it.
+ *
+ * A seam, like [ChapterWriter]: what a cancelled call does at the save is the save's own behaviour, and a test says so
+ * without standing an engine up.
+ */
+fun interface SummarySource {
+    suspend fun prepare(chapterId: Long, sourceChapter: String?, sourceSeries: String?): String?
+}
+
+/**
  * The series description, translated once.
  *
  * A description belongs to the series, so it is paid for once and reused by every chapter behind it: a long series used
@@ -30,7 +40,7 @@ class SummaryTranslator @Inject constructor(
     private val resolver: EngineResolver,
     private val destination: SaveDestination,
     private val scan: MihonScan,
-) {
+) : SummarySource {
     /**
      * The translated description this series has, translating it first when it has none; null when there is nothing to
      * translate, nowhere to keep it, or the engine could not be used.
@@ -40,7 +50,7 @@ class SummaryTranslator @Inject constructor(
      * often written in English beside Korean pages, and telling the engine it is reading Korean is telling it something
      * false. The request is source-agnostic, so a chat model is asked for the target and nothing else.
      */
-    suspend fun prepare(chapterId: Long, sourceChapter: String?, sourceSeries: String?): String? {
+    override suspend fun prepare(chapterId: Long, sourceChapter: String?, sourceSeries: String?): String? {
         val chapter = repo.getChapter(chapterId) ?: return null
         val manga = repo.getManga(chapter.mangaId) ?: return null
         val lang = chapter.language ?: manga.tgtLang

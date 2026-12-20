@@ -128,11 +128,21 @@ class ChapterSaver @Inject constructor(
     private val composer: PageComposer,
     private val scan: MihonScan,
     /** The one call a series' description costs, made before the save that reuses it. */
-    private val summaries: SummaryTranslator? = null,
+    private val summaries: SummarySource? = null,
 ) : ChapterWriter {
 
     override suspend fun prepareSummary(chapterId: Long, sourceChapter: String?, sourceSeries: String?) {
-        runCatching { summaries?.prepare(chapterId, sourceChapter, sourceSeries) }
+        try {
+            summaries?.prepare(chapterId, sourceChapter, sourceSeries)
+        } catch (e: CancellationException) {
+            // A cancel is the user saying stop, not the description failing. `runCatching` caught it with everything
+            // else, so a batch cancelled while the description was being translated went on into the save he had
+            // already cancelled and wrote the chapter anyway.
+            throw e
+        } catch (e: Throwable) {
+            // Anything else is the description's own trouble: the save builds the description itself, which costs one
+            // call rather than being wrong. That stays quiet.
+        }
     }
 
     override suspend fun save(

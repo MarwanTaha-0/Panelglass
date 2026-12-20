@@ -166,6 +166,36 @@ class ChapterSaverTest {
      * A series whose pages are already in the language it is being translated into: the source's description is the
      * right one, and the save neither asks for a translation nor replaces it with a reuse from elsewhere.
      */
+    /**
+     * A cancelled description call stops the save; it is not a failure the save swallows.
+     *
+     * The call was wrapped in `runCatching`, which catches everything - cancellation included. A batch cancelled while
+     * the description was being translated went on into the save after the user had stopped it, writing a chapter he
+     * had already cancelled. The description itself is best-effort: a failure there only means the save builds it
+     * itself, and that stays quiet.
+     */
+    @Test
+    fun aCancelledDescriptionCallStopsTheSave() = runBlocking<Unit> {
+        val saver = ChapterSaver(
+            repo, settings, SaveDestination(targets), FakeComposer { page -> page.file.substringAfterLast('/') },
+            MihonScan(FakeSourceTree()),
+            SummarySource { _, _, _ -> throw kotlinx.coroutines.CancellationException("the batch was cancelled") },
+        )
+        val thrown = runCatching { saver.prepareSummary(1L, null, "M") }
+        assertTrue("a cancel carries on rather than being swallowed", thrown.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+    }
+
+    /** A description call that fails for any other reason is quiet: the save builds the description itself. */
+    @Test
+    fun aFailedDescriptionCallIsQuiet() = runBlocking<Unit> {
+        val saver = ChapterSaver(
+            repo, settings, SaveDestination(targets), FakeComposer { page -> page.file.substringAfterLast('/') },
+            MihonScan(FakeSourceTree()),
+            SummarySource { _, _, _ -> throw IllegalStateException("the engine said no") },
+        )
+        saver.prepareSummary(1L, null, "M")
+    }
+
     @Test
     fun aSeriesAlreadyInItsTargetLanguageKeepsItsOwnDescription() = runBlocking<Unit> {
         val id = chapter(2)
