@@ -159,14 +159,18 @@ class TranslationPipeline @Inject constructor(
      * Whether the per-minute budget is holding a request back right now. The watchdog does not charge that time. A
      * seam so a test can stand in for a wait it cannot provoke in one image.
      */
-    internal var budgetWaiting: () -> Boolean = { com.smnexstudio.panelglass.core.engine.CallThrottle.isWaiting }
+    internal var budgetWaiting: () -> Boolean = { false }
 
     /**
-     * Whether a call is inside a wait the provider itself asked for (its `Retry-After`). The watchdog does not charge
-     * that time either: the reply already arrived, and the app is obeying the provider rather than stalling. Its own seam
-     * for the same reason as [budgetWaiting], and it reads the engine layer's counter by default.
+     * Whether this stage is inside a wait the provider itself asked for (its `Retry-After`). The watchdog does not charge
+     * that time either: the reply already arrived, and the app is obeying the provider rather than stalling.
+     *
+     * Left false in the app on purpose, and not wired to the engine layer's counter: that counter is global, and another
+     * surface's wait must never excuse a page that has genuinely stalled (anotherSurfacesWaitDoesNotFreezeTheReader). The
+     * provider's wait is exempted by the stage's own ledger instead, which [ProviderWait.during] enters through the
+     * coroutine context. This seam is for a test that cannot provoke such a wait inside one image.
      */
-    internal var providerWaiting: () -> Boolean = { com.smnexstudio.panelglass.core.engine.ProviderWait.isWaiting }
+    internal var providerWaiting: () -> Boolean = { false }
 
     /** Current size and generation, not the cache keys or page contents. */
     suspend fun readerCacheReport(privateWindow: Boolean): String {
