@@ -446,6 +446,21 @@ class TranslationPipelineTest {
      * A wait the provider asked for is not a stall: a 429 with a Retry-After makes the engine sleep on the provider's own
      * number, and the watchdog leaves that time out of the cap instead of failing a page that was only obeying it.
      */
+    /**
+     * The watchdog's seam reads the engine layer's real counter. It used to default to "never waiting", so the wiring
+     * this class's other test proves was never there in the app itself: the doc says it reads the counter, and it did
+     * not. The ledger inside one stage covers the same wait; this is the seam that answers for a wait happening in
+     * another coroutine.
+     */
+    @Test fun theProviderWaitSeamReadsTheRealCounter() = runBlocking<Unit> {
+        assertFalse("nothing is waiting yet", pipeline.providerWaiting())
+        val waiting = launch(Dispatchers.Default) { com.smnexstudio.panelglass.core.engine.ProviderWait.during(2_000) }
+        withTimeout(5_000) { while (!pipeline.providerWaiting()) delay(10) }
+        assertTrue("a provider's own wait is visible to the watchdog", pipeline.providerWaiting())
+        waiting.join()
+        assertFalse("and gone once it is over", pipeline.providerWaiting())
+    }
+
     @Test fun aProviderWaitIsNotChargedAgainstTheWatchdog() = runBlocking<Unit> {
         useRunner(ProviderWaitRunner())
         pipeline.stageTimeoutMs = 300
