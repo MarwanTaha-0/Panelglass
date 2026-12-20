@@ -2,17 +2,26 @@ package com.smnexstudio.panelglass.feature.studio.export
 
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
 import android.graphics.Canvas
+import android.graphics.Path
+import android.graphics.Rect
+import android.graphics.RectF
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.render.PageCleaner
+import com.smnexstudio.panelglass.core.render.StreamingJpeg
+import com.smnexstudio.panelglass.core.render.StreamingPng
 import com.smnexstudio.panelglass.core.render.StudioRenderer
 import com.smnexstudio.panelglass.feature.studio.translate.PageLoader
+import com.smnexstudio.panelglass.feature.studio.translate.StrokeStore
 import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import java.io.File
 import java.io.OutputStream
+import kotlin.math.roundToInt
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -64,6 +73,14 @@ class RenderedPageComposer @Inject constructor(
         try {
             // The clean layer is at the analysis resolution: full size, or 1/2ⁿ for a page over the pixel budget.
             val scale = base.width.toFloat() / pageW
+            val pageH = (base.height / scale).roundToInt()
+            if (scale < 1f) {
+                // A page over the budget is analysed at half size, and the file the user keeps is the page's own size:
+                // written from the reduced layer it came out at half its resolution, art and lettering both. It is
+                // composed band by band instead - the original's pixels at full size, with the cleaned balloons taken
+                // from the reduced layer and drawn inside their own shapes - so the memory stays one band.
+                return writeBanded(fresh, original, base, pageW, pageH, tgt, out, quality, content, accepted)
+            }
             val canvas = Canvas(base)
             if (content == ExportContent.TRANSLATED) renderer.draw(canvas, repo.bubbleList(page.id), tgt, scale, art = base)
             // The mark goes on the written image and nowhere else: never on the source, never on the clean layer on
@@ -76,6 +93,129 @@ class RenderedPageComposer @Inject constructor(
         } finally {
             base.recycle()
         }
+    }
+
+    /**
+     * The page written at its own size, one band at a time.
+     *
+     * Each band is the original's pixels decoded at full resolution ([BitmapRegionDecoder], so only the band is held),
+     * with every balloon the cleaner worked on drawn back over it from the reduced clean layer, scaled up and clipped to
+     * its own shape: inside a balloon the pixels are the cleaner's either way, and everywhere else the page keeps the
+     * detail the source had. The lettering is drawn per band from text boxes measured once over the whole page.
+     */
+    private suspend fun writeBanded(
+        page: StudioPage,
+        original: File,
+        base: Bitmap,
+        pageW: Int,
+        pageH: Int,
+        tgt: Lang,
+        out: OutputStream,
+        quality: PageQuality,
+        content: ExportContent,
+        accepted: Boolean,
+    ): Boolean {
+        val cleanScale = base.width.toFloat() / pageW
+        val bubbles = if (content == ExportContent.TRANSLATED || accepted) repo.bubbleList(page.id) else emptyList()
+        // Measured once, from the reduced layer: a box measured from a band would use page coordinates against a band's
+        // own pixels. Same figure the whole-page path uses, so the lettering does not move.
+        val boxes = bubbles.associate { it.id to renderer.textBox(it, base, cleanScale) }
+        val cleaned = bubbles.filter { PageCleaner.cleansable(it) }
+        val strokes = StrokeStore.read(repo.files.file(StudioFiles.layer(page.file, StudioFiles.STROKES)))
+        val decoder = BitmapRegionDecoder.newInstance(original.path, false) ?: return false
+        try {
+            val writer: BandWriter = if (quality == PageQuality.JPEG) JpegBands(out, pageW, pageH) else PngBands(out, pageW, pageH)
+            val bandH = bandHeight(pageW)
+            var top = 0
+            while (top < pageH) {
+                val height = minOf(bandH, pageH - top)
+                val band = Bitmap.createBitmap(pageW, height, Bitmap.Config.ARGB_8888)
+                try {
+                    val region = decoder.decodeRegion(Rect(0, top, pageW, top + height), BitmapFactory.Options().apply {
+                        inPreferredConfig = Bitmap.Config.ARGB_8888
+                    }) ?: return false
+                    val canvas = Canvas(band)
+                    canvas.drawBitmap(region, 0f, 0f, null)
+                    region.recycle()
+                    // The cleaned balloons, back over the original's pixels inside their own shapes.
+                    if (cleaned.isNotEmpty() || strokes.isNotEmpty()) {
+                        val clip = Path()
+                        for (b in cleaned) {
+                            if (b.polygon.size < 3) continue
+                            if (bottomOf(b) < top || topOf(b) > top + height) continue
+                            clip.op(renderer.shapePath(b.polygon, b.style.cornerRoundness, 1f), Path.Op.UNION)
+                        }
+                        for (s in strokes) {
+                            if (s.points.isEmpty()) continue
+                            val xs = s.points.map { it.x }
+                            val ys = s.points.map { it.y }
+                            if (ys.max() < top || ys.min() > top + height) continue
+                            clip.addRect(xs.min() - s.radius, ys.min() - s.radius, xs.max() + s.radius, ys.max() + s.radius, Path.Direction.CW)
+                        }
+                        if (!clip.isEmpty) {
+                            val scaled = Bitmap.createBitmap(pageW, height, Bitmap.Config.ARGB_8888)
+                            val scaledCanvas = Canvas(scaled)
+                            scaledCanvas.drawBitmap(
+                                base, null,
+                                RectF(0f, 0f, pageW.toFloat(), pageH.toFloat()).let { full ->
+                                    RectF(full.left, full.top - top, full.right, full.bottom - top)
+                                },
+                                null,
+                            )
+                            canvas.save()
+                            canvas.translate(0f, -top.toFloat())
+                            canvas.clipPath(clip)
+                            canvas.drawBitmap(scaled, 0f, top.toFloat(), null)
+                            canvas.restore()
+                            scaled.recycle()
+                        }
+                    }
+                    if (content == ExportContent.TRANSLATED && bubbles.isNotEmpty()) {
+                        canvas.save()
+                        canvas.translate(0f, -top.toFloat())
+                        renderer.drawBoxed(canvas, bubbles, tgt, 1f, boxes)
+                        canvas.restore()
+                    }
+                    if (accepted && top + height >= pageH) drawAcceptedMark(canvas, pageW)
+                    val pixels = IntArray(pageW * height)
+                    band.getPixels(pixels, 0, pageW, 0, 0, pageW, height)
+                    writer.write(pixels, height)
+                } finally {
+                    band.recycle()
+                }
+                top += height
+            }
+            writer.finish()
+            return true
+        } finally {
+            decoder.recycle()
+        }
+    }
+
+    private fun topOf(b: com.smnexstudio.panelglass.core.model.Bubble): Float = b.polygon.minOf { it.y }
+    private fun bottomOf(b: com.smnexstudio.panelglass.core.model.Bubble): Float = b.polygon.maxOf { it.y }
+
+    /** A band's height: about a megapixel of page, so the two bitmaps a band holds stay a few megabytes. */
+    internal fun bandHeight(pageW: Int): Int {
+        val rows = (BAND_PIXELS / pageW).coerceAtLeast(16)
+        return (rows / 8) * 8
+    }
+
+    private interface BandWriter {
+        fun write(pixels: IntArray, rows: Int)
+        fun finish()
+    }
+
+    private class JpegBands(out: OutputStream, w: Int, h: Int) : BandWriter {
+        private val jpeg = StreamingJpeg(out, w, h, JPEG_QUALITY)
+        override fun write(pixels: IntArray, rows: Int) = jpeg.writeRows(pixels, rows)
+        override fun finish() = jpeg.finish()
+    }
+
+    private class PngBands(out: OutputStream, w: Int, h: Int) : BandWriter {
+        private val png = StreamingPng(out, w, h)
+        override fun write(pixels: IntArray, rows: Int) = png.writeRows(pixels, rows)
+        override fun finish() = png.finish()
     }
 
     /**
@@ -93,13 +233,26 @@ class RenderedPageComposer @Inject constructor(
      */
     override fun estimateBytes(page: StudioPage, quality: PageQuality): Long {
         val clean = repo.files.file(StudioFiles.layer(page.file, StudioFiles.CLEAN))
+        // The clean layer's own length is only the measure when it is the whole page: a page over the budget keeps a
+        // reduced layer, and the file written from it is the page's own size - four times the pixels of a page halved
+        // once. Counting the reduced file would pass the free-space check on a quarter of what the write is about to
+        // put on the disk.
+        val cleanBytes = clean.length().takeIf { clean.isFile && !isReduced(clean, page) }
         return estimateExportBytes(
-            cleanBytes = clean.length().takeIf { clean.isFile },
+            cleanBytes = cleanBytes,
             pageW = page.width,
             pageH = page.height,
             sourceBytes = repo.files.file(page.file).length(),
             jpeg = quality == PageQuality.JPEG,
         )
+    }
+
+    /** Whether the clean layer on disk is smaller than the page, as the pixel budget leaves it. */
+    private fun isReduced(clean: File, page: StudioPage): Boolean {
+        if (page.width <= 0) return false
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(clean.path, bounds)
+        return bounds.outWidth in 1 until page.width
     }
 
     /** The accepted-page mark, drawn on the written image only. Its own object so a render can be produced without a
@@ -108,6 +261,9 @@ class RenderedPageComposer @Inject constructor(
 
     private companion object {
         const val JPEG_QUALITY = 90
+
+        /** How many pixels a band holds: 4 MB of ARGB, small enough that a long page is still written on a small phone. */
+        const val BAND_PIXELS = 1_000_000
     }
 
     private fun decodeMutable(f: File): Bitmap? = BitmapFactory.decodeFile(

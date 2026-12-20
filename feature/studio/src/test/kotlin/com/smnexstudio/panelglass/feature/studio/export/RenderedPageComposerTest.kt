@@ -38,6 +38,7 @@ import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -124,6 +125,38 @@ class RenderedPageComposerTest {
         val out = ByteArrayOutputStream()
         composer().write(page, Lang.EN, out, PageQuality.PNG, ExportContent.TRANSLATED)
         assertEquals(600 to 800, sizeOf(out.toByteArray()))
+    }
+
+    /**
+     * A band is a few megabytes whatever the page's width: the page's own size is written without ever holding it.
+     *
+     * The budget exists so a long page does not take the phone down with it; writing the file at full size must not
+     * undo that. A band is about a megapixel of ARGB.
+     */
+    @Test fun aBandIsAFewMegabytesWhateverThePageWidth() {
+        val composer = composer()
+        for (w in listOf(400, 1200, 2400, 4000)) {
+            val bytes = composer.bandHeight(w) * w * 4
+            assertTrue("a band of a $w-wide page is ${bytes / 1024 / 1024} MB", bytes <= 4 * 1024 * 1024)
+            assertTrue("and it is a whole number of MCU rows", composer.bandHeight(w) % 8 == 0)
+        }
+    }
+
+    /**
+     * The estimate follows the file that will be written, not the reduced clean layer.
+     *
+     * A page over the budget keeps a clean layer at half size. The export writes the page's own size, so an estimate
+     * taken from the reduced file is a quarter of the truth, and the free-space check would pass on it.
+     */
+    @Test fun theEstimateOfALongPageIsTheSizeOfTheFileItWrites() = runBlocking<Unit> {
+        val page = page(w = 1200, h = 2400, cleanScale = 0.5f)
+        val estimated = composer().estimateBytes(page, PageQuality.PNG)
+        assertTrue("the estimate is at the page's own pixels ($estimated)", estimated >= 1200L * 2400L)
+    }
+
+    /** The reader's own ceiling, which A5 does not touch: a page is still never decoded above it. */
+    @Test fun theReadersDecodeCeilingIsUnchanged() {
+        assertEquals("the reader's ceiling", 24_000_000L, BitmapPageLoader.MAX_PIXELS)
     }
 
     /** Nothing in this test detects, translates or resolves an engine: the composer's own work is what is measured. */
