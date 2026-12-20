@@ -90,7 +90,9 @@ Read a Mihon library, translate its chapters, write them back.
   changed. Both layouts are read the same way: `<folder>/local/<series>/` and `<folder>/downloads/<source>/<series>/`.
 - **Series and chapters from disk.** Each series shows its cover and its `ComicInfo.xml` details (author, artist,
   genres, status, summary, language). Each chapter shows its number, title, page count and storage: a folder of images,
-  CBZ, ZIP, CB7 or 7z. A RAR is listed and refused, because the importer cannot read it.
+  CBZ, ZIP, CB7 or 7z. A RAR is listed and refused, because the importer cannot read it. A series is told from a source
+  folder by what its chapters hold; an empty chapter folder is no evidence either way, so three chapters you cleared
+  out do not make the series disappear from the list.
 - **Pick the chapters.** All of them are listed in the order the batch will run them, with the chapters the folder is
   missing holding their places. Chapters the library already holds translated are tagged and left unticked. A From/To
   range selects a block of them.
@@ -111,8 +113,11 @@ Read a Mihon library, translate its chapters, write them back.
 - **Choose where it lands.** Pick a save folder and a format: a folder of images, one CBZ per chapter, or one ZIP per
   chapter. Each chapter is written as `<series>/<chapter>`, its `ComicInfo.xml` is copied from the source with only
   `LanguageISO` updated, and a marker says the chapter came from Panelglass. Files this tool did not write are never
-  replaced, and a chapter that fails halfway leaves nothing behind. The destination is re-checked for every chapter, so
-  a revoked grant or a removed card stops the batch cleanly instead of failing mid-write.
+  replaced, and a chapter that fails halfway leaves nothing behind - including a chapter written again over a folder
+  this tool made, whose new pages are staged and swapped in, so a failure leaves the chapter that was there whole.
+  Deleting a chapter while a batch is running ends that chapter's run instead of leaving the queue waiting on it. The
+  destination is re-checked for every chapter, so a revoked grant or a removed card stops the batch cleanly instead of
+  failing mid-write.
 - **A cover you picked.** Six pictures are offered from the series folder (its own cover file, then the opening page of
   the next chapters), and AniList's public API is searched for more. The chosen one is written as `cover.jpg`, and only
   when the folder has no cover already.
@@ -159,6 +164,10 @@ The app letters a page with one font per kind of text, and it ships two of them.
   phone cannot draw, it does not letter in something you did not pick: the choice waits in Settings › Backup › "Fonts
   from your backup", each row with the kind of text it was chosen for, a download for a catalogue family, and Ignore.
   A font you added on the other phone cannot be fetched; its row says to add it again from My fonts.
+  A setting the file carries that is too long for this version is refused rather than cut - a list of your own Custom
+  AI servers is one value, and half of it is not a shorter list - and the Backup page names what was left out. A number
+  outside the range its setting allows comes back at the edge of that range, so a file from a version with a wider
+  range never leaves a value no screen could have set.
 
 ### The font catalogue
 
@@ -236,6 +245,18 @@ bigger page is shrunk before it is read, and a lower limit can lose very small t
 the pause between pages and how many pages apart it comes, "Pause while the phone is hot or the battery is low" (the
 run waits, says why, and carries on by itself), and "Studio runs only while charging", which holds a Studio chapter on
 Qwen or Gemma until the charger is in and leaves the reader, Gemini and ML Kit alone.
+
+**A page that used up its requests.** A Custom AI server is asked at most 28 times for one page across every shape the
+run tries. A page that reaches that is failed as that page's own failure, the batch carries on to the next page, and the
+page's row says so instead of saying the engine was unavailable.
+
+**The file a long page is saved as.** The page size limit decides what the page is *read* at: a long strip over the
+limit is analysed at half size, and the lettering and the cleaning follow that. It no longer decides what the batch
+writes. A chapter the Studio saves or exports is written at the page's own size, composed in bands so the memory stays
+one band of about a megapixel: the original's pixels at full resolution, the cleaned balloons drawn back over them
+inside their own shapes, and the lettering redrawn at full size. A long page therefore comes out sharper than before
+and as a larger file - a page halved once is four times the pixels of the old output. The reader is not affected: it
+still reads a page at the limit and draws what it read.
 
 ### Token usage
 
@@ -426,6 +447,15 @@ pages are now in.
 
 If you point the save folder at Mihon's `local` folder. Mihon's local source reads `local/<series>/<chapter>/`, which is
 the layout a batch writes.
+</details>
+
+<details>
+<summary>What happens to a page longer than the size limit?</summary>
+
+The page is read at half size, and the cleaning and the lettering follow that, so a very long strip is not read at a
+resolution the phone cannot hold. The file the batch saves is not cut down with it: a Studio save or export writes the
+page at its own size, composed a band at a time, so the art outside the balloons keeps the detail the source had and
+the lettering is drawn at full size. The reader is unaffected and still draws what it read.
 </details>
 
 <details>
