@@ -912,6 +912,7 @@
     <string name="backup_note">النسخة الاحتياطية ملف تحتفظ به أينما شئت. لا تحتوي أبدًا على مفاتيح API أو إعدادات أخرى أو نماذج منزّلة أو ملفات الاستوديو.</string>
     <string name="backup_pick_folders">اختر هذه المجلدات مرة أخرى على هذا الهاتف: %1$s.</string>
     <string name="backup_fonts_missing">%1$d من اختيارات الخطوط في هذه النسخة الاحتياطية غير موجودة على هذا الهاتف. افتح «خطوط من نسختك الاحتياطية» لتنزيلها أو لتبقى تلقائي.</string>
+    <string name="backup_settings_refused">%1$s من الإعدادات في هذه النسخة أطول من أن تستعيدها هذه النسخة، فلم تُستعد. لم يُقصّ منها شيء.</string>
     <string name="backup_fonts_done">تم</string>
     <string name="backup_fonts_retry">حاول مرة أخرى</string>
     <string name="backup_fonts_downloading">جارٍ التنزيل…</string>

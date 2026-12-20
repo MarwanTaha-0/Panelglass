@@ -830,6 +830,7 @@
     <string name="backup_note">Une sauvegarde est un fichier que vous gardez où vous voulez. Elle ne contient jamais de clés d’API, d’autres réglages, de modèles téléchargés ni de fichiers du Studio.</string>
     <string name="backup_pick_folders">Choisis à nouveau ces dossiers sur ce téléphone : %1$s.</string>
     <string name="backup_fonts_missing">%1$d choix de police de cette sauvegarde ne sont pas sur ce téléphone. Ouvrez « Polices de votre sauvegarde » pour les télécharger, ou gardez Auto.</string>
+    <string name="backup_settings_refused">%1$s réglages de cette sauvegarde étaient trop longs pour cette version et n’ont pas été restaurés. Rien n’a été tronqué.</string>
     <string name="backup_fonts_done">Terminé</string>
     <string name="backup_fonts_retry">Réessayer</string>
     <string name="backup_fonts_downloading">Téléchargement…</string>

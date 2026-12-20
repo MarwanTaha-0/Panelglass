@@ -900,6 +900,7 @@
     <string name="backup_note">A backup is a file you keep wherever you choose. It never holds API keys, other settings, downloaded models or Studio files.</string>
     <string name="backup_pick_folders">Pick these folders again on this phone: %1$s.</string>
     <string name="backup_fonts_missing">%1$d font choices in this backup are not on this phone. Open “Fonts from your backup” to download them, or keep Auto.</string>
+    <string name="backup_settings_refused">%1$s settings in this backup were too long for this version and were not restored. Nothing was cut.</string>
     <string name="backup_fonts_done">Done</string>
     <string name="backup_fonts_retry">Try again</string>
     <string name="backup_fonts_downloading">Downloading…</string>

@@ -814,6 +814,7 @@
     <string name="backup_note">バックアップは好きな場所に保存するファイルです。API キー、その他の設定、ダウンロードしたモデル、スタジオのファイルは含まれません。</string>
     <string name="backup_pick_folders">この端末でこれらのフォルダをもう一度選んでください：%1$s。</string>
     <string name="backup_fonts_missing">このバックアップのフォント選択 %1$d 件がこの端末にありません。「バックアップのフォント」を開いてダウンロードするか、自動のままにしてください。</string>
+    <string name="backup_settings_refused">このバックアップの設定 %1$s 件はこのバージョンには長すぎるため復元されませんでした。切り詰めは行っていません。</string>
     <string name="backup_fonts_done">完了</string>
     <string name="backup_fonts_retry">再試行</string>
     <string name="backup_fonts_downloading">ダウンロード中…</string>

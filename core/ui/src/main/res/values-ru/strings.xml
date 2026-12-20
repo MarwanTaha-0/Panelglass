@@ -862,6 +862,7 @@
     <string name="backup_note">Резервная копия — это файл, который вы храните где угодно. В ней никогда нет ключей API, других настроек, скачанных моделей и файлов Студии.</string>
     <string name="backup_pick_folders">Выберите эти папки заново на этом телефоне: %1$s.</string>
     <string name="backup_fonts_missing">%1$d выборов шрифта из этой резервной копии нет на этом телефоне. Откройте «Шрифты из резервной копии», чтобы скачать их, или оставьте Авто.</string>
+    <string name="backup_settings_refused">%1$s настроек в этой резервной копии слишком длинные для этой версии и не были восстановлены. Ничего не обрезано.</string>
     <string name="backup_fonts_done">Готово</string>
     <string name="backup_fonts_retry">Повторить</string>
     <string name="backup_fonts_downloading">Скачивание…</string>

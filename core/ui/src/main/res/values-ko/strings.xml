@@ -814,6 +814,7 @@
     <string name="backup_note">백업은 원하는 곳에 보관하는 파일입니다. API 키, 다른 설정, 다운로드한 모델, 스튜디오 파일은 포함되지 않습니다.</string>
     <string name="backup_pick_folders">이 휴대전화에서 이 폴더를 다시 선택하세요: %1$s.</string>
     <string name="backup_fonts_missing">이 백업의 글꼴 선택 %1$d개가 이 기기에 없습니다. ‘백업의 글꼴’을 열어 내려받거나 자동으로 두세요.</string>
+    <string name="backup_settings_refused">이 백업의 설정 %1$s개가 이 버전에 비해 너무 길어 복원되지 않았습니다. 잘라낸 것은 없습니다.</string>
     <string name="backup_fonts_done">완료</string>
     <string name="backup_fonts_retry">다시 시도</string>
     <string name="backup_fonts_downloading">내려받는 중…</string>

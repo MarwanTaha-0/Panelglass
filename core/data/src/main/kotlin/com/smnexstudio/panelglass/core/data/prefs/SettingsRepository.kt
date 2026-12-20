@@ -1337,10 +1337,17 @@ class SettingsRepository @Inject constructor(
      * follow: a file from a newer version restores what this version understands and nothing else, and never leaves a
      * value behind that no screen could have set.
      */
-    suspend fun restoreSettings(values: Map<String, String>) {
-        if (values.isEmpty()) return
+    suspend fun restoreSettings(values: Map<String, String>): List<String> {
+        if (values.isEmpty()) return emptyList()
+        // A value too long for its setting is refused, not cut: a truncated JSON list of his servers is not a shorter
+        // list, it is a broken one that reads back as no servers at all. What was refused is answered to the caller so
+        // the restore can say so, which is the only way he finds out anything did not come back.
+        val refused = ArrayList<String>()
         dataStore.edit { p ->
-            for (key in BACKUP_STRINGS) values[key.name]?.let { p[key] = it.take(MAX_SETTING_CHARS) }
+            for (key in BACKUP_STRINGS) values[key.name]?.let {
+                val cap = if (key in LONG_STRINGS) MAX_LONG_SETTING_CHARS else MAX_SETTING_CHARS
+                if (it.length > cap) refused += key.name else p[key] = it
+            }
             for (key in BACKUP_INTS) values[key.name]?.toIntOrNull()?.takeIf { it >= 0 }?.let { p[key] = it }
             for (key in BACKUP_BOOLS) values[key.name]?.toBooleanStrictOrNull()?.let { p[key] = it }
             values[K.pageCacheMb.name]?.toIntOrNull()?.let { p[K.pageCacheMb] = it.coerceIn(PAGE_CACHE_MB) }
@@ -1348,6 +1355,7 @@ class SettingsRepository @Inject constructor(
             values[K.studioTrashDays.name]?.toIntOrNull()?.let { p[K.studioTrashDays] = it.coerceIn(TRASH_DAYS) }
             values[K.studioTrashCapMb.name]?.toIntOrNull()?.let { p[K.studioTrashCapMb] = it.coerceIn(TRASH_CAP_MB) }
         }
+        return refused
     }
 
     private val batchJson = Json { ignoreUnknownKeys = true }
@@ -1377,6 +1385,15 @@ class SettingsRepository @Inject constructor(
 
         /** Longest string a restored setting may be: an address or a font id, never a document. */
         const val MAX_SETTING_CHARS = 512
+
+        /**
+         * The settings that are lists written as one JSON string, and so are longer than a single address by nature: the
+         * servers he added are one entry each with an address, a model and an id.
+         */
+        private val LONG_STRINGS: Set<Preferences.Key<String>> = setOf(K.customKeys)
+
+        /** The ceiling those may reach. A backup of a hundred servers is a few tens of kilobytes, never more. */
+        const val MAX_LONG_SETTING_CHARS = 64 * 1024
 
         /**
          * What a backup carries, by type, because a value has to be written back as the type its setting is stored as.

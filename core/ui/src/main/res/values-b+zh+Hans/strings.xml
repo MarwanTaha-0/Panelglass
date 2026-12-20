@@ -814,6 +814,7 @@
     <string name="backup_note">备份是保存在你所选位置的文件。它不包含 API 密钥、其他设置、已下载的模型或工作室文件。</string>
     <string name="backup_pick_folders">请在这台手机上重新选择这些文件夹：%1$s。</string>
     <string name="backup_fonts_missing">此备份中有 %1$d 个字体选择在本机上没有。打开“来自备份的字体”以下载它们，或保留自动。</string>
+    <string name="backup_settings_refused">此备份中有 %1$s 项设置超出本版本的长度，未予恢复。没有任何内容被截断。</string>
     <string name="backup_fonts_done">完成</string>
     <string name="backup_fonts_retry">重试</string>
     <string name="backup_fonts_downloading">正在下载…</string>

@@ -814,6 +814,7 @@
     <string name="backup_note">ไฟล์สำรองคือไฟล์ที่คุณเก็บไว้ที่ใดก็ได้ ไฟล์นี้ไม่มีคีย์ API การตั้งค่าอื่น โมเดลที่ดาวน์โหลด หรือไฟล์ของสตูดิโอ</string>
     <string name="backup_pick_folders">เลือกโฟลเดอร์เหล่านี้ใหม่บนมือถือเครื่องนี้: %1$s</string>
     <string name="backup_fonts_missing">มี %1$d ตัวเลือกแบบอักษรในไฟล์สำรองนี้ที่ไม่มีในเครื่องนี้ เปิด «แบบอักษรจากไฟล์สำรองของคุณ» เพื่อดาวน์โหลด หรือเก็บเป็นอัตโนมัติ</string>
+    <string name="backup_settings_refused">การตั้งค่า %1$s รายการในแบ็กอัปนี้ยาวเกินไปสำหรับเวอร์ชันนี้จึงไม่ได้กู้คืน ไม่มีสิ่งใดถูกตัดทอน</string>
     <string name="backup_fonts_done">เสร็จ</string>
     <string name="backup_fonts_retry">ลองอีกครั้ง</string>
     <string name="backup_fonts_downloading">กำลังดาวน์โหลด…</string>

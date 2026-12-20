@@ -830,6 +830,7 @@
     <string name="backup_note">Una copia es un archivo que guardas donde quieras. Nunca incluye claves de API, otros ajustes, modelos descargados ni archivos del Estudio.</string>
     <string name="backup_pick_folders">Vuelve a elegir estas carpetas en este teléfono: %1$s.</string>
     <string name="backup_fonts_missing">%1$d elecciones de fuente de esta copia no están en este teléfono. Abre «Fuentes de tu copia» para descargarlas o mantener Auto.</string>
+    <string name="backup_settings_refused">%1$s ajustes de esta copia eran demasiado largos para esta versión y no se restauraron. No se recortó nada.</string>
     <string name="backup_fonts_done">Listo</string>
     <string name="backup_fonts_retry">Reintentar</string>
     <string name="backup_fonts_downloading">Descargando…</string>

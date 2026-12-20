@@ -814,6 +814,7 @@
     <string name="backup_note">Cadangan adalah file yang Anda simpan di mana saja. Cadangan tidak pernah berisi kunci API, pengaturan lain, model yang diunduh, atau file Studio.</string>
     <string name="backup_pick_folders">Pilih lagi folder ini di ponsel ini: %1$s.</string>
     <string name="backup_fonts_missing">%1$d pilihan font di cadangan ini tidak ada di ponsel ini. Buka “Font dari cadangan Anda” untuk mengunduhnya, atau biarkan Otomatis.</string>
+    <string name="backup_settings_refused">%1$s pengaturan di cadangan ini terlalu panjang untuk versi ini dan tidak dipulihkan. Tidak ada yang dipotong.</string>
     <string name="backup_fonts_done">Selesai</string>
     <string name="backup_fonts_retry">Coba lagi</string>
     <string name="backup_fonts_downloading">Mengunduh…</string>

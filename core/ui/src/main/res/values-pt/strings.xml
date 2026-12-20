@@ -830,6 +830,7 @@
     <string name="backup_note">Um backup é um arquivo que você guarda onde quiser. Ele nunca contém chaves de API, outras configurações, modelos baixados nem arquivos do Studio.</string>
     <string name="backup_pick_folders">Escolhe outra vez estas pastas neste telemóvel: %1$s.</string>
     <string name="backup_fonts_missing">%1$d escolhas de fonte deste backup não estão neste telefone. Abra «Fontes do seu backup» para as baixar, ou mantenha Automático.</string>
+    <string name="backup_settings_refused">%1$s definições desta cópia eram longas demais para esta versão e não foram restauradas. Nada foi cortado.</string>
     <string name="backup_fonts_done">Concluir</string>
     <string name="backup_fonts_retry">Tentar de novo</string>
     <string name="backup_fonts_downloading">Baixando…</string>

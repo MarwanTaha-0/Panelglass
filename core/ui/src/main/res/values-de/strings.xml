@@ -830,6 +830,7 @@
     <string name="backup_note">Eine Sicherung ist eine Datei, die du aufbewahrst, wo du willst. Sie enthält nie API-Schlüssel, andere Einstellungen, heruntergeladene Modelle oder Studio-Dateien.</string>
     <string name="backup_pick_folders">Wähle diese Ordner auf diesem Telefon erneut: %1$s.</string>
     <string name="backup_fonts_missing">%1$d Schriftauswahlen aus dieser Sicherung fehlen auf diesem Gerät. Öffne „Schriften aus deiner Sicherung“, um sie herunterzuladen, oder behalte Auto.</string>
+    <string name="backup_settings_refused">%1$s Einstellungen in dieser Sicherung waren zu lang für diese Version und wurden nicht wiederhergestellt. Es wurde nichts abgeschnitten.</string>
     <string name="backup_fonts_done">Fertig</string>
     <string name="backup_fonts_retry">Erneut versuchen</string>
     <string name="backup_fonts_downloading">Wird heruntergeladen…</string>

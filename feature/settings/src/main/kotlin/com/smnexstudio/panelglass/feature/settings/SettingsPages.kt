@@ -1418,7 +1418,11 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
                 // carries no font files, so a pick naming one this phone does not have could not letter a page.
                 val fonts = if (s.summary.fontsMissing == 0) "" else
                     "\n" + numberedString(UiR.string.backup_fonts_missing, s.summary.fontsMissing)
-                val line = stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) + folders + fonts
+                // A setting too long for this version is named instead of being written as a shorter, broken value:
+                // his list of servers is one JSON string, and a cut one reads back as no servers at all.
+                val refused = if (s.summary.settingsRefused.isEmpty()) "" else
+                    "\n" + stringResource(UiR.string.backup_settings_refused, s.summary.settingsRefused.joinToString(", "))
+                val line = stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) + folders + fonts + refused
                 line to Tokens.Ink
             }
             BackupUi.Stopped -> stringResource(UiR.string.backup_stopped) to Tokens.InkSoft

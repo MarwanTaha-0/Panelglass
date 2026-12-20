@@ -830,6 +830,7 @@
     <string name="backup_note">बैकअप एक फ़ाइल है जिसे आप कहीं भी रख सकते हैं। इसमें कभी API कुंजियाँ, अन्य सेटिंग्स, डाउनलोड किए मॉडल या स्टूडियो फ़ाइलें नहीं होतीं।</string>
     <string name="backup_pick_folders">इस फ़ोन पर ये फ़ोल्डर फिर से चुनें: %1$s।</string>
     <string name="backup_fonts_missing">इस बैकअप में %1$d फ़ॉन्ट चयन इस फ़ोन पर नहीं हैं। उन्हें डाउनलोड करने या अपने आप रखने के लिए «आपके बैकअप के फ़ॉन्ट» खोलें।</string>
+    <string name="backup_settings_refused">इस बैकअप की %1$s सेटिंग्स इस संस्करण के लिए बहुत लंबी थीं और बहाल नहीं हुईं। कुछ भी काटा नहीं गया।</string>
     <string name="backup_fonts_done">हो गया</string>
     <string name="backup_fonts_retry">फिर कोशिश करें</string>
     <string name="backup_fonts_downloading">डाउनलोड हो रहा है…</string>

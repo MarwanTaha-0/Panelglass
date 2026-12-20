@@ -111,6 +111,11 @@ data class BackupSummary(
      * decides family by family: download it, or leave that kind of text on Auto.
      */
     val pendingFonts: List<RestoredFont> = emptyList(),
+    /**
+     * Settings the file carried that this phone refused to write because they were too long for what that setting may
+     * hold. Named rather than silently dropped: a restore that left something behind has to say so.
+     */
+    val settingsRefused: List<String> = emptyList(),
 )
 
 /**
@@ -282,6 +287,7 @@ class AppBackup @Inject constructor(
         var sites = 0
         var terms = 0
         var pending = emptyList<RestoredFont>()
+        var refusedSettings = emptyList<String>()
         val series = HashSet<String>()
         db.withTransaction {
             val saved = db.sites().all().associateBy { addressKey(it.url) }.toMutableMap()
@@ -346,7 +352,7 @@ class AppBackup @Inject constructor(
             // The settings, last for the same reason the notes are: a preferences write cannot be rolled back, so it
             // goes where a failure before it takes the whole transaction with it. A version 1 file has none, which
             // leaves every setting exactly as it was.
-            settings.restoreSettings(backup.settings)
+            refusedSettings = settings.restoreSettings(backup.settings)
             // A backup carries no font files, so a pick naming a family this phone does not have cannot letter a page.
             // Those are cleared here, inside the transaction and after the file's settings are written, and each one is
             // answered back so the screen can offer it again rather than leaving the page drawing in another font for
@@ -365,6 +371,7 @@ class AppBackup @Inject constructor(
             sites, terms, series.size, backup.translationNotes != null,
             mihonFolder = backup.mihonFolder, saveFolder = backup.saveFolder,
             exportFolder = backup.exportFolder, fontsMissing = pending.size, pendingFonts = pending,
+            settingsRefused = refusedSettings,
         )
     }
 
