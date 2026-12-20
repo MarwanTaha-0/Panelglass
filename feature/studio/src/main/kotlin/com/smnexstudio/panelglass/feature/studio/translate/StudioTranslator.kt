@@ -484,7 +484,10 @@ class StudioTranslator @Inject constructor(
         val cfg = when (setup) {
             is Setup.Ready -> setup.cfg
             is Setup.Refused -> { publish(ChapterRun(chapterId, RunPhase.FAILED, failure = setup.failure)); return }
-            null -> return
+            // The chapter, or the manga it belongs to, is gone: deleted while this run waited for the one run slot.
+            // Returning here left the row QUEUED, which is an active phase, and the batch runner waits for a chapter to
+            // settle - so one chapter deleted mid-batch stopped the whole queue on a row nothing would ever finish.
+            null -> { publish(ChapterRun(chapterId, RunPhase.CANCELLED)); return }
         }
         // Re-translate only the words. The existing regions, clean layer and review are still the user's work;
         // clearing this one stage also lets an ordinary run finish any pages left by an interrupted re-translate.

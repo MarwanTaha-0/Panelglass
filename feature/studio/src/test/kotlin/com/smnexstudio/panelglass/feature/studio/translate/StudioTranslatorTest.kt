@@ -135,6 +135,23 @@ class StudioTranslatorTest {
     private suspend fun pages(ch: Long) = repo.pageList(ch)
     private suspend fun bubbles(p: StudioPage) = repo.bubbleList(p.id)
 
+    /**
+     * A chapter deleted before its run takes the run slot ends that run instead of leaving it queued for ever.
+     *
+     * The run publishes QUEUED before it waits for the one run slot, and setup answers null once the chapter is gone.
+     * That null used to return without publishing anything, so the row stayed QUEUED, which is an active phase: the
+     * batch runner waits for a chapter to settle (`.first { it != null && !it.active }`), so one deleted chapter left the
+     * whole queue waiting on a row nothing would ever finish.
+     */
+    @Test fun aChapterDeletedBeforeItsRunStartsEndsTheRun() = runBlocking {
+        val ch = chapter(2)
+        repo.deleteChapter(repo.getChapter(ch)!!, forGood = true)
+        val t = translator()
+        t.start(ch)
+        val end = withTimeout(10_000) { t.runs.first { it[ch]?.active == false } }.getValue(ch)
+        assertEquals("the run ends rather than staying queued", RunPhase.CANCELLED, end.phase)
+    }
+
     @Test fun everyPageIsReadBeforeAnyIsTranslatedAndContextCarries() = runBlocking {
         val ch = chapter(3)
         val t = translator()
