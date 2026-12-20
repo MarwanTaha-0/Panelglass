@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.feature.studio.source
 
 import android.net.Uri
 import com.smnexstudio.panelglass.feature.studio.export.DirTargets
+import com.smnexstudio.panelglass.feature.studio.export.ExportNames
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -47,6 +48,37 @@ class LocalSaveTest {
         assertEquals("first", File(series, "cover.jpg").readText())
         assertFalse("and no marker is added to it either", File(series, ".nomedia").exists())
         assertFalse("and no second cover file appears", File(series, "cover.png").exists())
+    }
+
+    /**
+     * A chapter written again over its own folder leaves the old pages whole when it fails part-way.
+     *
+     * The folder's pages used to be written over the ones already there, one by one: a full card or a cancel on the
+     * third page left the folder holding a new first page, a new second page and the old third - a chapter that is
+     * neither the old one nor the new one, and nothing in it says which page came from where. The pages now go down
+     * under staged names and only take their own names once every one of them is written.
+     */
+    @Test
+    fun aRewrittenChapterThatFailsPartWayLeavesTheOldPagesWhole() = runBlocking<Unit> {
+        val (save, root) = rig()
+        val ch = chapter(1f, "Chapter 1")
+        save.chapter("Solo Leveling", ch, listOf("001.jpg", "002.jpg")) { index, out -> out.write("old$index".toByteArray()) }
+        val dir = File(root, "local/Solo Leveling/Chapter 1")
+        assertEquals("old0", File(dir, "001.jpg").readText())
+        assertEquals("old1", File(dir, "002.jpg").readText())
+
+        val failure = runCatching {
+            save.chapter("Solo Leveling", ch, listOf("001.jpg", "002.jpg", "003.jpg")) { index, out ->
+                if (index == 2) throw java.io.IOException("the card is full")
+                out.write("new$index".toByteArray())
+            }
+        }
+        assertTrue("the save reports the failure", failure.isFailure)
+        assertEquals("the old first page is untouched", "old0", File(dir, "001.jpg").readText())
+        assertEquals("the old second page is untouched", "old1", File(dir, "002.jpg").readText())
+        assertFalse("and nothing half-written is left beside them", File(dir, "003.jpg").exists())
+        val staged = dir.listFiles()?.map { it.name }.orEmpty().filter { it.endsWith(ExportNames.PART) || it.contains("staged") }
+        assertEquals("no staged file is left behind", emptyList<String>(), staged)
     }
 
     @Test

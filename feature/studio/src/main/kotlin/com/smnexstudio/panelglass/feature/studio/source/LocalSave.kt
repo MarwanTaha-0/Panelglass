@@ -122,6 +122,9 @@ class LocalSave(private val target: ExportTarget) {
         }
         val reusedChapter = reuse
         val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
+        // Pages moved aside while the staged ones take their names, with the names they belong under: put back if the
+        // swap stops half-way, so a rewritten chapter is the one that was there or the one being written, never a mix.
+        val aside = ArrayList<Pair<com.smnexstudio.panelglass.feature.studio.export.ExportEntry, String>>()
         try {
             // A series folder this call created is this call's to take back: a failed chapter must not leave an empty
             // series behind in the library, which is what the user would see as a series with nothing in it.
@@ -138,13 +141,41 @@ class LocalSave(private val target: ExportTarget) {
             if (!reusedSeries && seriesInfo != null) {
                 write(seriesDir, COMIC_INFO, "text/xml", created) { out -> out.write(seriesInfo) }
             }
+            // A chapter written again over its own folder stages its pages: each goes down under a name of its own and
+            // takes its real name only once every page is written. Written over the old ones directly, a failure
+            // part-way left the folder holding a new first page beside the old third, a chapter that is neither the one
+            // that was there nor the one being written, with nothing in it saying which page came from where.
+            val staged = ArrayList<Pair<com.smnexstudio.panelglass.feature.studio.export.ExportEntry, String>>()
             pages.forEachIndexed { index, name ->
-                write(dir, name, mimeOf(name), created) { out -> body(index, out) }
+                if (mine) {
+                    val temp = name + STAGED
+                    write(dir, temp, mimeOf(name), created) { out -> body(index, out) }
+                    val entry = runCatching { target.find(dir, temp) }.getOrNull()
+                        ?: throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir)
+                    staged += entry to name
+                } else {
+                    write(dir, name, mimeOf(name), created) { out -> body(index, out) }
+                }
             }
-            // A chapter written again over its own folder holds exactly the pages it has now. A page left behind by an
-            // earlier, longer write would be read back as part of the chapter (Mihon takes every image in the folder as
-            // a page), so it goes. Only a folder this tool made, and only names that are one of its own page files.
-            if (mine) dropStalePages(dir, pages)
+            if (mine) {
+                // Every page is down: the old ones go and the staged ones take their names. A page left behind by an
+                // earlier, longer write would be read back as part of the chapter (Mihon takes every image in the folder
+                // as a page), so it goes too. Only a folder this tool made, and only names that are its own pages.
+                for ((entry, name) in staged) {
+                    // The page that is there is moved aside rather than deleted, so a failure between the two steps
+                    // leaves it recoverable instead of gone: it comes back under its own name in the catches below.
+                    runCatching { target.find(dir, name) }.getOrNull()?.let { old ->
+                        val moved = target.rename(old, name + STAGED_OLD) ?: throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir)
+                        aside += moved to name
+                    }
+                    val renamed = target.rename(entry, name) ?: throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir)
+                    // What the undo would delete is the page under the name it took, not the staged one it no longer is.
+                    created.replaceAll { if (it.id == entry.id) renamed else it }
+                }
+                // Every page is in place: the ones that were moved aside are this save's to take away now.
+                aside.forEach { (old, _) -> runCatching { target.delete(old) } }
+                dropStalePages(dir, pages)
+            }
             // Mihon's local source reads a chapter's number and title from this file; only a folder this call created
             // gets one, so a folder that was already there keeps whatever it had.
             if (!reusedChapter) {
@@ -159,15 +190,19 @@ class LocalSave(private val target: ExportTarget) {
         } catch (e: CancellationException) {
             // The user cancelled while this chapter was being written. Cancellation is not a failure to report, but it
             // is still a reason to leave nothing half-written behind, so the undo runs and the cancellation carries on.
+            restoreAside(aside)
             undo(created)
             throw e
         } catch (e: SaveFailed) {
+            restoreAside(aside)
             undo(created)
             throw e
         } catch (e: IOException) {
+            restoreAside(aside)
             undo(created)
             throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir, e)
         } catch (e: SecurityException) {
+            restoreAside(aside)
             undo(created)
             throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir, e)
         }
@@ -248,6 +283,11 @@ class LocalSave(private val target: ExportTarget) {
     }
 
     /** Removes what this call created, newest first; a folder goes only once its own contents are gone. */
+    /** Puts back every page the swap moved aside, so the chapter that was there is whole again. */
+    private fun restoreAside(aside: List<Pair<com.smnexstudio.panelglass.feature.studio.export.ExportEntry, String>>) {
+        aside.forEach { (entry, name) -> runCatching { target.rename(entry, name) } }
+    }
+
     private fun undo(created: List<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>) {
         created.asReversed().forEach { runCatching { target.delete(it) } }
     }
@@ -335,6 +375,9 @@ class LocalSave(private val target: ExportTarget) {
         val replacing = inTheWay != null && replace
         val written = if (inTheWay == null || replacing) name else freeArchiveName(children, name)
         val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
+        // Pages moved aside while the staged ones take their names, with the names they belong under: put back if the
+        // swap stops half-way, so a rewritten chapter is the one that was there or the one being written, never a mix.
+        val aside = ArrayList<Pair<com.smnexstudio.panelglass.feature.studio.export.ExportEntry, String>>()
         try {
             if (!reusedSeries) created += com.smnexstudio.panelglass.feature.studio.export.ExportEntry(seriesDir, series.trim(), true)
             if (!reusedSeries && seriesInfo != null) {
@@ -606,6 +649,15 @@ class LocalSave(private val target: ExportTarget) {
 
     private companion object {
         const val LOCAL = "local"
+
+        /**
+         * What a staged page is called while a rewritten chapter is being written: beside its own name, so a folder
+         * holding one is a folder mid-write, and never a name Mihon reads as a page.
+         */
+        const val STAGED = ".staged"
+
+        /** What a page is called while the staged one takes its name: put back if the swap stops half-way. */
+        const val STAGED_OLD = ".staged-old"
         const val NOMEDIA = ExportNames.NO_MEDIA
 
         /** The marker a chapter folder this tool created carries; nothing else in the library has one. */
