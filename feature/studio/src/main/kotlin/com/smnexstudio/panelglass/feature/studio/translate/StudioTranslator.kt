@@ -1107,7 +1107,11 @@ class StudioTranslator @Inject constructor(
                 !f.reason.startsWith("Watchdog") && f.reason != UNREADABLE_PAGE && f.reason != OUT_OF_MEMORY &&
                     f.reason != STORAGE_FULL && f.reason != CLEAN_WRITE_FAILED &&
                     // A page that spent its request ceiling is that page's: the next page may answer on the first call.
-                    f.reason != com.smnexstudio.panelglass.core.model.PAGE_REQUEST_CAP
+                    f.reason != com.smnexstudio.panelglass.core.model.PAGE_REQUEST_CAP &&
+                    // A shape the model could not hold is that page's answer, not the engine being gone: the custom
+                    // engine's own refusals all say "contract:". One odd page must not stop a batch of chapters; a model
+                    // that cannot hold any shape fails every page, and three in a row is what stops the run then.
+                    !f.reason.startsWith("contract:")
             else -> true
         }
 

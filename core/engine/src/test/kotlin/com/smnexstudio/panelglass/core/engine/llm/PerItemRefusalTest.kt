@@ -71,6 +71,34 @@ class PerItemRefusalTest {
         assertEquals(1, server.requestCount, "the page was re-asked in another shape over one bad bubble")
     }
 
+    /**
+     * The three answers the review named as taking the whole page down: an empty answer, a line still in the source
+     * language, and an echo. Each costs its own bubble; the page keeps the rest and is not asked again in another shape.
+     */
+    @Test
+    fun anEmptyAnswerOrAWrongLanguageLineCostsOnlyItsOwnBubble() = runBlocking {
+        server.enqueue(reply("""[{"i":0,"text":""},{"i":1,"text":"إلى اللقاء"}]"""))
+        val empty = engine().translate(req)
+        assertEquals(listOf(1), empty.map { it.i }, "an empty answer took the page with it")
+        assertEquals(1, server.requestCount, "the page was re-asked over an empty answer")
+
+        server.enqueue(reply("""[{"i":0,"text":"See you"},{"i":1,"text":"إلى اللقاء"}]"""))
+        val wrongScript = engine().translate(req)
+        assertEquals(listOf(1), wrongScript.map { it.i }, "a line left in English took the page with it")
+        assertEquals(2, server.requestCount, "the page was re-asked over one untranslated line")
+    }
+
+    /** And the same for a page of one bubble, where "keep the rest" has nothing to keep: that page fails, as it must. */
+    @Test
+    fun aSingleBubblePageThatWasNotTranslatedFails() = runBlocking {
+        val one = TranslateRequest(listOf(RegionItem(0, "img", RegionKind.ENCLOSED, "Hello there")), Lang.EN, Lang.AR)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = reply("""[{"i":0,"text":"Hello there"}]""")
+        }
+        val failure = runCatching { engine().translate(one) }.exceptionOrNull()
+        assertTrue(failure is EngineException, "a page that translated nothing was returned as translated")
+    }
+
     @Test
     fun aPageThatTranslatedNothingStillMovesTheLadder() = runBlocking {
         // Every shape answers with the two sources again, so nothing survives in any of them.

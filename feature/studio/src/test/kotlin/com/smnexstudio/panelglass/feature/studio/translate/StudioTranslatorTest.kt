@@ -308,6 +308,21 @@ class StudioTranslatorTest {
         assertEquals(listOf(EngineId.GEMINI), resolver.asked)
     }
 
+    /**
+     * A page the custom engine could not shape is that page's failure. The batch carried on to the next page, and only
+     * three pages failing one after another stop it - one odd page must not cost a series.
+     */
+    @Test fun aContractRefusalFailsOnlyItsPage() = runBlocking {
+        val ch = chapter(3)
+        stages.failOn["p2"] = EngineFailure.Unavailable(EngineId.CUSTOM, "contract:no-shape-worked")
+        val t = translator()
+        t.run(ch)
+        val run = t.runs.value.getValue(ch)
+        assertEquals(RunPhase.FAILED, run.phase)
+        assertEquals(1, run.failedPages)
+        assertTrue("the page after it was translated", "translate p3" in stages.log)
+    }
+
     @Test fun aTimeoutFailsOnlyItsPage() = runBlocking {
         val ch = chapter(3)
         stages.failOn["p2"] = EngineFailure.Unavailable(EngineId.GOOGLE, "Watchdog: translate 50s")
