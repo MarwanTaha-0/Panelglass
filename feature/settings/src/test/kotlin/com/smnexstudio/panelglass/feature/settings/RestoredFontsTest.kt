@@ -102,12 +102,16 @@ class RestoredFontsTest {
         withTimeout(10_000) { while (!condition()) delay(20) }
     }
 
-    /** Where the downloader installs a family's file, at the size the catalogue pins, so the app can letter with it. */
+    /**
+     * Where the downloader installs a family's file: a real font's bytes at the size the catalogue pins, so the app can
+     * letter with it. Zeros would not do - a file that is not a font is not a family that is here.
+     */
     private fun install(id: String) {
         val entry = StudioFonts.find(id) ?: error("$id is not in the catalogue")
         val file = File(StudioFonts.catalogueDir!!, entry.download!!.relativePath)
         file.parentFile!!.mkdirs()
-        file.writeBytes(ByteArray(entry.downloadSize.toInt()))
+        val real = context.assets.open("fonts/tajawal/Tajawal-Regular.ttf").use { it.readBytes() }
+        file.writeBytes(real.copyOf(entry.downloadSize.toInt()))
     }
 
     @Test fun aFamilyThatArrivesTakesItsPickBackAndLeavesTheList() = runBlocking {

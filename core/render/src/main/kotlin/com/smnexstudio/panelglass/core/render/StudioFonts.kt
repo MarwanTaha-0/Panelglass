@@ -202,17 +202,33 @@ object StudioFonts {
         data class Disk(val file: File) : LetteringFile
     }
 
+    /**
+     * Whether [file] starts like a font at all.
+     *
+     * A download is checked against its size and SHA-256 before it is kept, but the file on the phone can still be
+     * truncated, half-written by an interrupted copy, or overwritten later. Without this, a file of the right length
+     * holding nothing but zeros would claim it can letter a page, and the page would then be drawn in the system font
+     * with nothing said about why.
+     */
+    private fun looksLikeAFont(file: File): Boolean = runCatching {
+        val head = ByteArray(4)
+        file.inputStream().use { it.read(head) }
+        FontNameTable.kind(head) != null
+    }.getOrDefault(false)
+
     /** The single path resolver shared by eligibility and Typeface construction. No preview reaches this path. */
     private fun letteringFile(f: FontEntry, style: String): LetteringFile? {
         f.download?.let { download ->
             if (style != "regular") return null
             val file = File(catalogueDir ?: return null, download.relativePath)
-            return file.takeIf { it.isFile && it.length() == download.size }?.let { LetteringFile.Disk(it) }
+            return file.takeIf { it.isFile && it.length() == download.size && looksLikeAFont(it) }
+                ?.let { LetteringFile.Disk(it) }
         }
         if (!f.bundled && !f.isUser) return null
         val name = (f.files[style] ?: if (style == "regular") f.files.values.firstOrNull() else null) ?: return null
         if (name.startsWith(FontEntry.PREVIEW_DIR)) return null
-        if (f.isUser) return File(userDir ?: return null, name).takeIf { it.isFile }?.let { LetteringFile.Disk(it) }
+        if (f.isUser) return File(userDir ?: return null, name).takeIf { it.isFile && looksLikeAFont(it) }
+            ?.let { LetteringFile.Disk(it) }
         val ctx = context ?: return null
         val asset = "fonts/$name"
         return asset.takeIf { runCatching { ctx.assets.open(it).close() }.isSuccess }?.let { LetteringFile.Asset(it) }
