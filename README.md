@@ -31,6 +31,26 @@ configure yourself (Gemini, or any OpenAI-compatible server). There is no Panelg
 > This repository is a fork of [smnexstudio/Panelglass](https://github.com/smnexstudio/Panelglass) (Apache-2.0).
 > The `mihon-batch` branch carries the Mihon folder workflow and the fixes it needed. `main` follows upstream.
 
+## How this fork differs from upstream
+
+Upstream translates the page in front of you. This fork keeps that, and adds the work that comes after reading: taking
+a library you already have and translating it in bulk, with the lettering to match.
+
+- **A Mihon folder workflow.** Point the app at your Mihon folder, pick a series and the chapters you want, answer one
+  pre-flight sheet, and it translates them in order and writes them back as images, CBZ or ZIP. Point the save folder
+  at Mihon's own `local` folder and the translated chapters show up in Mihon, because that is the layout its local
+  source reads. Upstream has the Studio, one chapter at a time; this adds the queue, the resume, the run that survives
+  the screen going off, and the write-back into a library you already keep.
+- **Fonts on demand.** Two Arabic families ship inside the app; the other 32 come from a pinned catalogue when you pick
+  one, each checked against its size and SHA-256, and each with a preview subset so a family that is not on the phone
+  still draws its own sample line in the picker.
+- **A saved page keeps its own size.** A Studio save or export composes a long page a band at a time and writes it at
+  full resolution instead of at the size it was read at.
+- **Token usage** (Settings › Token usage): what the cloud engines reported spending, from a table on the phone, never
+  sent anywhere.
+- **Custom AI keys** can be listed and ordered, and a key that a provider refuses hands the page to the next one
+  instead of failing it.
+
 ## Screenshots
 
 The captures are not in the repository yet: `docs/Screenshots/` holds the theme and library shots today, and the seven
@@ -169,6 +189,24 @@ The app letters a page with one font per kind of text, and it ships two of them.
   outside the range its setting allows comes back at the edge of that range, so a file from a version with a wider
   range never leaves a value no screen could have set.
 
+### Backup and restore
+
+Settings › Backup & restore writes one JSON file and reads it back. It holds the things you would have to type again:
+your sites (with their languages, engine and ad-blocking choices), every series' glossary and notes, your translation
+notes, your settings, and the names of the three folders you picked. It does not hold API keys, downloaded models,
+Studio files, history or saved pages, and it never carries a font file.
+
+- **Folders are named, not restored.** A folder grant belongs to the phone that made it, so a restore asks you to pick
+  the folder again and shows the name the file remembered.
+- **Fonts you picked but do not have.** A restore clears such a pick to Auto, so no page is lettered in a face you did
+  not choose, and then offers it back in Settings › Backup › "Fonts from your backup": one row per kind of text, with a
+  download for a catalogue family and Ignore for the rest. A font you added on the other phone cannot be fetched, and
+  its row says so.
+- **A setting too long for this version** is refused and named rather than cut in half, and a number outside the range
+  its setting allows comes back at the edge of that range.
+- **Version 2** added the settings and the folder names. A version 1 file still restores everything it holds, and a
+  file from a newer version is refused before anything is written.
+
 ### The font catalogue
 
 `core/render/src/main/assets/fonts/catalogue.json` is the one list the app reads. `tools/fonts/build_catalogue.py`
@@ -236,6 +274,22 @@ The Custom AI sheet offers DeepSeek, Grok, GPT, OpenRouter and Gemini by name, e
 OpenAI-compatible address, Claude on its own Messages API, and **Custom** for an address you type. The Gemini row
 there is Google's OpenAI-compatible layer: it takes extracted text like every other row, while the Gemini engine above
 is the one that reads the page crops itself.
+
+### Setting up an engine and a key
+
+1. **Settings › Engine** picks the translator. The on-device rows (Google Translate (ML Kit), Qwen, Gemma) need no key
+   and no account; the cloud rows (Gemini, Custom AI) do.
+2. **Gemini.** Make a key in Google AI Studio, paste it into the key field on the Engine page, and the app uses its
+   default model (`gemini-flash-latest`). The key is encrypted with an Android Keystore AES/GCM key and is never
+   written to a log.
+3. **Custom AI.** Pick a provider row (DeepSeek, Grok, GPT, OpenRouter, Gemini's OpenAI-compatible layer, or Claude on
+   its own Messages API) and the row fills in its own address; or pick Custom and type an HTTPS address and a model
+   name. Then paste the provider's key. A server you run yourself on your own network is the usual Custom case.
+4. **Models on the phone.** Qwen and Gemma are downloaded from Settings › Models on first use, and the same page
+   chooses the Qwen backend (GPU or CPU) and the CPU thread count. ML Kit language packs download on first use and
+   need nothing from you.
+5. **Check it.** Each Custom AI entry has a test call, so a key and a model are proven before a chapter uses them, and
+   the Studio's batch sheet names the engine the run will use before it starts.
 
 **Settings the on-device engines read.** Settings › Models holds the Qwen backend (GPU or CPU) and CPU threads, whose
 "Not specified" leaves the count to the engine; the count is used only while a model runs on the CPU, which means Qwen
@@ -313,8 +367,8 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 adb install -r app/build/outputs/apk/debug/panelglass-0.7.0-debug.apk
 ```
 
-The APK is named `panelglass-<versionName>-<buildType>.apk`; a local build without `-PversionName` uses the default
-`0.7.0`. A debug build installs beside the release app as **Panelglass Debug** (`applicationIdSuffix = ".debug"`) and
+The APK is named `panelglass-<versionName>-<buildType>.apk`; a local build without `-PversionName` uses the default in
+`app/build.gradle.kts` (`0.7.0`). A debug build installs beside the release app as **Panelglass Debug** (`applicationIdSuffix = ".debug"`) and
 carries only the `arm64-v8a` native libraries, which keeps the CI build short. Release builds keep every ABI.
 
 ### Tests
@@ -345,7 +399,7 @@ unsigned. `versionCode` is derived from `versionName`, so every release installs
 
 | Workflow | When | What it does |
 |---|---|---|
-| `.github/workflows/debug-apk.yml` | every push to `mihon-batch` | debug APK, JVM tests in two groups, screenshot tests, artifacts |
+| `.github/workflows/debug-apk.yml` | every push to `mihon-batch`, and by hand on any branch | debug APK, JVM tests in three groups, screenshot tests, the font previews checked with HarfBuzz, artifacts |
 | `.github/workflows/ci.yml` | pull requests and pushes to `main` | unit tests, coverage report, debug build |
 | `.github/workflows/release.yml` | a `v*.*.*` tag on `main` | signed APK published as a GitHub Release |
 
