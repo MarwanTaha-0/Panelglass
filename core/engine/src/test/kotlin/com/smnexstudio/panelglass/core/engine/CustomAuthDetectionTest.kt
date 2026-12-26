@@ -51,7 +51,7 @@ class CustomAuthDetectionTest {
         val sent = server.takeRequest()
         assertEquals("/v1/models", sent.path)
         assertEquals("Bearer sk-1", sent.getHeader("Authorization"))
-        assertNull("the second header must not be sent beside the first", sent.getHeader("x-api-key"))
+        assertNull(sent.getHeader("x-api-key"), "the second header must not be sent beside the first")
     }
 
     /** A server that refuses Bearer and takes x-api-key is learned as such, in that order. */
@@ -66,7 +66,7 @@ class CustomAuthDetectionTest {
         assertEquals("Bearer sk-1", first.getHeader("Authorization"))
         val second = server.takeRequest()
         assertEquals("sk-1", second.getHeader("x-api-key"))
-        assertNull("a refused header must not be sent beside the one that replaced it", second.getHeader("Authorization"))
+        assertNull(second.getHeader("Authorization"), "a refused header must not be sent beside the one that replaced it")
     }
 
     /** Both refused: nothing is learned, so the entry keeps the header it had and the key is reported as refused. */
@@ -86,19 +86,19 @@ class CustomAuthDetectionTest {
         server.enqueue(MockResponse().setBody(list))
         val learned = engine().detectAuth(entry(), "sk-1")
         assertEquals(CustomAuth.API_KEY, learned)
-        assertEquals("the three shapes are asked once each, in order", 3, server.requestCount)
+        assertEquals(3, server.requestCount, "the three shapes are asked once each, in order")
         val first = server.takeRequest()
         assertEquals("Bearer sk-1", first.getHeader("Authorization"))
         assertNull(first.getHeader("x-api-key"))
         assertNull(first.getHeader("api-key"))
         val second = server.takeRequest()
         assertEquals("sk-1", second.getHeader("x-api-key"))
-        assertNull("a refused header must not be sent beside the one that replaced it", second.getHeader("Authorization"))
+        assertNull(second.getHeader("Authorization"), "a refused header must not be sent beside the one that replaced it")
         assertNull(second.getHeader("api-key"))
         val third = server.takeRequest()
         assertEquals("sk-1", third.getHeader("api-key"))
         assertNull(third.getHeader("Authorization"))
-        assertNull("three headers must never travel together", third.getHeader("x-api-key"))
+        assertNull(third.getHeader("x-api-key"), "three headers must never travel together")
     }
 
     /** All three refused: nothing is learned, and no fourth attempt is invented. */
@@ -133,7 +133,7 @@ class CustomAuthDetectionTest {
 
         val sent = server.takeRequest()
         assertEquals("sk-1", sent.getHeader("x-api-key"))
-        assertNull("the refused header must not travel beside the learned one", sent.getHeader("Authorization"))
+        assertNull(sent.getHeader("Authorization"), "the refused header must not travel beside the learned one")
     }
 
     /** The Azure shape travels the same way: the learned `api-key` header and neither of the other two. */
