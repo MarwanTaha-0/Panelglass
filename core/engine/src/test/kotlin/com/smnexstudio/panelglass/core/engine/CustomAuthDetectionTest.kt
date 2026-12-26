@@ -69,15 +69,6 @@ class CustomAuthDetectionTest {
         assertNull(second.getHeader("Authorization"), "a refused header must not be sent beside the one that replaced it")
     }
 
-    /** Both refused: nothing is learned, so the entry keeps the header it had and the key is reported as refused. */
-    @Test
-    fun aServerThatRefusesBothTeachesNothing() = runBlocking {
-        server.enqueue(MockResponse().setResponseCode(401))
-        server.enqueue(MockResponse().setResponseCode(403))
-        assertNull(engine().detectAuth(entry(), "sk-1"))
-        assertEquals(2, server.requestCount)
-    }
-
     /** A gateway that refuses the first two takes Azure OpenAI's `api-key`, which is the third and last shape asked. */
     @Test
     fun aServerThatRefusesBothFirstHeadersIsLearnedAsApiKey() = runBlocking {
@@ -122,7 +113,8 @@ class CustomAuthDetectionTest {
     /** Once learned, every call to that entry sends the header that worked: here the translation itself. */
     @Test
     fun theTranslationSendsTheLearnedHeader() = runBlocking {
-        keys.set(EngineId.CUSTOM, "sk-1")
+        // The entry's own key, which is the one its calls read: the single-engine slot is a different store.
+        keys.setCustom("c1", "sk-1")
         settings.setCustomBaseUrl(server.url("/v1").toString())
         settings.setModel(EngineId.CUSTOM, "my-model")
         settings.setCustomKeys(listOf(entry(auth = CustomAuth.X_API_KEY)))
@@ -139,7 +131,8 @@ class CustomAuthDetectionTest {
     /** The Azure shape travels the same way: the learned `api-key` header and neither of the other two. */
     @Test
     fun theTranslationSendsTheApiKeyHeader() = runBlocking {
-        keys.set(EngineId.CUSTOM, "sk-1")
+        // The entry's own key, which is the one its calls read: the single-engine slot is a different store.
+        keys.setCustom("c1", "sk-1")
         settings.setCustomBaseUrl(server.url("/v1").toString())
         settings.setModel(EngineId.CUSTOM, "my-model")
         settings.setCustomKeys(listOf(entry(auth = CustomAuth.API_KEY)))
