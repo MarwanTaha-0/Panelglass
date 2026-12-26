@@ -73,7 +73,8 @@ class CustomModelListDraftTest {
         val state = awaitModels(vm)
 
         assertNull("the list came back with an error: ${state.error}", state.error)
-        assertEquals(listOf("grok-4-fast", "grok-4"), state.models.map { it.id })
+        // Sorted by id as every custom list is (CustomOpenAiEngine.listModels), not in the server's own order.
+        assertEquals(listOf("grok-4", "grok-4-fast"), state.models.map { it.id })
         assertEquals("the list was read twice for one entry", 2, rig.attempted.size)
         // Nothing was saved: a draft has no entry to write a cache for.
         assertTrue(rig.settings.current().customKeys.isEmpty())
