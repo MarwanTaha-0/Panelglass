@@ -1177,6 +1177,7 @@
     <string name="studio_progress_cancel_note">会在当前这一页之后停下，然后问你：保留已保存的内容，还是移除。其余部分可以之后再做。</string>
     <string name="studio_progress_pause">暂停</string>
     <string name="studio_progress_resume">继续批处理</string>
+    <string name="studio_batch_save_with_failed">保留失败页面原样并保存章节</string>
     <string name="studio_progress_paused_note">在页面之间暂停。</string>
     <string name="studio_progress_stopped_note">还剩 %1$d 章。</string>
     <string name="studio_progress_done">完成</string>

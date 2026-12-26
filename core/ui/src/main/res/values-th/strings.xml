@@ -1177,6 +1177,7 @@
     <string name="studio_progress_cancel_note">จะหยุดหลังหน้าที่กำลังทำอยู่ แล้วถามคุณว่า จะเก็บที่บันทึกไว้หรือลบทิ้ง ส่วนที่เหลือทำต่อได้ภายหลัง</string>
     <string name="studio_progress_pause">หยุดชั่วคราว</string>
     <string name="studio_progress_resume">ทำชุดงานต่อ</string>
+    <string name="studio_batch_save_with_failed">บันทึกตอนโดยเก็บหน้าที่ล้มเหลวไว้ตามเดิม</string>
     <string name="studio_progress_paused_note">หยุดชั่วคราวระหว่างหน้า</string>
     <string name="studio_progress_stopped_note">เหลืออีก %1$d บท</string>
     <string name="studio_progress_done">เสร็จ</string>

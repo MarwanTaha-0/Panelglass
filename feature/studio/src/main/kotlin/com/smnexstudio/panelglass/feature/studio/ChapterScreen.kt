@@ -51,6 +51,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
@@ -410,6 +412,8 @@ fun ChapterScreen(
                         p, vm.file(p.file), currentClean = hasCleanStage && currentClean == cleanKey, selected = sel?.contains(p.id),
                         ignored = p.id in ignoredPages,
                         onClick = { if (sel != null) vm.toggle(p.id) else onReview(c.id, p.index) },
+                        onRetry = { vm.translateRemaining(setOf(p.id)) },
+                        onIgnore = { vm.ignorePages(setOf(p.id)) },
                     )
                 }
             }
@@ -482,6 +486,7 @@ private fun pageFailureLabel(stored: String): String =
 @Composable
 private fun PageTile(
     p: StudioPage, file: File, currentClean: Boolean, selected: Boolean?, onClick: () -> Unit, ignored: Boolean = false,
+    onRetry: (() -> Unit)? = null, onIgnore: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(10.dp)
     Column {
@@ -505,5 +510,23 @@ private fun PageTile(
             // A zero-width spacer: it takes no room and separates nothing. Left in place rather than deleted.
             Spacer(Modifier.width(0.dp))
         }
+        // The two answers on the page that failed, where the page is: the card's own ignore covers the chapter, and a
+        // tile that only carried the reason left him nothing to press on the page the reason is about.
+        if (p.failed != null && !ignored && selected == null && onRetry != null && onIgnore != null) {
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                TileAction(stringResource(UiR.string.action_retry), onRetry, Modifier.weight(1f))
+                TileAction(stringResource(UiR.string.studio_page_ignore), onIgnore, Modifier.weight(1f))
+            }
+        }
     }
+}
+
+/** One word of action under a page tile: small enough for the tile, and one of two halves of its width. */
+@Composable
+private fun TileAction(text: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+    Text(
+        text, fontSize = 11.sp, fontWeight = FontWeight.W700, color = Tokens.Ink, maxLines = 1,
+        overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
+        modifier = modifier.clip(RoundedCornerShape(6.dp)).clickable(onClick = onClick).padding(vertical = 4.dp, horizontal = 2.dp),
+    )
 }

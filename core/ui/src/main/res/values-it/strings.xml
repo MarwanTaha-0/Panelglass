@@ -1196,6 +1196,7 @@
     <string name="studio_progress_cancel_note">Si ferma dopo la pagina a cui è arrivato, poi ti chiede: tenere quello che è salvato o rimuoverlo. Il resto si può riprendere più tardi.</string>
     <string name="studio_progress_pause">Pausa</string>
     <string name="studio_progress_resume">Riprendi il lotto</string>
+    <string name="studio_batch_save_with_failed">Salva il capitolo con le pagine non riuscite così come sono</string>
     <string name="studio_progress_paused_note">In pausa tra una pagina e l\'altra.</string>
     <string name="studio_progress_stopped_note">Capitoli che restano: %1$d.</string>
     <string name="studio_progress_done">Fatto</string>

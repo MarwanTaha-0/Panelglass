@@ -1196,6 +1196,7 @@
     <string name="studio_progress_cancel_note">Hält nach der Seite an, bei der es gerade ist, und fragt dich dann: das Gespeicherte behalten oder entfernen. Der Rest lässt sich später fortsetzen.</string>
     <string name="studio_progress_pause">Pause</string>
     <string name="studio_progress_resume">Stapel fortsetzen</string>
+    <string name="studio_batch_save_with_failed">Das Kapitel mit den fehlgeschlagenen Seiten so speichern, wie sie sind</string>
     <string name="studio_progress_paused_note">Zwischen zwei Seiten angehalten.</string>
     <string name="studio_progress_stopped_note">Noch offene Kapitel: %1$d.</string>
     <string name="studio_progress_done">Fertig</string>

@@ -1196,6 +1196,7 @@
     <string name="studio_progress_cancel_note">जिस पेज पर है उसके बाद रुकता है, फिर पूछता है: सेव किया हुआ रखें या हटाएँ। बाकी बाद में जारी रखा जा सकता है।</string>
     <string name="studio_progress_pause">ठहराएँ</string>
     <string name="studio_progress_resume">बैच जारी रखें</string>
+    <string name="studio_batch_save_with_failed">विफल पेजों को जैसे हैं वैसे ही रखकर अध्याय सहेजें</string>
     <string name="studio_progress_paused_note">पेजों के बीच ठहराव।</string>
     <string name="studio_progress_stopped_note">%1$d अध्याय बाकी हैं।</string>
     <string name="studio_progress_done">हो गया</string>

@@ -304,6 +304,7 @@ fun MihonScreen(
                     onCarryOn = vm::carryOnBatch,
                     onDismiss = { vm.dismissBatch() },
                     onPickSaveFolder = { saveFinishedPicker.launch(null) },
+                    onSaveWithFailed = vm::saveWithFailedPages,
                     onHide = { showProgress = false },
                 )
             } else {

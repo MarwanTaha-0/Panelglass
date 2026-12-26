@@ -1177,6 +1177,7 @@
     <string name="studio_progress_cancel_note">今のページの後で止まり、保存した分を残すか削除するかを尋ねます。残りはあとから続けられます。</string>
     <string name="studio_progress_pause">一時停止</string>
     <string name="studio_progress_resume">バッチを再開</string>
+    <string name="studio_batch_save_with_failed">失敗したページをそのままにしてチャプターを保存</string>
     <string name="studio_progress_paused_note">ページの合間で一時停止しています。</string>
     <string name="studio_progress_stopped_note">残り %1$d 章。</string>
     <string name="studio_progress_done">完了</string>

@@ -1179,6 +1179,7 @@
     <string name="studio_progress_cancel_note">Dừng sau trang đang làm, rồi hỏi bạn: giữ những gì đã lưu hay xoá đi. Phần còn lại có thể làm tiếp sau.</string>
     <string name="studio_progress_pause">Tạm dừng</string>
     <string name="studio_progress_resume">Tiếp tục lô</string>
+    <string name="studio_batch_save_with_failed">Lưu chương với các trang lỗi giữ nguyên</string>
     <string name="studio_progress_paused_note">Tạm dừng giữa các trang.</string>
     <string name="studio_progress_stopped_note">Còn %1$d chương.</string>
     <string name="studio_progress_done">Xong</string>

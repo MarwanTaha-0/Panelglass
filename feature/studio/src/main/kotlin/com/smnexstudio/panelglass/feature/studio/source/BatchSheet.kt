@@ -507,10 +507,11 @@ internal fun BatchProgressSheet(
     onDismiss: () -> Unit,
     onHide: () -> Unit,
     onPickSaveFolder: () -> Unit = {},
+    onSaveWithFailed: () -> Unit = {},
 ) {
     // Closing the sheet only puts it away: the batch keeps going, and the line on the screen brings it back.
     StudioSheet(onDismiss = onHide, closeOnlyByButton = true) {
-        BatchProgressSheetBody(progress, onPause, onResume, onCancel, onCarryOn, onDismiss, onPickSaveFolder)
+        BatchProgressSheetBody(progress, onPause, onResume, onCancel, onCarryOn, onDismiss, onPickSaveFolder, onSaveWithFailed)
     }
 }
 
@@ -524,6 +525,7 @@ internal fun BatchProgressSheetBody(
     onCarryOn: () -> Unit = {},
     onDismiss: () -> Unit = {},
     onPickSaveFolder: () -> Unit = {},
+    onSaveWithFailed: () -> Unit = {},
 ) {
     val left = progress.size - progress.position + 1
     Column(Modifier.fillMaxWidth().heightIn(max = sheetCap()).padding(horizontal = 16.dp)) {
@@ -592,6 +594,18 @@ internal fun BatchProgressSheetBody(
                 )
                 TextAction(
                     stringResource(UiR.string.studio_problem_pick_folder), onClick = onPickSaveFolder,
+                )
+            }
+            // A chapter that stopped over a page the engine could not translate was not written at all: the run ends
+            // failed with that page, and only a finished run reaches the save step. The count above says what was
+            // worked on, so this is the line that says why the chapter is not in the folder, and the two ways out.
+            if (progress.failedPages > 0) {
+                Text(
+                    numberedString(UiR.string.studio_pages_failed, progress.failedPages),
+                    fontSize = 12.sp, color = Tokens.MutedText, modifier = Modifier.padding(start = 4.dp, top = 2.dp),
+                )
+                TextAction(
+                    stringResource(UiR.string.studio_batch_save_with_failed), onClick = onSaveWithFailed,
                 )
             }
         }

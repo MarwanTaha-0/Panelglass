@@ -1236,6 +1236,7 @@
     <string name="studio_progress_cancel_note">Останавливается после страницы, на которой стоит, и спрашивает: оставить сохранённое или удалить его. Остальное можно продолжить позже.</string>
     <string name="studio_progress_pause">Пауза</string>
     <string name="studio_progress_resume">Продолжить пакет</string>
+    <string name="studio_batch_save_with_failed">Сохранить главу с неудавшимися страницами как есть</string>
     <string name="studio_progress_paused_note">Пауза между страницами.</string>
     <string name="studio_progress_stopped_note">Осталось глав: %1$d.</string>
     <string name="studio_progress_done">Готово</string>

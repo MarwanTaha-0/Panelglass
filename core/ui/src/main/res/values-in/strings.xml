@@ -1179,6 +1179,7 @@
     <string name="studio_progress_cancel_note">Berhenti setelah halaman yang sedang dikerjakan, lalu bertanya: simpan yang sudah tersimpan, atau hapus. Sisanya bisa dilanjutkan nanti.</string>
     <string name="studio_progress_pause">Jeda</string>
     <string name="studio_progress_resume">Lanjutkan batch</string>
+    <string name="studio_batch_save_with_failed">Simpan bab dengan halaman yang gagal apa adanya</string>
     <string name="studio_progress_paused_note">Jeda di antara halaman.</string>
     <string name="studio_progress_stopped_note">Sisa %1$d bab.</string>
     <string name="studio_progress_done">Selesai</string>

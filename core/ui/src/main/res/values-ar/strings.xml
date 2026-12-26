@@ -1312,6 +1312,7 @@
     <string name="studio_progress_cancel_note">تتوقف بعد الصفحة التي هي فيها، ثم تسألك: تُبقي المحفوظ أو تُزيله. ويمكن متابعة البقية لاحقًا.</string>
     <string name="studio_progress_pause">إيقاف مؤقت</string>
     <string name="studio_progress_resume">استكمال الدفعة</string>
+    <string name="studio_batch_save_with_failed">احفظ الفصل مع الصفحات التي فشلت كما هي</string>
     <string name="studio_progress_paused_note">متوقفة مؤقتًا بين صفحتين.</string>
     <string name="studio_progress_stopped_note">الفصول المتبقية: %1$d.</string>
     <string name="studio_progress_done">تم</string>

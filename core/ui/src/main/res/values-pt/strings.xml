@@ -1196,6 +1196,7 @@
     <string name="studio_progress_cancel_note">Para depois da página em que está e depois pergunta: manter o que está guardado ou removê-lo. O resto pode ser retomado mais tarde.</string>
     <string name="studio_progress_pause">Pausar</string>
     <string name="studio_progress_resume">Continuar o lote</string>
+    <string name="studio_batch_save_with_failed">Salvar o capítulo com as páginas com falha como estão</string>
     <string name="studio_progress_paused_note">Em pausa entre páginas.</string>
     <string name="studio_progress_stopped_note">Capítulos que faltam: %1$d.</string>
     <string name="studio_progress_done">Pronto</string>

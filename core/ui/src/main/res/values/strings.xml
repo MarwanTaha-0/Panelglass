@@ -1224,6 +1224,7 @@
     <string name="studio_cover_unreachable">Could not reach the catalogue. These are the folder&#8217;s own pages.</string>
     <string name="studio_gate_cover_choice">The save folder has no cover for this series yet. Pick one of these, or leave it as it is.</string>
     <string name="studio_progress_resume">Carry on the batch</string>
+    <string name="studio_batch_save_with_failed">Save the chapter with the failed pages as they are</string>
     <string name="studio_progress_cancel">Stop the batch</string>
     <string name="studio_progress_cancel_note">Stops after the page it is on, then asks you: keep what is saved, or remove it. The rest can be picked up later.</string>
     <string name="studio_progress_paused_note">Paused between pages.</string>

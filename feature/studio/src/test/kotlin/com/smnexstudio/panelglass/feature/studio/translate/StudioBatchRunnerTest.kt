@@ -836,6 +836,45 @@ class StudioBatchRunnerTest {
         )
     }
 
+    /**
+     * A chapter that ended over a page it could not translate is not written, and the batch's own sheet can still
+     * write it: accepting that page leaves the run finished, and a carry-on that names the chapter runs it again and
+     * writes it. This is chapter 377 as he reported it - 77 of 77 pages and "done" on the sheet, nothing in the
+     * folder - and the loop the sheet was in, where the same tap carried nothing on at all.
+     */
+    @Test fun aChapterStoppedOverOneBadPageIsWrittenOnceThatPageIsAccepted() = runBlocking<Unit> {
+        val ch = chapter(3)
+        val saver = KeepingSaver(own = setOf(ch))
+        val runner = runnerFor(translator(), saver)
+        // That page's own failure, not the engine's: the chapter carries on to its last page and ends failed with one
+        // page left untranslated, which is the state the sheet drew as 100% and "done".
+        stages.failOn += "p2"
+        runner.start(listOf(ch), folder = "M trans")
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertEquals(
+            "the chapter stopped over the page and was not written",
+            BatchStatus.FAILED,
+            runner.queue.value!!.items.single().status,
+        )
+        assertTrue("nothing was written for it", saver.folders.isEmpty())
+
+        // The sheet's own answer: the page is accepted as it is, and the chapter is named in the carry-on.
+        val p2 = repo.pageList(ch).first { repo.files.file(it.file).readText() == "p2" }
+        settings.ignoreStudioPages(ch, listOf(p2.id))
+        stages.failOn.clear()
+        runner.carryOn(retry = listOf(ch))
+
+        withTimeout(60_000) {
+            runner.queue.first { q -> q != null && !q.active && q.items.all { item -> item.status == BatchStatus.DONE } }
+        }
+        assertEquals("the chapter was written with the page left as it was", listOf("M trans"), saver.folders.toList())
+        assertEquals(
+            "the two pages that could be translated were, and the one he accepted was not paid for again",
+            2,
+            repo.pageList(ch).count { StudioStage.TRANSLATED in it.stages },
+        )
+    }
+
     @Test fun aCancelThatRemovesTakesBackOnlyWhatThisBatchWrote() = runBlocking<Unit> {
         val first = chapter(1)
         val alreadyThere = chapter(1)
