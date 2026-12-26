@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.ui
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import com.smnexstudio.panelglass.core.model.ModelChoice
+import com.smnexstudio.panelglass.core.model.CustomAuth
 import com.smnexstudio.panelglass.core.model.TranslationContract
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import androidx.compose.ui.semantics.Role
@@ -257,6 +258,10 @@ fun ApiKeyCard(
     contract: TranslationContract = TranslationContract.NORMAL,
     /** Called when he picks another shape. Null draws the row as a statement rather than a choice. */
     onContract: ((TranslationContract) -> Unit)? = null,
+    /** The header this entry's key travels in: what its server's answer taught, or what he picked here. */
+    auth: CustomAuth = CustomAuth.BEARER,
+    /** Called when he picks another header. Null draws the row as a statement rather than a choice. */
+    onAuth: ((CustomAuth) -> Unit)? = null,
     /** The segment this entry's server puts in front of its model ids, once it has taught us one. */
     routePrefix: String? = null,
     /** The last save could not learn this server's shape, so the id is stored exactly as it was typed. */
@@ -362,6 +367,45 @@ fun ApiKeyCard(
                     stringResource(R.string.key_model_shape_unknown),
                     fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
                 )
+            }
+            if (onLoadModels != null) {
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when {
+                            modelsLoading -> stringResource(R.string.key_models_loading)
+                            modelsError != null -> modelsError
+                            modelChoices.isNotEmpty() -> numberedPlural(R.plurals.key_models_count, modelChoices.size, modelChoices.size)
+                            else -> stringResource(R.string.key_models_hint)
+                        },
+                        fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
+                        color = if (modelsError != null) Tokens.ErrorText else Tokens.MutedText, modifier = Modifier.weight(1f),
+                    )
+                    TextAction(stringResource(R.string.key_refresh), Tokens.AccentText) { onLoadModels(key.trim().ifEmpty { null }) }
+                }
+            }
+            // The list and the test sit under the model they are about, before the notes that describe how the request
+            // is shaped: what he is choosing here is the model, and these two are how he finds out it answers.
+            // The test is offered as soon as there is a key, the saved one or one typed and not saved: trying it never
+            // waits for a save. The button carries the spinner while the request is out and cannot be tapped again, and
+            // the one line beneath it is where the outcome lands: works, or the reason it failed. No waiting words.
+            if (onTest != null && (hasKey || key.isNotBlank())) {
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
+                    WaitingAction(stringResource(R.string.key_test), waiting = testing) {
+                        onTest(key.trim().ifEmpty { null }, model.trim())
+                    }
+                }
+                Text(
+                    testResult ?: stringResource(R.string.key_test_note),
+                    fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
+                    color = if (testFailed) Tokens.ErrorText else Tokens.MutedText,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                )
+            }
+            // How the key travels: the header this entry's server took, shown so he can see it, and his to change.
+            if (wantsBaseUrl) {
+                Spacer(Modifier.height(10.dp))
+                AuthRow(selected = auth, onPick = onAuth)
             }
             // How this model is asked, when the model is not a chat model: a translation engine is sent the language pair
             // and the text, and a small model that drops the JSON shape gets numbered lines. Picked from the model's own
@@ -501,38 +545,6 @@ fun ApiKeyCard(
                         }
                         }
                     }
-                }
-            }
-            // Offered as soon as there is a key, the saved one or one typed and not saved: trying it never waits for a
-            // save. The button carries the spinner while the request is out and cannot be tapped again, and the one line
-            // beneath it is where the outcome lands: works, or the reason it failed. No waiting words anywhere.
-            if (onTest != null && (hasKey || key.isNotBlank())) {
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
-                    WaitingAction(stringResource(R.string.key_test), waiting = testing) {
-                        onTest(key.trim().ifEmpty { null }, model.trim())
-                    }
-                }
-                Text(
-                    testResult ?: stringResource(R.string.key_test_note),
-                    fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
-                    color = if (testFailed) Tokens.ErrorText else Tokens.MutedText,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                )
-            }
-            if (onLoadModels != null) {
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when {
-                            modelsLoading -> stringResource(R.string.key_models_loading)
-                            modelsError != null -> modelsError
-                            modelChoices.isNotEmpty() -> numberedPlural(R.plurals.key_models_count, modelChoices.size, modelChoices.size)
-                            else -> stringResource(R.string.key_models_hint)
-                        },
-                        fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
-                        color = if (modelsError != null) Tokens.ErrorText else Tokens.MutedText, modifier = Modifier.weight(1f),
-                    )
-                    TextAction(stringResource(R.string.key_refresh), Tokens.AccentText) { onLoadModels(key.trim().ifEmpty { null }) }
                 }
             }
         }
@@ -692,6 +704,8 @@ fun ApiKeyDialog(
     thinkingEvidence: String? = null,
     contract: TranslationContract = TranslationContract.NORMAL,
     onContract: ((TranslationContract) -> Unit)? = null,
+    auth: CustomAuth = CustomAuth.BEARER,
+    onAuth: ((CustomAuth) -> Unit)? = null,
     routePrefix: String? = null,
     shapeUnknown: Boolean = false,
 ) {
@@ -703,7 +717,7 @@ fun ApiKeyDialog(
             onLoadModels = onLoadModels, currentBaseUrl = currentBaseUrl, entryKey = entryKey,
             autoLoadModels = autoLoadModels, testing = testing, testResult = testResult, testFailed = testFailed,
             onTest = onTest, allowThinking = allowThinking, thinkingEvidence = thinkingEvidence, thinkingControl = thinkingControl,
-            contract = contract, onContract = onContract,
+            contract = contract, onContract = onContract, auth = auth, onAuth = onAuth,
             routePrefix = routePrefix, shapeUnknown = shapeUnknown,
         )
     }
@@ -737,6 +751,43 @@ private fun ProviderRow(selected: CustomProvider, onPick: (CustomProvider) -> Un
             }
         }
     }
+}
+
+/**
+ * The Custom AI sheet's key header: the three shapes an OpenAI-compatible gateway takes a key in, in the order the app
+ * tries them. What the server taught is what is picked; a pick here is his own and is used as it stands until the key or
+ * the address changes. The names are the wire names, so they are drawn as they are in every language.
+ */
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun AuthRow(selected: CustomAuth, onPick: ((CustomAuth) -> Unit)?) {
+    Text(stringResource(R.string.key_auth), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp, color = Tokens.InkSoft)
+    Spacer(Modifier.height(6.dp))
+    FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        for (a in CustomAuth.entries) {
+            val on = a == selected
+            val shape = RoundedCornerShape(50)
+            Box(
+                Modifier.heightIn(min = 40.dp).clip(shape)
+                    .background(if (on) Tokens.Yellow else Tokens.Card)
+                    .border(if (on) 2.dp else 1.dp, if (on) Tokens.Ink else Tokens.Border, shape)
+                    .then(if (onPick != null) Modifier.selectable(selected = on, role = Role.RadioButton, onClick = { onPick(a) }) else Modifier)
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(a.headerLabel(), fontFamily = Jakarta, fontWeight = if (on) FontWeight.W800 else FontWeight.W600, fontSize = 13.sp, color = Tokens.Ink)
+            }
+        }
+    }
+    Spacer(Modifier.height(4.dp))
+    Text(stringResource(R.string.key_auth_note), fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText)
+}
+
+/** The header as the sheet names it: the wire name, which reads the same in every language. */
+internal fun CustomAuth.headerLabel(): String = when (this) {
+    CustomAuth.BEARER -> "Bearer"
+    CustomAuth.X_API_KEY -> "x-api-key"
+    CustomAuth.API_KEY -> "api-key"
 }
 
 /** The name of a contract as the sheet offers it. */

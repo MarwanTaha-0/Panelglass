@@ -200,6 +200,8 @@
     <string name="key_thinking_confirmed">The provider reported no reasoning for this model, so thinking is really off here.</string>
     <string name="key_thinking_unverified">The provider said nothing about reasoning, so the app asks for none but cannot confirm it.</string>
     <string name="key_contract">How this model is asked</string>
+    <string name="key_auth">How the key is sent</string>
+    <string name="key_auth_note">Learned from the server. Change it if the server refuses the key.</string>
     <string name="key_contract_note">Picked from the model\'s name. Change it if the model answers without translating.</string>
     <string name="key_contract_normal">Our format (JSON)</string>
     <string name="key_contract_pair">Translation model (language pair)</string>

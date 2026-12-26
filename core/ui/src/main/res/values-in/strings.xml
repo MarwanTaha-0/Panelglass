@@ -147,6 +147,8 @@
     <string name="key_thinking_confirmed">Penyedia tidak melaporkan penalaran untuk model ini, jadi di sini benar-benar mati.</string>
     <string name="key_thinking_unverified">Penyedia tidak mengatakan apa pun soal penalaran, jadi ini hanya permintaan, belum tentu berhasil.</string>
     <string name="key_contract">Cara model ini diminta</string>
+    <string name="key_auth">Cara kunci dikirim</string>
+    <string name="key_auth_note">Terdeteksi dari server. Ubah jika server menolak kunci.</string>
     <string name="key_contract_note">Dipilih dari nama model. Ubah jika model menjawab tanpa menerjemahkan.</string>
     <string name="key_contract_normal">Format kami (JSON)</string>
     <string name="key_contract_pair">Model terjemahan (pasangan bahasa)</string>

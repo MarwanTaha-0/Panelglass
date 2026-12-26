@@ -147,6 +147,8 @@
     <string name="key_thinking_confirmed">提供者沒有回報此模型的推理，所以這裡確實已關閉思考。</string>
     <string name="key_thinking_unverified">提供者沒有提供推理資訊，所以這裡只是請求關閉思考，無法確認。</string>
     <string name="key_contract">模型接收文字的方式</string>
+    <string name="key_auth">金鑰的傳送方式</string>
+    <string name="key_auth_note">由伺服器回應判定。如果伺服器拒絕該金鑰，可以更改。</string>
     <string name="key_contract_note">依模型名稱自動選擇。若模型回傳未翻譯的內容，請更改。</string>
     <string name="key_contract_normal">我們的格式（JSON）</string>
     <string name="key_contract_pair">翻譯模型（語言對）</string>

@@ -151,6 +151,8 @@
     <string name="key_thinking_confirmed">Le fournisseur n\'a signalé aucun raisonnement pour ce modèle : il est donc vraiment désactivé ici.</string>
     <string name="key_thinking_unverified">Le fournisseur ne dit rien sur le raisonnement : on demande son arrêt sans pouvoir le confirmer.</string>
     <string name="key_contract">Comment ce modèle est sollicité</string>
+    <string name="key_auth">Comment la clé est envoyée</string>
+    <string name="key_auth_note">Détecté par le serveur. Changez-le si le serveur refuse la clé.</string>
     <string name="key_contract_note">Choisi d\'après le nom du modèle. À changer s\'il répond sans traduire.</string>
     <string name="key_contract_normal">Notre format (JSON)</string>
     <string name="key_contract_pair">Modèle de traduction (paire de langues)</string>

@@ -52,6 +52,9 @@ abstract class LlmEngine(
         val thinkingMode: String? = null,
         /** The shape this entry's model is asked in, when the entry has settled on one; null means the table decides. */
         val contract: String? = null,
+        /** The header this entry's server takes the key in, as learned from its own answer. */
+        val auth: com.smnexstudio.panelglass.core.model.CustomAuth =
+            com.smnexstudio.panelglass.core.model.CustomAuth.BEARER,
     )
 
     /** The credential to try next, or null when this provider has nothing to try with. */

@@ -20,6 +20,22 @@ data class CustomAiEntry(
      */
     val number: Int = 0,
     /**
+     * Which header this entry's server wants the key in.
+     *
+     * Bearer is the OpenAI convention and the default, and it stays until the server itself says otherwise: the app asks
+     * the entry's own model list with Bearer, then `x-api-key`, then `api-key`, and only a 401 or a 403 moves it on to
+     * the next. What the server took is remembered here, so no later request asks twice, and the sheet shows it and lets
+     * him change it.
+     */
+    val auth: CustomAuth = CustomAuth.BEARER,
+    /**
+     * Whether [auth] is his own pick rather than what a server taught.
+     *
+     * A pick is his answer about his own gateway, so the test call uses it as it stands instead of probing; the probe
+     * comes back when the key or the address changes, because a new key or a new server can be a different gateway.
+     */
+    val authManual: Boolean = false,
+    /**
      * Whether this entry's model may spend the reply on its own thinking.
      *
      * Off by default: a translation needs no reasoning, and on a model that thinks first the reasoning is billed against
@@ -119,3 +135,14 @@ data class CustomAiEntry(
         }
     }
 }
+
+/**
+ * How a Custom AI server wants the key, in the order the app tries them.
+ *
+ * The `Authorization: Bearer` header OpenAI documents comes first and is what every entry starts with; `x-api-key` is
+ * what a few gateways want instead, and `api-key` is Azure OpenAI's own header. The declaration order is the order of
+ * the attempts, so a server that takes any of them is learned in at most three requests. `x-goog-api-key` is not here:
+ * Google's request shape is a different one, and it has its own engine in the app.
+ */
+@Serializable
+enum class CustomAuth { BEARER, X_API_KEY, API_KEY }

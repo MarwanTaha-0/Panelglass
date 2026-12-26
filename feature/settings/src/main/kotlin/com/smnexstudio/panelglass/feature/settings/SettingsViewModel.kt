@@ -57,6 +57,7 @@ import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.NetworkKind
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.CustomAuth
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import com.smnexstudio.panelglass.core.model.RoutePrefix
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -1086,9 +1087,13 @@ class SettingsViewModel @Inject constructor(
             val stored = if (typed.isEmpty()) typed else RoutePrefix.wireBase(typed, prefix, routeTemplate = null)
             _modelShapeUnknown.value = typed.isNotEmpty() && prefix == null
             // A new key takes the next number past the highest, and an edited one keeps the number it had: only a delete
-            // ever rewrites a number.
+            // ever rewrites a number. What the entry's server takes the key in travels with it, so saving a model or an
+            // address again never costs the header the server taught, or the one he picked; a new address resets both in
+            // the repository, which is where every other per-address fact is dropped.
             val entry = CustomAiEntry(
                 id, address, stored, existing?.number ?: CustomAiEntry.nextNumber(s.customKeys),
+                auth = existing?.auth ?: CustomAuth.BEARER,
+                authManual = existing?.authManual == true,
                 allowThinking = allowThinking,
             )
             val list = if (entryId == null) {
@@ -1097,7 +1102,13 @@ class SettingsViewModel @Inject constructor(
                 s.customKeys.map { if (it.id == id) entry else it }
             }
             repo.setCustomKeys(list)
-            if (key != null) registry.setCustomKey(id, key)
+            if (key != null) {
+                registry.setCustomKey(id, key)
+                // A new key can be a different account or a different gateway: what the old one took the key in says
+                // nothing about this one, so the entry starts at Bearer again, a header he picked included, and the next
+                // test call learns it.
+                repo.setCustomAuth(id, CustomAuth.BEARER, manual = false)
+            }
             if (completesSelection) repo.setEngine(needsKeyTarget, EngineId.CUSTOM)
         }
     }
@@ -1168,6 +1179,15 @@ class SettingsViewModel @Inject constructor(
     /** The shape this entry's model is asked in: his pick, or the one the guard found worked. */
     fun setCustomContract(entryId: String, contract: String?) =
         viewModelScope.launch { repo.setCustomContract(entryId, contract) }
+
+    /**
+     * The header this entry's key travels in, as he picked it in the sheet.
+     *
+     * His pick is what the entry uses from then on, and the test call stops asking the server which one it takes: only a
+     * new key or a new address hands that question back, since either can be a different gateway.
+     */
+    fun setCustomAuth(entryId: String, auth: CustomAuth) =
+        viewModelScope.launch { repo.setCustomAuth(entryId, auth, manual = true) }
 
     fun setRateLimitPerMinute(v: Int) = viewModelScope.launch { repo.setRateLimitPerMinute(v) }
 
@@ -1256,7 +1276,16 @@ class SettingsViewModel @Inject constructor(
                 key == null -> CustomTestState(error = context.getString(UiR.string.key_models_error_key))
                 chosen.isBlank() -> CustomTestState(error = context.getString(UiR.string.key_model_needed))
                 else -> try {
-                    CustomTestState(ms = custom.testModel(entry, key, chosen))
+                    // The header comes first: a server that wants x-api-key answers 401 to the test call otherwise,
+                    // and the sheet would report a good key as refused. What it takes is saved on the entry, unless he
+                    // picked one himself: his pick is used as it stands, and only a new key or a new address hands the
+                    // question back to the server.
+                    val learned =
+                        if (entry.authManual) entry.auth else runCatching { custom.detectAuth(entry, key) }.getOrNull()
+                    if (!entry.authManual && learned != null && learned != entry.auth) {
+                        repo.setCustomAuth(entryId, learned, manual = false)
+                    }
+                    CustomTestState(ms = custom.testModel(if (learned != null) entry.copy(auth = learned) else entry, key, chosen))
                 } catch (e: EngineException) {
                     CustomTestState(error = e.failure.reasonFor(context, label, { it.joinToString() }))
                 }

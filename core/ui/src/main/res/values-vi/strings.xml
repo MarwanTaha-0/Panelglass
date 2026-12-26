@@ -147,6 +147,8 @@
     <string name="key_thinking_confirmed">Nhà cung cấp không báo cáo suy luận cho mô hình này, nên ở đây đã tắt thật.</string>
     <string name="key_thinking_unverified">Nhà cung cấp không nói gì về suy luận, nên đây chỉ là yêu cầu tắt, chưa xác nhận được.</string>
     <string name="key_contract">Cách gửi yêu cầu cho mô hình này</string>
+    <string name="key_auth">Cách gửi khóa</string>
+    <string name="key_auth_note">Được phát hiện từ máy chủ. Đổi nếu máy chủ từ chối khóa.</string>
     <string name="key_contract_note">Chọn theo tên mô hình. Đổi nếu mô hình trả lời mà không dịch.</string>
     <string name="key_contract_normal">Định dạng của chúng tôi (JSON)</string>
     <string name="key_contract_pair">Mô hình dịch (cặp ngôn ngữ)</string>

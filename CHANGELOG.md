@@ -5,6 +5,18 @@ versions follow [Semantic Versioning](https://semver.org/). A pull request adds 
 release time a maintainer renames that heading to the version and date (see CONTRIBUTING › Releases). The release
 workflow publishes the version's section as the GitHub Release notes.
 
+## [Unreleased]
+
+## [0.9.1] - 2026-12-26
+
+### Added
+
+- **The key header is learned from the server, and yours to change** (Settings › Custom AI): the app asks the entry's own model list with `Authorization: Bearer`, then `x-api-key`, then Azure OpenAI's `api-key`, moving on only when the server answers 401 or 403 and never sending two headers in one request. What the server took is kept on the entry and used by every call - the translation, the plain call, the route prefix, the model list and the test - and the sheet shows it, with the three to choose from if you know your gateway better. A header you pick is used as it stands, and the question goes back to the server only when the key or the address changes. Anthropic's own address is untouched.
+
+### Changed
+
+- **The model list and the test sit under the model they act on**: the count of models the key offers and Refresh list, then Test and its line, now come directly under the model field, above the notes that describe how the request is shaped.
+
 ## [0.9.0] - 2026-12-26
 
 ### Added

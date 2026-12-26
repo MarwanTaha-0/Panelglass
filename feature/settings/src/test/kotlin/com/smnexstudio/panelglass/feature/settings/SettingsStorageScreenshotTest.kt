@@ -680,6 +680,23 @@ class SettingsStorageScreenshotTest {
     @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
     fun theCustomKeySheetWithAListIsDrawnInEnglish() = keySheet("custom-sheet-list-en") { card(models = sampleModels) }
 
+    /**
+     * The header row with Azure OpenAI's shape marked: what the server taught, or what he picked, is what the sheet
+     * shows, and the other two are there to be chosen.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h1020dp-xhdpi")
+    fun theKeyHeaderRowShowsTheChosenShapeInEnglish() = keySheet("custom-sheet-auth-en") {
+        card(models = sampleModels, auth = com.smnexstudio.panelglass.core.model.CustomAuth.API_KEY)
+    }
+
+    /** The same row in Arabic, where the three header names must still read left to right. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h1020dp-xhdpi")
+    fun theKeyHeaderRowShowsTheChosenShapeInArabic() = keySheet("custom-sheet-auth-ar") {
+        card(models = sampleModels, auth = com.smnexstudio.panelglass.core.model.CustomAuth.API_KEY)
+    }
+
     /** A server that answered without a list: the field stays free text and one line says why the list is empty. */
     @Test
     @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
@@ -1608,6 +1625,8 @@ class SettingsStorageScreenshotTest {
             com.smnexstudio.panelglass.core.model.TranslationContract.NORMAL,
         thinkingControl: com.smnexstudio.panelglass.core.model.ThinkingControl =
             com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED,
+        auth: com.smnexstudio.panelglass.core.model.CustomAuth =
+            com.smnexstudio.panelglass.core.model.CustomAuth.BEARER,
     ) {
         com.smnexstudio.panelglass.core.ui.ApiKeyCard(
             engine = EngineId.CUSTOM,
@@ -1633,6 +1652,9 @@ class SettingsStorageScreenshotTest {
             contract = contract,
             // Given, so the rows are drawn as the choice they are rather than as a statement about the model.
             onContract = {},
+            auth = auth,
+            // Given too: the header is shown as the choice it is, with the one the server taught or he picked marked.
+            onAuth = {},
         )
     }
 
