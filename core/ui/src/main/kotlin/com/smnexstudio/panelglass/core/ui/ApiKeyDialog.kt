@@ -208,7 +208,7 @@ fun ModelChoiceText(choice: ModelChoice) {
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 /**
  * The key sheet's card, without the window around it.
@@ -216,7 +216,6 @@ fun ModelChoiceText(choice: ModelChoice) {
  * Drawn on its own for the same reason [StickerCard] is: a dialog is a window of its own, and a capture taken in a test
  * reaches only the activity's window, so a frame of the dialog itself came out blank. [ApiKeyDialog] is the window.
  */
-@OptIn(ExperimentalLayoutApi::class)
 fun ApiKeyCard(
     engine: EngineId,
     hasKey: Boolean,
