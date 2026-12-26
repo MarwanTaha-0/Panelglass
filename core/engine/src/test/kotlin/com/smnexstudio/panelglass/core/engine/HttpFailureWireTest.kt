@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.engine.mt.DeepLEngine
 import com.smnexstudio.panelglass.core.engine.mt.GoogleTranslateEngine
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.ServerReply
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.NetworkKind
@@ -90,21 +91,27 @@ class HttpFailureWireTest {
     @Test fun aPermissionRefusalThatIsNotTheKeyShowsTheProvidersReason() = runBlocking<Unit> {
         server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":{"message":"Project needs verification","status":"PERMISSION_DENIED"}}"""))
         val f = failureOf { gemini().translate(req) }
-        assertEquals(EngineFailure.Unavailable(EngineId.GEMINI, "HTTP 403: Project needs verification"), f)
+        assertEquals(
+            EngineFailure.Unavailable(EngineId.GEMINI, "HTTP 403: Project needs verification", ServerReply(403, "Project needs verification")),
+            f,
+        )
         server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":{"message":"Your API key was reported as leaked"}}"""))
-        assertEquals(EngineFailure.MissingKey(EngineId.GEMINI), failureOf { gemini().translate(req) })
+        assertEquals(
+            EngineFailure.MissingKey(EngineId.GEMINI, ServerReply(403, "Your API key was reported as leaked")),
+            failureOf { gemini().translate(req) },
+        )
         server.enqueue(MockResponse().setResponseCode(403))
-        assertEquals(EngineFailure.MissingKey(EngineId.GEMINI), failureOf { gemini().translate(req) })
+        assertEquals(EngineFailure.MissingKey(EngineId.GEMINI, ServerReply(403, "")), failureOf { gemini().translate(req) })
     }
 
     /** Only Google's 403 is split: every other provider (the user's own server included) keeps 403 meaning the key. */
     @Test fun onlyGoogleSplitsA403IntoKeyAndOther() {
         assertEquals(
-            EngineFailure.MissingKey(EngineId.CUSTOM),
+            EngineFailure.MissingKey(EngineId.CUSTOM, ServerReply(403, "Forbidden")),
             HttpEngineSupport.mapStatus(EngineId.CUSTOM, 403, """{"error":"Forbidden"}""", null),
         )
         assertEquals(
-            EngineFailure.MissingKey(EngineId.CUSTOM),
+            EngineFailure.MissingKey(EngineId.CUSTOM, ServerReply(403, "Invalid token")),
             HttpEngineSupport.mapStatus(EngineId.CUSTOM, 403, """{"error":{"message":"Invalid token"}}""", null),
         )
         assertTrue(HttpEngineSupport.mapStatus(EngineId.GEMINI, 403, """{"error":{"message":"Project needs verification"}}""", null) is EngineFailure.Unavailable)
@@ -267,7 +274,10 @@ class HttpFailureWireTest {
     /** A wrong key is not transient: one request, no retry, no other engine. */
     @Test fun aRejectedKeyIsNeverRetried() = runBlocking<Unit> {
         repeat(3) { server.enqueue(MockResponse().setResponseCode(403).setBody("""{"error":{"message":"API key not valid"}}""")) }
-        assertEquals(EngineFailure.MissingKey(EngineId.GEMINI), failureOf { registry(gemini()).translate(req) })
+        assertEquals(
+            EngineFailure.MissingKey(EngineId.GEMINI, ServerReply(403, "API key not valid")),
+            failureOf { registry(gemini()).translate(req) },
+        )
         assertEquals(1, server.requestCount)
     }
 }

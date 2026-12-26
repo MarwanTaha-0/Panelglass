@@ -153,6 +153,9 @@ class CustomAuthPickTest {
 
         val context = ApplicationProvider.getApplicationContext<Context>()
         assertEquals(context.getString(UiR.string.key_test_refused, "Bearer"), state.error)
+        // And the server's own answer is there, so the reason is read from the server rather than guessed at.
+        assertTrue("the status the server gave is missing: ${state.detail}", state.detail?.contains("HTTP 401") == true)
+        assertTrue("the server's own message is missing: ${state.detail}", state.detail?.contains("bad key") == true)
     }
 
     /**

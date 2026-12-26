@@ -243,6 +243,8 @@ fun ApiKeyCard(
     testResult: String? = null,
     /** Whether [testResult] is a failure, so it is drawn as one. */
     testFailed: Boolean = false,
+    /** The server's own answer, under [testResult]: the status and the sentence it sent, as it came. */
+    testDetail: String? = null,
     /** Asks the entry's own server whether the key and model in the fields answer. Null: no test offered. */
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
     /** The entry's saved "allow the model to think"; off unless he turned it on for this key. */
@@ -402,6 +404,16 @@ fun ApiKeyCard(
                     maxLines = 2, overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
                 )
+                // What the server itself said, under the sheet's own sentence: a refusal is read from the server's
+                // words, not from our name for them.
+                if (testDetail != null) {
+                    Text(
+                        testDetail,
+                        fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 14.sp, color = Tokens.InkSoft,
+                        maxLines = 4, overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                    )
+                }
             }
             // How the key travels: the header this entry's server took, shown so he can see it, and his to change.
             if (wantsBaseUrl) {
@@ -707,6 +719,7 @@ fun ApiKeyDialog(
     testing: Boolean = false,
     testResult: String? = null,
     testFailed: Boolean = false,
+    testDetail: String? = null,
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
     allowThinking: Boolean = false,
     thinkingControl: com.smnexstudio.panelglass.core.model.ThinkingControl =
@@ -726,6 +739,7 @@ fun ApiKeyDialog(
             modelChoices = modelChoices, modelsLoading = modelsLoading, modelsError = modelsError,
             onLoadModels = onLoadModels, currentBaseUrl = currentBaseUrl, entryKey = entryKey,
             autoLoadModels = autoLoadModels, testing = testing, testResult = testResult, testFailed = testFailed,
+            testDetail = testDetail,
             onTest = onTest, allowThinking = allowThinking, thinkingEvidence = thinkingEvidence, thinkingControl = thinkingControl,
             contract = contract, onContract = onContract, auth = auth, onAuth = onAuth,
             routePrefix = routePrefix, shapeUnknown = shapeUnknown,

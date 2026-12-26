@@ -54,6 +54,7 @@ import com.smnexstudio.panelglass.core.model.CatalogueFontState
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.FontId
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.ServerReply
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.NetworkKind
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
@@ -228,7 +229,13 @@ internal const val TRY_TIMEOUT_MS = 45_000L
 
 /** The model dropdown's content for the key sheet: the key's own model list, fetched on demand. */
 /** One of his entries' test call, as its sheet shows it. */
-data class CustomTestState(val running: Boolean = false, val ms: Long? = null, val error: String? = null) {
+data class CustomTestState(
+    val running: Boolean = false,
+    val ms: Long? = null,
+    val error: String? = null,
+    /** What the server itself answered, under [error]: the status and the sentence it sent, never our paraphrase. */
+    val detail: String? = null,
+) {
     /** "Works in 1.2 s", in the sheet's own words, or the failure's sentence. */
     fun line(ok: (String) -> String): String? = when {
         running -> null
@@ -1309,7 +1316,10 @@ class SettingsViewModel @Inject constructor(
             CustomTestState(ms = custom.testModel(entry.copy(auth = used), key, model))
         } catch (e: EngineException) {
             if (e.failure !is EngineFailure.MissingKey) {
-                return CustomTestState(error = e.failure.reasonFor(context, label, { it.joinToString() }))
+                return CustomTestState(
+                    error = e.failure.reasonFor(context, label, { it.joinToString() }),
+                    detail = replyLine(e.failure.serverReply),
+                )
             }
             // Refused. The header is the suspect, so the server is asked which one it takes before the line says
             // anything; a header that answers is kept and the test asks again with it.
@@ -1319,8 +1329,21 @@ class SettingsViewModel @Inject constructor(
                 val ms = runCatching { custom.testModel(entry.copy(auth = better), key, model) }.getOrNull()
                 if (ms != null) return CustomTestState(ms = ms)
             }
-            CustomTestState(error = context.getString(UiR.string.key_test_refused, used.headerLabel()))
+            CustomTestState(
+                error = context.getString(UiR.string.key_test_refused, used.headerLabel()),
+                detail = replyLine(e.failure.serverReply),
+            )
         }
+    }
+
+    /**
+     * The server's own answer as the sheet's second line: the status it gave and the sentence it sent, isolated so an
+     * English message inside an Arabic sheet reads in its own direction. Null when nothing answered.
+     */
+    private fun replyLine(reply: ServerReply?): String? {
+        if (reply == null) return null
+        val text = "HTTP ${reply.status}" + if (reply.message.isBlank()) "" else " · ${reply.message}"
+        return bidiIsolated(text)
     }
 
     /** The one line a sheet says when a model list could not be had, in the UI's language. */

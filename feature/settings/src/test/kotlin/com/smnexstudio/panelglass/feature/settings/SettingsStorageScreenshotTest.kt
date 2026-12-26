@@ -728,6 +728,33 @@ class SettingsStorageScreenshotTest {
     fun theCustomKeySheetWithNoListIsDrawnInEnglish() =
         keySheet("custom-sheet-empty-en") { card(models = emptyList(), error = "This server returned no models") }
 
+    /**
+     * A refused key, with the server's own answer under the sheet's sentence: the status it gave and the message it
+     * sent, so the reason is read from the server rather than guessed at.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h1020dp-xhdpi")
+    fun theRefusedTestShowsTheServersOwnAnswerInEnglish() = keySheet("custom-sheet-refused-en") {
+        card(
+            models = sampleModels,
+            testResult = "The server refused the key in Bearer. Try another header, or another key.",
+            testFailed = true,
+            testDetail = "HTTP 401 · Invalid API key provided",
+        )
+    }
+
+    /** The same state in Arabic, where the server's English sentence must still read left to right. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h1020dp-xhdpi")
+    fun theRefusedTestShowsTheServersOwnAnswerInArabic() = keySheet("custom-sheet-refused-ar") {
+        card(
+            models = sampleModels,
+            testResult = "السيرفر رفض المفتاح بالهيدر Bearer. جرّب هيدر تاني، أو مفتاح تاني.",
+            testFailed = true,
+            testDetail = "\u2068HTTP 401 · Invalid API key provided\u2069",
+        )
+    }
+
     /** A model whose provider documents no off at all: the switch is dead and says why. */
     @Test
     @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h1020dp-xhdpi")
@@ -1639,6 +1666,7 @@ class SettingsStorageScreenshotTest {
         testing: Boolean = false,
         testResult: String? = null,
         testFailed: Boolean = false,
+        testDetail: String? = null,
         hasKey: Boolean = true,
         contract: com.smnexstudio.panelglass.core.model.TranslationContract =
             com.smnexstudio.panelglass.core.model.TranslationContract.NORMAL,
@@ -1667,6 +1695,7 @@ class SettingsStorageScreenshotTest {
             testing = testing,
             testResult = testResult,
             testFailed = testFailed,
+            testDetail = testDetail,
             onTest = { _, _ -> },
             contract = contract,
             // Given, so the rows are drawn as the choice they are rather than as a statement about the model.

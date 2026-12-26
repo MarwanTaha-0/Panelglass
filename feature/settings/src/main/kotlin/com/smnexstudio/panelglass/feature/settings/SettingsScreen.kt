@@ -299,6 +299,7 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             testing = tested?.running == true,
             testResult = tested?.line { context.getString(UiR.string.key_test_ok, it) },
             testFailed = tested?.error != null,
+            testDetail = tested?.detail,
             onTest = entry?.let { e -> { typed, model -> vm.testCustomEntry(e.id, typed, model) } },
             // What this entry's server addresses its models with, once it has told us, and whether the last save
             // could not find out.
