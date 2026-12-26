@@ -227,6 +227,14 @@ enum class BrowsingWipe { IDLE, RUNNING, CLEARED, PARTIAL }
 /** A cloud Try that has not answered in this long is stopped as "took too long". */
 internal const val TRY_TIMEOUT_MS = 45_000L
 
+/**
+ * The slot a sheet that has not been saved yet uses for its model list and its test call.
+ *
+ * A new entry has no id until it is saved, and its server can still be asked before that: the list is what he picks the
+ * model from, so waiting for a save would ask him to type a model id to get the list of model ids.
+ */
+internal const val DRAFT_ENTRY = "draft"
+
 /** The model dropdown's content for the key sheet: the key's own model list, fetched on demand. */
 /** One of his entries' test call, as its sheet shows it. */
 data class CustomTestState(
@@ -1230,30 +1238,41 @@ class SettingsViewModel @Inject constructor(
      * address that was only typed. A failure leaves the field free text and says in one line why the list is empty;
      * saving the entry never waits for this.
      */
-    fun loadCustomModels(entryId: String, typedKey: String?) {
-        val entry = settings.value.customKeys.firstOrNull { it.id == entryId } ?: return
+    fun loadCustomModels(entryId: String?, typedKey: String?, baseUrl: String? = null) {
+        val saved = entryId?.let { id -> settings.value.customKeys.firstOrNull { it.id == id } }
+        val address = saved?.baseUrl ?: CustomEndpoint.normalize(baseUrl.orEmpty()) ?: return
+        val slot = saved?.id ?: DRAFT_ENTRY
         customModelsJob?.cancel()
         customModelsJob = viewModelScope.launch {
-            _customModels.update { it + (entryId to ModelChoices(loading = true)) }
-            val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: registry.customKey(entryId)
+            _customModels.update { it + (slot to ModelChoices(loading = true)) }
+            val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: saved?.let { registry.customKey(it.id) }
             if (key == null) {
-                _customModels.update { it + (entryId to ModelChoices(error = context.getString(UiR.string.key_models_error_key))) }
+                _customModels.update { it + (slot to ModelChoices(error = context.getString(UiR.string.key_models_error_key))) }
                 return@launch
             }
+            // A saved entry asks with the header its server taught. One that is not saved yet has taught nothing, so the
+            // header is learned here exactly as the test call learns it - otherwise a gateway that refuses Bearer hands
+            // over no list at all, and the button looks broken on the one screen that exists to fill the field in.
+            val draft = saved ?: CustomAiEntry(DRAFT_ENTRY, address, "", 0)
+            val auth = if (saved == null) {
+                runCatching { custom.detectAuth(draft, key) }.getOrNull() ?: draft.auth
+            } else {
+                draft.auth
+            }
             val next = try {
-                val ids = custom.listModels(entry, key)
+                val ids = custom.listModels(draft.copy(auth = auth), key)
                 if (ids.isEmpty()) {
                     ModelChoices(error = context.getString(UiR.string.key_models_empty))
                 } else {
                     // Only the ids are kept, so the next time the sheet opens the list is already there; the server's
-                    // verdict on each one comes back with the list, not from the cache.
-                    repo.setCustomModelList(entryId, ids.map { it.id })
+                    // verdict on each one comes back with the list, not from the cache. A draft has no cache to write.
+                    if (saved != null) repo.setCustomModelList(saved.id, ids.map { it.id })
                     ModelChoices(models = ids)
                 }
             } catch (e: EngineException) {
                 ModelChoices(error = modelsError(e.failure))
             }
-            _customModels.update { it + (entryId to next) }
+            _customModels.update { it + (slot to next) }
         }
     }
 
@@ -1272,20 +1291,24 @@ class SettingsViewModel @Inject constructor(
      * switches no key, and the failure it reports is worded by the same function the ring's per-key lines use, so the
      * two can never say different things about the same failure. A second tap while one is in flight is ignored.
      */
-    fun testCustomEntry(entryId: String, typedKey: String?, model: String?) {
-        val entry = settings.value.customKeys.firstOrNull { it.id == entryId } ?: return
-        if (_customTest.value[entryId]?.running == true) return
+    fun testCustomEntry(entryId: String?, typedKey: String?, model: String?, baseUrl: String? = null) {
+        val saved = entryId?.let { id -> settings.value.customKeys.firstOrNull { it.id == id } }
+        val address = saved?.baseUrl ?: CustomEndpoint.normalize(baseUrl.orEmpty()) ?: return
+        val slot = saved?.id ?: DRAFT_ENTRY
+        if (_customTest.value[slot]?.running == true) return
         customTestJob = viewModelScope.launch {
-            _customTest.update { it + (entryId to CustomTestState(running = true)) }
-            val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: registry.customKey(entryId)
+            _customTest.update { it + (slot to CustomTestState(running = true)) }
+            val entry = saved ?: CustomAiEntry(DRAFT_ENTRY, address, model?.trim().orEmpty(), 0)
+            val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: saved?.let { registry.customKey(it.id) }
             val chosen = model?.trim()?.takeIf { it.isNotEmpty() } ?: entry.model
-            val label = CustomAiEntry.label(entry.number)
+            // A sheet that is not saved yet has no number to name: the engine's own name is what its line can say.
+            val label = if (saved != null) CustomAiEntry.label(entry.number) else EngineId.CUSTOM.uiName()
             val next = when {
                 key == null -> CustomTestState(error = context.getString(UiR.string.key_models_error_key))
                 chosen.isBlank() -> CustomTestState(error = context.getString(UiR.string.key_model_needed))
-                else -> testWithTheHeaderTheServerTakes(entry, entryId, key, chosen, label)
+                else -> testWithTheHeaderTheServerTakes(entry, saved?.id, key, chosen, label)
             }
-            _customTest.update { it + (entryId to next) }
+            _customTest.update { it + (slot to next) }
         }
     }
 
@@ -1304,13 +1327,13 @@ class SettingsViewModel @Inject constructor(
      */
     private suspend fun testWithTheHeaderTheServerTakes(
         entry: CustomAiEntry,
-        entryId: String,
+        entryId: String?,
         key: String,
         model: String,
         label: String,
     ): CustomTestState {
         val learned = if (entry.authManual) null else runCatching { custom.detectAuth(entry, key) }.getOrNull()
-        if (learned != null && learned != entry.auth) repo.setCustomAuth(entryId, learned, manual = false)
+        if (entryId != null && learned != null && learned != entry.auth) repo.setCustomAuth(entryId, learned, manual = false)
         val used = learned ?: entry.auth
         return try {
             CustomTestState(ms = custom.testModel(entry.copy(auth = used), key, model))
@@ -1325,7 +1348,7 @@ class SettingsViewModel @Inject constructor(
             // anything; a header that answers is kept and the test asks again with it.
             val better = runCatching { custom.detectAuth(entry, key) }.getOrNull()
             if (better != null && better != entry.auth) {
-                repo.setCustomAuth(entryId, better, manual = false)
+                if (entryId != null) repo.setCustomAuth(entryId, better, manual = false)
                 val ms = runCatching { custom.testModel(entry.copy(auth = better), key, model) }.getOrNull()
                 if (ms != null) return CustomTestState(ms = ms)
             }

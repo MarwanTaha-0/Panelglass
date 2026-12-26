@@ -228,8 +228,11 @@ fun ApiKeyCard(
     modelChoices: List<ModelChoice> = emptyList(),
     modelsLoading: Boolean = false,
     modelsError: String? = null,
-    /** Asks for the provider's model list, with the key typed so far (null = the saved key). Null: no listing. */
-    onLoadModels: ((typedKey: String?) -> Unit)? = null,
+    /**
+     * Asks for the provider's model list, with the key typed so far (null = the saved key) and the address typed so far
+     * (null = the saved one). Null: no listing.
+     */
+    onLoadModels: ((typedKey: String?, typedBaseUrl: String?) -> Unit)? = null,
     /** The server's address, for the "Custom AI" engine; null for every other engine. */
     currentBaseUrl: String = "",
     /** Which of the user's Custom AI entries this sheet is for, so one entry's typed values never carry to another. */
@@ -245,7 +248,7 @@ fun ApiKeyCard(
     /** The server's own answer, under [testResult]: the status and the sentence it sent, as it came. */
     testDetail: String? = null,
     /** Asks the entry's own server whether the key and model in the fields answer. Null: no test offered. */
-    onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
+    onTest: ((typedKey: String?, model: String?, typedBaseUrl: String?) -> Unit)? = null,
     /** The entry's saved "allow the model to think"; off unless he turned it on for this key. */
     allowThinking: Boolean = false,
     /** What may honestly be said about the switch for this model: dead only where nothing can be done, with the reason. */
@@ -382,7 +385,9 @@ fun ApiKeyCard(
                         fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
                         color = if (modelsError != null) Tokens.ErrorText else Tokens.MutedText, modifier = Modifier.weight(1f),
                     )
-                    TextAction(stringResource(R.string.key_refresh), Tokens.AccentText) { onLoadModels(key.trim().ifEmpty { null }) }
+                    TextAction(stringResource(R.string.key_refresh), Tokens.AccentText) {
+                        onLoadModels(key.trim().ifEmpty { null }, baseUrl.trim().ifEmpty { null })
+                    }
                 }
             }
             // The list and the test sit under the model they are about, before the notes that describe how the request
@@ -393,7 +398,7 @@ fun ApiKeyCard(
             if (onTest != null && (hasKey || key.isNotBlank())) {
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
                     WaitingAction(stringResource(R.string.key_test), waiting = testing) {
-                        onTest(key.trim().ifEmpty { null }, model.trim())
+                        onTest(key.trim().ifEmpty { null }, model.trim(), baseUrl.trim().ifEmpty { null })
                     }
                 }
                 Text(
@@ -711,7 +716,7 @@ fun ApiKeyDialog(
     modelChoices: List<ModelChoice> = emptyList(),
     modelsLoading: Boolean = false,
     modelsError: String? = null,
-    onLoadModels: ((typedKey: String?) -> Unit)? = null,
+    onLoadModels: ((typedKey: String?, typedBaseUrl: String?) -> Unit)? = null,
     currentBaseUrl: String = "",
     entryKey: String? = null,
     autoLoadModels: Boolean = true,
@@ -719,7 +724,7 @@ fun ApiKeyDialog(
     testResult: String? = null,
     testFailed: Boolean = false,
     testDetail: String? = null,
-    onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
+    onTest: ((typedKey: String?, model: String?, typedBaseUrl: String?) -> Unit)? = null,
     allowThinking: Boolean = false,
     thinkingControl: com.smnexstudio.panelglass.core.model.ThinkingControl =
         com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED,

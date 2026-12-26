@@ -9,6 +9,7 @@ workflow publishes the version's section as the GitHub Release notes.
 
 ### Fixed
 
+- **A new entry can fetch its model list before it is saved**: Refresh list and Test appear as soon as a key and an address are there, instead of only after a model id was typed and the entry saved, and the list is read with the header the server takes even though the entry has taught nothing yet.
 - **A key the server refuses is no longer reported as a missing one**: a 401 or a 403 on a saved key says the server refused the key, and names the header it was refused in, instead of telling you to add a key you already have; and when another header answers, the sheet takes it and asks again rather than leaving the entry failing.
 - **The test line carries the server's own answer**: a refused test shows the status the server gave and the message it sent, under the sheet's own sentence, so the reason is read from the server rather than guessed at.
 - **The key sheet holds together at a large type size**: SAVE keeps its own width instead of being squeezed into a sliver, and the three key headers are a list rather than chips that could wrap the third one out of sight.

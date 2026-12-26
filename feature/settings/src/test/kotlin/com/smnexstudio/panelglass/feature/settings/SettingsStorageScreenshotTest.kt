@@ -729,6 +729,23 @@ class SettingsStorageScreenshotTest {
         keySheet("custom-sheet-empty-en") { card(models = emptyList(), error = "This server returned no models") }
 
     /**
+     * A sheet for an entry that is not saved yet: a key typed, no model, and the list and the test already offered,
+     * because the list is what the model is picked from.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h900dp-xhdpi")
+    fun aNewEntryIsOfferedTheListBeforeItIsSavedInEnglish() = keySheet("custom-sheet-new-entry-en") {
+        card(models = emptyList(), currentModel = "", hasKey = false, baseUrl = "https://api.x.ai/v1")
+    }
+
+    /** The same state in Arabic. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h900dp-xhdpi")
+    fun aNewEntryIsOfferedTheListBeforeItIsSavedInArabic() = keySheet("custom-sheet-new-entry-ar") {
+        card(models = emptyList(), currentModel = "", hasKey = false, baseUrl = "https://api.x.ai/v1")
+    }
+
+    /**
      * A refused key, with the server's own answer under the sheet's sentence: the status it gave and the message it
      * sent, so the reason is read from the server rather than guessed at.
      */
@@ -1686,7 +1703,7 @@ class SettingsStorageScreenshotTest {
             modelChoices = models.map { com.smnexstudio.panelglass.core.model.ModelChoice(it, it) },
             modelsLoading = false,
             modelsError = error,
-            onLoadModels = {},
+            onLoadModels = { _, _ -> },
             currentBaseUrl = baseUrl,
             entryKey = "c1",
             allowThinking = allowThinking,
@@ -1696,7 +1713,7 @@ class SettingsStorageScreenshotTest {
             testResult = testResult,
             testFailed = testFailed,
             testDetail = testDetail,
-            onTest = { _, _ -> },
+            onTest = { _, _, _ -> },
             contract = contract,
             // Given, so the rows are drawn as the choice they are rather than as a statement about the model.
             onContract = {},
