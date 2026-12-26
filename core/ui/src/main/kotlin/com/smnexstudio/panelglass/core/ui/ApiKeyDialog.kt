@@ -216,6 +216,7 @@ fun ModelChoiceText(choice: ModelChoice) {
  * Drawn on its own for the same reason [StickerCard] is: a dialog is a window of its own, and a capture taken in a test
  * reaches only the activity's window, so a frame of the dialog itself came out blank. [ApiKeyDialog] is the window.
  */
+@OptIn(ExperimentalLayoutApi::class)
 fun ApiKeyCard(
     engine: EngineId,
     hasKey: Boolean,
@@ -610,10 +611,19 @@ fun ApiKeyCard(
                 }
             }
         } else {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.End) {
-                if (hasKey && onRemove != null) { TextAction(stringResource(R.string.key_remove), Tokens.Error) { onRemove(); onDismiss() }; Spacer(Modifier.width(4.dp)) }
+            // A FlowRow, not a Row: three actions on one line are wider than a small screen at a large type size, and a
+            // Row squeezes the last one until SAVE is drawn as a sliver with its letters stacked. Here each keeps the
+            // width it asks for and the one that does not fit moves to the next line.
+            FlowRow(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+                itemVerticalAlignment = Alignment.CenterVertically,
+            ) {
+                if (hasKey && onRemove != null) {
+                    TextAction(stringResource(R.string.key_remove), Tokens.Error) { onRemove(); onDismiss() }
+                }
                 TextAction(stringResource(R.string.action_cancel), Tokens.InkSoft, onDismiss)
-                Spacer(Modifier.width(8.dp))
                 PrimaryPill(stringResource(R.string.action_save).uppercase(), enabled = canSave, letterSpaced = true, onClick = {
                     val change = if (wantsBaseUrl) keyHostChange(engine, hasKey, key, currentBaseUrl, baseUrl) else null
                     if (change != null) hostPrompt = change else save()
@@ -758,33 +768,43 @@ private fun ProviderRow(selected: CustomProvider, onPick: (CustomProvider) -> Un
  * tries them. What the server taught is what is picked; a pick here is his own and is used as it stands until the key or
  * the address changes. The names are the wire names, so they are drawn as they are in every language.
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AuthRow(selected: CustomAuth, onPick: ((CustomAuth) -> Unit)?) {
-    Text(stringResource(R.string.key_auth), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp, color = Tokens.InkSoft)
-    Spacer(Modifier.height(6.dp))
-    FlowRow(Modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    // Three rows rather than three chips: on a small screen at a large type size the chips wrapped, and the third one
+    // fell below the sheet's fold where it looked missing. A row per header is the same shape as the choice under it,
+    // and a header name is never clipped.
+    Column(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Tokens.Border, RoundedCornerShape(12.dp))
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+    ) {
+        Text(stringResource(R.string.key_auth), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.Ink)
+        Spacer(Modifier.height(2.dp))
+        Text(stringResource(R.string.key_auth_note), fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 14.sp, color = Tokens.MutedText)
+        Spacer(Modifier.height(6.dp))
         for (a in CustomAuth.entries) {
             val on = a == selected
-            val shape = RoundedCornerShape(50)
-            Box(
-                Modifier.heightIn(min = 40.dp).clip(shape)
-                    .background(if (on) Tokens.Yellow else Tokens.Card)
-                    .border(if (on) 2.dp else 1.dp, if (on) Tokens.Ink else Tokens.Border, shape)
+            Row(
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
                     .then(if (onPick != null) Modifier.selectable(selected = on, role = Role.RadioButton, onClick = { onPick(a) }) else Modifier)
-                    .padding(horizontal = 14.dp, vertical = 9.dp),
-                contentAlignment = Alignment.Center,
+                    .padding(vertical = 7.dp, horizontal = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(a.headerLabel(), fontFamily = Jakarta, fontWeight = if (on) FontWeight.W800 else FontWeight.W600, fontSize = 13.sp, color = Tokens.Ink)
+                Text(
+                    if (on) "●" else "○",
+                    fontFamily = Jakarta, fontSize = 13.sp, color = if (on) Tokens.Ink else Tokens.InkFaint,
+                )
+                Spacer(Modifier.width(8.dp))
+                Text(
+                    a.headerLabel(), fontFamily = Jakarta, fontWeight = if (on) FontWeight.W700 else FontWeight.W500,
+                    fontSize = 13.sp, color = if (on) Tokens.Ink else Tokens.MutedText,
+                )
             }
         }
     }
-    Spacer(Modifier.height(4.dp))
-    Text(stringResource(R.string.key_auth_note), fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText)
 }
 
 /** The header as the sheet names it: the wire name, which reads the same in every language. */
-internal fun CustomAuth.headerLabel(): String = when (this) {
+fun CustomAuth.headerLabel(): String = when (this) {
     CustomAuth.BEARER -> "Bearer"
     CustomAuth.X_API_KEY -> "x-api-key"
     CustomAuth.API_KEY -> "api-key"

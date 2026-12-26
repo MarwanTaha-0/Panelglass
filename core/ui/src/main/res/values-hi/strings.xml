@@ -162,6 +162,7 @@
     <string name="key_gemini_compat_note">OpenAI-संगत एंडपॉइंट से Gemini।</string>
     <string name="key_model_needed">पहले मॉडल आईडी लिखें</string>
     <string name="key_test_note">जाँच एक छोटा अनुरोध भेजती है और कुछ टोकन खर्च करती है।</string>
+    <string name="key_test_refused">सर्वर ने %1$s में कुंजी अस्वीकार कर दी। दूसरा हेडर या दूसरी कुंजी आज़माएँ।</string>
     <string name="key_test_ok">काम करता है, %1$s में</string>
     <string name="key_test_running">जाँच हो रही है…</string>
     <string name="key_test">जाँचें</string>

@@ -7,6 +7,11 @@ workflow publishes the version's section as the GitHub Release notes.
 
 ## [Unreleased]
 
+### Fixed
+
+- **A key the server refuses is no longer reported as a missing one**: a 401 or a 403 on a saved key says the server refused the key, and names the header it was refused in, instead of telling you to add a key you already have; and when another header answers, the sheet takes it and asks again rather than leaving the entry failing.
+- **The key sheet holds together at a large type size**: SAVE keeps its own width instead of being squeezed into a sliver, and the three key headers are a list rather than chips that could wrap the third one out of sight.
+
 ## [0.9.1] - 2026-12-26
 
 ### Added

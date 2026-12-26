@@ -184,6 +184,7 @@
     <string name="key_gemini_compat_note">Gemini عبر نقطة النهاية المتوافقة مع OpenAI.</string>
     <string name="key_model_needed">اكتب معرّف طراز أولًا</string>
     <string name="key_test_note">يرسل الاختبار طلبًا صغيرًا واحدًا ويستهلك بضع وحدات.</string>
+    <string name="key_test_refused">السيرفر رفض المفتاح بالهيدر %1$s. جرّب هيدر تاني، أو مفتاح تاني.</string>
     <string name="key_test_ok">يعمل، في %1$s</string>
     <string name="key_test_running">جارٍ الاختبار…</string>
     <string name="key_test">اختبار</string>

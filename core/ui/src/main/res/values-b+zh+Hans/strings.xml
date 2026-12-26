@@ -158,6 +158,7 @@
     <string name="key_gemini_compat_note">通过兼容 OpenAI 的端点使用 Gemini。</string>
     <string name="key_model_needed">请先填写模型 ID</string>
     <string name="key_test_note">测试会发送一个小请求并消耗少量 token。</string>
+    <string name="key_test_refused">服务器拒绝了 %1$s 中的密钥。请换一个请求头，或换一个密钥。</string>
     <string name="key_test_ok">可用，用时 %1$s</string>
     <string name="key_test_running">正在测试…</string>
     <string name="key_test">测试</string>

@@ -158,6 +158,7 @@
     <string name="key_gemini_compat_note">Gemini lewat endpoint yang kompatibel dengan OpenAI.</string>
     <string name="key_model_needed">Tulis id model dulu</string>
     <string name="key_test_note">Uji mengirim satu permintaan kecil dan memakai sedikit token.</string>
+    <string name="key_test_refused">Server menolak kunci di %1$s. Coba header lain, atau kunci lain.</string>
     <string name="key_test_ok">Berhasil, dalam %1$s</string>
     <string name="key_test_running">Menguji…</string>
     <string name="key_test">Uji</string>

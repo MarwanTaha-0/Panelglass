@@ -158,6 +158,7 @@
     <string name="key_gemini_compat_note">OpenAI 互換エンドポイント経由の Gemini です。</string>
     <string name="key_model_needed">先にモデル ID を入力してください</string>
     <string name="key_test_note">テストは小さなリクエストを 1 回送り、少数のトークンを使います。</string>
+    <string name="key_test_refused">サーバーは %1$s のキーを拒否しました。別のヘッダーか別のキーをお試しください。</string>
     <string name="key_test_ok">%1$s で応答しました</string>
     <string name="key_test_running">テスト中…</string>
     <string name="key_test">テスト</string>

@@ -158,6 +158,7 @@
     <string name="key_gemini_compat_note">Gemini qua điểm cuối tương thích OpenAI.</string>
     <string name="key_model_needed">Nhập id mô hình trước</string>
     <string name="key_test_note">Kiểm tra gửi một yêu cầu nhỏ và dùng vài token.</string>
+    <string name="key_test_refused">Máy chủ đã từ chối khóa trong %1$s. Hãy thử tiêu đề khác hoặc khóa khác.</string>
     <string name="key_test_ok">Hoạt động, trong %1$s</string>
     <string name="key_test_running">Đang kiểm tra…</string>
     <string name="key_test">Kiểm tra</string>

@@ -32,6 +32,7 @@ import com.smnexstudio.panelglass.core.engine.EngineRegistry
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.llm.GeminiEngine
 import com.smnexstudio.panelglass.core.render.StudioFonts
+import com.smnexstudio.panelglass.core.ui.headerLabel
 import com.smnexstudio.panelglass.core.ui.message
 import com.smnexstudio.panelglass.core.ui.bidiIsolated
 import com.smnexstudio.panelglass.core.ui.reasonFor
@@ -1275,22 +1276,50 @@ class SettingsViewModel @Inject constructor(
             val next = when {
                 key == null -> CustomTestState(error = context.getString(UiR.string.key_models_error_key))
                 chosen.isBlank() -> CustomTestState(error = context.getString(UiR.string.key_model_needed))
-                else -> try {
-                    // The header comes first: a server that wants x-api-key answers 401 to the test call otherwise,
-                    // and the sheet would report a good key as refused. What it takes is saved on the entry, unless he
-                    // picked one himself: his pick is used as it stands, and only a new key or a new address hands the
-                    // question back to the server.
-                    val learned =
-                        if (entry.authManual) entry.auth else runCatching { custom.detectAuth(entry, key) }.getOrNull()
-                    if (!entry.authManual && learned != null && learned != entry.auth) {
-                        repo.setCustomAuth(entryId, learned, manual = false)
-                    }
-                    CustomTestState(ms = custom.testModel(if (learned != null) entry.copy(auth = learned) else entry, key, chosen))
-                } catch (e: EngineException) {
-                    CustomTestState(error = e.failure.reasonFor(context, label, { it.joinToString() }))
-                }
+                else -> testWithTheHeaderTheServerTakes(entry, entryId, key, chosen, label)
             }
             _customTest.update { it + (entryId to next) }
+        }
+    }
+
+    /**
+     * The test call, sent with the header this entry's server takes.
+     *
+     * The header comes first: a server that wants `x-api-key` answers 401 to the test call otherwise, and the sheet would
+     * report a good key as refused. What it takes is saved on the entry, unless he picked one himself - his pick is used
+     * as it stands, and a new key or a new address is what hands the question back to the server.
+     *
+     * A server that refuses the key anyway is the one case worth asking again: a 401 or a 403 means this gateway takes
+     * the key in another header, whether the one it refused was his pick or one learned from the model list, so the
+     * probe runs then, a header that answers is adopted, and the test asks again with it. When nothing answers, the line
+     * names the header the key was refused in, because "needs an API key" is not what happened: a key was saved, sent,
+     * and refused.
+     */
+    private suspend fun testWithTheHeaderTheServerTakes(
+        entry: CustomAiEntry,
+        entryId: String,
+        key: String,
+        model: String,
+        label: String,
+    ): CustomTestState {
+        val learned = if (entry.authManual) null else runCatching { custom.detectAuth(entry, key) }.getOrNull()
+        if (learned != null && learned != entry.auth) repo.setCustomAuth(entryId, learned, manual = false)
+        val used = learned ?: entry.auth
+        return try {
+            CustomTestState(ms = custom.testModel(entry.copy(auth = used), key, model))
+        } catch (e: EngineException) {
+            if (e.failure !is EngineFailure.MissingKey) {
+                return CustomTestState(error = e.failure.reasonFor(context, label, { it.joinToString() }))
+            }
+            // Refused. The header is the suspect, so the server is asked which one it takes before the line says
+            // anything; a header that answers is kept and the test asks again with it.
+            val better = runCatching { custom.detectAuth(entry, key) }.getOrNull()
+            if (better != null && better != entry.auth) {
+                repo.setCustomAuth(entryId, better, manual = false)
+                val ms = runCatching { custom.testModel(entry.copy(auth = better), key, model) }.getOrNull()
+                if (ms != null) return CustomTestState(ms = ms)
+            }
+            CustomTestState(error = context.getString(UiR.string.key_test_refused, used.headerLabel()))
         }
     }
 

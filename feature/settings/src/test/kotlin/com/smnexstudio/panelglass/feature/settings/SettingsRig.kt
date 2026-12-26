@@ -38,14 +38,16 @@ import com.smnexstudio.panelglass.core.ocr.MangaOcrStore
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.serialization.json.Json
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
+import okhttp3.ResponseBody.Companion.toResponseBody
 import java.io.File
 import java.io.IOException
 
 /**
  * A real [SettingsViewModel] over an in-memory database and DataStore. Every HTTP request fails at once (and is
- * recorded in [attempted]), Google Translate answers `EN(<text>)` on the device, and language packs never download, so
- * nothing here reaches the internet.
+ * recorded in [attempted]) unless [replies] holds an answer for it, Google Translate answers `EN(<text>)` on the
+ * device, and language packs never download, so nothing here reaches the internet.
  */
 internal class SettingsRig(private val context: Context) {
     val root = File(context.filesDir, "settings-rig").apply { deleteRecursively(); mkdirs() }
@@ -54,6 +56,11 @@ internal class SettingsRig(private val context: Context) {
     val history = HistoryRepository(db)
     val studio = StudioRepository(db, StudioFiles(File(root, "studio")))
     val attempted = mutableListOf<String>()
+    /**
+     * Answers handed back instead of failing at once, one per request in the order they are asked: a status and a body.
+     * Empty, which is what every other test in this module wants, means the request fails at once.
+     */
+    val replies = mutableListOf<Pair<Int, String>>()
     val glossary = GlossaryRepository(db)
     val patchCache = PatchCache(File(root, "patches"))
     /** Settings › Reader › Block lists › Update: answers [blockListsUpdate] and counts the calls. */
@@ -87,7 +94,16 @@ internal class SettingsRig(private val context: Context) {
     fun vm(backup: AppBackup = AppBackup(db, settings)): SettingsViewModel {
         val keys = SecureKeyStore(MemoryDataStore(), Plain)
         val offline = HttpEngineSupport(
-            OkHttpClient.Builder().addInterceptor { synchronized(attempted) { attempted += it.request().url.host }; throw IOException("offline") }.build(),
+            OkHttpClient.Builder().addInterceptor { chain ->
+                synchronized(attempted) { attempted += chain.request().url.host }
+                val reply = synchronized(replies) { if (replies.isEmpty()) null else replies.removeAt(0) }
+                    ?: throw IOException("offline")
+                okhttp3.Response.Builder()
+                    .request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
+                    .code(reply.first).message("rig")
+                    .body(reply.second.toResponseBody("application/json".toMediaType()))
+                    .build()
+            }.build(),
             Json { ignoreUnknownKeys = true },
             httpsOnly = false,
         )

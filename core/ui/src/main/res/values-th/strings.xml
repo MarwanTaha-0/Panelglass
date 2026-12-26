@@ -158,6 +158,7 @@
     <string name="key_gemini_compat_note">Gemini ผ่านปลายทางที่เข้ากันได้กับ OpenAI</string>
     <string name="key_model_needed">พิมพ์รหัสโมเดลก่อน</string>
     <string name="key_test_note">การทดสอบส่งคำขอเล็ก ๆ หนึ่งครั้งและใช้โทเคนเล็กน้อย</string>
+    <string name="key_test_refused">เซิร์ฟเวอร์ปฏิเสธคีย์ใน %1$s ลองใช้เฮดเดอร์อื่นหรือคีย์อื่น</string>
     <string name="key_test_ok">ใช้ได้ ใน %1$s</string>
     <string name="key_test_running">กำลังทดสอบ…</string>
     <string name="key_test">ทดสอบ</string>

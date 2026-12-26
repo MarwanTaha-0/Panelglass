@@ -162,6 +162,7 @@
     <string name="key_gemini_compat_note">Gemini via son point d accès compatible OpenAI.</string>
     <string name="key_model_needed">Entrez un id de modèle</string>
     <string name="key_test_note">Le test envoie une petite requête et consomme quelques jetons.</string>
+    <string name="key_test_refused">Le serveur a refusé la clé dans %1$s. Essayez un autre en-tête ou une autre clé.</string>
     <string name="key_test_ok">Fonctionne, en %1$s</string>
     <string name="key_test_running">Test en cours…</string>
     <string name="key_test">Tester</string>

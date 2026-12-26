@@ -50,7 +50,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.Settings
@@ -687,6 +689,23 @@ class SettingsStorageScreenshotTest {
     @Test
     @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h1020dp-xhdpi")
     fun theKeyHeaderRowShowsTheChosenShapeInEnglish() = keySheet("custom-sheet-auth-en") {
+        card(models = sampleModels, auth = com.smnexstudio.panelglass.core.model.CustomAuth.API_KEY)
+    }
+
+    /**
+     * The sheet at a large type size on a narrow screen: the three header names are all on it, and SAVE keeps its own
+     * width instead of being squeezed into a sliver with its letters stacked.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w320dp-h700dp-xhdpi")
+    fun theKeySheetAtALargeTypeSizeIsDrawnInEnglish() = keySheet("custom-sheet-large-type-en", fontScale = 1.9f) {
+        card(models = sampleModels, auth = com.smnexstudio.panelglass.core.model.CustomAuth.API_KEY)
+    }
+
+    /** The same state in Arabic. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w320dp-h700dp-xhdpi")
+    fun theKeySheetAtALargeTypeSizeIsDrawnInArabic() = keySheet("custom-sheet-large-type-ar", fontScale = 1.9f) {
         card(models = sampleModels, auth = com.smnexstudio.panelglass.core.model.CustomAuth.API_KEY)
     }
 
@@ -1658,12 +1677,18 @@ class SettingsStorageScreenshotTest {
         )
     }
 
-    private fun keySheet(name: String, content: @Composable () -> Unit) {
+    private fun keySheet(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
         rig = SettingsRig(ApplicationProvider.getApplicationContext())
         rig.vm()
         compose.setContent {
             val arabic = LocalConfiguration.current.locales[0].language == "ar"
-            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            // The type size a phone's accessibility setting can ask for: the sheet has to hold together there too, and
+            // the actions were the part that did not.
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalDensity provides Density(density.density, fontScale),
+            ) {
                 PanelglassTheme(AppTheme.DEFAULT) {
                     Box(
                         Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT).padding(6.dp),
