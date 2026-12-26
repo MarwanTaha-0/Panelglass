@@ -284,7 +284,7 @@ fun ApiKeyCard(
     // (saved host, new host) while the sheet asks whether the saved key may go to the new server.
     var hostPrompt by remember(engine, entryKey) { mutableStateOf<Pair<String, String>?>(null) }
     val keyFocus = remember { FocusRequester() }
-    LaunchedEffect(engine, entryKey) { if (autoLoadModels && hasKey) onLoadModels?.invoke(null) }
+    LaunchedEffect(engine, entryKey) { if (autoLoadModels && hasKey) onLoadModels?.invoke(null, currentBaseUrl.trim().ifEmpty { null }) }
     val wantsBaseUrl = engine == EngineId.CUSTOM
     val canSave = apiKeyCanSave(engine, hasKey, key, model, baseUrl)
     val fieldColors = OutlinedTextFieldDefaults.colors(
