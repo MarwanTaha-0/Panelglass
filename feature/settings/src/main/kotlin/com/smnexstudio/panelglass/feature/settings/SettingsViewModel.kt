@@ -57,6 +57,7 @@ import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.NetworkKind
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.CustomAuth
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import com.smnexstudio.panelglass.core.model.RoutePrefix
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -1097,7 +1098,12 @@ class SettingsViewModel @Inject constructor(
                 s.customKeys.map { if (it.id == id) entry else it }
             }
             repo.setCustomKeys(list)
-            if (key != null) registry.setCustomKey(id, key)
+            if (key != null) {
+                registry.setCustomKey(id, key)
+                // A new key can be a different account or a different gateway: what the old one took the key in says
+                // nothing about this one, so the entry starts at Bearer again and the next test call learns it.
+                repo.setCustomAuth(id, CustomAuth.BEARER)
+            }
             if (completesSelection) repo.setEngine(needsKeyTarget, EngineId.CUSTOM)
         }
     }
@@ -1256,7 +1262,11 @@ class SettingsViewModel @Inject constructor(
                 key == null -> CustomTestState(error = context.getString(UiR.string.key_models_error_key))
                 chosen.isBlank() -> CustomTestState(error = context.getString(UiR.string.key_model_needed))
                 else -> try {
-                    CustomTestState(ms = custom.testModel(entry, key, chosen))
+                    // The header comes first: a server that wants x-api-key answers 401 to the test call otherwise,
+                    // and the sheet would report a good key as refused. What it takes is saved on the entry.
+                    val learned = runCatching { custom.detectAuth(entry, key) }.getOrNull()
+                    if (learned != null && learned != entry.auth) repo.setCustomAuth(entryId, learned)
+                    CustomTestState(ms = custom.testModel(if (learned != null) entry.copy(auth = learned) else entry, key, chosen))
                 } catch (e: EngineException) {
                     CustomTestState(error = e.failure.reasonFor(context, label, { it.joinToString() }))
                 }

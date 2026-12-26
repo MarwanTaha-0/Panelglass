@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.CustomAuth
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.EngineFailure
@@ -203,7 +204,7 @@ class CustomOpenAiEngine @Inject constructor(
             // The ceiling counts every request this page makes, the repair call inside the attempt included.
             translateOnce(
                 req,
-                Credential(key, entry.baseUrl, modelOf(entry), entry.allowThinking, entry.id, entry.thinkingMode, entry.contract),
+                Credential(key, entry.baseUrl, modelOf(entry), entry.allowThinking, entry.id, entry.thinkingMode, entry.contract, entry.auth),
                 onRequest = { budget.spend() },
             ).let { items -> judge(req, items) }
         }
@@ -367,6 +368,40 @@ class CustomOpenAiEngine @Inject constructor(
         ((req.items.sumOf { it.text.length } + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN + 128).coerceIn(128, MAX_PAGE_TOKENS)
 
     /** One plain request: a system line and one user turn, the reply read as text. */
+    /**
+     * The key header this server takes, as learned: `Authorization: Bearer` for everything until a server answers
+     * otherwise, and `x-api-key` for the ones that refused Bearer and took this instead. Never both in one request: a
+     * server that wants one of them is entitled to refuse a request carrying the other.
+     */
+    private fun authHeader(auth: CustomAuth, key: String): Map<String, String> =
+        if (auth == CustomAuth.X_API_KEY) mapOf("x-api-key" to key) else mapOf("Authorization" to "Bearer $key")
+
+    /**
+     * Which header this server takes the key in, learned from its own answer.
+     *
+     * The entry's model list is asked with Bearer first. Only a 401 or a 403 - the two answers that mean the key rather
+     * than the request - sends the same request again with `x-api-key`; anything else (a network failure, a 404, a
+     * server with no list) teaches nothing and leaves the entry as it was. Null means nothing was learned, so the entry
+     * keeps the header it already had.
+     *
+     * Anthropic's own address is not asked: it speaks the Messages shape with its own headers, and its path is
+     * untouched by this.
+     */
+    suspend fun detectAuth(entry: CustomAiEntry, key: String): CustomAuth? {
+        val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests) ?: return null
+        if (isAnthropic(base)) return null
+        val url = base.trimEnd('/') + "/models"
+        for (auth in listOf(CustomAuth.BEARER, CustomAuth.X_API_KEY)) {
+            val reply = runCatching {
+                support.get(id, url, authHeader(auth, key) + ("Accept" to "application/json"))
+            }
+            if (reply.isSuccess) return auth
+            val failure = (reply.exceptionOrNull() as? EngineException)?.failure
+            if (failure !is EngineFailure.MissingKey) return null
+        }
+        return null
+    }
+
     private suspend fun plainCall(system: String, text: String, maxTokens: Int, budget: PageBudget): String {
         budget.spend()
         val entry = settings.current().customKeyInUse()
@@ -384,7 +419,7 @@ class CustomOpenAiEngine @Inject constructor(
         }
         val reply = support.post(
             id, base.trimEnd('/') + "/chat/completions",
-            mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/json"), body,
+            authHeader(entry?.auth ?: CustomAuth.BEARER, key) + ("Content-Type" to "application/json"), body,
         )
         return contentOf(reply) ?: throw EngineException(EngineFailure.Malformed(id))
     }
@@ -409,7 +444,7 @@ class CustomOpenAiEngine @Inject constructor(
         val started = System.currentTimeMillis()
         support.post(
             id, base.trimEnd('/') + "/chat/completions",
-            mapOf("Authorization" to "Bearer $key", "Content-Type" to "application/json"), body,
+            authHeader(entry.auth, key) + ("Content-Type" to "application/json"), body,
         )
         return System.currentTimeMillis() - started
     }
@@ -436,7 +471,7 @@ class CustomOpenAiEngine @Inject constructor(
             support.get(
                 id, base.trimEnd('/') + "/models",
                 if (anthropic) anthropicHeaders(key) + ("Accept" to "application/json")
-                else mapOf("Authorization" to "Bearer $key", "Accept" to "application/json"),
+                else authHeader(entry.auth, key) + ("Accept" to "application/json"),
             )
         }.getOrNull() ?: return null
         val data = reply.at("data") as? JsonArray ?: return null
@@ -453,7 +488,7 @@ class CustomOpenAiEngine @Inject constructor(
         val reply = support.get(
             id, base.trimEnd('/') + "/models",
             if (anthropic) anthropicHeaders(key) + ("Accept" to "application/json")
-            else mapOf("Authorization" to "Bearer $key", "Accept" to "application/json"),
+            else authHeader(entry.auth, key) + ("Accept" to "application/json"),
         )
         val data = reply.at("data") as? JsonArray
             ?: throw EngineException(EngineFailure.Unavailable(id, "This server has no model list"))
@@ -543,10 +578,8 @@ class CustomOpenAiEngine @Inject constructor(
         // and another reply. Everything else about the call - the key, the address, the failures - is the same.
         val anthropic = isAnthropic(base)
         val url = if (anthropic) base.trimEnd('/') + "/messages" else CustomEndpoint.completionsUrl(base)
-        val headers = if (anthropic) anthropicHeaders(c.key) else mapOf(
-            "Authorization" to "Bearer ${c.key}",
-            "Content-Type" to "application/json",
-        )
+        val headers = if (anthropic) anthropicHeaders(c.key)
+        else authHeader(c.auth, c.key) + ("Content-Type" to "application/json")
         fun request(attempt: Attempt) = if (anthropic) {
             anthropicBody(model, system, turns, maxOutputTokens, attempt)
         } else {

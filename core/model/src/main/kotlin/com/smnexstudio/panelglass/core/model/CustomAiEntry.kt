@@ -14,6 +14,14 @@ data class CustomAiEntry(
     val baseUrl: String,
     val model: String,
     /**
+     * Which header this entry's server wants the key in.
+     *
+     * Bearer is the OpenAI convention and the default, and it stays until a server proves otherwise: the app asks the
+     * entry's own model list with Bearer, and only a 401 or a 403 sends the same request again with `x-api-key`. What
+     * the server took is remembered here, so no later request asks twice.
+     */
+    val auth: CustomAuth = CustomAuth.BEARER,
+    /**
      * The number in its name, stored with the entry so that moving it in the order never renames it: the model and the
      * name travel together and the list he arranged still reads Custom AI 1, 2, 3 wherever he put them. It is rewritten
      * only on delete, when the rest compact in their numeric order. Zero only in data written before this rule.
@@ -119,3 +127,10 @@ data class CustomAiEntry(
         }
     }
 }
+
+/**
+ * How a Custom AI server wants the key. Two shapes cover every OpenAI-compatible server the app has met: the
+ * `Authorization: Bearer` header OpenAI documents, and the `x-api-key` header a few gateways use instead.
+ */
+@Serializable
+enum class CustomAuth { BEARER, X_API_KEY }

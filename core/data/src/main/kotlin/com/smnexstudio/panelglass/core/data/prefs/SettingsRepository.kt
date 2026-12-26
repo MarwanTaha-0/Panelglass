@@ -24,6 +24,7 @@ import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.CpuThreads
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.CustomAuth
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.FreeTextMode
@@ -1092,6 +1093,9 @@ class SettingsRepository @Inject constructor(
                     // this one.
                     was != null && was.baseUrl != entry.baseUrl -> entry.copy(
                         thinkingMode = null, thinkingEvidence = null, thinkingRefused = false, pairSeparator = null,
+                        // A different address is a different server, and what the old one took the key in says nothing
+                        // about this one: the next test call learns it again from Bearer.
+                        auth = CustomAuth.BEARER,
                         // A shape the app settled on was found on the old address's model family, so it goes. A shape he
                         // picked is his own answer about how he wants the page asked, and it stays.
                         contract = if (was.contractManual) was.contract else null,
@@ -1215,6 +1219,22 @@ class SettingsRepository @Inject constructor(
      * The contract this entry is asked in: what he picked in the sheet, or the one the guard found worked. Null puts it
      * back to "the family table decides, and the guard may move it on".
      */
+    /**
+     * Records which header this entry's server took the key in, once its own answer said so.
+     *
+     * Learned, never asked: a server that answers 401 or 403 to Bearer and takes `x-api-key` is remembered here, and
+     * every later call to that entry sends the one that worked. Bearer is what an entry starts with, so nothing has to
+     * be stored for the common case.
+     */
+    suspend fun setCustomAuth(entryId: String, auth: CustomAuth) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            if (list.none { it.id == entryId && it.auth != auth }) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(list.map { if (it.id == entryId) it.copy(auth = auth) else it })
+        }
+    }
+
     /**
      * Records the shape this entry is asked in. [manual] says where it came from: true when he picked it in the sheet,
      * false when the app settled on it by trying the shapes after his answer came back without a translation.
