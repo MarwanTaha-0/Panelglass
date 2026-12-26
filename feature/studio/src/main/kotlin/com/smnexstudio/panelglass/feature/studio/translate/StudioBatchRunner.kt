@@ -948,7 +948,14 @@ class StudioBatchRunner @Inject constructor(
                 val source = q.items.getOrNull(index)?.source
                 val beside = source?.name?.let { it in q.beside } == true
                 val replace = source?.name?.let { it in q.replace } == true
-                val saved = saver.save(chapterId, q.folder, q.sourceSeries, beside = beside, replace = replace)
+                // The chapter in the source tree, so its own ComicInfo is copied rather than rebuilt: a saved chapter
+                // keeps every field the source file had, changed only where translating made it wrong.
+                // The series' description is translated once, before the chapter that needs it, and the save reuses it.
+                saver.prepareSummary(chapterId, source?.uri, q.sourceSeries)
+                val saved = saver.save(
+                    chapterId, q.folder, q.sourceSeries, beside = beside, replace = replace,
+                    sourceChapter = source?.uri,
+                )
                 q = q.withStatus(index, statusOf(saved))
                 // What this save created is remembered against the chapter while it is still the same chapter: a
                 // cancel that removes may take back this batch's own writing, and needs to know which entries those are.

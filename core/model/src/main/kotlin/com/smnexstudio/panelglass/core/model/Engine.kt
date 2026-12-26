@@ -65,6 +65,15 @@ enum class KeyRequirement { NONE, USER_KEY }
 @Retention(AnnotationRetention.SOURCE)
 annotation class PlannedEngine(val todo: String)
 
+/**
+ * The reason a page is failed for asking too many times.
+ *
+ * One page has a fixed ceiling on the requests it may make across every shape the ladder tries: a page that keeps being
+ * refused was being re-asked in shape after shape, and the page it belonged to is what pays. It is the page's failure,
+ * never the batch's - the next page may answer on the first call.
+ */
+const val PAGE_REQUEST_CAP = "page:request-cap"
+
 /** Typed engine failures the UI can act on. Never surface a bare exception string. */
 @Serializable
 sealed class EngineFailure {
@@ -109,15 +118,17 @@ data class KeyTrouble(val label: String, val failure: EngineFailure)
 /**
  * Whether the next Custom AI key may be tried after this failure.
  *
- * Only when the failure is about the key itself: a key the provider refuses, or a quota that is spent. Everything else
- * fails closed - a busy provider, a connection that dropped, a request of ours the provider would not take, a retired
- * model, a reply that could not be read - because the next key would fail in exactly the same way, and walking his keys
- * would spend all of them on one bad day. A failure this list does not name switches nothing, so a status code added
- * later cannot quietly start burning them.
+ * Only when the failure is about the key itself: a key the provider refuses, a quota that is spent, or a rate limit
+ * that outlived its waits. A rate limit arrives here only after the engine layer has waited what the provider asked for
+ * and tried again on that same key (EngineRetry), so the first 429 of a call never reaches this rule: the retry does.
+ * Everything else fails closed - a busy provider, a connection that dropped, a request of ours the provider would not
+ * take, a retired model, a reply that could not be read - because the next key would fail in exactly the same way, and
+ * walking his keys would spend all of them on one bad day. A failure this list does not name switches nothing, so a
+ * status code added later cannot quietly start burning them.
  */
 val EngineFailure.maySwitchKey: Boolean
     get() = when (this) {
-        is EngineFailure.MissingKey, is EngineFailure.QuotaExceeded -> true
+        is EngineFailure.MissingKey, is EngineFailure.QuotaExceeded, is EngineFailure.RateLimited -> true
         else -> false
     }
 

@@ -114,6 +114,8 @@
     <string name="key_hint">API 金鑰</string>
     <string name="key_hint_saved">API 金鑰（已儲存 · 留空則保留）</string>
     <string name="key_model">模型</string>
+    <string name="key_model_shape_unknown">此伺服器尚未給出其模型 ID 的格式，因此清單按原樣顯示；ID 本身按你輸入的原樣儲存並傳送。</string>
+    <string name="key_model_not_for_chat">不適用於翻譯</string>
     <string name="key_base_url">伺服器位址</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">你的伺服器位址。僅限 HTTPS。完整的 …/chat/completions 位址也可以。</string>
@@ -137,6 +139,20 @@
     </plurals>
     <string name="key_models_hint">模型清單會透過你的金鑰載入</string>
     <string name="key_refresh">重新整理清單</string>
+    <string name="key_allow_thinking">允許模型思考</string>
+    <string name="key_allow_thinking_note">較慢，只在含糊的行上有幫助。多數頁面保持關閉即可。</string>
+    <string name="key_thinking_refused">此模型的伺服器不接受關閉思考，因此應用程式在這裡不動思考設定。</string>
+    <string name="key_thinking_no_control">該模型的提供方沒有說明任何關閉思考的方式，因此開關不會起作用。</string>
+    <string name="key_thinking_reduces">該模型只能減少思考：應用程式會請求提供方說明的最低檔，模型仍會思考。</string>
+    <string name="key_thinking_confirmed">提供者沒有回報此模型的推理，所以這裡確實已關閉思考。</string>
+    <string name="key_thinking_unverified">提供者沒有提供推理資訊，所以這裡只是請求關閉思考，無法確認。</string>
+    <string name="key_contract">模型接收文字的方式</string>
+    <string name="key_contract_note">依模型名稱自動選擇。若模型回傳未翻譯的內容，請更改。</string>
+    <string name="key_contract_normal">我們的格式（JSON）</string>
+    <string name="key_contract_pair">翻譯模型（語言對）</string>
+    <string name="key_contract_lines">編號行</string>
+    <string name="key_contract_plain">直接指令</string>
+    <string name="key_contract_pair_cost">每頁一次請求：各行一起送出，以可再拆分的方式分隔。</string>
     <string name="key_gemini_compat_note">透過相容 OpenAI 的端點使用 Gemini。</string>
     <string name="key_model_needed">請先填寫模型 ID</string>
     <string name="key_test_note">測試會送出一個小請求並消耗少量 token。</string>
@@ -219,6 +235,9 @@
     <string name="reader_scan_progress">正在掃描頁面… %1$d / %2$d</string>
     <string name="reader_scan_cancel">取消掃描</string>
     <string name="reader_scan_gaps">未能翻譯的部分：%1$d</string>
+    <string name="reader_rate_limited_waiting">已限流，等待 %1$s 秒</string>
+    <string name="reader_budget_waiting">正在等待請求上限</string>
+    <string name="reader_rate_limited_stopped">%1$s 已限流，掃描在此停止。繼續會從目前位置接著掃描。</string>
     <string name="reader_scan_no_scroll">此頁面無法整體捲動，因此只翻譯了可見部分</string>
     <string name="reader_scan_paused">掃描已停止：執行時請保持應用程式開啟</string>
     <string name="reader_scan_confirm_title">翻譯整個頁面？</string>
@@ -291,6 +310,11 @@
     <string name="studio_status_completed">已完結</string>
     <string name="studio_status_hiatus">休刊中</string>
     <string name="studio_status_cancelled">已腰斬</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">已停止</string>
+    <string name="studio_page_ignore">忽略</string>
+    <string name="studio_page_ignore_rest">忽略其餘</string>
+    <string name="studio_ignored">已忽略</string>
     <string name="studio_field_number">話數</string>
     <string name="studio_field_volume">集</string>
     <string name="studio_field_chapter_title">章節標題</string>
@@ -790,6 +814,7 @@
     <string name="backup_note">備份是存放在你所選位置的檔案。它不含 API 金鑰、其他設定、已下載的模型或工作室檔案。</string>
     <string name="backup_pick_folders">請在這台手機上重新選擇這些資料夾：%1$s。</string>
     <string name="backup_fonts_missing">此備份中有 %1$d 個字型選擇在本機上沒有。開啟「來自備份的字型」以下載它們，或保留自動。</string>
+    <string name="backup_settings_refused">此備份中有 %1$s 項設定超出本版本的長度，未予還原。沒有任何內容被截斷。</string>
     <string name="backup_fonts_done">完成</string>
     <string name="backup_fonts_retry">重試</string>
     <string name="backup_fonts_downloading">正在下載…</string>
@@ -819,9 +844,19 @@
     <string name="set_custom_pick_note">選擇 Custom AI 翻譯時使用的金鑰。</string>
     <string name="set_custom_order">順序</string>
     <string name="set_custom_order_note">自動切換依此順序進行，先試第一個。你的順序不會自行改變。</string>
+    <string name="set_custom_order_single">切換需要多個金鑰。再新增一個金鑰，這個順序才有意義。</string>
+    <string name="set_custom_badge_saved">已儲存</string>
+    <string name="set_custom_badge_none">無金鑰</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d 個金鑰</item>
+    </plurals>
     <string name="set_custom_move_up">上移 %1$s</string>
+    <string name="set_custom_move_up_word">上移</string>
+    <string name="set_custom_move_down_word">下移</string>
     <string name="set_custom_move_down">下移 %1$s</string>
     <string name="set_custom_in_use">使用中</string>
+    <string name="set_custom_would_use">Custom AI 的金鑰</string>
+    <string name="set_custom_selection_locked">自動切換已開啟，正在使用的金鑰會依你的順序走。要自己選金鑰，請關閉自動切換。</string>
     <string name="error_all_custom_keys">所有 Custom AI 金鑰都失敗了</string>
     <string name="error_model_not_found_short">%1$s 不提供此模型</string>
     <string name="error_limited_short">%1$s 已被限流</string>
@@ -878,6 +913,27 @@
     <string name="set_page_gap_note">批次在頁與頁之間暫停時等這麼久，手機更涼。你自己啟動的章節不會等待。</string>
     <string name="set_page_gap_every">每隔多少頁</string>
     <string name="set_page_gap_every_note">注意：三個階段（讀取、翻譯、繪製）按順序各自處理完整的頁數。\n所以實際工作的頁數是真實頁數的三倍。</string>
+    <string name="set_rate_limit_on">限制每分鐘請求數</string>
+    <string name="set_rate_limit_note">讓批次保持在服務商自身的速率限制之下。關閉更快，但會出現更多限流錯誤。</string>
+    <string name="set_rate_limit_value">每分鐘 %1$s 次呼叫</string>
+    <string name="set_tokens">Token 用量</string>
+    <string name="set_tokens_total">總計：%1$s 個 token</string>
+    <string name="set_tokens_line">輸入 %1$s · 輸出 %2$s · 共 %3$s</string>
+    <string name="set_tokens_amount">%1$s</string>
+    <string name="set_tokens_empty">這個時段還沒有記錄用量。</string>
+    <string name="set_tokens_hide">隱藏</string>
+    <string name="set_tokens_show">顯示</string>
+    <string name="set_tokens_hidden_note">已隱藏的模型仍計入總計。</string>
+    <string name="set_tokens_all">全部</string>
+    <string name="set_tokens_10m">10 分鐘</string>
+    <string name="set_tokens_1h">1 小時</string>
+    <string name="set_tokens_12h">12 小時</string>
+    <string name="set_tokens_24h">24 小時</string>
+    <string name="set_tokens_3d">3 天</string>
+    <string name="set_tokens_1w">1 週</string>
+    <string name="set_tokens_1m">1 個月</string>
+    <string name="set_tokens_3m">3 個月</string>
+    <string name="set_tokens_kept">記錄保留 90 天；「全部」指這段時間的全部。</string>
     <string name="set_export">匯出</string>
     <string name="set_export_folder">預設資料夾</string>
     <string name="set_export_folder_note">每部漫畫都可以選擇自己的資料夾</string>
@@ -1271,9 +1327,11 @@
     <string name="reason_clean_failed">清理後的頁面沒能寫入</string>
     <string name="reason_reply_too_large">服務商的回覆太長</string>
     <string name="reason_reply_cap">%1$s 達到了 %2$d 個 token 的回覆上限：這一頁的文字超過了一次呼叫能寫出的量</string>
+    <string name="reason_reply_cap_thinking">%1$s 把 %2$d 個權杖的回覆上限中的 %3$d 個用在思考上，回答被截斷了。請提高上限或為此金鑰關閉思考。</string>
     <string name="reason_pages_in_a_row">連續 %1$d 頁未能翻譯</string>
     <string name="reason_blocked">%1$s 攔截了這一頁（%2$s）</string>
     <string name="reason_unexpected">意外錯誤</string>
+    <string name="reason_page_request_cap">此頁請求的次數超過了一頁允許的次數。請重新執行它。</string>
     <string name="reason_model_load_failed">裝置上的模型沒能載入</string>
     <string name="reason_http">服務商回傳了 HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">僅限 Wi-Fi</string>
@@ -1312,4 +1370,9 @@
     <string name="studio_cover_only_found">只找到六個封面中的 %1$d 個。</string>
     <string name="studio_retry_wait">%1$d 秒後重試</string>
     <string name="studio_cover_anime">動畫</string>
+    <string name="error_contract_refused">%1$s 無法翻譯此頁面：%2$s</string>
+    <string name="reason_contract_not_a_translation">模型沒有翻譯就作答了</string>
+    <string name="reason_contract_shape_not_kept">回覆沒有保持要求的格式</string>
+    <string name="reason_contract_line_count">回覆的行數與頁面不同</string>
+    <string name="reason_contract_no_shape_worked">所有可用的提問格式都沒能翻譯此頁面</string>
 </resources>

@@ -49,6 +49,23 @@ class PrepareAheadQueueTest {
         assertEquals(listOf("p2", "p3"), seen)
     }
 
+    /**
+     * A page whose preparation threw is not a page that was prepared. The count used to advance for it too, so the
+     * progress line claimed a page was ready that had no translation behind it.
+     */
+    @Test fun aPageThatFailedIsNotCountedAsPrepared() = runBlocking {
+        val finished = CompletableDeferred<Unit>()
+        // onFinished is the run's own end, so the assertion waits for the whole run rather than for the first page.
+        val run = PrepareAheadQueue(
+            cached = { false },
+            translate = { identity -> if (identity == "p2") throw IllegalStateException("engine died") else 1f },
+        )
+        run.start(this, "chapter-1", chapter, current = "p2", limit = 3, onFinished = { finished.complete(Unit) })
+        finished.await()
+        assertEquals("a failed page was counted as prepared", 2, run.report.done)
+        assertEquals(2f, run.report.screens)
+    }
+
     @Test fun leavingTheChapterStopsThePagesThatWereNotReached() = runBlocking {
         val seen = mutableListOf<String>()
         val gate = CompletableDeferred<Unit>()

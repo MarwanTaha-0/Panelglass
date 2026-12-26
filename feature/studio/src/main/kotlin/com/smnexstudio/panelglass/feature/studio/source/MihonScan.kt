@@ -139,9 +139,14 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
         if (children.isEmpty()) return Kind.OTHER
         val folders = children.filter { it.directory }
         if (folders.isEmpty()) return if (children.any { archiveFormat(it.name) != null }) Kind.SERIES else Kind.OTHER
-        for (folder in folders.take(EVIDENCE)) {
+        var probes = 0
+        for (folder in folders) {
+            // A folder that holds nothing says nothing: a chapter he cleared out, or one whose download never finished.
+            // It used to spend the evidence, so three empty chapter folders made the series not a series at all.
+            if (probes++ >= MAX_PROBES) break
             step()
             val inner = visible(tree.children(folder.uri))
+            if (inner.isEmpty()) continue
             // A folder holding folders or archives holds series: a chapter is a folder of pages or one archive file.
             if (inner.any { it.directory || archiveFormat(it.name) != null }) return Kind.SOURCE
             if (inner.any { isPage(it.name) }) return Kind.SERIES
@@ -243,6 +248,21 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
         series.copy(chapters = filled)
     }
 
+    /**
+     * A chapter's own `ComicInfo.xml`, as the file holds it, from a folder or from inside an archive; null when it has
+     * none it can read. Read, never written: the copy the app makes of it goes into its own output, and the source
+     * folder is not the app's to change.
+     */
+    suspend fun chapterInfoXml(uri: String): String? = withContext(Dispatchers.IO) {
+        val chapter = Uri.parse(uri)
+        val children = runCatching { tree.children(chapter) }.getOrNull()
+        if (children != null) {
+            val own = children.firstOrNull { !it.directory && it.name.equals(COMIC_INFO, ignoreCase = true) }
+            if (own != null) return@withContext tree.read(own.uri, ComicInfo.MAX_BYTES)
+        }
+        runCatching { tree.archive(chapter) }.getOrNull()?.xml
+    }
+
     /** A folder's own `ComicInfo.xml`, or null when it has none it can read. */
     private suspend fun comicInfo(directory: Uri): ComicInfo? {
         val children = runCatching { tree.children(directory) }.getOrNull() ?: return null
@@ -287,8 +307,15 @@ class MihonScan @Inject constructor(private val tree: SourceTree) {
         /** How far below the picked folder a series can sit: `downloads/<source>/<series>` is three. */
         private const val MAX_DEPTH = 4
 
-        /** How many child folders are looked into before a folder is given up on (an empty chapter, a stray one). */
-        private const val EVIDENCE = 3
+        /**
+         * How many child folders are looked into before a folder is given up on.
+         *
+         * Three was the whole budget, and an empty chapter folder spent it: a series whose first three chapters were
+         * empty - cleared out, or never finished downloading - was read as neither a series nor a source and vanished
+         * from the library. An empty folder now costs a probe and says nothing, and the budget is what a folder with
+         * this many children that all say nothing is worth looking into.
+         */
+        private const val MAX_PROBES = 32
 
         /** Extensions a page can have, as Mihon's own page loaders accept them. */
         private val PAGE_EXT = setOf("jpg", "jpeg", "png", "webp", "gif", "avif", "bmp", "jxl", "jp2", "heic", "heif", "jfif")

@@ -13,6 +13,60 @@ data class CustomAiEntry(
     val id: String,
     val baseUrl: String,
     val model: String,
+    /**
+     * The number in its name, stored with the entry so that moving it in the order never renames it: the model and the
+     * name travel together and the list he arranged still reads Custom AI 1, 2, 3 wherever he put them. It is rewritten
+     * only on delete, when the rest compact in their numeric order. Zero only in data written before this rule.
+     */
+    val number: Int = 0,
+    /**
+     * Whether this entry's model may spend the reply on its own thinking.
+     *
+     * Off by default: a translation needs no reasoning, and on a model that thinks first the reasoning is billed against
+     * the same output ceiling as the answer, which is how a five-line page was cut at a 420-token cap. On, the request
+     * carries no thinking field at all, so the provider does what it does by default.
+     */
+    val allowThinking: Boolean = false,
+    /**
+     * Whether this entry's server refused the thinking-off field with a 400. Remembered per entry so the sheet can say
+     * so once instead of the app discovering it on every call: the switch is drawn dead there, with the reason, while
+     * the drop-and-retry stays underneath for the calls themselves.
+     */
+    val thinkingRefused: Boolean = false,
+    /**
+     * The field that actually turned this entry's thinking off, as "key=<json>" - found once, by trying the mechanisms
+     * its provider offers until one is accepted and the reply comes back with no reasoning in it. Every later call
+     * sends this one and probes nothing. [THINKING_REFUSED] means every mechanism was tried and the model kept thinking.
+     */
+    val thinkingMode: String? = null,
+    /**
+     * How the mechanism in [thinkingMode] was judged, because "off" is two different things. [THINKING_CONFIRMED] means
+     * the provider's own reply reported no reasoning at all - a number it sent, and that number was zero.
+     * [THINKING_UNVERIFIED] means the field was accepted and the reply said nothing either way, which is not the same
+     * as off: the app asked, and the provider never answered the question. Null when nothing has been decided.
+     */
+    val thinkingEvidence: String? = null,
+    /**
+     * The shape this entry's model is asked in, once it has been decided - by the family table, by the guard moving it
+     * on after a refused answer, or by him in the sheet. Null means "not decided yet": the table answers for the model,
+     * and the guard may move it on once.
+     */
+    val contract: String? = null,
+    /**
+     * Whether [contract] is the shape he picked in the sheet, rather than one the app settled on by itself.
+     *
+     * It decides two things. A shape he picked is never moved on: the app asks the page in it and reports what came back,
+     * because he can see the entry and change it himself. And a shape the app settled on is dropped when the address
+     * changes, since a different server is a different model family, while his own pick survives an address change.
+     * A model change clears the shape either way: the table answers for the new id.
+     */
+    val contractManual: Boolean = false,
+    /**
+     * The marker the pair contract puts between a page's lines, once the probe has found one that survives a round trip
+     * on this entry's model: see [PairSeparator]. Null means not decided yet - the next page tries the candidates in
+     * their order. Set, the page is one call with this marker and nothing is probed.
+     */
+    val pairSeparator: String? = null,
 ) {
     companion object {
         /** How many of his own keys the Custom AI engine may hold. */
@@ -24,8 +78,33 @@ data class CustomAiEntry(
         /** The id the single Custom AI of an older version becomes. */
         const val FIRST_ID = "c1"
 
-        /** The name a person sees for the entry at [index] in his order: "Custom AI 3" for the third. */
-        fun label(index: Int): String = "Custom AI ${index + 1}"
+        /** [thinkingMode] when every mechanism was tried and the model went on thinking anyway. */
+        const val THINKING_REFUSED = "refused"
+
+        /** [thinkingEvidence] when the provider's reply reported no reasoning: a zero it sent itself. */
+        const val THINKING_CONFIRMED = "confirmed"
+
+        /** [thinkingEvidence] when the reply said nothing about reasoning: the field was accepted, nothing more. */
+        const val THINKING_UNVERIFIED = "unverified"
+
+        /** The name a person sees for a key with this number: "Custom AI 3". */
+        fun label(number: Int): String = "Custom AI ${number.coerceAtLeast(1)}"
+
+        /**
+         * The list with its numbers made dense, 1..n, assigned in numeric order: used when the list is read (old data has
+         * no numbers at all) and after a delete, so the numbers never have holes. The sequence itself is left alone.
+         */
+        fun numbered(entries: List<CustomAiEntry>): List<CustomAiEntry> {
+            if (entries.isEmpty()) return entries
+            val order = entries.withIndex()
+                .sortedWith(compareBy({ if (it.value.number > 0) it.value.number else Int.MAX_VALUE }, { it.index }))
+                .map { it.value.id }
+            val numbers = order.withIndex().associate { (i, id) -> id to i + 1 }
+            return entries.map { it.copy(number = numbers[it.id] ?: it.number) }
+        }
+
+        /** The number a key added now takes: one past the highest, so an old gap is never reused by a new name. */
+        fun nextNumber(entries: List<CustomAiEntry>): Int = (entries.maxOfOrNull { it.number } ?: 0) + 1
 
         /**
          * An id no entry in [entries] uses: the lowest free number, so a deleted entry's id can be used again while the

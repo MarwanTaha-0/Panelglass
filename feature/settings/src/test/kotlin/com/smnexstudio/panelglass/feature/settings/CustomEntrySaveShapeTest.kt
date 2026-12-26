@@ -1,0 +1,80 @@
+package com.smnexstudio.panelglass.feature.settings
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.model.CustomEndpoint
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+
+/**
+ * Saving a Custom AI entry stores the id in the form its route actually takes.
+ *
+ * The route's shape is learned from its own list, once, and kept. A route that has not taught one yet is asked at the
+ * save, and the save goes ahead whatever the answer: the id is kept exactly as typed and the field says the shape is not
+ * known yet. Nothing here blocks a save, and nothing guesses a shape.
+ */
+@RunWith(RobolectricTestRunner::class)
+class CustomEntrySaveShapeTest {
+
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private lateinit var rig: SettingsRig
+
+    private val route = "https://one.example/v1"
+
+    @Before fun setUp() { rig = SettingsRig(context) }
+    @After fun tearDown() { rig.db.close() }
+
+    private fun await(what: String, until: () -> Boolean) {
+        val deadline = System.currentTimeMillis() + 5_000
+        while (System.currentTimeMillis() < deadline) {
+            if (until()) return
+            Thread.sleep(10)
+        }
+        throw AssertionError("timed out waiting for $what")
+    }
+
+    @Test
+    fun aCompatibleRouteKeepsTheIdEvenWhenTheShapeIsKnown() {
+        val vm = rig.vm()
+        runBlockingSet { rig.settings.setCustomRoutePrefix(CustomEndpoint.normalize(route)!!, "models/") }
+        vm.saveCustomEntry(null, "k", "models/alpha", route)
+        await("the entry to be saved") { now().customKeys.isNotEmpty() }
+
+        // Nothing on a compatible route puts the segment back, so stripping it would change which model is called.
+        assertEquals("models/alpha", now().customKeys.single().model)
+        assertFalse("the field complained although the shape is known", vm.modelShapeUnknown.value)
+    }
+
+    @Test
+    fun aRouteThatCannotBeAskedKeepsTheIdAsTypedAndSaysSo() {
+        val vm = rig.vm()
+        // The rig's HTTP layer is offline: the list cannot be read, which is the same answer as no key at all.
+        vm.saveCustomEntry(null, "k", "models/alpha", route)
+        await("the entry to be saved") { now().customKeys.isNotEmpty() }
+
+        assertEquals("the id was changed without knowing the route's shape", "models/alpha", now().customKeys.single().model)
+        assertTrue("the field does not say the shape is unknown", vm.modelShapeUnknown.value)
+        assertTrue("a shape was stored from a list that was never read", now().customRoutePrefixes.isEmpty())
+    }
+
+    @Test
+    fun aBareIdIsStoredExactlyAsTypedEvenWhenTheShapeIsUnknown() {
+        val vm = rig.vm()
+        vm.saveCustomEntry(null, "k", "alpha", route)
+        await("the entry to be saved") { now().customKeys.isNotEmpty() }
+
+        assertEquals("alpha", now().customKeys.single().model)
+    }
+
+    /** The settings the repository holds right now. */
+    private fun now() = kotlinx.coroutines.runBlocking { rig.settings.current() }
+
+    /** The view model saves on its own scope; the rig has no dispatcher to drive, so the call runs on a real one. */
+    private fun runBlockingSet(block: suspend () -> Unit) = kotlinx.coroutines.runBlocking { block() }
+}

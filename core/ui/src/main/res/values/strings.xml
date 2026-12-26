@@ -134,9 +134,11 @@
     <string name="reason_clean_failed">The cleaned page could not be written</string>
     <string name="reason_reply_too_large">The provider\'s reply was too long</string>
     <string name="reason_reply_cap">%1$s stopped at the reply cap of %2$d tokens: the page holds more text than one call may write</string>
+    <string name="reason_reply_cap_thinking">%1$s used %3$d of its %2$d-token reply limit thinking, so the answer was cut off. Raise the limit or turn thinking off for this key.</string>
     <string name="reason_pages_in_a_row">%1$d pages in a row could not be translated</string>
     <string name="reason_blocked">%1$s blocked this page (%2$s)</string>
     <string name="reason_unexpected">unexpected error</string>
+    <string name="reason_page_request_cap">this page asked for more tries than one page may have. Run it again.</string>
     <string name="reason_model_load_failed">The on-device model could not be loaded</string>
     <string name="reason_http">The provider answered with HTTP %1$d</string>
 
@@ -159,6 +161,8 @@
     <string name="key_hint">API key</string>
     <string name="key_hint_saved">API key (saved · leave empty to keep)</string>
     <string name="key_model">Model</string>
+    <string name="key_model_shape_unknown">This server has not told us the shape of its model ids yet, so the list shows them as given. The id itself is saved and sent exactly as you type it.</string>
+    <string name="key_model_not_for_chat">not for translation</string>
     <string name="key_base_url">Server address</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">The address of your server. HTTPS only. A full …/chat/completions address works too.</string>
@@ -188,6 +192,20 @@
     </plurals>
     <string name="key_models_hint">Model list loads from your key</string>
     <string name="key_refresh">Refresh list</string>
+    <string name="key_allow_thinking">Allow the model to think</string>
+    <string name="key_allow_thinking_note">Slower, and helps only on ambiguous lines. Off is right for most pages.</string>
+    <string name="key_thinking_refused">This model\'s server does not accept turning thinking off, so the app leaves thinking alone here.</string>
+    <string name="key_thinking_no_control">This model\'s provider documents no way to turn thinking off, so the switch would do nothing.</string>
+    <string name="key_thinking_reduces">This model can only reduce its thinking: the app asks for the lowest effort its provider documents, and the model still thinks.</string>
+    <string name="key_thinking_confirmed">The provider reported no reasoning for this model, so thinking is really off here.</string>
+    <string name="key_thinking_unverified">The provider said nothing about reasoning, so the app asks for none but cannot confirm it.</string>
+    <string name="key_contract">How this model is asked</string>
+    <string name="key_contract_note">Picked from the model\'s name. Change it if the model answers without translating.</string>
+    <string name="key_contract_normal">Our format (JSON)</string>
+    <string name="key_contract_pair">Translation model (language pair)</string>
+    <string name="key_contract_lines">Numbered lines</string>
+    <string name="key_contract_plain">Plain instruction</string>
+    <string name="key_contract_pair_cost">One request per page: the lines go together, separated so they can be split apart again.</string>
     <string name="key_gemini_compat_note">Gemini through its OpenAI-compatible endpoint.</string>
     <string name="key_model_needed">Type a model id first</string>
     <string name="key_test_note">Test sends one small request and uses a few tokens.</string>
@@ -285,6 +303,9 @@
     <string name="reader_scan_progress">Scanning page… %1$d of %2$d</string>
     <string name="reader_scan_cancel">Cancel scan</string>
     <string name="reader_scan_gaps">Parts of the page not translated: %1$d</string>
+    <string name="reader_rate_limited_waiting">Rate limited, waiting %1$s s</string>
+    <string name="reader_budget_waiting">Waiting for the request limit</string>
+    <string name="reader_rate_limited_stopped">%1$s is rate limited, so the scan stopped here. Resume carries on from this spot.</string>
     <string name="reader_scan_no_scroll">This page does not scroll as a whole, so only the visible part was translated</string>
     <string name="reader_scan_paused">Scan stopped: keep the app open while it runs</string>
     <string name="reader_scan_confirm_title">Translate the whole page?</string>
@@ -357,6 +378,11 @@
     <string name="studio_status_completed">Completed</string>
     <string name="studio_status_hiatus">On hiatus</string>
     <string name="studio_status_cancelled">Cancelled</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">Stopped</string>
+    <string name="studio_page_ignore">Ignore</string>
+    <string name="studio_page_ignore_rest">Ignore the rest</string>
+    <string name="studio_ignored">Ignored</string>
     <string name="studio_field_number">Chapter no.</string>
     <string name="studio_field_volume">Volume</string>
     <string name="studio_field_chapter_title">Chapter title</string>
@@ -875,6 +901,7 @@
     <string name="backup_note">A backup is a file you keep wherever you choose. It never holds API keys, other settings, downloaded models or Studio files.</string>
     <string name="backup_pick_folders">Pick these folders again on this phone: %1$s.</string>
     <string name="backup_fonts_missing">%1$d font choices in this backup are not on this phone. Open “Fonts from your backup” to download them, or keep Auto.</string>
+    <string name="backup_settings_refused">%1$s settings in this backup were too long for this version and were not restored. Nothing was cut.</string>
     <string name="backup_fonts_done">Done</string>
     <string name="backup_fonts_retry">Try again</string>
     <string name="backup_fonts_downloading">Downloading…</string>
@@ -904,9 +931,19 @@
     <string name="set_custom_pick_note">Pick the key Custom AI translates with.</string>
     <string name="set_custom_order">Order</string>
     <string name="set_custom_order_note">Auto-switch follows this order, first key first. Your order never rearranges itself.</string>
+    <string name="set_custom_order_single">Switching needs more than one key. Add another key and this order will do something.</string>
+    <string name="set_custom_badge_saved">Saved</string>
+    <string name="set_custom_badge_none">No key</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d keys</item>
+    </plurals>
     <string name="set_custom_move_up">Move %1$s up</string>
+    <string name="set_custom_move_up_word">Up</string>
+    <string name="set_custom_move_down_word">Down</string>
     <string name="set_custom_move_down">Move %1$s down</string>
     <string name="set_custom_in_use">In use</string>
+    <string name="set_custom_would_use">Custom AI\'s key</string>
+    <string name="set_custom_selection_locked">Auto-switch is on, so the key in use follows your order. Turn auto-switch off to choose a key yourself.</string>
     <string name="error_all_custom_keys">Every Custom AI key failed</string>
     <string name="error_model_not_found_short">%1$s does not offer this model</string>
     <string name="error_limited_short">%1$s is rate limited</string>
@@ -1019,6 +1056,27 @@
     <string name="set_page_gap_note">A batch waits this long when it pauses between pages, which keeps the phone cooler. A chapter you start yourself is never held.</string>
     <string name="set_page_gap_every">Every how many pages</string>
     <string name="set_page_gap_every_note">Note: each of the three stages, in order (read, translate, draw), works through the full page count.\nSo the working count of pages is three times the real one.</string>
+    <string name="set_rate_limit_on">Limit requests per minute</string>
+    <string name="set_rate_limit_note">Keeps a batch under the provider\'s own rate limit. Off is faster, with more rate-limit errors.</string>
+    <string name="set_rate_limit_value">%1$s calls a minute</string>
+    <string name="set_tokens">Token usage</string>
+    <string name="set_tokens_total">Total: %1$s tokens</string>
+    <string name="set_tokens_line">%1$s in · %2$s out · %3$s total</string>
+    <string name="set_tokens_amount">%1$s</string>
+    <string name="set_tokens_empty">No usage recorded in this period yet.</string>
+    <string name="set_tokens_hide">Hide</string>
+    <string name="set_tokens_show">Show</string>
+    <string name="set_tokens_hidden_note">Hidden models are still counted in the total.</string>
+    <string name="set_tokens_all">All</string>
+    <string name="set_tokens_10m">10 min</string>
+    <string name="set_tokens_1h">1 hour</string>
+    <string name="set_tokens_12h">12 hours</string>
+    <string name="set_tokens_24h">24 hours</string>
+    <string name="set_tokens_3d">3 days</string>
+    <string name="set_tokens_1w">1 week</string>
+    <string name="set_tokens_1m">1 month</string>
+    <string name="set_tokens_3m">3 months</string>
+    <string name="set_tokens_kept">The log keeps 90 days; "All" means all of it.</string>
     <string name="set_export">Export</string>
     <string name="set_export_folder">Default folder</string>
     <string name="set_export_folder_note">Each manga can pick its own</string>
@@ -1375,4 +1433,9 @@
     <string name="studio_cover_only_found">Only %1$d of six covers were found.</string>
     <string name="studio_retry_wait">Trying again in %1$d s</string>
     <string name="studio_cover_anime">Anime</string>
+    <string name="error_contract_refused">%1$s could not translate this page: %2$s</string>
+    <string name="reason_contract_not_a_translation">the model answered without translating</string>
+    <string name="reason_contract_shape_not_kept">the reply did not keep the shape it was asked for</string>
+    <string name="reason_contract_line_count">the reply had a different number of lines than the page</string>
+    <string name="reason_contract_no_shape_worked">none of the shapes the model can be asked in translated the page</string>
 </resources>

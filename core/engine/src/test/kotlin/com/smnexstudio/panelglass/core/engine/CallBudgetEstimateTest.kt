@@ -17,21 +17,36 @@ class CallBudgetEstimateTest {
     }
 
     @Test fun aVisionEnginePaysForOnePicturePerBubble() {
-        // 10 pages × 10 bubbles = 100 items, all pictures: one call a page, ten calls.
+        // 10 pages × 10 bubbles = 100 items, all pictures. A call carries at most 8 crops, so a ten-bubble page is two
+        // calls: twenty for the ten pages, each with its own prompt and its own reply ceiling.
         val cost = CallBudget.estimatePages(10, readsCrops = true)
         assertEquals(100, cost.images)
-        assertEquals(10, cost.calls)
-        assertEquals(100 * CallBudget.TOKENS_PER_ITEM + 100 * CallBudget.TOKENS_PER_IMAGE + 10 * CallBudget.TOKENS_PER_CALL, cost.inputTokens)
-        assertEquals(10 * 300 + 100 * 120, cost.outputTokens)
+        assertEquals(20, cost.calls)
+        assertEquals(100 * CallBudget.TOKENS_PER_ITEM + 100 * CallBudget.TOKENS_PER_IMAGE + 20 * CallBudget.TOKENS_PER_CALL, cost.inputTokens)
+        assertEquals(20 * (300 + 5 * 120), cost.outputTokens)
     }
 
     /**
-     * One call a page, because the pipeline sends each page's bubbles in their own request (`immediate = true`). A
-     * chapter of twenty pages used to read as four calls, and a paid engine bills the twenty.
+     * A page is its own call, because the pipeline sends each page's bubbles in their own request (`immediate = true`).
+     * A chapter of twenty pages used to read as four calls, and a paid engine bills the twenty.
      */
     @Test fun everyPageIsItsOwnCall() {
         assertEquals(20, CallBudget.estimatePages(CallBudget.PAGES_PER_CHAPTER, readsCrops = false).calls)
-        assertEquals(20, CallBudget.estimatePages(CallBudget.PAGES_PER_CHAPTER, readsCrops = true).calls)
+    }
+
+    /**
+     * And a page a vision engine reads is as many calls as its bubbles need, eight crops to a call: the estimate used to
+     * count one call a page and one page's reply ceiling, which halved both for an ordinary ten-bubble page.
+     */
+    @Test fun aPageWithMoreBubblesThanACallCarriesIsMoreThanOneCall() {
+        val ten = CallBudget.estimatePages(1, readsCrops = true, regionsPerPage = 10)
+        assertEquals(2, ten.calls)
+        assertEquals(2 * (300 + 5 * 120), ten.outputTokens)
+        val eight = CallBudget.estimatePages(1, readsCrops = true, regionsPerPage = 8)
+        assertEquals(1, eight.calls)
+        assertTrue(ten.totalTokens > eight.totalTokens, "two calls must not be charged as one")
+        // Twenty pages of ten bubbles are forty calls, not twenty.
+        assertEquals(40, CallBudget.estimatePages(CallBudget.PAGES_PER_CHAPTER, readsCrops = true).calls)
     }
 
     /**

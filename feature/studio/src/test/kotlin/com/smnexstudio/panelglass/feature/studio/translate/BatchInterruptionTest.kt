@@ -150,7 +150,7 @@ class BatchInterruptionTest {
         var calls = 0
 
         override suspend fun save(
-            chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean,
+            chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean, sourceChapter: String?,
         ): ChapterSave {
             calls++
             if (calls == 1) {
@@ -165,7 +165,7 @@ class BatchInterruptionTest {
     private class CountingSaver : ChapterWriter {
         var calls = 0
         override suspend fun save(
-            chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean,
+            chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean, sourceChapter: String?,
         ): ChapterSave {
             calls++
             return ChapterSave.Saved("local/M/Ch $chapterId", 1, wrote = "local/M/Ch $chapterId")
@@ -296,6 +296,72 @@ class BatchInterruptionTest {
      * A cancel given while the batch is paused stops it: nothing is left holding the run service up, and the record
      * does not come back reading as a paused batch that is still going.
      */
+    /**
+     * A batch stopped in the middle of a chapter carries on at the page it stopped at.
+     *
+     * The chapter's first page is already translated, which is what a stop mid-chapter leaves behind, and the resumed
+     * run must start at the first page missing its stage: the finished page is not translated again, and the ones after
+     * it are.
+     */
+    @Test fun aBatchStoppedMidChapterCarriesOnAtItsPage() = runBlocking<Unit> {
+        val only = chapter(3)
+        // Page one done, pages two and three not: the record a stop leaves. A translated page carries the stages the
+        // passes before it wrote, because translating is the last of the three and a page marked TRANSLATED without
+        // DETECTED is a page whose reading never happened - the run reads it again by design, and reading clears the
+        // translation mark. Setting TRANSLATED alone would describe a state no run can leave behind.
+        val first = repo.pageList(only).first()
+        repo.updatePage(
+            first.copy(stages = first.stages + StudioStage.DETECTED + StudioStage.READ + StudioStage.TRANSLATED),
+        )
+        settings.setStudioBatch(BatchQueue(items = listOf(BatchItem(only, BatchStatus.RUNNING)), current = 0, startedAt = 1L))
+
+        val saver = CountingSaver()
+        val runner = runnerFor(translator(), saver)
+        assertNotNull("the stopped batch is offered on the next launch", runner.pendingResume())
+        stages.log.clear()
+        runner.resumePending()
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        assertEquals(BatchStatus.DONE, runner.queue.value!!.items.single().status)
+        assertTrue(
+            "the finished page was translated again: ${stages.log}",
+            stages.log.none { it.startsWith("translate p1") || it.startsWith("detect p1") },
+        )
+        assertTrue(
+            "the pages after it were not translated: ${stages.log}",
+            stages.log.any { it.startsWith("detect p2") } && stages.log.any { it.startsWith("detect p3") },
+        )
+        assertTrue("the chapter was not written", saver.calls == 1)
+    }
+
+    /**
+     * A chapter the library already has translated is not translated again.
+     *
+     * The stages a run leaves are the record of what has been done, so a batch that reaches a chapter whose pages all
+     * carry a translation must count it as work already done: no detect, no translate, nothing paid for, and the
+     * chapter behind it still runs. The count is what makes this a proof rather than a hope - three marked pages would
+     * put six entries in the log if they were translated again, and the two live pages put four.
+     */
+    @Test fun aChapterAlreadyTranslatedIsNotTranslatedAgain() = runBlocking<Unit> {
+        val marked = chapter(3)
+        val behind = chapter(2)
+        for (page in repo.pageList(marked)) {
+            repo.updatePage(page.copy(stages = page.stages + StudioStage.DETECTED + StudioStage.READ + StudioStage.TRANSLATED))
+        }
+        val saver = CountingSaver()
+        val runner = runnerFor(translator(), saver)
+        stages.log.clear()
+        runner.start(listOf(marked, behind))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        assertEquals(
+            BatchStatus.DONE,
+            runner.queue.value!!.items.first { it.chapterId == marked }.status,
+        )
+        assertTrue("the chapter behind the marked one was not translated: ${stages.log}", translated(behind))
+        assertEquals("the marked chapter was translated again: ${stages.log}", 4, stages.log.size)
+    }
+
     @Test fun aCancelWhilePausedStopsTheBatchRatherThanLeavingItPaused() = runBlocking<Unit> {
         val only = chapter(2)
         val gate = HoldingGate()
@@ -424,7 +490,7 @@ class BatchInterruptionTest {
         val second = chapter(1)
         val saver = object : ChapterWriter {
             override suspend fun save(
-                chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean,
+                chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean, sourceChapter: String?,
             ): ChapterSave {
                 // The moment the first chapter is written is the moment he opens Settings and picks another engine.
                 settings.setBatchEngine(EngineId.GEMINI)

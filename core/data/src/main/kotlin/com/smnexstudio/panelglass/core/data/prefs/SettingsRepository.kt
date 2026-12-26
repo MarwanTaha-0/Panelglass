@@ -19,6 +19,7 @@ import com.smnexstudio.panelglass.core.model.PrivateWindowTint
 import com.smnexstudio.panelglass.core.model.BubbleFont
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.StudioCovers
+import com.smnexstudio.panelglass.core.model.StudioIgnoredPages
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.ContextMode
 import com.smnexstudio.panelglass.core.model.CpuThreads
@@ -87,6 +88,12 @@ private val ENGINE_SPLIT_DONE = booleanPreferencesKey("engineSplitDone")
 private val CUSTOM_KEYS_MIGRATED = booleanPreferencesKey("customKeysMigrated")
 private val CUSTOM_MODEL_LISTS = stringPreferencesKey("customModelLists")
 
+/** The capability map is plain JSON too: a map of entry id to model id to a short token. */
+private val customThinkingCapsJson = kotlinx.serialization.json.Json { ignoreUnknownKeys = true }
+
+/** How long a model list's capability facts are trusted before they are read as absent: a week. */
+internal const val THINKING_CAPS_TTL_MS = 7L * 24 * 60 * 60 * 1000
+
 /** The pauses between two pages of a batch that Settings › Studio offers, in seconds; 0 is off. */
 val STUDIO_PAGE_GAP_SECONDS = 0..180
 
@@ -96,6 +103,9 @@ val STUDIO_PAGE_GAP_SECONDS = 0..180
  * it rather than a strip of chips, because a range wide enough for a long manhwa has no room for a chip per value.
  */
 val STUDIO_PAGE_GAP_PAGES = 1..500
+
+/** The calls a minute the per-minute limit may be set to: below 5 is slower than any provider needs, above 600 is off. */
+val RATE_LIMIT_PER_MINUTE = 5..100
 
 /** The stored words each verdict family writes; a write replaces only its own. */
 private val IDENTITY_VERDICT_WORDS = setOf("pass", "fail", "nofetch")
@@ -195,6 +205,8 @@ class SettingsRepository @Inject constructor(
         val studioPageGap = reg(intPreferencesKey("studioPageGap"))
         /** How many pages a batch works between two of those waits; absent until he spaces them out. */
         val studioPageGapPages = reg(intPreferencesKey("studioPageGapPages"))
+        val rateLimitPerMinuteOn = reg(booleanPreferencesKey("rateLimitPerMinuteOn"))
+        val rateLimitPerMinute = reg(intPreferencesKey("rateLimitPerMinute"))
         /** Whether a run stands aside for heat and a low battery; absent until he turns it off. */
         val studioAutoPause = reg(booleanPreferencesKey("studioAutoPause"))
         val studioExportFolder = reg(stringPreferencesKey("studioExportFolder"))
@@ -213,11 +225,18 @@ class SettingsRepository @Inject constructor(
         val studioProblems = reg(stringPreferencesKey("studioProblems"))
         /** The cover picked for each series, by the series' name key; one JSON map. */
         val studioCovers = reg(stringPreferencesKey("studioCovers"))
+        /** The pages the user accepted as they are, per chapter; JSON, so the page rows need no column. */
+        val studioIgnoredPages = reg(stringPreferencesKey("studioIgnoredPages"))
         /** The user's own OpenAI-compatible server for the "Custom AI" engine; an address, not a secret. */
         val customBaseUrl = reg(stringPreferencesKey("customBaseUrl"))
         /** His own OpenAI-compatible servers, in his order, as JSON: the "Custom AI" engine's entries. */
         val customKeys = reg(stringPreferencesKey("customKeys"))
         val customModelLists = reg(stringPreferencesKey("customModelLists"))
+        /** What each entry's model list said about thinking, per model id, and when it was read. */
+        /** The addressing segment each route puts in front of its model ids, keyed by the normalised address. */
+        val customRoutePrefixes = reg(stringPreferencesKey("customRoutePrefixes"))
+        val customThinkingCaps = reg(stringPreferencesKey("customThinkingCaps"))
+        val customThinkingCapsAt = reg(stringPreferencesKey("customThinkingCapsAt"))
         /** Which entry the app translates with; absent means the head of the order. */
         val customSelectedId = reg(stringPreferencesKey("customSelectedId"))
         /** Whether a key that fails hands over to the next one in his order. */
@@ -285,6 +304,8 @@ class SettingsRepository @Inject constructor(
             studioOnlyWhileCharging = p[K.studioOnlyWhileCharging] ?: d.studioOnlyWhileCharging,
             studioPageGapSeconds = (p[K.studioPageGap] ?: d.studioPageGapSeconds).coerceIn(STUDIO_PAGE_GAP_SECONDS),
             studioPageGapPages = (p[K.studioPageGapPages] ?: d.studioPageGapPages).coerceIn(STUDIO_PAGE_GAP_PAGES),
+            rateLimitPerMinuteOn = p[K.rateLimitPerMinuteOn] ?: d.rateLimitPerMinuteOn,
+            rateLimitPerMinute = (p[K.rateLimitPerMinute] ?: d.rateLimitPerMinute).coerceIn(RATE_LIMIT_PER_MINUTE),
             studioAutoPause = p[K.studioAutoPause] ?: d.studioAutoPause,
             studioExportFolder = p[K.studioExportFolder]?.takeIf { it.isNotBlank() },
             mihonTreeUri = p[K.mihonTree]?.takeIf { it.isNotBlank() },
@@ -294,6 +315,9 @@ class SettingsRepository @Inject constructor(
             customBaseUrl = p[K.customBaseUrl] ?: d.customBaseUrl,
             customKeys = customKeysOf(p[K.customKeys]),
             customModels = customModelsOf(p[K.customModelLists]),
+            customThinkingCaps = customThinkingCapsOf(p[K.customThinkingCaps]),
+            customRoutePrefixes = customRoutePrefixesOf(p[K.customRoutePrefixes]),
+            customThinkingCapsAt = customThinkingCapsAtOf(p[K.customThinkingCapsAt]),
             customSelectedId = p[K.customSelectedId]?.takeIf { it.isNotBlank() },
             autoSwitchCustomKeys = p[K.autoSwitchCustom] ?: d.autoSwitchCustomKeys,
         )
@@ -304,6 +328,47 @@ class SettingsRepository @Inject constructor(
      * not take the app down, and the engine falls back to the single address an older version left behind.
      */
     /** The last model list each entry answered with; a value this version cannot read is no list, never a crash. */
+    private fun customRoutePrefixesOf(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching { customThinkingCapsJson.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
+    }
+
+    /**
+     * Keeps the addressing segment a route taught us, and - the first time that route teaches one - rewrites the ids
+     * already saved for that route into their base form, so stored, displayed and sent agree from then on.
+     *
+     * A route that taught nothing never reaches here, and an entry saved for a different address is not touched: the
+     * shape is a fact about one route, not about the app.
+     */
+    suspend fun setCustomRoutePrefix(route: String, prefix: String, routeTemplate: String? = null) {
+        if (route.isBlank() || prefix.isBlank()) return
+        // Ids already saved are rewritten only where the route's own template puts the segment back, so a rewrite can
+        // never change which model is called. A compatible route has no template and keeps every id as it was.
+        val rewrite = routeTemplate != null && com.smnexstudio.panelglass.core.model.RoutePrefix.fromTemplate(routeTemplate) == prefix
+        dataStore.edit { p ->
+            val all = customRoutePrefixesOf(p[K.customRoutePrefixes]).toMutableMap()
+            if (all[route] == prefix) return@edit
+            all[route] = prefix
+            p[K.customRoutePrefixes] = customThinkingCapsJson.encodeToString(all)
+            if (!rewrite) return@edit
+            val list = customKeysOf(p[K.customKeys])
+            val base = list.map { entry ->
+                if (entry.baseUrl == route) entry.copy(model = com.smnexstudio.panelglass.core.model.RoutePrefix.base(entry.model, prefix)) else entry
+            }
+            if (base != list) p[K.customKeys] = customKeysJson.encodeToString(base)
+        }
+    }
+
+    private fun customThinkingCapsOf(raw: String?): Map<String, Map<String, String>> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching { customThinkingCapsJson.decodeFromString<Map<String, Map<String, String>>>(raw) }.getOrDefault(emptyMap())
+    }
+
+    private fun customThinkingCapsAtOf(raw: String?): Map<String, Long> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching { customThinkingCapsJson.decodeFromString<Map<String, Long>>(raw) }.getOrDefault(emptyMap())
+    }
+
     private fun customModelsOf(raw: String?): Map<String, List<String>> {
         if (raw.isNullOrBlank()) return emptyMap()
         return runCatching { customModelListsJson.decodeFromString<Map<String, List<String>>>(raw) }
@@ -312,7 +377,7 @@ class SettingsRepository @Inject constructor(
 
     private fun customKeysOf(raw: String?): List<CustomAiEntry> {
         if (raw.isNullOrBlank()) return emptyList()
-        return runCatching { customKeysJson.decodeFromString<List<CustomAiEntry>>(raw) }
+        return runCatching { CustomAiEntry.numbered(customKeysJson.decodeFromString<List<CustomAiEntry>>(raw)) }
             .getOrDefault(emptyList())
             .filter { it.id.isNotBlank() && it.baseUrl.isNotBlank() }
             .distinctBy { it.id }
@@ -617,6 +682,11 @@ class SettingsRepository @Inject constructor(
      */
     suspend fun setStudioPageGapPages(v: Int) { dataStore.edit { it[K.studioPageGapPages] = v.coerceIn(STUDIO_PAGE_GAP_PAGES) } }
 
+    /** The per-minute call limit: the switch, and how many calls a minute it allows while it is on. */
+    suspend fun setRateLimitPerMinuteOn(on: Boolean) { dataStore.edit { it[K.rateLimitPerMinuteOn] = on } }
+
+    suspend fun setRateLimitPerMinute(v: Int) { dataStore.edit { it[K.rateLimitPerMinute] = v.coerceIn(RATE_LIMIT_PER_MINUTE) } }
+
     /** Whether a run stands aside while the phone is too hot or the battery is low. */
     suspend fun setStudioAutoPause(v: Boolean) { dataStore.edit { it[K.studioAutoPause] = v } }
 
@@ -670,6 +740,9 @@ class SettingsRepository @Inject constructor(
      * batch outlives the process without a database schema change, and so the queue can gain fields later.
      */
     suspend fun studioBatch(): BatchQueue? = dataStore.data.first()[K.studioBatch]?.let(::batchOf)
+
+    /** The batch record as it changes: what a chapter row reads to mark a chapter its last batch was stopped on. */
+    fun studioBatchFlow(): Flow<BatchQueue?> = dataStore.data.map { it[K.studioBatch]?.let(::batchOf) }
 
     suspend fun setStudioBatch(queue: BatchQueue?) {
         dataStore.edit { p ->
@@ -771,6 +844,49 @@ class SettingsRepository @Inject constructor(
             val next = if (uri == null) current.byKey - key else current.byKey + (key to uri)
             if (next.isEmpty()) p.remove(K.studioCovers)
             else p[K.studioCovers] = batchJson.encodeToString(StudioCovers.serializer(), StudioCovers(next))
+        }
+    }
+
+    /**
+     * The pages the user accepted as they are, per chapter: a page in here is not a page that failed, and a run that
+     * only failed on pages in here finishes, so its chapter is written.
+     */
+    suspend fun studioIgnoredPages(): StudioIgnoredPages =
+        dataStore.data.first()[K.studioIgnoredPages]?.let { json ->
+            runCatching { batchJson.decodeFromString(StudioIgnoredPages.serializer(), json) }.getOrDefault(StudioIgnoredPages())
+        } ?: StudioIgnoredPages()
+
+    /** The ignored pages as they change: a chapter row reads this to mark a chapter written with pages left as they are. */
+    fun studioIgnoredPagesFlow(): Flow<StudioIgnoredPages> = dataStore.data.map { p ->
+        p[K.studioIgnoredPages]?.let { json ->
+            runCatching { batchJson.decodeFromString(StudioIgnoredPages.serializer(), json) }.getOrDefault(StudioIgnoredPages())
+        } ?: StudioIgnoredPages()
+    }
+
+    /** Accepts [pageIds] of [chapterId] as they are, on top of whatever was accepted there before. */
+    suspend fun ignoreStudioPages(chapterId: Long, pageIds: Collection<Long>) {
+        if (pageIds.isEmpty()) return
+        dataStore.edit { p ->
+            val current = p[K.studioIgnoredPages]?.let { json ->
+                runCatching { batchJson.decodeFromString(StudioIgnoredPages.serializer(), json) }.getOrDefault(StudioIgnoredPages())
+            } ?: StudioIgnoredPages()
+            val next = current.plus(chapterId, pageIds)
+            p[K.studioIgnoredPages] = batchJson.encodeToString(StudioIgnoredPages.serializer(), next)
+        }
+    }
+
+    /**
+     * Forgets the ignore on [pageIds] of [chapterId], or on the whole chapter when [pageIds] is null. A retry calls this
+     * for the pages it is about to redo, so a page that failed once is attempted again rather than skipped for good.
+     */
+    suspend fun clearStudioIgnoredPages(chapterId: Long, pageIds: Collection<Long>? = null) {
+        dataStore.edit { p ->
+            val current = p[K.studioIgnoredPages]?.let { json ->
+                runCatching { batchJson.decodeFromString(StudioIgnoredPages.serializer(), json) }.getOrDefault(StudioIgnoredPages())
+            } ?: StudioIgnoredPages()
+            val next = current.minus(chapterId, pageIds)
+            if (next.byChapter.isEmpty()) p.remove(K.studioIgnoredPages)
+            else p[K.studioIgnoredPages] = batchJson.encodeToString(StudioIgnoredPages.serializer(), next)
         }
     }
 
@@ -950,12 +1066,66 @@ class SettingsRepository @Inject constructor(
     suspend fun setCustomKeys(entries: List<CustomAiEntry>) {
         val kept = entries.filter { it.id.isNotBlank() && it.baseUrl.isNotBlank() }.distinctBy { it.id }.take(CustomAiEntry.MAX)
         dataStore.edit { p ->
-            if (kept.isEmpty()) p.remove(K.customKeys) else p[K.customKeys] = customKeysJson.encodeToString(kept)
+            // A remembered thinking mechanism hangs on the entry's own id, and it belongs to the address and model it was
+            // found for: change either and it says nothing about the new one, so it is dropped and the entry probes once
+            // more. A rename leaves both alone, so the mechanism stays with the entry it was found on.
+            val before = customKeysOf(p[K.customKeys]).associateBy { it.id }
+            val settled = kept.map { entry ->
+                val was = before[entry.id]
+                when {
+                    // A model that changed leaves nothing decided: the family table answers for the new id and the
+                    // guard may move it on once. The marker between a page's lines goes with it - it was probed on the
+                    // old model's own behaviour, and a marker the new one drops would leave every page of that entry
+                    // asked line by line for good, since a remembered marker is never probed again. The thinking
+                    // mechanism goes too, with the verdict that came with it: it was found by trying fields on the old
+                    // model, and what that model accepted says nothing about this one - keeping it would send the new
+                    // model a field nobody ever saw it take, and a remembered refusal would leave the switch dead on a
+                    // model that was never asked. A new entry keeps what it was created with, which is how a contract
+                    // chosen for it survives its own creation.
+                    was != null && was.model != entry.model -> entry.copy(
+                        contract = null, contractManual = false, pairSeparator = null, thinkingMode = null,
+                        thinkingEvidence = null, thinkingRefused = false,
+                    )
+                    // A changed address alone keeps his own choice about the contract, and drops the mechanism that was
+                    // found for the old address, with its verdict and its refusal. The marker goes too: a different
+                    // server is a different model family, and what a page was joined with there says nothing about
+                    // this one.
+                    was != null && was.baseUrl != entry.baseUrl -> entry.copy(
+                        thinkingMode = null, thinkingEvidence = null, thinkingRefused = false, pairSeparator = null,
+                        // A shape the app settled on was found on the old address's model family, so it goes. A shape he
+                        // picked is his own answer about how he wants the page asked, and it stays.
+                        contract = if (was.contractManual) was.contract else null,
+                        contractManual = was.contractManual,
+                    )
+                    else -> entry
+                }
+            }
+            val keptNow = settled
+            if (keptNow.isEmpty()) p.remove(K.customKeys) else p[K.customKeys] = customKeysJson.encodeToString(keptNow)
+            // A list of models belongs to the entry it was fetched for, so an entry that is gone takes its list with it:
+            // without this a delete leaves up to five hundred ids per deleted entry in the settings for ever, and the
+            // function written for exactly this was never called from anywhere.
+            // A capability fact was read from one route's list: a different address makes every one of them stale, and a
+            // deleted entry takes them with it, like the list they came from.
+            val movedRoute = keptNow.mapNotNull { entry -> before[entry.id]?.takeIf { it.baseUrl != entry.baseUrl }?.id }
+            val caps = customThinkingCapsOf(p[K.customThinkingCaps]).toMutableMap()
+            val capsAt = customThinkingCapsAtOf(p[K.customThinkingCapsAt]).toMutableMap()
+            if (caps.keys.retainAll(keptNow.mapTo(HashSet()) { it.id } - movedRoute.toSet())) {
+                if (caps.isEmpty()) p.remove(K.customThinkingCaps) else p[K.customThinkingCaps] = customThinkingCapsJson.encodeToString(caps)
+            }
+            capsAt.keys.retainAll(keptNow.mapTo(HashSet()) { it.id } - movedRoute.toSet())
+            if (capsAt.isEmpty()) p.remove(K.customThinkingCapsAt) else p[K.customThinkingCapsAt] = customThinkingCapsJson.encodeToString(capsAt)
+            val lists = customModelsOf(p[K.customModelLists])
+            val orphaned = lists.keys - keptNow.mapTo(HashSet()) { it.id }
+            if (orphaned.isNotEmpty()) {
+                val left = lists - orphaned
+                if (left.isEmpty()) p.remove(K.customModelLists) else p[K.customModelLists] = customModelListsJson.encodeToString(left)
+            }
             val selected = p[K.customSelectedId]
-            if (selected != null && kept.none { it.id == selected }) p.remove(K.customSelectedId)
+            if (selected != null && keptNow.none { it.id == selected }) p.remove(K.customSelectedId)
             // Whatever the app uses after this write - the entry still selected, or the head - is the one the single
             // address of an older version describes, so a reader of that address is never left describing a deleted one.
-            mirrorCustomAddress(p, kept, p[K.customSelectedId])
+            mirrorCustomAddress(p, keptNow, p[K.customSelectedId])
         }
     }
 
@@ -974,12 +1144,103 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Remembers what one entry's model list said about thinking, per model id, and when it was read.
+     *
+     * Written only from a reply the user asked for. An empty map stores nothing, so a provider that said nothing this app
+     * understood leaves the settings exactly as they were - which is what keeps the feature fail-open.
+     */
+    suspend fun setCustomThinkingCaps(entryId: String, caps: Map<String, String>) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val all = customThinkingCapsOf(p[K.customThinkingCaps]).toMutableMap()
+            if (caps.isEmpty()) all.remove(entryId) else all[entryId] = caps.entries.take(CustomAiEntry.MAX_MODELS).associate { it.key to it.value }
+            if (all.isEmpty()) p.remove(K.customThinkingCaps) else p[K.customThinkingCaps] = customThinkingCapsJson.encodeToString(all)
+            val at = customThinkingCapsAtOf(p[K.customThinkingCapsAt]).toMutableMap()
+            if (caps.isEmpty()) at.remove(entryId) else at[entryId] = System.currentTimeMillis()
+            if (at.isEmpty()) p.remove(K.customThinkingCapsAt) else p[K.customThinkingCapsAt] = customThinkingCapsJson.encodeToString(at)
+        }
+    }
+
+    /**
+     * What the entry's own model list said about this model, or null when it said nothing, the fact has expired, or it
+     * is a value this app does not understand. Null means "no better evidence than the rules", never "cannot be off".
+     */
+    suspend fun customThinkingCap(entryId: String, model: String): String? {
+        if (entryId.isBlank()) return null
+        val s = current()
+        val at = s.customThinkingCapsAt[entryId] ?: return null
+        if (System.currentTimeMillis() - at > THINKING_CAPS_TTL_MS) return null
+        return s.customThinkingCaps[entryId]?.get(model)
+    }
+
     /** Forgets one entry's list, for a delete: nothing about an entry outlives the entry. */
     suspend fun forgetCustomModelList(entryId: String) {
         dataStore.edit { p ->
             val all = customModelsOf(p[K.customModelLists]).toMutableMap()
             if (all.remove(entryId) == null) return@edit
             if (all.isEmpty()) p.remove(K.customModelLists) else p[K.customModelLists] = customModelListsJson.encodeToString(all)
+        }
+    }
+
+    /**
+     * Remembers that one entry's server refused the thinking-off field. Written once per entry by the engine, so the
+     * key sheet can say so instead of the app learning it again on every call.
+     */
+    suspend fun setCustomThinkingRefused(entryId: String) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            if (list.none { it.id == entryId && !it.thinkingRefused }) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(list.map { if (it.id == entryId) it.copy(thinkingRefused = true) else it })
+        }
+    }
+
+    /**
+     * Records the field that turns this entry's thinking off, once: found by trying the provider's mechanisms until one
+     * works, and used by every call after that without probing again.
+     */
+    suspend fun setCustomThinkingMode(entryId: String, mode: String, evidence: String? = null) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            if (list.none { it.id == entryId && (it.thinkingMode != mode || it.thinkingEvidence != evidence) }) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(
+                list.map { if (it.id == entryId) it.copy(thinkingMode = mode, thinkingEvidence = evidence) else it },
+            )
+        }
+    }
+
+    /**
+     * The contract this entry is asked in: what he picked in the sheet, or the one the guard found worked. Null puts it
+     * back to "the family table decides, and the guard may move it on".
+     */
+    /**
+     * Records the shape this entry is asked in. [manual] says where it came from: true when he picked it in the sheet,
+     * false when the app settled on it by trying the shapes after his answer came back without a translation.
+     */
+    suspend fun setCustomContract(entryId: String, contract: String?, manual: Boolean = true) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            val current = list.firstOrNull { it.id == entryId } ?: return@edit
+            if (current.contract == contract && current.contractManual == manual) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(
+                list.map { if (it.id == entryId) it.copy(contract = contract, contractManual = manual) else it },
+            )
+        }
+    }
+
+    /**
+     * The marker this entry's pair contract puts between a page's lines, once the probe has found one that survives.
+     * Null puts it back to "the next page tries the candidates in their order again".
+     */
+    suspend fun setCustomPairSeparator(entryId: String, separator: String?) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            if (list.none { it.id == entryId && it.pairSeparator != separator }) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(list.map { if (it.id == entryId) it.copy(pairSeparator = separator) else it })
         }
     }
 
@@ -1076,17 +1337,33 @@ class SettingsRepository @Inject constructor(
      * follow: a file from a newer version restores what this version understands and nothing else, and never leaves a
      * value behind that no screen could have set.
      */
-    suspend fun restoreSettings(values: Map<String, String>) {
-        if (values.isEmpty()) return
+    suspend fun restoreSettings(values: Map<String, String>): List<String> {
+        if (values.isEmpty()) return emptyList()
+        // A value too long for its setting is refused, not cut: a truncated JSON list of his servers is not a shorter
+        // list, it is a broken one that reads back as no servers at all. What was refused is answered to the caller so
+        // the restore can say so, which is the only way he finds out anything did not come back.
+        val refused = ArrayList<String>()
         dataStore.edit { p ->
-            for (key in BACKUP_STRINGS) values[key.name]?.let { p[key] = it.take(MAX_SETTING_CHARS) }
-            for (key in BACKUP_INTS) values[key.name]?.toIntOrNull()?.takeIf { it >= 0 }?.let { p[key] = it }
+            for (key in BACKUP_STRINGS) values[key.name]?.let {
+                val cap = if (key in LONG_STRINGS) MAX_LONG_SETTING_CHARS else MAX_SETTING_CHARS
+                if (it.length > cap) refused += key.name else p[key] = it
+            }
+            // Every number comes back inside the range its own setting allows, the way its setter writes it: a file
+            // from another phone, or one written by a version with a wider range, must not leave a value behind that no
+            // screen could have set. A thread count that is not one this app offers comes back as Automatic, which is
+            // how the setter stores "no choice" and how the reader reads one.
+            for (key in BACKUP_INTS + BACKUP_CLAMPED) values[key.name]?.toIntOrNull()?.let { v ->
+                val range = INT_RANGES[key] ?: return@let
+                if (key == K.localCpuThreads) {
+                    val count = CpuThreads.stored(v)
+                    if (count == null) p.remove(key) else p[key] = count
+                } else {
+                    p[key] = v.coerceIn(range)
+                }
+            }
             for (key in BACKUP_BOOLS) values[key.name]?.toBooleanStrictOrNull()?.let { p[key] = it }
-            values[K.pageCacheMb.name]?.toIntOrNull()?.let { p[K.pageCacheMb] = it.coerceIn(PAGE_CACHE_MB) }
-            values[K.readerPrefetch.name]?.toIntOrNull()?.let { p[K.readerPrefetch] = it.coerceIn(0, READER_PREFETCH_MAX) }
-            values[K.studioTrashDays.name]?.toIntOrNull()?.let { p[K.studioTrashDays] = it.coerceIn(TRASH_DAYS) }
-            values[K.studioTrashCapMb.name]?.toIntOrNull()?.let { p[K.studioTrashCapMb] = it.coerceIn(TRASH_CAP_MB) }
         }
+        return refused
     }
 
     private val batchJson = Json { ignoreUnknownKeys = true }
@@ -1118,6 +1395,15 @@ class SettingsRepository @Inject constructor(
         const val MAX_SETTING_CHARS = 512
 
         /**
+         * The settings that are lists written as one JSON string, and so are longer than a single address by nature: the
+         * servers he added are one entry each with an address, a model and an id.
+         */
+        private val LONG_STRINGS: Set<Preferences.Key<String>> = setOf(K.customKeys)
+
+        /** The ceiling those may reach. A backup of a hundred servers is a few tens of kilobytes, never more. */
+        const val MAX_LONG_SETTING_CHARS = 64 * 1024
+
+        /**
          * What a backup carries, by type, because a value has to be written back as the type its setting is stored as.
          * The four settings with a range of their own are handled apart from [BACKUP_INTS] so restore can clamp them.
          */
@@ -1128,15 +1414,33 @@ class SettingsRepository @Inject constructor(
             K.studioExportFormat, K.studioExportQuality, K.studioExportContent, K.studioSaveFormat,
             K.qwenBackend, K.customBaseUrl, K.fontFavourites, K.customKeys, K.customSelectedId,
         )
-        private val BACKUP_INTS: List<Preferences.Key<Int>> =
-            listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages)
+        internal val BACKUP_INTS: List<Preferences.Key<Int>> =
+            listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages, K.rateLimitPerMinute)
         private val BACKUP_BOOLS: List<Preferences.Key<Boolean>> = listOf(
             K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.sendImages, K.autoUpdateCheck,
-            K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause, K.autoSwitchCustom,
+            K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause, K.rateLimitPerMinuteOn, K.autoSwitchCustom,
         )
         /** The four with a range of their own: written back through the same clamp each setting's own setter applies. */
-        private val BACKUP_CLAMPED: List<Preferences.Key<Int>> =
+        internal val BACKUP_CLAMPED: List<Preferences.Key<Int>> =
             listOf(K.pageCacheMb, K.readerPrefetch, K.studioTrashDays, K.studioTrashCapMb)
+
+        /**
+         * The range each number setting allows, taken from the same constants its setter clamps to. Every key in the two
+         * number lists is here; the test beside this repository fails on one that is not, so a new number cannot be
+         * restored without its range being decided.
+         */
+        internal val INT_RANGES: Map<Preferences.Key<Int>, IntRange> = mapOf(
+            K.quality to 0..100,
+            K.pageBudget to PAGE_BUDGET_MIN..PAGE_BUDGET_MAX,
+            K.localCpuThreads to 1..CpuThreads.MAX,
+            K.studioPageGap to STUDIO_PAGE_GAP_SECONDS,
+            K.studioPageGapPages to STUDIO_PAGE_GAP_PAGES,
+            K.rateLimitPerMinute to RATE_LIMIT_PER_MINUTE,
+            K.pageCacheMb to PAGE_CACHE_MB,
+            K.readerPrefetch to 0..READER_PREFETCH_MAX,
+            K.studioTrashDays to TRASH_DAYS,
+            K.studioTrashCapMb to TRASH_CAP_MB,
+        )
 
         /**
          * Every setting the app stores that a backup does not carry, and why it does not.
@@ -1150,7 +1454,10 @@ class SettingsRepository @Inject constructor(
             "engineId" to "the one engine the app had before it was split in two; read only while the reader's and the batch's choice are unset, then migrated into them",
             "bubbleFont" to "the font name from before the Studio's fonts; read only while the reader's font is unset, and it names a font this phone has",
             "prefetchChecks" to "what this phone's pages answered when they were checked for prepare-ahead: evidence, not a preference",
+            "customRoutePrefixes" to "the addressing segment each server puts in front of its model ids: learned from that server's own list and cheap to learn again, so a file from another phone must not carry one",
             "customModelLists" to "the last model list each of his own Custom AI servers answered with: a cache the sheet opens on, fetched again on demand and never a source of truth",
+            "customThinkingCaps" to "what those model lists said about turning thinking off, per model: read from the same reply as the list, expired after a week, and never a source of truth",
+            "customThinkingCapsAt" to "when those facts were read, so they can expire; bookkeeping",
             "blockListUpdatedAt" to "when the block lists were last fetched; bookkeeping",
             "automaticPacksDone" to "a one-time first-run flag for the language packs",
             "automaticModelsDone" to "a one-time first-run flag for the models",
@@ -1162,6 +1469,7 @@ class SettingsRepository @Inject constructor(
             "studioBatchWaiting" to "the batches waiting behind it, for the same reason",
             "studioProblems" to "the chapters a batch could not finish, for the same reason",
             "studioCovers" to "the sound-effect art picked for each series, keyed by a manga id only this phone numbers",
+            "studioIgnoredPages" to "the pages he chose to keep as they are, per chapter, for the same reason",
             "mihonTreeUri" to "a folder permission this phone granted; the folder's name travels in the file's own field",
             "studioSaveTreeUri" to "a folder permission this phone granted; the folder's name travels in the file's own field",
             "studioExportFolder" to "a folder permission this phone granted; the folder's name travels in the file's own field",

@@ -120,6 +120,8 @@
     <string name="key_hint">Ключ API</string>
     <string name="key_hint_saved">Ключ API (сохранён · оставьте пустым, чтобы не менять)</string>
     <string name="key_model">Модель</string>
+    <string name="key_model_shape_unknown">Этот сервер ещё не сообщил форму своих идентификаторов моделей, поэтому список показывает их как есть. Сам id сохраняется и отправляется ровно так, как вы его ввели.</string>
+    <string name="key_model_not_for_chat">не для перевода</string>
     <string name="key_base_url">Адрес сервера</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">Адрес вашего сервера. Только HTTPS. Полный адрес …/chat/completions тоже подойдёт.</string>
@@ -149,6 +151,20 @@
     </plurals>
     <string name="key_models_hint">Список моделей загружается по вашему ключу</string>
     <string name="key_refresh">Обновить список</string>
+    <string name="key_allow_thinking">Разрешить модели размышлять</string>
+    <string name="key_allow_thinking_note">Медленнее, и помогает только на неоднозначных строках. Для большинства страниц лучше выключено.</string>
+    <string name="key_thinking_refused">Сервер этой модели не принимает отключение размышлений, поэтому приложение здесь его не трогает.</string>
+    <string name="key_thinking_no_control">Поставщик этой модели не описывает способ отключить размышления, поэтому переключатель ничего не сделает.</string>
+    <string name="key_thinking_reduces">Эта модель умеет только снижать размышления: приложение запрашивает самый низкий документированный уровень, но модель продолжает думать.</string>
+    <string name="key_thinking_confirmed">Провайдер не сообщил о рассуждениях для этой модели, значит здесь они действительно отключены.</string>
+    <string name="key_thinking_unverified">Провайдер ничего не говорит о рассуждениях: мы просим отключить, но подтвердить нельзя.</string>
+    <string name="key_contract">Как запрашивается эта модель</string>
+    <string name="key_contract_note">Выбрано по имени модели. Измените, если она отвечает без перевода.</string>
+    <string name="key_contract_normal">Наш формат (JSON)</string>
+    <string name="key_contract_pair">Модель перевода (языковая пара)</string>
+    <string name="key_contract_lines">Нумерованные строки</string>
+    <string name="key_contract_plain">Простая инструкция</string>
+    <string name="key_contract_pair_cost">Один запрос на страницу: строки идут вместе и снова разделяются.</string>
     <string name="key_gemini_compat_note">Gemini через совместимую с OpenAI конечную точку.</string>
     <string name="key_model_needed">Сначала укажите id модели</string>
     <string name="key_test_note">Проверка отправляет один небольшой запрос и тратит несколько токенов.</string>
@@ -234,6 +250,9 @@
     <string name="reader_scan_progress">Сканирование страницы… %1$d из %2$d</string>
     <string name="reader_scan_cancel">Отменить сканирование</string>
     <string name="reader_scan_gaps">Непереведённых частей страницы: %1$d</string>
+    <string name="reader_rate_limited_waiting">Лимит запросов, ждём %1$s с</string>
+    <string name="reader_budget_waiting">Ожидание лимита запросов</string>
+    <string name="reader_rate_limited_stopped">%1$s достиг лимита запросов, поэтому сканирование остановлено здесь. Продолжить начнёт с этого места.</string>
     <string name="reader_scan_no_scroll">Эта страница не прокручивается целиком, поэтому переведена только видимая часть</string>
     <string name="reader_scan_paused">Сканирование остановлено: не закрывайте приложение, пока оно идёт</string>
     <string name="reader_scan_confirm_title">Перевести всю страницу?</string>
@@ -306,6 +325,11 @@
     <string name="studio_status_completed">Завершена</string>
     <string name="studio_status_hiatus">На паузе</string>
     <string name="studio_status_cancelled">Прекращена</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">Остановлено</string>
+    <string name="studio_page_ignore">Пропустить</string>
+    <string name="studio_page_ignore_rest">Пропустить остальные</string>
+    <string name="studio_ignored">Пропущено</string>
     <string name="studio_field_number">№ главы</string>
     <string name="studio_field_volume">Том</string>
     <string name="studio_field_chapter_title">Название главы</string>
@@ -838,6 +862,7 @@
     <string name="backup_note">Резервная копия — это файл, который вы храните где угодно. В ней никогда нет ключей API, других настроек, скачанных моделей и файлов Студии.</string>
     <string name="backup_pick_folders">Выберите эти папки заново на этом телефоне: %1$s.</string>
     <string name="backup_fonts_missing">%1$d выборов шрифта из этой резервной копии нет на этом телефоне. Откройте «Шрифты из резервной копии», чтобы скачать их, или оставьте Авто.</string>
+    <string name="backup_settings_refused">%1$s настроек в этой резервной копии слишком длинные для этой версии и не были восстановлены. Ничего не обрезано.</string>
     <string name="backup_fonts_done">Готово</string>
     <string name="backup_fonts_retry">Повторить</string>
     <string name="backup_fonts_downloading">Скачивание…</string>
@@ -867,9 +892,19 @@
     <string name="set_custom_pick_note">Выберите ключ, которым переводит Custom AI.</string>
     <string name="set_custom_order">Порядок</string>
     <string name="set_custom_order_note">Автопереключение идёт по этому порядку, начиная с первого ключа. Ваш порядок никогда не меняется сам.</string>
+    <string name="set_custom_order_single">Для переключения нужно больше одного ключа. Добавьте ещё один, и этот порядок начнёт работать.</string>
+    <string name="set_custom_badge_saved">Сохранён</string>
+    <string name="set_custom_badge_none">Нет ключа</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">Ключей: %1$d</item>
+    </plurals>
     <string name="set_custom_move_up">Выше: %1$s</string>
+    <string name="set_custom_move_up_word">Вверх</string>
+    <string name="set_custom_move_down_word">Вниз</string>
     <string name="set_custom_move_down">Ниже: %1$s</string>
     <string name="set_custom_in_use">Используется</string>
+    <string name="set_custom_would_use">Ключ Custom AI</string>
+    <string name="set_custom_selection_locked">Автопереключение включено, поэтому используемый ключ идёт по вашему порядку. Выключите его, чтобы выбрать ключ самому.</string>
     <string name="error_all_custom_keys">Все ключи Custom AI не сработали</string>
     <string name="error_model_not_found_short">%1$s не предлагает эту модель</string>
     <string name="error_limited_short">%1$s ограничен по частоте</string>
@@ -926,6 +961,27 @@
     <string name="set_page_gap_note">Пакет ждёт столько, когда делает паузу между страницами, чтобы телефон меньше нагревался. Глава, запущенная вами вручную, не останавливается.</string>
     <string name="set_page_gap_every">Через сколько страниц</string>
     <string name="set_page_gap_every_note">Примечание: каждая из трёх стадий по порядку (чтение, перевод, отрисовка) обрабатывает полное число страниц.\nПоэтому рабочее число страниц втрое больше реального.</string>
+    <string name="set_rate_limit_on">Ограничить запросы в минуту</string>
+    <string name="set_rate_limit_note">Держит пакет под лимитом провайдера. Выключено — быстрее, но больше ошибок лимита.</string>
+    <string name="set_rate_limit_value">%1$s вызовов в минуту</string>
+    <string name="set_tokens">Расход токенов</string>
+    <string name="set_tokens_total">Всего: %1$s токенов</string>
+    <string name="set_tokens_line">%1$s вход · %2$s выход · всего %3$s</string>
+    <string name="set_tokens_amount">%1$s</string>
+    <string name="set_tokens_empty">За этот период расхода пока нет.</string>
+    <string name="set_tokens_hide">Скрыть</string>
+    <string name="set_tokens_show">Показать</string>
+    <string name="set_tokens_hidden_note">Скрытые модели всё равно входят в итог.</string>
+    <string name="set_tokens_all">Всё</string>
+    <string name="set_tokens_10m">10 мин</string>
+    <string name="set_tokens_1h">1 час</string>
+    <string name="set_tokens_12h">12 часов</string>
+    <string name="set_tokens_24h">24 часа</string>
+    <string name="set_tokens_3d">3 дня</string>
+    <string name="set_tokens_1w">1 неделя</string>
+    <string name="set_tokens_1m">1 месяц</string>
+    <string name="set_tokens_3m">3 месяца</string>
+    <string name="set_tokens_kept">Журнал хранится 90 дней; «Всё» означает весь этот срок.</string>
     <string name="set_export">Экспорт</string>
     <string name="set_export_folder">Папка по умолчанию</string>
     <string name="set_export_folder_note">Для каждой манги можно выбрать свою</string>
@@ -1358,9 +1414,11 @@
     <string name="reason_clean_failed">Не удалось записать очищенную страницу</string>
     <string name="reason_reply_too_large">Ответ провайдера оказался слишком длинным</string>
     <string name="reason_reply_cap">%1$s достиг предела ответа в %2$d токенов: на странице больше текста, чем может записать один вызов</string>
+    <string name="reason_reply_cap_thinking">%1$s израсходовал %3$d из %2$d токенов лимита ответа на размышления, поэтому ответ обрезан. Поднимите лимит или отключите размышления для этого ключа.</string>
     <string name="reason_pages_in_a_row">%1$d страниц подряд не удалось перевести</string>
     <string name="reason_blocked">%1$s заблокировал эту страницу (%2$s)</string>
     <string name="reason_unexpected">непредвиденная ошибка</string>
+    <string name="reason_page_request_cap">Эта страница запросила больше попыток, чем разрешено одной странице. Запустите её снова.</string>
     <string name="reason_model_load_failed">Не удалось загрузить модель на устройстве</string>
     <string name="reason_http">Провайдер ответил HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">Только Wi-Fi</string>
@@ -1399,4 +1457,9 @@
     <string name="studio_cover_only_found">Найдено только %1$d из шести обложек.</string>
     <string name="studio_retry_wait">Повтор через %1$d с</string>
     <string name="studio_cover_anime">Аниме</string>
+    <string name="error_contract_refused">%1$s не смог перевести эту страницу: %2$s</string>
+    <string name="reason_contract_not_a_translation">модель ответила, не переводя</string>
+    <string name="reason_contract_shape_not_kept">ответ не в той форме, которую просили</string>
+    <string name="reason_contract_line_count">в ответе другое число строк, чем на странице</string>
+    <string name="reason_contract_no_shape_worked">ни одна из форм запроса не перевела страницу</string>
 </resources>

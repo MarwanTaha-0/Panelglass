@@ -22,6 +22,7 @@ import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.PAGE_REQUEST_CAP
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
@@ -98,6 +99,12 @@ class StudioTranslatorTest {
             "a missing key still stops every chapter the same way",
             StudioTranslator.stopsTheRun(EngineFailure.MissingKey(EngineId.GEMINI)),
         )
+        // A page that spent its request ceiling is that page's failure: the next page may answer on the first call, so
+        // the run carries on to it instead of stopping the batch on one page's spending.
+        assertFalse(
+            "a page's spent request ceiling is that page's own",
+            StudioTranslator.stopsTheRun(EngineFailure.Unavailable(EngineId.CUSTOM, PAGE_REQUEST_CAP)),
+        )
         assertFalse(StudioTranslator.outOfRoom(EngineFailure.MissingKey(EngineId.GEMINI)))
     }
 
@@ -127,6 +134,23 @@ class StudioTranslatorTest {
 
     private suspend fun pages(ch: Long) = repo.pageList(ch)
     private suspend fun bubbles(p: StudioPage) = repo.bubbleList(p.id)
+
+    /**
+     * A chapter deleted before its run takes the run slot ends that run instead of leaving it queued for ever.
+     *
+     * The run publishes QUEUED before it waits for the one run slot, and setup answers null once the chapter is gone.
+     * That null used to return without publishing anything, so the row stayed QUEUED, which is an active phase: the
+     * batch runner waits for a chapter to settle (`.first { it != null && !it.active }`), so one deleted chapter left the
+     * whole queue waiting on a row nothing would ever finish.
+     */
+    @Test fun aChapterDeletedBeforeItsRunStartsEndsTheRun() = runBlocking {
+        val ch = chapter(2)
+        repo.deleteChapter(repo.getChapter(ch)!!, forGood = true)
+        val t = translator()
+        t.start(ch)
+        val end = withTimeout(10_000) { t.runs.first { it[ch]?.active == false } }.getValue(ch)
+        assertEquals("the run ends rather than staying queued", RunPhase.CANCELLED, end.phase)
+    }
 
     @Test fun everyPageIsReadBeforeAnyIsTranslatedAndContextCarries() = runBlocking {
         val ch = chapter(3)
@@ -232,6 +256,40 @@ class StudioTranslatorTest {
         assertTrue("the pauses moved the clock, not the work: $clock", clock > 5_000L)
     }
 
+    /**
+     * A page he has accepted as it is is not a page that failed: the run finishes, so the chapter can be written, and
+     * the page is not paid for a second time. Before this, one bad page held the whole chapter out of the save folder,
+     * because a run with any failed page ends failed and only a finished run is written.
+     */
+    @Test fun anIgnoredPageLetsTheChapterFinishAndIsNotPaidForAgain() = runBlocking {
+        val ch = chapter(3)
+        stages.failOn["p2"] = EngineFailure.Network(EngineId.GOOGLE)
+        // By its own file, not by position: the import decides the indices, and a test that picked the wrong page would
+        // prove nothing about the one that fails.
+        val p2 = pages(ch).first { repo.files.file(it.file).readText() == "p2" }
+        settings.ignoreStudioPages(ch, listOf(p2.id))
+        assertTrue("the ignore is stored for this chapter", settings.studioIgnoredPages().of(ch).contains(p2.id))
+        val t = translator()
+        t.run(ch)
+        val run = t.runs.value.getValue(ch)
+        assertEquals("failure=${run.failure} log=${stages.log} pages=${pages(ch).map { it.file }}", RunPhase.DONE, run.phase)
+        assertEquals(0, run.failedPages)
+        // Not attempted at all: accepting a page costs nothing, it does not pay for the page again.
+        assertEquals(listOf("translate p1", "translate p3"), stages.log.filter { it.startsWith("translate") })
+    }
+
+    /** The same chapter without the ignore: the page fails, and the run is the one that keeps the chapter out of the save. */
+    @Test fun theSameChapterWithoutTheIgnoreStillFails() = runBlocking {
+        val ch = chapter(3)
+        stages.failOn["p2"] = EngineFailure.Network(EngineId.GOOGLE)
+        val t = translator()
+        t.run(ch)
+        val run = t.runs.value.getValue(ch)
+        assertEquals(RunPhase.FAILED, run.phase)
+        assertEquals(1, run.failedPages)
+        assertTrue("the page that fails was attempted", stages.log.any { it == "translate p2" })
+    }
+
     @Test fun aStoppedRunResumesFromThePageMissingAStage() = runBlocking {
         val ch = chapter(3)
         stages.failOn["p2"] = EngineFailure.Network(EngineId.GOOGLE)
@@ -265,6 +323,21 @@ class StudioTranslatorTest {
         assertTrue(stages.log.isEmpty())
         assertEquals(EngineId.GEMINI, settings.current().batchEngineId)
         assertEquals(listOf(EngineId.GEMINI), resolver.asked)
+    }
+
+    /**
+     * A page the custom engine could not shape is that page's failure. The batch carried on to the next page, and only
+     * three pages failing one after another stop it - one odd page must not cost a series.
+     */
+    @Test fun aContractRefusalFailsOnlyItsPage() = runBlocking {
+        val ch = chapter(3)
+        stages.failOn["p2"] = EngineFailure.Unavailable(EngineId.CUSTOM, "contract:no-shape-worked")
+        val t = translator()
+        t.run(ch)
+        val run = t.runs.value.getValue(ch)
+        assertEquals(RunPhase.FAILED, run.phase)
+        assertEquals(1, run.failedPages)
+        assertTrue("the page after it was translated", "translate p3" in stages.log)
     }
 
     @Test fun aTimeoutFailsOnlyItsPage() = runBlocking {

@@ -116,6 +116,8 @@
     <string name="key_hint">Chiave API</string>
     <string name="key_hint_saved">Chiave API (salvata · lascia vuoto per mantenerla)</string>
     <string name="key_model">Modello</string>
+    <string name="key_model_shape_unknown">Questo server non ha ancora indicato la forma dei suoi id di modello, quindi la lista li mostra così come sono. L’id stesso viene salvato e inviato esattamente come lo scrivi.</string>
+    <string name="key_model_not_for_chat">non serve alla traduzione</string>
     <string name="key_base_url">Indirizzo del server</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">L’indirizzo del tuo server. Solo HTTPS. Funziona anche un indirizzo completo …/chat/completions.</string>
@@ -141,6 +143,20 @@
     </plurals>
     <string name="key_models_hint">L’elenco dei modelli viene caricato dalla tua chiave</string>
     <string name="key_refresh">Aggiorna elenco</string>
+    <string name="key_allow_thinking">Consenti al modello di pensare</string>
+    <string name="key_allow_thinking_note">Più lento, e aiuta solo sulle righe ambigue. Per la maggior parte delle pagine è giusto spento.</string>
+    <string name="key_thinking_refused">Il server di questo modello non accetta di disattivare il pensiero, quindi l’app qui non lo tocca.</string>
+    <string name="key_thinking_no_control">Il fornitore di questo modello non documenta alcun modo per disattivare il ragionamento, quindi l\'interruttore non farebbe nulla.</string>
+    <string name="key_thinking_reduces">Questo modello può solo ridurre il ragionamento: l\'app chiede il livello più basso documentato, e il modello pensa comunque.</string>
+    <string name="key_thinking_confirmed">Il fornitore non ha segnalato ragionamento per questo modello, quindi qui è davvero disattivato.</string>
+    <string name="key_thinking_unverified">Il fornitore non dice nulla sul ragionamento: lo chiediamo, ma non possiamo confermarlo.</string>
+    <string name="key_contract">Come viene chiesto a questo modello</string>
+    <string name="key_contract_note">Scelto dal nome del modello. Cambialo se risponde senza tradurre.</string>
+    <string name="key_contract_normal">Il nostro formato (JSON)</string>
+    <string name="key_contract_pair">Modello di traduzione (coppia di lingue)</string>
+    <string name="key_contract_lines">Righe numerate</string>
+    <string name="key_contract_plain">Istruzione semplice</string>
+    <string name="key_contract_pair_cost">Una richiesta per pagina: le righe partono insieme e si separano di nuovo.</string>
     <string name="key_gemini_compat_note">Gemini tramite il suo endpoint compatibile OpenAI.</string>
     <string name="key_model_needed">Scrivi prima un id di modello</string>
     <string name="key_test_note">La prova invia una piccola richiesta e consuma qualche token.</string>
@@ -224,6 +240,9 @@
     <string name="reader_scan_progress">Scansione della pagina… %1$d di %2$d</string>
     <string name="reader_scan_cancel">Annulla scansione</string>
     <string name="reader_scan_gaps">Parti della pagina non tradotte: %1$d</string>
+    <string name="reader_rate_limited_waiting">Richieste limitate, attesa %1$s s</string>
+    <string name="reader_budget_waiting">In attesa del limite di richieste</string>
+    <string name="reader_rate_limited_stopped">%1$s ha raggiunto il limite di richieste, la scansione si ferma qui. Riprendi continua da questo punto.</string>
     <string name="reader_scan_no_scroll">Questa pagina non scorre come un tutto, quindi è stata tradotta solo la parte visibile</string>
     <string name="reader_scan_paused">Scansione interrotta: tieni aperta l’app mentre è in corso</string>
     <string name="reader_scan_confirm_title">Tradurre tutta la pagina?</string>
@@ -296,6 +315,11 @@
     <string name="studio_status_completed">Concluso</string>
     <string name="studio_status_hiatus">In pausa</string>
     <string name="studio_status_cancelled">Interrotto</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">Fermato</string>
+    <string name="studio_page_ignore">Ignora</string>
+    <string name="studio_page_ignore_rest">Ignora il resto</string>
+    <string name="studio_ignored">Ignorato</string>
     <string name="studio_field_number">N. capitolo</string>
     <string name="studio_field_volume">Volume</string>
     <string name="studio_field_chapter_title">Titolo del capitolo</string>
@@ -806,6 +830,7 @@
     <string name="backup_note">Un backup è un file che conservi dove vuoi. Non contiene mai chiavi API, altre impostazioni, modelli scaricati o file dello Studio.</string>
     <string name="backup_pick_folders">Scegli di nuovo queste cartelle su questo telefono: %1$s.</string>
     <string name="backup_fonts_missing">%1$d scelte di carattere di questo backup non sono su questo telefono. Apri «Caratteri dal tuo backup» per scaricarle, o tieni Auto.</string>
+    <string name="backup_settings_refused">%1$s impostazioni di questo backup erano troppo lunghe per questa versione e non sono state ripristinate. Nulla è stato tagliato.</string>
     <string name="backup_fonts_done">Fatto</string>
     <string name="backup_fonts_retry">Riprova</string>
     <string name="backup_fonts_downloading">Download in corso…</string>
@@ -835,9 +860,19 @@
     <string name="set_custom_pick_note">Scegli la chiave con cui traduce Custom AI.</string>
     <string name="set_custom_order">Ordine</string>
     <string name="set_custom_order_note">Il cambio automatico segue questo ordine, prima la prima chiave. Il tuo ordine non si riordina mai da solo.</string>
+    <string name="set_custom_order_single">Il cambio richiede più di una chiave. Aggiungine un\'altra e questo ordine servirà a qualcosa.</string>
+    <string name="set_custom_badge_saved">Salvata</string>
+    <string name="set_custom_badge_none">Nessuna chiave</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d chiavi</item>
+    </plurals>
     <string name="set_custom_move_up">Sposta %1$s in alto</string>
+    <string name="set_custom_move_up_word">Su</string>
+    <string name="set_custom_move_down_word">Giù</string>
     <string name="set_custom_move_down">Sposta %1$s in basso</string>
     <string name="set_custom_in_use">In uso</string>
+    <string name="set_custom_would_use">Chiave di Custom AI</string>
+    <string name="set_custom_selection_locked">Il cambio automatico è attivo, quindi la chiave in uso segue il tuo ordine. Disattivalo per scegliere tu una chiave.</string>
     <string name="error_all_custom_keys">Tutte le chiavi Custom AI hanno fallito</string>
     <string name="error_model_not_found_short">%1$s non offre questo modello</string>
     <string name="error_limited_short">%1$s è limitato</string>
@@ -894,6 +929,27 @@
     <string name="set_page_gap_note">Un lotto attende questo tempo quando fa una pausa tra le pagine, mantenendo il telefono più fresco. Un capitolo avviato da te non viene mai fermato.</string>
     <string name="set_page_gap_every">Ogni quante pagine</string>
     <string name="set_page_gap_every_note">Nota: ognuna delle tre fasi, in ordine (lettura, traduzione, disegno), lavora sul numero completo di pagine.\nQuindi il numero di pagine su cui si lavora è tre volte quello reale.</string>
+    <string name="set_rate_limit_on">Limita richieste al minuto</string>
+    <string name="set_rate_limit_note">Tiene un lotto sotto il limite del fornitore. Spento è più veloce, con più errori di limite.</string>
+    <string name="set_rate_limit_value">%1$s chiamate al minuto</string>
+    <string name="set_tokens">Consumo di token</string>
+    <string name="set_tokens_total">Totale: %1$s token</string>
+    <string name="set_tokens_line">%1$s in · %2$s out · %3$s totali</string>
+    <string name="set_tokens_amount">%1$s</string>
+    <string name="set_tokens_empty">Nessun consumo registrato in questo periodo.</string>
+    <string name="set_tokens_hide">Nascondi</string>
+    <string name="set_tokens_show">Mostra</string>
+    <string name="set_tokens_hidden_note">I modelli nascosti contano ancora nel totale.</string>
+    <string name="set_tokens_all">Tutto</string>
+    <string name="set_tokens_10m">10 min</string>
+    <string name="set_tokens_1h">1 ora</string>
+    <string name="set_tokens_12h">12 ore</string>
+    <string name="set_tokens_24h">24 ore</string>
+    <string name="set_tokens_3d">3 giorni</string>
+    <string name="set_tokens_1w">1 settimana</string>
+    <string name="set_tokens_1m">1 mese</string>
+    <string name="set_tokens_3m">3 mesi</string>
+    <string name="set_tokens_kept">Il registro dura 90 giorni; «Tutto» significa tutto quel periodo.</string>
     <string name="set_export">Esportazione</string>
     <string name="set_export_folder">Cartella predefinita</string>
     <string name="set_export_folder_note">Ogni manga può sceglierne una propria</string>
@@ -1298,9 +1354,11 @@
     <string name="reason_clean_failed">Non è stato possibile scrivere la pagina pulita</string>
     <string name="reason_reply_too_large">La risposta del fornitore era troppo lunga</string>
     <string name="reason_reply_cap">%1$s ha raggiunto il limite di risposta di %2$d token: la pagina contiene più testo di quanto una chiamata possa scrivere</string>
+    <string name="reason_reply_cap_thinking">%1$s ha usato %3$d dei %2$d token del suo limite di risposta per pensare, quindi la risposta è stata tagliata. Alza il limite o disattiva il pensiero per questa chiave.</string>
     <string name="reason_pages_in_a_row">%1$d pagine di seguito non sono state tradotte</string>
     <string name="reason_blocked">%1$s ha bloccato questa pagina (%2$s)</string>
     <string name="reason_unexpected">errore imprevisto</string>
+    <string name="reason_page_request_cap">Questa pagina ha chiesto più tentativi di quanti ne sono concessi a una pagina. Eseguila di nuovo.</string>
     <string name="reason_model_load_failed">Non è stato possibile caricare il modello sul dispositivo</string>
     <string name="reason_http">Il fornitore ha risposto HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">Solo Wi-Fi</string>
@@ -1339,4 +1397,9 @@
     <string name="studio_cover_only_found">Trovate solo %1$d copertine su sei.</string>
     <string name="studio_retry_wait">Nuovo tentativo tra %1$d s</string>
     <string name="studio_cover_anime">Anime</string>
+    <string name="error_contract_refused">%1$s non ha potuto tradurre questa pagina: %2$s</string>
+    <string name="reason_contract_not_a_translation">il modello ha risposto senza tradurre</string>
+    <string name="reason_contract_shape_not_kept">la risposta non ha mantenuto la forma richiesta</string>
+    <string name="reason_contract_line_count">la risposta ha un numero di righe diverso da quello della pagina</string>
+    <string name="reason_contract_no_shape_worked">nessuna delle forme in cui si può chiedere al modello ha tradotto la pagina</string>
 </resources>

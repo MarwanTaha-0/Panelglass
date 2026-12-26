@@ -52,7 +52,7 @@ class CustomKeysMigrationTest {
         start()
 
         val s = settings.current()
-        assertEquals(listOf(CustomAiEntry("c1", "https://api.deepseek.com/v1", "deepseek-chat")), s.customKeys)
+        assertEquals(listOf(CustomAiEntry("c1", "https://api.deepseek.com/v1", "deepseek-chat", 1)), s.customKeys)
         assertEquals("c1", s.customSelectedId)
         assertEquals("c1", s.customKeyInUse()?.id)
         // The key moved to the entry's own blob, and the old name no longer holds it.
@@ -101,7 +101,7 @@ class CustomKeysMigrationTest {
         start()
 
         // His list and his choice are untouched...
-        assertEquals(mine, settings.current().customKeys)
+        assertEquals(CustomAiEntry.numbered(mine), settings.current().customKeys)
         assertEquals("c2", settings.current().customSelectedId)
         // ...and the one key the older version kept moves onto the first entry, which had none. The move only fills an
         // entry that has no key, so it can never overwrite one of his.

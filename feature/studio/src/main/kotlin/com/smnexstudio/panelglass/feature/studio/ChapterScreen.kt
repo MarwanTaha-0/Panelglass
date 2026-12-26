@@ -90,6 +90,7 @@ import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -98,6 +99,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
@@ -208,11 +210,41 @@ class ChapterViewModel @Inject constructor(
 
     val userPaused: StateFlow<Boolean> = translator.ownPaused
     fun translate() = translator.start(chapterId)
-    fun translateRemaining(pageIds: Set<Long>) = translator.startRemainingPages(chapterId, pageIds)
+    fun translateRemaining(pageIds: Set<Long>) {
+        // A page he asks for again is a page he wants tried, not one he has accepted: the ignore goes before the run, so
+        // a page that fails again is counted as failed again rather than quietly passed over.
+        viewModelScope.launch { settings.clearStudioIgnoredPages(chapterId, pageIds) }
+        translator.startRemainingPages(chapterId, pageIds)
+    }
     fun pause() = translator.pause()
     fun resume() = translator.resume()
     fun translateAgain(choice: LegacyTranslations?) = translator.start(chapterId, redo = true, legacyChoice = choice)
     fun cancel() = translator.cancel(chapterId)
+
+    /**
+     * The pages of this chapter he has accepted as they are. A page in here is not attempted again and is not a page
+     * that failed, so a chapter whose only bad pages are these can finish and be written.
+     */
+    val ignoredPages: StateFlow<Set<Long>> = settings.studioIgnoredPagesFlow()
+        .map { it.of(chapterId) }
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptySet())
+
+    /**
+     * Accepts [ids] as they are and runs the chapter once more, so it can be written with those pages left as they are.
+     *
+     * The run is what writes a chapter: only a chapter that finishes is saved, and this one never finished. Its problem
+     * row is what held it in the list, so it goes with the same tap; the run that replaces it is the batch's own retry,
+     * with the folder and the answers that batch already has. Nothing is paid for the ignored pages: the run skips them.
+     */
+    fun ignorePages(ids: Set<Long>) {
+        if (ids.isEmpty()) return
+        viewModelScope.launch {
+            settings.ignoreStudioPages(chapterId, ids)
+            settings.dropProblem { it.chapterId == chapterId || chapterId in it.chapterIds }
+            runner.retry(listOf(chapterId))
+        }
+    }
 
     /** A missing language pack can resume only the same work that asked for it. */
     fun downloadPacks(tags: List<String>) {
@@ -255,6 +287,7 @@ fun ChapterScreen(
     val run by vm.run.collectAsStateWithLifecycle()
     val batch by vm.batch.collectAsStateWithLifecycle()
     val packFailed by vm.packFailed.collectAsStateWithLifecycle()
+    val ignoredPages by vm.ignoredPages.collectAsStateWithLifecycle()
     val trashDays by vm.trashDays.collectAsStateWithLifecycle()
     var editing by remember { mutableStateOf(false) }
     // The chapter's unsaved fields, kept while the sheet is closed; saved or discarded, the draft goes.
@@ -334,6 +367,7 @@ fun ChapterScreen(
                         engine = engine, src = m.srcLang, tgt = c.language ?: m.tgtLang, pages = pages, run = run,
                         batch = batch,
                         onTranslate = translate, onContinue = translateRemaining, onTranslateAgain = { confirmAgain = true }, onCancel = vm::cancel,
+                        ignoredPages = ignoredPages, onIgnore = vm::ignorePages,
                         userPaused = userPaused, onPause = vm::pause, onResume = vm::resume,
                         onChangeEngine = { onOpenSettings(null) }, onAddKey = { onOpenSettings(it) }, onDownloadPacks = vm::downloadPacks,
                         onReview = { onReview(c.id, pages.firstOrNull { !it.reviewed }?.index ?: 0) },
@@ -374,6 +408,7 @@ fun ChapterScreen(
                 Box(reorder.itemModifier(p.id)) {
                     PageTile(
                         p, vm.file(p.file), currentClean = hasCleanStage && currentClean == cleanKey, selected = sel?.contains(p.id),
+                        ignored = p.id in ignoredPages,
                         onClick = { if (sel != null) vm.toggle(p.id) else onReview(c.id, p.index) },
                     )
                 }
@@ -445,7 +480,9 @@ private fun pageFailureLabel(stored: String): String =
     StudioTranslator.decode(stored)?.let { failureText(it) } ?: stringResource(UiR.string.studio_stage_failed)
 
 @Composable
-private fun PageTile(p: StudioPage, file: File, currentClean: Boolean, selected: Boolean?, onClick: () -> Unit) {
+private fun PageTile(
+    p: StudioPage, file: File, currentClean: Boolean, selected: Boolean?, onClick: () -> Unit, ignored: Boolean = false,
+) {
     val shape = RoundedCornerShape(10.dp)
     Column {
         Box(
@@ -454,7 +491,10 @@ private fun PageTile(p: StudioPage, file: File, currentClean: Boolean, selected:
                 .clickable(onClick = onClick),
         ) {
             PageThumb(file, Modifier.matchParentSize())
-            stageLabel(p, currentClean)?.let { (text, strong) -> Badge(text, Modifier.align(Alignment.BottomStart).padding(6.dp), strong) }
+            // A page he has accepted as it is says so where it stands, so a chapter written with pages left as they are
+            // can be read at a glance rather than remembered.
+            if (ignored) Badge(stringResource(UiR.string.studio_ignored), Modifier.align(Alignment.BottomStart).padding(6.dp), false)
+            else stageLabel(p, currentClean)?.let { (text, strong) -> Badge(text, Modifier.align(Alignment.BottomStart).padding(6.dp), strong) }
             if (selected == true) Icon(
                 Icons.Filled.CheckCircle, contentDescription = stringResource(UiR.string.cd_selected), tint = Tokens.Ink,
                 modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),

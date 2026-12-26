@@ -43,6 +43,8 @@ import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.SkipReason
 import com.smnexstudio.panelglass.core.model.TextNorm
 import com.smnexstudio.panelglass.core.model.TextLine
+import com.smnexstudio.panelglass.core.model.TextRegion
+import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.ocr.BoxKind
 import com.smnexstudio.panelglass.core.ocr.PageDetection
@@ -60,6 +62,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
@@ -107,7 +110,7 @@ class TranslationPipelineTest {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         val settings = SettingsRepository(MemoryDataStore())
         val keys = SecureKeyStore(MemoryDataStore(), Plain)
-        val http = HttpEngineSupport(OkHttpClient(), Json { ignoreUnknownKeys = true })
+        val http = HttpEngineSupport(OkHttpClient(), Json { ignoreUnknownKeys = true }, httpsOnly = false)
         locals = LocalEngines(context, ModelStores(context, SystemDownloads(context)))
         registry = EngineRegistry(
             locals, GeminiEngine(http, keys, settings), com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine(http, keys, settings),
@@ -191,6 +194,26 @@ class TranslationPipelineTest {
         override suspend fun complete(prompt: ChatPrompt): String {
             if (prompt.user == WARM_UP) return "OK"
             calls++
+            return item.findAll(prompt.user).joinToString("\n") { m -> "${m.groupValues[1]}: T:${m.groupValues[2]}" }
+        }
+    }
+
+    /** Answers like [EchoRunner], but takes longer than a short watchdog cap to do it. */
+    private class SlowRunner(private val delayMs: Long = 900) : LlmRunner {
+        private val item = Regex("(?m)^(\\d+): (?:\\(SFX\\) )?(.*)$")
+        override suspend fun complete(prompt: ChatPrompt): String {
+            if (prompt.user == WARM_UP) return "OK"
+            delay(delayMs)
+            return item.findAll(prompt.user).joinToString("\n") { m -> "${m.groupValues[1]}: T:${m.groupValues[2]}" }
+        }
+    }
+
+    /** Answers like [EchoRunner], after a wait the provider itself asked for, longer than a short watchdog cap. */
+    private class ProviderWaitRunner(private val waitMs: Long = 900) : LlmRunner {
+        private val item = Regex("(?m)^(\\d+): (?:\\(SFX\\) )?(.*)$")
+        override suspend fun complete(prompt: ChatPrompt): String {
+            if (prompt.user == WARM_UP) return "OK"
+            com.smnexstudio.panelglass.core.engine.ProviderWait.during(waitMs)
             return item.findAll(prompt.user).joinToString("\n") { m -> "${m.groupValues[1]}: T:${m.groupValues[2]}" }
         }
     }
@@ -399,6 +422,101 @@ class TranslationPipelineTest {
         assertTrue("got $f", f is EngineFailure.Unavailable && f.reason.startsWith("Watchdog: translate"))
         assertTrue(patches.isEmpty())
         withTimeout(5_000) { runner.cancelled.await() }
+    }
+
+    /**
+     * A page waiting on the per-minute budget is not a page whose engine has stalled: the wait is the app's own and is
+     * not charged against the cap, so a spent minute pauses the page instead of failing it.
+     */
+    @Test fun aBudgetWaitIsNotChargedAgainstTheWatchdog() = runBlocking<Unit> {
+        useRunner(SlowRunner())
+        pipeline.stageTimeoutMs = 300
+        val real = pipeline.budgetWaiting
+        pipeline.budgetWaiting = { true }
+        try {
+            val (r, patches) = run()
+            assertTrue("a wait on the budget failed the page: ${r.exceptionOrNull()}", r.isSuccess)
+            assertTrue("the page translated nothing while waiting", patches.isNotEmpty())
+        } finally {
+            pipeline.budgetWaiting = real
+        }
+    }
+
+    /**
+     * A wait the provider asked for is not a stall: a 429 with a Retry-After makes the engine sleep on the provider's own
+     * number, and the watchdog leaves that time out of the cap instead of failing a page that was only obeying it.
+     */
+    @Test fun aProviderWaitIsNotChargedAgainstTheWatchdog() = runBlocking<Unit> {
+        useRunner(ProviderWaitRunner())
+        pipeline.stageTimeoutMs = 300
+        val (r, patches) = run()
+        assertTrue("a wait the provider asked for failed the page: ${r.exceptionOrNull()}", r.isSuccess)
+        assertTrue("the page translated nothing while waiting", patches.isNotEmpty())
+    }
+
+    /**
+     * The batch keeps the page it paid for, under the key it looks it up by: the second run of the same page costs
+     * nothing, which is the reuse the cache was for.
+     */
+    @Test fun aPageAStudioRunTranslatedIsNotPaidForTwice() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        val bmp = page()
+        val regions = listOf(TextRegion(bbox = textBox, kind = RegionKind.ENCLOSED, text = "kou otsu hei"))
+
+        val first = pipeline.translateRegions(bmp, regions, cfg)
+        assertFalse("the first run came from a cache it had not written", first.fromCache)
+        pipeline.awaitCacheWrites()
+        val paid = runner.calls
+
+        val second = pipeline.translateRegions(bmp, regions, cfg)
+        assertTrue("the page a batch translated was paid for again", second.fromCache)
+        assertEquals("the second run called the engine again", paid, runner.calls)
+        assertEquals(first.translations, second.translations)
+    }
+
+    /**
+     * And what the batch keeps is readings, not a drawn page: the reader must translate the page rather than serve an
+     * entry whose patches it does not have.
+     */
+    @Test fun aReadingsOnlyEntryIsNotServedToTheReaderAsADrawnPage() = runBlocking<Unit> {
+        useRunner(EchoRunner())
+        val bmp = page()
+        pipeline.translateRegions(bmp, listOf(TextRegion(bbox = textBox, kind = RegionKind.ENCLOSED, text = "kou otsu hei")), cfg)
+        pipeline.awaitCacheWrites()
+
+        val (r, patches) = run(bmp)
+        assertFalse("the reader served a page it had no patches for", r.getOrThrow().fromCache)
+        assertTrue("the reader drew nothing", patches.isNotEmpty())
+    }
+
+    /**
+     * Another surface's wait is not this page's. A Studio batch waiting on the provider must not give time back to a
+     * reader page that has genuinely stalled - and the exemption used to be one global count, so it did.
+     */
+    @Test fun anotherSurfacesWaitDoesNotFreezeTheReader() = runBlocking<Unit> {
+        useRunner(SlowRunner())
+        pipeline.stageTimeoutMs = 300
+        val elsewhere = launch { com.smnexstudio.panelglass.core.engine.ProviderWait.during(3_000) }
+        try {
+            val (r, _) = run()
+            val e = r.exceptionOrNull()
+            assertTrue("got $e", e is EngineException)
+            val f = (e as EngineException).failure
+            assertTrue("a stall was excused by another coroutine's wait: $f", f is EngineFailure.Unavailable && f.reason.startsWith("Watchdog: translate"))
+        } finally {
+            elsewhere.cancel()
+        }
+    }
+
+    /** And the cap still bites: the same slow call, with nothing waiting, fails as it always did. */
+    @Test fun theSameSlowCallWithoutAWaitStillFails() = runBlocking<Unit> {
+        useRunner(SlowRunner())
+        pipeline.stageTimeoutMs = 300
+        val (r, _) = run()
+        val e = r.exceptionOrNull()
+        assertTrue("got $e", e is EngineException)
+        val f = (e as EngineException).failure
+        assertTrue("got $f", f is EngineFailure.Unavailable && f.reason.startsWith("Watchdog: translate"))
     }
 
     @Test fun aBrokenEngineIsATypedFailureNotACrash() = runBlocking<Unit> {

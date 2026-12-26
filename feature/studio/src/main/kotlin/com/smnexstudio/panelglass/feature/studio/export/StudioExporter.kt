@@ -545,6 +545,10 @@ class StudioExporter @Inject constructor(
                 val pages = pagesOf.getValue(chapter.id)
                 val pos = order.indexOf(chapter) + 1
                 val tgt = chapter.language ?: manga.tgtLang
+                // The pages he accepted as they are carry the mark on the exported image, exactly as a saved chapter
+                // does: the export and the save are the same picture, and a mark in one and not the other would make
+                // the same chapter read two ways depending on where he looks at it.
+                val accepted = settings.studioIgnoredPages().of(chapter.id)
                 val info = ExportNames.comicInfo(manga, chapter, pages.size, clean).toXml().toByteArray(Charsets.UTF_8)
                 if (format == ExportFormat.IMAGES) {
                     val named = ExportNames.chapterFolder(chapter, pos, clean)
@@ -575,7 +579,7 @@ class StudioExporter @Inject constructor(
                         coroutineContext.ensureActive()
                         target.write(dir, ExportNames.pageFile(i, pages.size, quality.extension), quality.mime) { out ->
                             val counted = CountingOutputStream(out)
-                            if (!composer.write(page, tgt, counted, quality, content)) throw PageUnreadable()
+                            if (!composer.write(page, tgt, counted, quality, content, accepted = page.id in accepted)) throw PageUnreadable()
                             bytes += counted.count
                         }
                         set(state.copy(page = i + 1, written = state.written + 1))
@@ -600,7 +604,7 @@ class StudioExporter @Inject constructor(
                         for ((i, page) in pages.withIndex()) {
                             coroutineContext.ensureActive()
                             zip.putNextEntry(ZipEntry(ExportNames.pageFile(i, pages.size, quality.extension)))
-                            if (!composer.write(page, tgt, zip, quality, content)) throw PageUnreadable()
+                            if (!composer.write(page, tgt, zip, quality, content, accepted = page.id in accepted)) throw PageUnreadable()
                             zip.closeEntry()
                             set(state.copy(page = i + 1, written = state.written + 1))
                         }

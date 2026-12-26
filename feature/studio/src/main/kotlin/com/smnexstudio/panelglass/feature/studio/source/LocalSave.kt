@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.source
 import com.smnexstudio.panelglass.core.model.ChapterNumber
 import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.FolderName
+import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.feature.studio.export.ExportNames
 import com.smnexstudio.panelglass.feature.studio.export.ExportTarget
 import kotlinx.coroutines.CancellationException
@@ -94,6 +95,8 @@ class LocalSave(private val target: ExportTarget) {
         pages: List<String>,
         seriesInfo: ByteArray? = null,
         replace: Boolean = false,
+        /** The chapter's own ComicInfo.xml, copied from the source and corrected; null builds the four fields instead. */
+        chapterInfo: ByteArray? = null,
         body: suspend (index: Int, out: OutputStream) -> Unit,
     ): Written {
         if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
@@ -119,6 +122,9 @@ class LocalSave(private val target: ExportTarget) {
         }
         val reusedChapter = reuse
         val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
+        // Pages moved aside while the staged ones take their names, with the names they belong under: put back if the
+        // swap stops half-way, so a rewritten chapter is the one that was there or the one being written, never a mix.
+        val aside = ArrayList<Pair<com.smnexstudio.panelglass.feature.studio.export.ExportEntry, String>>()
         try {
             // A series folder this call created is this call's to take back: a failed chapter must not leave an empty
             // series behind in the library, which is what the user would see as a series with nothing in it.
@@ -135,36 +141,68 @@ class LocalSave(private val target: ExportTarget) {
             if (!reusedSeries && seriesInfo != null) {
                 write(seriesDir, COMIC_INFO, "text/xml", created) { out -> out.write(seriesInfo) }
             }
+            // A chapter written again over its own folder stages its pages: each goes down under a name of its own and
+            // takes its real name only once every page is written. Written over the old ones directly, a failure
+            // part-way left the folder holding a new first page beside the old third, a chapter that is neither the one
+            // that was there nor the one being written, with nothing in it saying which page came from where.
+            val staged = ArrayList<Pair<com.smnexstudio.panelglass.feature.studio.export.ExportEntry, String>>()
             pages.forEachIndexed { index, name ->
-                write(dir, name, mimeOf(name), created) { out -> body(index, out) }
+                if (mine) {
+                    val temp = name + STAGED
+                    write(dir, temp, mimeOf(name), created) { out -> body(index, out) }
+                    val entry = runCatching { target.find(dir, temp) }.getOrNull()
+                        ?: throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir)
+                    staged += entry to name
+                } else {
+                    write(dir, name, mimeOf(name), created) { out -> body(index, out) }
+                }
             }
-            // A chapter written again over its own folder holds exactly the pages it has now. A page left behind by an
-            // earlier, longer write would be read back as part of the chapter (Mihon takes every image in the folder as
-            // a page), so it goes. Only a folder this tool made, and only names that are one of its own page files.
-            if (mine) dropStalePages(dir, pages)
+            if (mine) {
+                // Every page is down: the old ones go and the staged ones take their names. A page left behind by an
+                // earlier, longer write would be read back as part of the chapter (Mihon takes every image in the folder
+                // as a page), so it goes too. Only a folder this tool made, and only names that are its own pages.
+                for ((entry, name) in staged) {
+                    // The page that is there is moved aside rather than deleted, so a failure between the two steps
+                    // leaves it recoverable instead of gone: it comes back under its own name in the catches below.
+                    runCatching { target.find(dir, name) }.getOrNull()?.let { old ->
+                        val moved = target.rename(old, name + STAGED_OLD) ?: throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir)
+                        aside += moved to name
+                    }
+                    val renamed = target.rename(entry, name) ?: throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir)
+                    // What the undo would delete is the page under the name it took, not the staged one it no longer is.
+                    created.replaceAll { if (it.id == entry.id) renamed else it }
+                }
+                // Every page is in place: the ones that were moved aside are this save's to take away now.
+                aside.forEach { (old, _) -> runCatching { target.delete(old) } }
+                dropStalePages(dir, pages)
+            }
             // Mihon's local source reads a chapter's number and title from this file; only a folder this call created
             // gets one, so a folder that was already there keeps whatever it had.
             if (!reusedChapter) {
-                val info = ComicInfo(
+                val info = chapterInfo ?: ComicInfo(
                     series = series.trim(),
                     number = chapter.numberLabel.orEmpty(),
                     title = chapter.title,
                     pageCount = pages.size,
-                ).toXml()
-                write(dir, COMIC_INFO, "text/xml", created) { out -> out.write(info.toByteArray()) }
+                ).toXml().toByteArray()
+                write(dir, COMIC_INFO, "text/xml", created) { out -> out.write(info) }
             }
         } catch (e: CancellationException) {
             // The user cancelled while this chapter was being written. Cancellation is not a failure to report, but it
             // is still a reason to leave nothing half-written behind, so the undo runs and the cancellation carries on.
+            restoreAside(aside)
             undo(created)
             throw e
         } catch (e: SaveFailed) {
+            restoreAside(aside)
             undo(created)
             throw e
         } catch (e: IOException) {
+            restoreAside(aside)
             undo(created)
             throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir, e)
         } catch (e: SecurityException) {
+            restoreAside(aside)
             undo(created)
             throw SaveFailed(SaveFailed.Reason.WRITE_FAILED, dir, e)
         }
@@ -245,6 +283,11 @@ class LocalSave(private val target: ExportTarget) {
     }
 
     /** Removes what this call created, newest first; a folder goes only once its own contents are gone. */
+    /** Puts back every page the swap moved aside, so the chapter that was there is whole again. */
+    private fun restoreAside(aside: List<Pair<com.smnexstudio.panelglass.feature.studio.export.ExportEntry, String>>) {
+        aside.forEach { (entry, name) -> runCatching { target.rename(entry, name) } }
+    }
+
     private fun undo(created: List<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>) {
         created.asReversed().forEach { runCatching { target.delete(it) } }
     }
@@ -314,6 +357,8 @@ class LocalSave(private val target: ExportTarget) {
         seriesInfo: ByteArray? = null,
         extension: String = "cbz",
         replace: Boolean = false,
+        /** As [chapter]'s: the source chapter's own file, copied and corrected, or null for the four fields. */
+        chapterInfo: ByteArray? = null,
         body: suspend (index: Int, out: OutputStream) -> Unit,
     ): Written {
         if (pages.isEmpty()) throw SaveFailed(SaveFailed.Reason.PAGE_FAILED, chapter.name)
@@ -330,6 +375,9 @@ class LocalSave(private val target: ExportTarget) {
         val replacing = inTheWay != null && replace
         val written = if (inTheWay == null || replacing) name else freeArchiveName(children, name)
         val created = ArrayList<com.smnexstudio.panelglass.feature.studio.export.ExportEntry>()
+        // Pages moved aside while the staged ones take their names, with the names they belong under: put back if the
+        // swap stops half-way, so a rewritten chapter is the one that was there or the one being written, never a mix.
+        val aside = ArrayList<Pair<com.smnexstudio.panelglass.feature.studio.export.ExportEntry, String>>()
         try {
             if (!reusedSeries) created += com.smnexstudio.panelglass.feature.studio.export.ExportEntry(seriesDir, series.trim(), true)
             if (!reusedSeries && seriesInfo != null) {
@@ -353,8 +401,9 @@ class LocalSave(private val target: ExportTarget) {
                 }
                 zip.putNextEntry(ZipEntry(COMIC_INFO))
                 zip.write(
-                    ComicInfo(series = series.trim(), number = chapter.numberLabel.orEmpty(), title = chapter.title, pageCount = pages.size)
-                        .toXml().toByteArray(),
+                    chapterInfo ?: ComicInfo(
+                        series = series.trim(), number = chapter.numberLabel.orEmpty(), title = chapter.title, pageCount = pages.size,
+                    ).toXml().toByteArray(),
                 )
                 zip.closeEntry()
                 zip.putNextEntry(ZipEntry(OURS))
@@ -484,6 +533,54 @@ class LocalSave(private val target: ExportTarget) {
         return target.read(dir, entry.name)?.toString(Charsets.UTF_8)
     }
 
+    /**
+     * The translated Summary this series already has in the app's own output, or null when it has none.
+     *
+     * Read from the files the app wrote itself: the series' ComicInfo.xml, then the chapter folders beside it. A file the
+     * app did not write is never a source, and neither is a Summary the app copied rather than translated - [SummaryReuse]
+     * answers both questions from the file itself. Archives are not opened here: reuse is a saving, not a reason to
+     * unpack a chapter, and the series file or a folder chapter answers it when either exists.
+     */
+    suspend fun translatedSummary(series: String, tgt: Lang, sourceSummary: String? = null): String? = withContext(Dispatchers.IO) {
+        // Read-only, and deliberately so: [seriesFolder] creates the folder when it is missing, and a save that finds a
+        // folder it made itself a moment earlier takes it for one that was already there - which is exactly what stops
+        // the gallery hiding and the marker being written. Looking for a description must not change the library.
+        val local = local()
+        val dir = runCatching { target.list(local) }.getOrDefault(emptyList())
+            .firstOrNull { it.isDir && FolderName.key(it.name) == FolderName.key(series) }?.id
+            ?: return@withContext null
+        val own = runCatching { target.list(dir) }.getOrDefault(emptyList())
+        own.firstOrNull { !it.isDir && it.name.equals(COMIC_INFO, ignoreCase = true) }
+            ?.let { target.read(dir, it.name)?.toString(Charsets.UTF_8) }
+            ?.let { SummaryReuse.translated(it, tgt, sourceSummary) }
+            ?.let { return@withContext it }
+        for (child in own.filter { it.isDir }) {
+            val info = runCatching { target.list(child.id) }.getOrDefault(emptyList())
+                .firstOrNull { !it.isDir && it.name.equals(COMIC_INFO, ignoreCase = true) } ?: continue
+            val xml = target.read(child.id, info.name)?.toString(Charsets.UTF_8) ?: continue
+            SummaryReuse.translated(xml, tgt, sourceSummary)?.let { return@withContext it }
+        }
+        null
+    }
+
+    /**
+     * Puts [summary] into the series' ComicInfo.xml, and only when that file is the app's own: a file the user or Mihon
+     * wrote is never touched, and a series with no file at all gets none - the chapter's own file carries the
+     * description instead, and the next save finds it there.
+     */
+    suspend fun writeSummary(series: String, summary: String): Boolean = withContext(Dispatchers.IO) {
+        val local = local()
+        val dir = runCatching { target.list(local) }.getOrDefault(emptyList())
+            .firstOrNull { it.isDir && FolderName.key(it.name) == FolderName.key(series) }?.id ?: return@withContext false
+        val own = runCatching { target.list(dir) }.getOrDefault(emptyList())
+            .firstOrNull { !it.isDir && it.name.equals(COMIC_INFO, ignoreCase = true) } ?: return@withContext false
+        val xml = target.read(dir, own.name)?.toString(Charsets.UTF_8) ?: return@withContext false
+        if (!ComicInfoXml.isMarked(xml)) return@withContext false
+        val updated = SummaryReuse.withSummary(xml, summary)
+        runCatching { target.write(dir, own.name, "text/xml") { it.write(updated.toByteArray(Charsets.UTF_8)) } }
+        true
+    }
+
     /** Whether the library already holds a folder with this name, matched the way a series folder is matched. */
     suspend fun hasFolder(name: String): Boolean = withContext(Dispatchers.IO) {
         runCatching { target.list(local()) }.getOrDefault(emptyList())
@@ -552,6 +649,15 @@ class LocalSave(private val target: ExportTarget) {
 
     private companion object {
         const val LOCAL = "local"
+
+        /**
+         * What a staged page is called while a rewritten chapter is being written: beside its own name, so a folder
+         * holding one is a folder mid-write, and never a name Mihon reads as a page.
+         */
+        const val STAGED = ".staged"
+
+        /** What a page is called while the staged one takes its name: put back if the swap stops half-way. */
+        const val STAGED_OLD = ".staged-old"
         const val NOMEDIA = ExportNames.NO_MEDIA
 
         /** The marker a chapter folder this tool created carries; nothing else in the library has one. */

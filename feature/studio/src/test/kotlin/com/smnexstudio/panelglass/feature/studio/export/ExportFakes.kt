@@ -13,10 +13,13 @@ import java.io.OutputStream
 internal class FakeComposer(private val read: (StudioPage) -> String) : PageComposer {
     var failOn: String? = null
     var bytesPerPage = 10L
-    override suspend fun write(page: StudioPage, tgt: Lang, out: OutputStream, quality: PageQuality, content: ExportContent): Boolean {
+    override suspend fun write(
+        page: StudioPage, tgt: Lang, out: OutputStream, quality: PageQuality, content: ExportContent, accepted: Boolean,
+    ): Boolean {
         val tag = read(page)
         if (tag == failOn) return false
-        out.write((if (content == ExportContent.CLEAN) "clean:$tag" else "page:$tag:${tgt.name}").toByteArray())
+        val body = if (content == ExportContent.CLEAN) "clean:$tag" else "page:$tag:${tgt.name}"
+        out.write((if (accepted) "accepted:$body" else body).toByteArray())
         return true
     }
     override fun estimateBytes(page: StudioPage, quality: PageQuality) = bytesPerPage

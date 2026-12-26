@@ -19,13 +19,15 @@ class CustomKeysTest {
     )
 
     @Test
-    fun onlyAKeyTheProviderRefusesOrOneWhoseQuotaIsSpentMayHandOver() {
+    fun onlyAKeyTheProviderRefusesOneWhoseQuotaIsSpentOrOneRateLimitedMayHandOver() {
         val rows = listOf(
             // About the key: the next one may be tried.
             EngineFailure.MissingKey(EngineId.CUSTOM) to true,
             EngineFailure.QuotaExceeded(EngineId.CUSTOM) to true,
-            // Everything else would fail the same way on every key.
-            EngineFailure.RateLimited(EngineId.CUSTOM) to false,
+            // A rate limit that outlived its waits: the engine layer waited the provider's own number and tried that
+            // key again before this failure was raised, so the walk may hand over. The first 429 of a call never gets
+            // here, which is what keeps a single rate limit from moving his selection.
+            EngineFailure.RateLimited(EngineId.CUSTOM) to true,
             EngineFailure.Overloaded(EngineId.CUSTOM, reason = "HTTP 503") to false,
             EngineFailure.Malformed(EngineId.CUSTOM) to false,
             EngineFailure.Network(EngineId.CUSTOM, NetworkKind.TIMEOUT) to false,
@@ -44,12 +46,15 @@ class CustomKeysTest {
     }
 
     @Test
-    fun theNameAPersonSeesFollowsThePosition() {
-        assertEquals("Custom AI 1", CustomAiEntry.label(0))
-        assertEquals("Custom AI 30", CustomAiEntry.label(29))
-        // Deleting the first renames the ones after it: the number is the position, never the id.
-        val afterDelete = three.drop(1)
-        assertEquals(listOf("Custom AI 1", "Custom AI 2"), afterDelete.indices.map { CustomAiEntry.label(it) })
+    fun theNameAPersonSeesFollowsTheKeyNotThePlace() {
+        assertEquals("Custom AI 1", CustomAiEntry.label(1))
+        assertEquals("Custom AI 30", CustomAiEntry.label(30))
+        // A move leaves the numbers alone: the name travels with the key.
+        val moved = CustomAiEntry.numbered(three).reversed()
+        assertEquals(listOf("Custom AI 3", "Custom AI 2", "Custom AI 1"), moved.map { CustomAiEntry.label(it.number) })
+        // Deleting renames what is left, in numeric order: the numbers compact and the sequence stays.
+        val afterDelete = CustomAiEntry.numbered(CustomAiEntry.numbered(three).drop(1))
+        assertEquals(listOf("Custom AI 1", "Custom AI 2"), afterDelete.map { CustomAiEntry.label(it.number) })
     }
 
     @Test
@@ -92,7 +97,8 @@ class CustomKeysTest {
         val s = Settings(customKeys = three, customSelectedId = "c3")
         val rest = s.customKeys.filterNot { it.id == "c1" }
         assertEquals("c3", s.copy(customKeys = rest).customKeyInUse()?.id)
-        // And the names renumber around it: what was the third is now the second.
-        assertEquals("Custom AI 2", CustomAiEntry.label(rest.indexOfFirst { it.id == "c3" }))
+        // And the names renumber around it: what was the third is now the second, by its compacted number.
+        val numbered = CustomAiEntry.numbered(rest)
+        assertEquals("Custom AI 2", CustomAiEntry.label(numbered.first { it.id == "c3" }.number))
     }
 }

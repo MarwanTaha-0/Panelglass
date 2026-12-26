@@ -105,6 +105,113 @@ class ChapterSaverTest {
         assertTrue(File(mihon, "local/M/.nomedia").exists())
     }
 
+    /**
+     * A chapter whose source has its own ComicInfo: the written one is that file, not four fields rebuilt from the
+     * database. Everything the source said survives, the language and the page count are added because a real Mihon
+     * file carries neither, and the marker is there once.
+     */
+    @Test
+    fun aSavedChapterCopiesItsSourcesComicInfoInsteadOfRebuildingIt() = runBlocking<Unit> {
+        val id = chapter(2)
+        val source = "<ComicInfo xmlns:ty=\"http://www.w3.org/2001/XMLSchema\"><Title>الفصل ١ - عنوان</Title>" +
+            "<Series>M</Series><Number>1</Number><Summary>An English blurb.</Summary><Writer>Writer Name</Writer>" +
+            "<Genre>Action, Drama</Genre><Web>https://example.invalid/1</Web>" +
+            "<ty:PublishingStatusTachiyomi>Ongoing</ty:PublishingStatusTachiyomi></ComicInfo>"
+        val tree = FakeSourceTree().folder("local/M/Ch001").text("local/M/Ch001/ComicInfo.xml", source)
+        val saver = ChapterSaver(
+            repo, settings, SaveDestination(targets), FakeComposer { page -> page.file.substringAfterLast('/') }, MihonScan(tree),
+        )
+        val saved = saver.save(id, sourceChapter = "content://mihon/local/M/Ch001")
+        assertTrue("$saved", saved is ChapterSave.Saved)
+        val written = File(mihon, "local/M").walkTopDown()
+            .first { it.isFile && it.name == "ComicInfo.xml" && it.parentFile.name.startsWith("Ch") }.readText()
+        for (said in listOf(
+            "<Title>الفصل ١ - عنوان</Title>", "<Writer>Writer Name</Writer>", "<Genre>Action, Drama</Genre>",
+            "<Web>https://example.invalid/1</Web>", "<ty:PublishingStatusTachiyomi>Ongoing</ty:PublishingStatusTachiyomi>",
+        )) assertTrue("$said is missing from the written file:\n$written\nreads=${tree.read}", said in written)
+        assertTrue("the target language is added", "<LanguageISO>en</LanguageISO>" in written)
+        assertTrue("the real page count is added", "<PageCount>2</PageCount>" in written)
+        assertEquals("the marker is there once", 1, Regex("<pg:Panelglass").findAll(written).count())
+    }
+
+    /**
+     * The description is translated once per series and reused: a chapter file the app wrote earlier, carrying a
+     * Summary in the target language, is what the next chapter's file gets. No engine is involved in the save at all.
+     */
+    @Test
+    fun aTranslatedSummaryInTheAppOwnOutputIsReusedForTheNextChapter() = runBlocking<Unit> {
+        val id = chapter(2)
+        // What an earlier save of this series left behind: an app-written chapter folder with a translated Summary.
+        val earlier = File(mihon, "local/M/Ch 000").apply { mkdirs() }
+        File(earlier, "ComicInfo.xml").writeText(
+            "<ComicInfo><Series>M</Series><Summary>A translated blurb.</Summary>" +
+                "<pg:Panelglass xmlns:pg=\"${ComicInfoXml.MARKER_NS}\">translated-by-panelglass</pg:Panelglass></ComicInfo>",
+        )
+        val source = "<ComicInfo><Series>M</Series><Summary>An English blurb.</Summary></ComicInfo>"
+        val tree = FakeSourceTree().folder("local/M/Ch001").text("local/M/Ch001/ComicInfo.xml", source)
+        val saver = ChapterSaver(
+            repo, settings, SaveDestination(targets), FakeComposer { page -> page.file.substringAfterLast('/') }, MihonScan(tree),
+        )
+        val saved = saver.save(id, sourceChapter = "content://mihon/local/M/Ch001")
+        assertTrue("$saved", saved is ChapterSave.Saved)
+        val written = File(mihon, "local/M").walkTopDown()
+            .first { it.isFile && it.name == "ComicInfo.xml" && it.parentFile.name.startsWith("Ch") && it.parentFile.name != "Ch 000" }
+            .readText()
+        assertTrue("the reused Summary is in the chapter file:\n$written", "<Summary>A translated blurb.</Summary>" in written)
+        assertFalse("the source's own Summary is not", "<Summary>An English blurb.</Summary>" in written)
+        assertFalse("and nothing extra is added to say so", "pg:SummaryLang" in written)
+    }
+
+    /**
+     * A series whose pages are already in the language it is being translated into: the source's description is the
+     * right one, and the save neither asks for a translation nor replaces it with a reuse from elsewhere.
+     */
+    /**
+     * A cancelled description call stops the save; it is not a failure the save swallows.
+     *
+     * The call was wrapped in `runCatching`, which catches everything - cancellation included. A batch cancelled while
+     * the description was being translated went on into the save after the user had stopped it, writing a chapter he
+     * had already cancelled. The description itself is best-effort: a failure there only means the save builds it
+     * itself, and that stays quiet.
+     */
+    @Test
+    fun aCancelledDescriptionCallStopsTheSave() = runBlocking<Unit> {
+        val saver = ChapterSaver(
+            repo, settings, SaveDestination(targets), FakeComposer { page -> page.file.substringAfterLast('/') },
+            MihonScan(FakeSourceTree()),
+            SummarySource { _, _, _ -> throw kotlinx.coroutines.CancellationException("the batch was cancelled") },
+        )
+        val thrown = runCatching { saver.prepareSummary(1L, null, "M") }
+        assertTrue("a cancel carries on rather than being swallowed", thrown.exceptionOrNull() is kotlinx.coroutines.CancellationException)
+    }
+
+    /** A description call that fails for any other reason is quiet: the save builds the description itself. */
+    @Test
+    fun aFailedDescriptionCallIsQuiet() = runBlocking<Unit> {
+        val saver = ChapterSaver(
+            repo, settings, SaveDestination(targets), FakeComposer { page -> page.file.substringAfterLast('/') },
+            MihonScan(FakeSourceTree()),
+            SummarySource { _, _, _ -> throw IllegalStateException("the engine said no") },
+        )
+        saver.prepareSummary(1L, null, "M")
+    }
+
+    @Test
+    fun aSeriesAlreadyInItsTargetLanguageKeepsItsOwnDescription() = runBlocking<Unit> {
+        val id = chapter(2)
+        repo.getChapter(id)?.let { repo.updateChapter(it.copy(language = Lang.JA)) }
+        val source = "<ComicInfo><Series>M</Series><Summary>日本語のあらすじ。</Summary></ComicInfo>"
+        val tree = FakeSourceTree().folder("local/M/Ch001").text("local/M/Ch001/ComicInfo.xml", source)
+        val saver = ChapterSaver(
+            repo, settings, SaveDestination(targets), FakeComposer { page -> page.file.substringAfterLast('/') }, MihonScan(tree),
+        )
+        val saved = saver.save(id, sourceChapter = "content://mihon/local/M/Ch001")
+        assertTrue("$saved", saved is ChapterSave.Saved)
+        val written = File(mihon, "local/M").walkTopDown()
+            .first { it.isFile && it.name == "ComicInfo.xml" && it.parentFile.name.startsWith("Ch") }.readText()
+        assertTrue("the source's own description is kept:\n$written", "<Summary>日本語のあらすじ。</Summary>" in written)
+    }
+
     @Test
     fun theArchiveShapeWritesOneFileBesideTheSeries() = runBlocking<Unit> {
         val id = chapter(2, format = SaveFormat.CBZ)
@@ -177,6 +284,7 @@ class ChapterSaverTest {
         val composer = object : PageComposer {
             override suspend fun write(
                 page: StudioPage, tgt: Lang, out: java.io.OutputStream, quality: PageQuality, content: ExportContent,
+                accepted: Boolean,
             ): Boolean {
                 writing.complete(Unit)
                 hold.await()

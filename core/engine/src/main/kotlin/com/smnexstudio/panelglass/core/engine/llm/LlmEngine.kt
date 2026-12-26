@@ -40,7 +40,19 @@ abstract class LlmEngine(
      * What one attempt needs from the settings and the key store: the key, and - for a provider whose address and model
      * the user names himself - the address and model that go with that key.
      */
-    data class Credential(val key: String, val baseUrl: String = "", val model: String = "")
+    data class Credential(
+        val key: String,
+        val baseUrl: String = "",
+        val model: String = "",
+        /** The entry's own "allow the model to think" switch; false asks the provider to skip its thinking. */
+        val allowThinking: Boolean = false,
+        /** The Custom AI entry this call belongs to, so what a server refuses can be remembered on it. */
+        val entryId: String = "",
+        /** The field that turns this entry's thinking off, once it has been found; null until then. */
+        val thinkingMode: String? = null,
+        /** The shape this entry's model is asked in, when the entry has settled on one; null means the table decides. */
+        val contract: String? = null,
+    )
 
     /** The credential to try next, or null when this provider has nothing to try with. */
     protected open suspend fun credential(): Credential? = keys.get(id)?.let { Credential(it) }
@@ -60,14 +72,20 @@ abstract class LlmEngine(
      * A provider that walks several of the user's keys repeats this for the same [req], which is what makes a key that
      * dies mid-run cost the page's next key and not the page itself.
      */
-    protected suspend fun translateOnce(req: TranslateRequest, c: Credential): List<TranslatedItem> {
+    /**
+     * One attempt in the JSON contract.
+     *
+     * [onRequest] runs before every request this attempt makes, the repair call included: a page's request ceiling has to
+     * count what is really sent, and the repair is a request like any other.
+     */
+    protected suspend fun translateOnce(req: TranslateRequest, c: Credential, onRequest: () -> Unit = {}): List<TranslatedItem> {
         // Every reply passes the same check the on-device prompt makes: a line that repeats the source, or holds a
         // writing system the target cannot use, is not lettered into a bubble.
-        return TextCheck.tidy(ask(req, c), req)
+        return TextCheck.tidy(ask(req, c, onRequest), req)
     }
 
     /** The reply as the provider wrote it: one call, and at most one repair when it does not match the contract. */
-    private suspend fun ask(req: TranslateRequest, c: Credential): List<TranslatedItem> {
+    private suspend fun ask(req: TranslateRequest, c: Credential, onRequest: () -> Unit): List<TranslatedItem> {
         val system = LlmContract.systemPrompt(req)
         val montage = if (acceptsImages) req.sfxMontage else null
         val crops = if (acceptsImages) req.readImages.entries.sortedBy { it.key }.map { "Item ${it.key}" to it.value } else emptyList()
@@ -75,7 +93,8 @@ abstract class LlmEngine(
             req.items, req.readImages.keys, req.priorContext, req.glossary, req.sfxMontageIndices,
         )
         val turns = mutableListOf(Turn("user", payload, montage, crops))
-        val budget = LlmContract.outputBudget(req.items.size)
+        val budget = LlmContract.outputBudget(req.items.map { it.text })
+        onRequest()
         val first = complete(c, system, turns, budget)
         return try {
             LlmContract.parse(id, first, req.items)
@@ -100,9 +119,17 @@ abstract class LlmEngine(
                     ),
                     read.isNotEmpty(),
                 ),
-                montage, crops.filter { (label, _) -> label.removePrefix("Item ").toIntOrNull() in missingIds },
+                // The montage rides only when a missing item is one of its cells. The repair note no longer names the
+                // cells, so a montage attached to a page whose missing items are ordinary bubbles is a picture the call
+                // pays for and nothing in it ever refers to.
+                if (req.sfxMontageIndices.any { it in missingIds }) montage else null,
+                crops.filter { (label, _) -> label.removePrefix("Item ").toIntOrNull() in missingIds },
             ))
-            val rest = LlmContract.parse(id, complete(c, system, again, LlmContract.outputBudget(missing.size)), missing)
+            // The repair call is never given less room than the first one had: a smaller ceiling is how a left-over
+            // item ended up with 420 tokens and was cut again in the same place.
+            val repairBudget = maxOf(budget, LlmContract.outputBudget(missing.map { it.text }))
+            onRequest()
+            val rest = LlmContract.parse(id, complete(c, system, again, repairBudget), missing)
                 .associateBy { it.i }
             req.items.map { kept[it.i] ?: rest.getValue(it.i) }
         }
@@ -122,14 +149,18 @@ abstract class LlmEngine(
      * parse so a cut costs one call instead of two. The sentence is the one Gemini's own cap failure uses, so the UI
      * already words it in every language.
      */
-    protected fun stopAtCap(finishReason: String?, model: String, cap: Int) {
+    protected fun stopAtCap(finishReason: String?, model: String, cap: Int, reasoningTokens: Int? = null) {
         if (finishReason !in CUT_AT_CAP) return
-        throw EngineException(
-            EngineFailure.Unavailable(
-                id,
-                "$model stopped at the reply cap of $cap tokens ($finishReason): the page holds more text than one call may write",
-            ),
-        )
+        // The provider says how much of the ceiling the model spent thinking. When it is a real share of it, the cut is
+        // the model's own reasoning and not the page's length, and the sentence has to say so: blaming the page sent
+        // him looking for text that was not there.
+        val thought = reasoningTokens?.takeIf { it > 0 && it * 2 >= cap }
+        val reason = if (thought != null) {
+            "$model stopped at the reply cap of $cap tokens ($finishReason) after using $thought of them to think"
+        } else {
+            "$model stopped at the reply cap of $cap tokens ($finishReason): the page holds more text than one call may write"
+        }
+        throw EngineException(EngineFailure.Unavailable(id, reason))
     }
 
     protected fun JsonElement.str(vararg path: String): String? {

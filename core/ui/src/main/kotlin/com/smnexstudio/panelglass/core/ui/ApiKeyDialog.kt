@@ -1,6 +1,9 @@
 package com.smnexstudio.panelglass.core.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import com.smnexstudio.panelglass.core.model.ModelChoice
+import com.smnexstudio.panelglass.core.model.TranslationContract
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Icon
@@ -15,18 +18,28 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.imePadding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
@@ -43,6 +56,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
@@ -52,6 +67,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -66,7 +82,25 @@ import com.smnexstudio.panelglass.core.model.ModelSizeHint
 @Composable
 fun StickerDialog(onDismiss: () -> Unit, content: @Composable () -> Unit) {
     Dialog(onDismissRequest = onDismiss) {
-        StickerCard(content)
+        StickerDialogFrame { content() }
+    }
+}
+
+/**
+ * The space a sticker card is laid out in: the whole window less the keyboard, with the card centred in what is left and
+ * no wider than a dialog. A dialog window is not resized for the keyboard on every phone, so the card makes room for it
+ * itself; the card's own cap then keeps it inside that space, and its buttons stay above the keyboard instead of under it.
+ *
+ * [modifier] exists for the captures: Robolectric has no keyboard, so a test adds the keyboard's height as padding the
+ * same way `imePadding` adds the inset, and the layout is then the layout the phone draws.
+ */
+@Composable
+fun StickerDialogFrame(modifier: Modifier = Modifier, content: @Composable () -> Unit) {
+    Box(
+        Modifier.fillMaxSize().imePadding().then(modifier).padding(horizontal = 16.dp, vertical = 16.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.widthIn(max = 560.dp)) { StickerCard(content) }
     }
 }
 
@@ -98,27 +132,99 @@ fun StickerCard(content: @Composable () -> Unit) {
  * The "Custom AI" engine also needs its server's address, so its sheet carries a third field and the save callback
  * gains a base-URL argument; every other engine passes `null` for it.
  */
+/**
+ * A model id as it is shown: the server's "models/" addressing is not part of the name, and an id saved before this
+ * rule was written still carries it.
+ */
+fun modelLabel(id: String, prefix: String? = null): String =
+    com.smnexstudio.panelglass.core.model.RoutePrefix.shown(id.trim(), prefix)
+
+/**
+ * The model list as the sheet shows it: everything the server answered, filtered by what he has typed, and ordered
+ * usable first. The models that can translate keep the server's own order at the top, the ones that cannot are grouped
+ * under them in the server's order too, and nothing is dropped: a marked model is still selectable.
+ */
+fun modelsForDisplay(choices: List<ModelChoice>, typed: String): List<ModelChoice> {
+    val query = typed.trim().lowercase()
+    val matching = if (query.isEmpty() || choices.any { it.id == typed.trim() }) choices
+    else choices.filter { query in it.id.lowercase() || query in it.name.lowercase() }
+    // sortedBy is stable, so the server's order survives inside each group.
+    return matching.sortedBy { if (canChat(it)) 0 else 1 }
+}
+
+/** Whether a model can answer a chat request: what the server said when it said anything, else what its id says. */
+fun canChat(choice: ModelChoice): Boolean = choice.canChat ?: servesChat(choice.id)
+
+/**
+ * Whether a model id can serve /chat/completions, by its own naming. Speech, image, embedding and moderation models are
+ * listed all the same, marked as not for translation, and left selectable.
+ */
+fun servesChat(id: String): Boolean {
+    val name = id.lowercase()
+    return FAMILIES_THAT_CANNOT_CHAT.none { it in name }
+}
+
+/**
+ * The families that cannot answer a chat request, by name.
+ *
+ * Used only when the server said nothing about a model ([canChat] asks the server first and this second), which is what
+ * a plain `/v1/models` answer looks like: NVIDIA's carries no modality field, so a guard, a reranker and a calibration
+ * model sat in his list as if they could translate. The list is deliberately a table rather than a rule, so a family
+ * found later is one word here.
+ */
+internal val FAMILIES_THAT_CANNOT_CHAT = listOf(
+    // Speech and image, which an OpenAI-shaped list often carries.
+    "tts", "whisper", "transcribe", "embedding", "embed", "moderation", "dall-e", "image",
+    "realtime", "audio", "speech", "sora",
+    // Retrieval and safety: a reranker, a guardrail, a topic classifier, a PII filter, a calibration model.
+    "rerank", "retriever", "guard", "safety", "calibration", "pii",
+    // Code completion: a base model trained to continue code, not to answer.
+    "starcoder", "codegemma", "codellama",
+)
+
 /** A model smaller than this is warned about: it is unlikely to follow the translation format. */
 private const val SMALL_MODEL_BILLIONS = 2.0
 
+/**
+ * One model in the list: the id in bold, the provider's own name under it when it says something else, and a note when
+ * the model cannot serve chat completions. Its own function so a capture renders exactly what the list renders.
+ */
+@Composable
+fun ModelChoiceText(choice: ModelChoice) {
+    Column {
+        Text(choice.id, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.Ink)
+        if (choice.name != choice.id) Text(
+            choice.name, fontFamily = Jakarta, fontSize = 11.sp, color = Tokens.MutedText,
+        )
+        // Every model the server lists is here, in its own order. One that cannot serve chat completions is marked and
+        // still selectable: he may want to try it.
+        // Red, from the theme's own error colour rather than a hex: it has to read in both directions and in every
+        // theme, and a colour picked by hand reads in one of them and disappears in the next.
+        if (!canChat(choice)) Text(
+            stringResource(R.string.key_model_not_for_chat), fontFamily = Jakarta,
+            fontSize = 10.sp, color = Tokens.ErrorText,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
 /**
  * The key sheet's card, without the window around it.
  *
  * Drawn on its own for the same reason [StickerCard] is: a dialog is a window of its own, and a capture taken in a test
  * reaches only the activity's window, so a frame of the dialog itself came out blank. [ApiKeyDialog] is the window.
  */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
 fun ApiKeyCard(
     engine: EngineId,
     hasKey: Boolean,
     currentModel: String,
-    onSave: (key: String?, model: String?, baseUrl: String?) -> Unit,
+    onSave: (key: String?, model: String?, baseUrl: String?, allowThinking: Boolean) -> Unit,
     onRemove: (() -> Unit)?,
     /** Closes the sheet: the card's own buttons call it, and the window around the card is the caller's. */
     onDismiss: () -> Unit,
     /** (id, display name) pairs for the model dropdown; empty leaves the field as plain text. */
-    modelChoices: List<Pair<String, String>> = emptyList(),
+    modelChoices: List<ModelChoice> = emptyList(),
     modelsLoading: Boolean = false,
     modelsError: String? = null,
     /** Asks for the provider's model list, with the key typed so far (null = the saved key). Null: no listing. */
@@ -137,14 +243,34 @@ fun ApiKeyCard(
     testFailed: Boolean = false,
     /** Asks the entry's own server whether the key and model in the fields answer. Null: no test offered. */
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
+    /** The entry's saved "allow the model to think"; off unless he turned it on for this key. */
+    allowThinking: Boolean = false,
+    /** What may honestly be said about the switch for this model: dead only where nothing can be done, with the reason. */
+    thinkingControl: com.smnexstudio.panelglass.core.model.ThinkingControl =
+        com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED,
+    /**
+     * How the field that turned thinking off was judged, when one was found: a provider that reported no reasoning
+     * confirmed it, and one that said nothing about reasoning left it unconfirmed. Null before anything is decided.
+     */
+    thinkingEvidence: String? = null,
+    /** The shape this entry's model is asked in: picked from its name, and his to change. */
+    contract: TranslationContract = TranslationContract.NORMAL,
+    /** Called when he picks another shape. Null draws the row as a statement rather than a choice. */
+    onContract: ((TranslationContract) -> Unit)? = null,
+    /** The segment this entry's server puts in front of its model ids, once it has taught us one. */
+    routePrefix: String? = null,
+    /** The last save could not learn this server's shape, so the id is stored exactly as it was typed. */
+    shapeUnknown: Boolean = false,
 ) {
     var key by remember(engine, entryKey) { mutableStateOf("") }
-    var model by remember(engine, entryKey) { mutableStateOf(currentModel) }
+    var model by remember(engine, entryKey) { mutableStateOf(modelLabel(currentModel, routePrefix)) }
     // Custom AI: the provider is read from the saved address; a sheet with none saved starts on the default preset.
     val startProvider = if (currentBaseUrl.isBlank()) CustomProvider.DEFAULT else CustomProvider.of(currentBaseUrl)
     var provider by remember(engine, entryKey) { mutableStateOf(startProvider) }
     var baseUrl by remember(engine, entryKey) { mutableStateOf(if (startProvider.isPreset) startProvider.baseUrl else currentBaseUrl) }
     var menuOpen by remember(engine, entryKey) { mutableStateOf(false) }
+    // Custom AI only: whether this entry's model may think before it answers. Saved with the entry.
+    var think by remember(engine, entryKey) { mutableStateOf(allowThinking) }
     // (saved host, new host) while the sheet asks whether the saved key may go to the new server.
     var hostPrompt by remember(engine, entryKey) { mutableStateOf<Pair<String, String>?>(null) }
     val keyFocus = remember { FocusRequester() }
@@ -157,6 +283,15 @@ fun ApiKeyCard(
         focusedPlaceholderColor = Tokens.MutedText, unfocusedPlaceholderColor = Tokens.MutedText,
     )
     StickerCard {
+        // Six provider chips, a key, a model, an address and two notes outgrow a phone screen: the card is capped to the
+        // window it is drawn in and its body scrolls, so the actions under it are always on the screen and reachable.
+        // The cap follows the window rather than the screen, so a keyboard that shrinks the window shrinks the card.
+        // Two layouts, chosen by the room the window gives. With room, the body scrolls under a pinned action row, which
+        // keeps SAVE on the screen at any height. When the window is too short for both, the card scrolls as one so the
+        // fields keep a real height and the actions sit at the end of the same scroll, instead of the body collapsing to
+        // nothing while the actions stay alone on a card with no fields in it.
+        val body: @Composable () -> Unit = {
+
         Text(
             numberedString(R.string.key_title, engine.uiName()), fontFamily = headingFont(), fontWeight = FontWeight.W800, fontSize = 20.sp, color = Tokens.Ink,
             textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
@@ -185,11 +320,7 @@ fun ApiKeyCard(
         if (engine.hasModel) {
             Spacer(Modifier.height(10.dp))
             // Editable dropdown: pick from the key's own model list, or type any id. Typing filters the list.
-            val shown = remember(modelChoices, model) {
-                val q = model.trim().lowercase()
-                if (q.isEmpty() || modelChoices.any { it.first == model.trim() }) modelChoices
-                else modelChoices.filter { (id, name) -> q in id.lowercase() || q in name.lowercase() }
-            }
+            val shown = remember(modelChoices, model) { modelsForDisplay(modelChoices, model) }
             ExposedDropdownMenuBox(expanded = menuOpen && shown.isNotEmpty(), onExpandedChange = { menuOpen = it }) {
                 OutlinedTextField(
                     // Typing is free text and never opens the list (it would cover SAVE); a tap on the field or its arrow does.
@@ -209,17 +340,79 @@ fun ApiKeyCard(
                 )
                 ExposedDropdownMenu(
                     expanded = menuOpen && shown.isNotEmpty(), onDismissRequest = { menuOpen = false },
-                    containerColor = Tokens.Card, modifier = Modifier.heightIn(max = 280.dp),
+                    containerColor = Tokens.Card,
+                    // A little narrower than the sheet it drops from, so the list reads as inside it rather than flush
+                    // with its edges; it still scrolls inside a bounded height.
+                    modifier = Modifier.heightIn(max = 280.dp).fillMaxWidth(0.96f),
                 ) {
-                    for ((id, name) in shown) DropdownMenuItem(
-                        text = {
-                            Column {
-                                Text(id, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink)
-                                if (name != id) Text(name, fontFamily = Jakarta, fontSize = 11.5.sp, color = Tokens.MutedText)
-                            }
-                        },
-                        onClick = { model = id; menuOpen = false },
+                    for (choice in shown) DropdownMenuItem(
+                        // The names are smaller than the field's own text and sit further apart, so a long list reads
+                        // as a list of names rather than a block: a bigger gap between rows and a smaller line inside.
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 11.dp),
+                        text = { ModelChoiceText(choice) },
+                        onClick = { model = choice.id; menuOpen = false },
                     )
+                }
+            }
+            // The shape of this server's ids is not known yet, so nothing was stripped from what he typed: said here
+            // rather than left for him to notice that one server's ids look different from another's.
+            if (shapeUnknown && wantsBaseUrl) {
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    stringResource(R.string.key_model_shape_unknown),
+                    fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
+                )
+            }
+            // How this model is asked, when the model is not a chat model: a translation engine is sent the language pair
+            // and the text, and a small model that drops the JSON shape gets numbered lines. Picked from the model's own
+            // name, and his to change, so a wrong guess costs one tap.
+            if (wantsBaseUrl) {
+                Spacer(Modifier.height(10.dp))
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Tokens.Border, RoundedCornerShape(12.dp))
+                        .padding(14.dp),
+                ) {
+                    Text(
+                        stringResource(R.string.key_contract),
+                        fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.Ink,
+                    )
+                    Spacer(Modifier.height(2.dp))
+                    Text(
+                        stringResource(R.string.key_contract_note),
+                        fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    for (option in TranslationContract.entries) {
+                        val chosen = option == contract
+                        Row(
+                            Modifier.fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .then(if (onContract != null) Modifier.clickable { onContract(option) } else Modifier)
+                                .padding(vertical = 8.dp, horizontal = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                if (chosen) "●" else "○",
+                                fontFamily = Jakarta, fontSize = 13.sp, color = if (chosen) Tokens.Ink else Tokens.InkFaint,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                stringResource(option.label()),
+                                fontFamily = Jakarta, fontWeight = if (chosen) FontWeight.W700 else FontWeight.W500,
+                                fontSize = 13.sp, color = if (chosen) Tokens.Ink else Tokens.MutedText,
+                            )
+                        }
+                    }
+                    // What the chosen shape costs, when it costs something worth saying: one request per text is the
+                    // shape that turns a page into a dozen calls, and the sheet says so rather than leaving it to be
+                    // discovered on a slow endpoint.
+                    if (contract == TranslationContract.NMT_PAIR) {
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            stringResource(R.string.key_contract_pair_cost),
+                            fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 15.sp, color = Tokens.InkSoft,
+                        )
+                    }
                 }
             }
             // A very small model cannot follow the translation format. The user is told, but never stopped: some
@@ -237,23 +430,95 @@ fun ApiKeyCard(
                     )
                 }
             }
-            if (onTest != null) {
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when {
-                            testing -> stringResource(R.string.key_test_running)
-                            testResult != null -> testResult
-                            else -> stringResource(R.string.key_test_note)
-                        },
-                        fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
-                        color = if (testFailed && !testing) Tokens.ErrorText else Tokens.MutedText,
-                        modifier = Modifier.weight(1f),
-                    )
-                    // Not offered while a test is in flight: one request at a time, and no way to send a second by tapping.
-                    if (!testing) TextAction(stringResource(R.string.key_test), Tokens.AccentText) {
+            // A translation needs no reasoning, and on a model that thinks first the thinking is billed against the same
+            // output ceiling as the answer: off unless he asks for it, and the note says what it costs him.
+            if (wantsBaseUrl) {
+                Spacer(Modifier.height(10.dp))
+                Box(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Tokens.Border, RoundedCornerShape(12.dp)),
+                ) {
+                    val dead = thinkingControl == com.smnexstudio.panelglass.core.model.ThinkingControl.REFUSED ||
+                        thinkingControl == com.smnexstudio.panelglass.core.model.ThinkingControl.NO_CONTROL
+                    if (dead) {
+                        // Two different reasons for the same dead switch, said differently: the server refused the
+                        // field, or the provider documents no way to turn thinking off at all. A switch that would do
+                        // nothing is drawn dead rather than left to look useful.
+                        Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                            Text(
+                                stringResource(R.string.key_allow_thinking),
+                                fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.InkFaint,
+                            )
+                            Spacer(Modifier.height(2.dp))
+                            Text(
+                                stringResource(
+                                    if (thinkingControl == com.smnexstudio.panelglass.core.model.ThinkingControl.REFUSED) {
+                                        R.string.key_thinking_refused
+                                    } else {
+                                        R.string.key_thinking_no_control
+                                    },
+                                ),
+                                fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
+                            )
+                        }
+                    } else {
+                        // A Column, not the Box: the row, the note and the evidence are three lines stacked, and in a
+                        // Box they would be drawn on top of one another.
+                        Column(Modifier.fillMaxWidth()) {
+                        ToggleCardRow(
+                            label = stringResource(R.string.key_allow_thinking),
+                            secondary = stringResource(R.string.key_allow_thinking_note),
+                            checked = think,
+                            onChange = { think = it },
+                        )
+                        // A documented reduction is a different thing from a disable, and the switch is live: the note
+                        // says what it will actually do rather than letting the label promise an off it cannot reach.
+                        if (thinkingControl == com.smnexstudio.panelglass.core.model.ThinkingControl.REDUCED) {
+                            Text(
+                                stringResource(R.string.key_thinking_reduces),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+                                fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 15.sp, color = Tokens.InkSoft,
+                            )
+                            Spacer(Modifier.height(10.dp))
+                        }
+                        // What is known about the off state, under the switch: confirmed by the provider's own reply,
+                        // or only asked for. Two different things, said differently, because "no number came back" is
+                        // not the same answer as "the number was zero".
+                        val evidence = when {
+                            think -> null
+                            thinkingEvidence == com.smnexstudio.panelglass.core.model.CustomAiEntry.THINKING_CONFIRMED ->
+                                R.string.key_thinking_confirmed
+                            thinkingEvidence == com.smnexstudio.panelglass.core.model.CustomAiEntry.THINKING_UNVERIFIED ->
+                                R.string.key_thinking_unverified
+                            else -> null
+                        }
+                        if (evidence != null) {
+                            Text(
+                                stringResource(evidence),
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 0.dp),
+                                fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 15.sp, color = Tokens.InkSoft,
+                            )
+                            Spacer(Modifier.height(12.dp))
+                        }
+                        }
+                    }
+                }
+            }
+            // Offered as soon as there is a key, the saved one or one typed and not saved: trying it never waits for a
+            // save. The button carries the spinner while the request is out and cannot be tapped again, and the one line
+            // beneath it is where the outcome lands: works, or the reason it failed. No waiting words anywhere.
+            if (onTest != null && (hasKey || key.isNotBlank())) {
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
+                    WaitingAction(stringResource(R.string.key_test), waiting = testing) {
                         onTest(key.trim().ifEmpty { null }, model.trim())
                     }
                 }
+                Text(
+                    testResult ?: stringResource(R.string.key_test_note),
+                    fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
+                    color = if (testFailed) Tokens.ErrorText else Tokens.MutedText,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                )
             }
             if (onLoadModels != null) {
                 Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -307,9 +572,10 @@ fun ApiKeyCard(
             stringResource(R.string.key_note, if (wantsBaseUrl && provider.isPreset) provider.displayName else engine.uiName()),
             fontFamily = Jakarta, fontWeight = FontWeight.W500, fontSize = 11.5.sp, lineHeight = 16.sp, color = Tokens.MutedText,
         )
-        Spacer(Modifier.height(18.dp))
+        }
+        val actions: @Composable () -> Unit = {
         val save = {
-            onSave(key.trim().ifEmpty { null }, if (engine.hasModel) model.trim() else null, if (wantsBaseUrl) baseUrl.trim() else null); onDismiss()
+            onSave(key.trim().ifEmpty { null }, if (engine.hasModel) model.trim() else null, if (wantsBaseUrl) baseUrl.trim() else null, think); onDismiss()
         }
         val prompt = hostPrompt
         if (prompt != null) {
@@ -342,6 +608,57 @@ fun ApiKeyCard(
                 })
             }
         }
+        }
+        // The room the window gives the card is the constraint itself, so nothing here guesses at a window size or an
+        // inset: the frame outside has already taken the keyboard off, and this measures what is left.
+        BoxWithConstraints(Modifier.fillMaxWidth()) {
+            // An unbounded parent (a card drawn inside a scrolling column, as a frame in a capture is) already scrolls
+            // and has no room to divide: the card is laid out as one column there. A weighted body under an unbounded
+            // parent collapses to nothing, which is the defect this layout exists to prevent, and a second scroll inside
+            // the parent's would be refused outright.
+            if (!constraints.hasBoundedHeight) {
+                Column(Modifier.fillMaxWidth()) {
+                    body()
+                    Spacer(Modifier.height(14.dp))
+                    actions()
+                }
+            } else if (maxHeight < 320.dp) {
+                Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+                    body()
+                    Spacer(Modifier.height(14.dp))
+                    actions()
+                }
+            } else {
+                Column(Modifier.fillMaxWidth()) {
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) { body() }
+                    Spacer(Modifier.height(14.dp))
+                    actions()
+                }
+            }
+        }
+    }
+}
+
+/**
+ * An action that says what it is doing: a spinner and its own label while the request is out, and no way to tap it a
+ * second time. The line beside it carries the wait and then the outcome, so both stay in one place.
+ */
+@Composable
+private fun WaitingAction(label: String, waiting: Boolean, onClick: () -> Unit) {
+    Row(
+        Modifier.heightIn(min = 40.dp).clip(RoundedCornerShape(12.dp))
+            .then(if (waiting) Modifier else Modifier.clickable(onClick = onClick))
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (waiting) {
+            CircularProgressIndicator(modifier = Modifier.size(14.dp), strokeWidth = 2.dp, color = Tokens.AccentText)
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            label, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 13.sp, color = Tokens.AccentText,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -355,10 +672,10 @@ fun ApiKeyDialog(
     engine: EngineId,
     hasKey: Boolean,
     currentModel: String,
-    onSave: (key: String?, model: String?, baseUrl: String?) -> Unit,
+    onSave: (key: String?, model: String?, baseUrl: String?, allowThinking: Boolean) -> Unit,
     onRemove: (() -> Unit)?,
     onDismiss: () -> Unit,
-    modelChoices: List<Pair<String, String>> = emptyList(),
+    modelChoices: List<ModelChoice> = emptyList(),
     modelsLoading: Boolean = false,
     modelsError: String? = null,
     onLoadModels: ((typedKey: String?) -> Unit)? = null,
@@ -369,6 +686,14 @@ fun ApiKeyDialog(
     testResult: String? = null,
     testFailed: Boolean = false,
     onTest: ((typedKey: String?, model: String?) -> Unit)? = null,
+    allowThinking: Boolean = false,
+    thinkingControl: com.smnexstudio.panelglass.core.model.ThinkingControl =
+        com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED,
+    thinkingEvidence: String? = null,
+    contract: TranslationContract = TranslationContract.NORMAL,
+    onContract: ((TranslationContract) -> Unit)? = null,
+    routePrefix: String? = null,
+    shapeUnknown: Boolean = false,
 ) {
     StickerDialog(onDismiss) {
         ApiKeyCard(
@@ -377,7 +702,9 @@ fun ApiKeyDialog(
             modelChoices = modelChoices, modelsLoading = modelsLoading, modelsError = modelsError,
             onLoadModels = onLoadModels, currentBaseUrl = currentBaseUrl, entryKey = entryKey,
             autoLoadModels = autoLoadModels, testing = testing, testResult = testResult, testFailed = testFailed,
-            onTest = onTest,
+            onTest = onTest, allowThinking = allowThinking, thinkingEvidence = thinkingEvidence, thinkingControl = thinkingControl,
+            contract = contract, onContract = onContract,
+            routePrefix = routePrefix, shapeUnknown = shapeUnknown,
         )
     }
 }
@@ -410,4 +737,12 @@ private fun ProviderRow(selected: CustomProvider, onPick: (CustomProvider) -> Un
             }
         }
     }
+}
+
+/** The name of a contract as the sheet offers it. */
+internal fun TranslationContract.label(): Int = when (this) {
+    TranslationContract.NORMAL -> R.string.key_contract_normal
+    TranslationContract.NMT_PAIR -> R.string.key_contract_pair
+    TranslationContract.NUMBERED_LINES -> R.string.key_contract_lines
+    TranslationContract.PLAIN_INSTRUCTION -> R.string.key_contract_plain
 }

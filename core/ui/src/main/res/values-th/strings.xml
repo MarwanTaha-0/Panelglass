@@ -114,6 +114,8 @@
     <string name="key_hint">คีย์ API</string>
     <string name="key_hint_saved">คีย์ API (บันทึกแล้ว · เว้นว่างไว้เพื่อใช้คีย์เดิม)</string>
     <string name="key_model">โมเดล</string>
+    <string name="key_model_shape_unknown">เซิร์ฟเวอร์นี้ยังไม่ได้บอกรูปแบบของ id โมเดล รายการจึงแสดงตามที่ได้รับ ส่วน id เองบันทึกและส่งตามที่คุณพิมพ์</string>
+    <string name="key_model_not_for_chat">ใช้แปลไม่ได้</string>
     <string name="key_base_url">ที่อยู่เซิร์ฟเวอร์</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">ที่อยู่ของเซิร์ฟเวอร์คุณ ใช้ได้เฉพาะ HTTPS ที่อยู่เต็มแบบ …/chat/completions ก็ใช้ได้</string>
@@ -137,6 +139,20 @@
     </plurals>
     <string name="key_models_hint">รายการโมเดลจะโหลดจากคีย์ของคุณ</string>
     <string name="key_refresh">รีเฟรชรายการ</string>
+    <string name="key_allow_thinking">ให้โมเดลคิดก่อนตอบ</string>
+    <string name="key_allow_thinking_note">ช้าลง และช่วยเฉพาะบรรทัดที่กำกวม สำหรับหน้าส่วนใหญ่ควรปิดไว้</string>
+    <string name="key_thinking_refused">เซิร์ฟเวอร์ของโมเดลนี้ไม่รับการปิดการคิด แอปจึงไม่แตะการตั้งค่านี้</string>
+    <string name="key_thinking_no_control">ผู้ให้บริการของโมเดลนี้ไม่ได้ระบุวิธีปิดการคิด สวิตช์นี้จึงไม่ทำอะไร</string>
+    <string name="key_thinking_reduces">โมเดลนี้ลดการคิดได้เท่านั้น แอปจะขอระดับต่ำสุดที่ระบุไว้ และโมเดลยังคงคิดอยู่</string>
+    <string name="key_thinking_confirmed">ผู้ให้บริการไม่ได้รายงานการคิดของโมเดลนี้ ที่นี่จึงปิดจริง</string>
+    <string name="key_thinking_unverified">ผู้ให้บริการไม่บอกอะไรเกี่ยวกับการคิด ที่นี่จึงเป็นแค่การขอปิด ยังยืนยันไม่ได้</string>
+    <string name="key_contract">วิธีส่งคำขอให้โมเดลนี้</string>
+    <string name="key_contract_note">เลือกจากชื่อโมเดล เปลี่ยนได้ถ้าโมเดลตอบโดยไม่แปล</string>
+    <string name="key_contract_normal">รูปแบบของเรา (JSON)</string>
+    <string name="key_contract_pair">โมเดลแปลภาษา (คู่ภาษา)</string>
+    <string name="key_contract_lines">บรรทัดมีหมายเลข</string>
+    <string name="key_contract_plain">คำสั่งตรง</string>
+    <string name="key_contract_pair_cost">หนึ่งคำขอต่อหน้า บรรทัดไปด้วยกันแล้วแยกกลับ</string>
     <string name="key_gemini_compat_note">Gemini ผ่านปลายทางที่เข้ากันได้กับ OpenAI</string>
     <string name="key_model_needed">พิมพ์รหัสโมเดลก่อน</string>
     <string name="key_test_note">การทดสอบส่งคำขอเล็ก ๆ หนึ่งครั้งและใช้โทเคนเล็กน้อย</string>
@@ -219,6 +235,9 @@
     <string name="reader_scan_progress">กำลังสแกนหน้า… %1$d จาก %2$d</string>
     <string name="reader_scan_cancel">ยกเลิกการสแกน</string>
     <string name="reader_scan_gaps">ส่วนของหน้าที่แปลไม่ได้: %1$d</string>
+    <string name="reader_rate_limited_waiting">ถูกจำกัดอัตรา รอ %1$s วินาที</string>
+    <string name="reader_budget_waiting">กำลังรอขีดจำกัดคำขอ</string>
+    <string name="reader_rate_limited_stopped">%1$s จำกัดอัตราการเรียก คำสแกนหยุดตรงนี้ ทำต่อจะเริ่มจากจุดนี้</string>
     <string name="reader_scan_no_scroll">หน้านี้ไม่ได้เลื่อนทั้งหน้า จึงแปลเฉพาะส่วนที่มองเห็น</string>
     <string name="reader_scan_paused">หยุดสแกนแล้ว: เปิดแอปไว้ระหว่างสแกน</string>
     <string name="reader_scan_confirm_title">แปลทั้งหน้าหรือไม่</string>
@@ -291,6 +310,11 @@
     <string name="studio_status_completed">จบแล้ว</string>
     <string name="studio_status_hiatus">พักการเผยแพร่</string>
     <string name="studio_status_cancelled">ยกเลิกแล้ว</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">หยุดแล้ว</string>
+    <string name="studio_page_ignore">ข้าม</string>
+    <string name="studio_page_ignore_rest">ข้ามที่เหลือ</string>
+    <string name="studio_ignored">ข้ามแล้ว</string>
     <string name="studio_field_number">ตอนที่</string>
     <string name="studio_field_volume">เล่ม</string>
     <string name="studio_field_chapter_title">ชื่อตอน</string>
@@ -790,6 +814,7 @@
     <string name="backup_note">ไฟล์สำรองคือไฟล์ที่คุณเก็บไว้ที่ใดก็ได้ ไฟล์นี้ไม่มีคีย์ API การตั้งค่าอื่น โมเดลที่ดาวน์โหลด หรือไฟล์ของสตูดิโอ</string>
     <string name="backup_pick_folders">เลือกโฟลเดอร์เหล่านี้ใหม่บนมือถือเครื่องนี้: %1$s</string>
     <string name="backup_fonts_missing">มี %1$d ตัวเลือกแบบอักษรในไฟล์สำรองนี้ที่ไม่มีในเครื่องนี้ เปิด «แบบอักษรจากไฟล์สำรองของคุณ» เพื่อดาวน์โหลด หรือเก็บเป็นอัตโนมัติ</string>
+    <string name="backup_settings_refused">การตั้งค่า %1$s รายการในแบ็กอัปนี้ยาวเกินไปสำหรับเวอร์ชันนี้จึงไม่ได้กู้คืน ไม่มีสิ่งใดถูกตัดทอน</string>
     <string name="backup_fonts_done">เสร็จ</string>
     <string name="backup_fonts_retry">ลองอีกครั้ง</string>
     <string name="backup_fonts_downloading">กำลังดาวน์โหลด…</string>
@@ -819,9 +844,19 @@
     <string name="set_custom_pick_note">เลือกคีย์ที่ Custom AI ใช้แปล</string>
     <string name="set_custom_order">ลำดับ</string>
     <string name="set_custom_order_note">การสลับอัตโนมัติเป็นไปตามลำดับนี้ เริ่มที่คีย์แรก ลำดับของคุณจะไม่เรียงใหม่เอง</string>
+    <string name="set_custom_order_single">การสลับต้องใช้มากกว่าหนึ่งคีย์ เพิ่มอีกคีย์หนึ่งแล้วลำดับนี้จะมีความหมาย</string>
+    <string name="set_custom_badge_saved">บันทึกแล้ว</string>
+    <string name="set_custom_badge_none">ไม่มีคีย์</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d คีย์</item>
+    </plurals>
     <string name="set_custom_move_up">เลื่อน %1$s ขึ้น</string>
+    <string name="set_custom_move_up_word">ขึ้น</string>
+    <string name="set_custom_move_down_word">ลง</string>
     <string name="set_custom_move_down">เลื่อน %1$s ลง</string>
     <string name="set_custom_in_use">กำลังใช้</string>
+    <string name="set_custom_would_use">คีย์ของ Custom AI</string>
+    <string name="set_custom_selection_locked">สลับอัตโนมัติเปิดอยู่ คีย์ที่ใช้จะตามลำดับของคุณ ปิดสลับอัตโนมัติเพื่อเลือกคีย์เอง</string>
     <string name="error_all_custom_keys">คีย์ Custom AI ทุกคีย์ล้มเหลว</string>
     <string name="error_model_not_found_short">%1$s ไม่มีโมเดลนี้</string>
     <string name="error_limited_short">%1$s ถูกจำกัดจำนวนครั้ง</string>
@@ -878,6 +913,27 @@
     <string name="set_page_gap_note">ชุดงานจะรอนานเท่านี้เมื่อหยุดระหว่างหน้า ทำให้เครื่องเย็นขึ้น บทที่คุณเริ่มเองจะไม่ถูกหยุด</string>
     <string name="set_page_gap_every">ทุกกี่หน้า</string>
     <string name="set_page_gap_every_note">หมายเหตุ: ทั้งสามขั้นตอนตามลำดับ (อ่าน แปล วาด) ทำงานกับจำนวนหน้าทั้งหมด\nดังนั้นจำนวนหน้าที่ใช้ทำงานจึงเป็นสามเท่าของจำนวนจริง</string>
+    <string name="set_rate_limit_on">จำกัดคำขอต่อนาที</string>
+    <string name="set_rate_limit_note">ทำให้ชุดงานอยู่ใต้ขีดจำกัดของผู้ให้บริการ ปิดจะเร็วกว่าแต่เจอข้อผิดพลาดจำกัดบ่อยขึ้น</string>
+    <string name="set_rate_limit_value">%1$s ครั้งต่อนาที</string>
+    <string name="set_tokens">การใช้โทเคน</string>
+    <string name="set_tokens_total">รวม: %1$s โทเคน</string>
+    <string name="set_tokens_line">เข้า %1$s · ออก %2$s · รวม %3$s</string>
+    <string name="set_tokens_amount">%1$s</string>
+    <string name="set_tokens_empty">ยังไม่มีการใช้ในช่วงนี้</string>
+    <string name="set_tokens_hide">ซ่อน</string>
+    <string name="set_tokens_show">แสดง</string>
+    <string name="set_tokens_hidden_note">โมเดลที่ซ่อนยังถูกนับในยอดรวม</string>
+    <string name="set_tokens_all">ทั้งหมด</string>
+    <string name="set_tokens_10m">10 นาที</string>
+    <string name="set_tokens_1h">1 ชั่วโมง</string>
+    <string name="set_tokens_12h">12 ชั่วโมง</string>
+    <string name="set_tokens_24h">24 ชั่วโมง</string>
+    <string name="set_tokens_3d">3 วัน</string>
+    <string name="set_tokens_1w">1 สัปดาห์</string>
+    <string name="set_tokens_1m">1 เดือน</string>
+    <string name="set_tokens_3m">3 เดือน</string>
+    <string name="set_tokens_kept">บันทึกเก็บ 90 วัน "ทั้งหมด" หมายถึงทั้งช่วงนั้น</string>
     <string name="set_export">ส่งออก</string>
     <string name="set_export_folder">โฟลเดอร์เริ่มต้น</string>
     <string name="set_export_folder_note">มังงะแต่ละเรื่องเลือกเองได้</string>
@@ -1271,9 +1327,11 @@
     <string name="reason_clean_failed">เขียนหน้าที่ล้างแล้วไม่ได้</string>
     <string name="reason_reply_too_large">คำตอบของผู้ให้บริการยาวเกินไป</string>
     <string name="reason_reply_cap">%1$s ถึงขีดจำกัดคำตอบที่ %2$d โทเค็น หน้านี้มีข้อความมากกว่าที่การเรียกหนึ่งครั้งจะเขียนได้</string>
+    <string name="reason_reply_cap_thinking">%1$s ใช้ %3$d จากขีดจำกัดคำตอบ %2$d โทเคนไปกับการคิด คำตอบจึงถูกตัด เพิ่มขีดจำกัดหรือปิดการคิดสำหรับคีย์นี้</string>
     <string name="reason_pages_in_a_row">แปล %1$d หน้า ติดกันไม่สำเร็จ</string>
     <string name="reason_blocked">%1$s บล็อกหน้านี้ (%2$s)</string>
     <string name="reason_unexpected">ข้อผิดพลาดที่ไม่คาดคิด</string>
+    <string name="reason_page_request_cap">หน้านี้ขอลองมากกว่าที่หนึ่งหน้าจะมีได้ เรียกใช้อีกครั้ง</string>
     <string name="reason_model_load_failed">โหลดโมเดลบนเครื่องไม่ได้</string>
     <string name="reason_http">ผู้ให้บริการตอบกลับด้วย HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">เฉพาะ Wi-Fi</string>
@@ -1312,4 +1370,9 @@
     <string name="studio_cover_only_found">พบปกเพียง %1$d จากหกปก</string>
     <string name="studio_retry_wait">ลองใหม่ใน %1$d วินาที</string>
     <string name="studio_cover_anime">อนิเมะ</string>
+    <string name="error_contract_refused">%1$s แปลหน้านี้ไม่ได้: %2$s</string>
+    <string name="reason_contract_not_a_translation">โมเดลตอบโดยไม่ได้แปล</string>
+    <string name="reason_contract_shape_not_kept">คำตอบไม่ได้อยู่ในรูปแบบที่ขอ</string>
+    <string name="reason_contract_line_count">จำนวนบรรทัดในคำตอบไม่ตรงกับหน้า</string>
+    <string name="reason_contract_no_shape_worked">ไม่มีรูปแบบการถามใดที่แปลหน้านี้ได้</string>
 </resources>

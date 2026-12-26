@@ -5,6 +5,7 @@ import android.util.Log
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.KeyTrouble
 import com.smnexstudio.panelglass.core.model.NetworkKind
+import com.smnexstudio.panelglass.core.model.PAGE_REQUEST_CAP
 
 /**
  * What a failed call says, in the UI's language: the same words in Settings' Try box, the reader's bar and the key
@@ -53,6 +54,10 @@ fun EngineFailure.message(context: Context, packNames: (List<String>) -> String,
         })
         is EngineFailure.Unavailable -> when {
             isModelNotFound -> plain(R.string.error_model_not_found)
+            // A page no shape could translate: the screen says which part of it stopped the call - the answer was not a
+            // translation, the shape was not kept, the lines did not match - instead of "unavailable".
+            reason.startsWith(CONTRACT_REASON) ->
+                context.getString(R.string.error_contract_refused, name, knownReason(context, reason) ?: "")
             // The pipeline's watchdog: a stage ran past its limit.
             reason.startsWith("Watchdog") -> plain(R.string.error_too_long)
             else -> reasoned(R.string.error_unavailable, reason)
@@ -104,6 +109,9 @@ fun EngineFailure.reasonFor(context: Context, label: String, packNames: (List<St
 
 private const val TAG = "EngineFailure"
 
+/** The prefix the engine writes on a shape refusal, so it is never mistaken for a provider's own sentence. */
+private const val CONTRACT_REASON = "contract:"
+
 /** The provider's status code, when that is all the reason says: "HTTP 403", "HTTP 503: model is busy". */
 private val HTTP_CODE = Regex("""^HTTP (\d{3})""")
 
@@ -115,6 +123,9 @@ private val NEEDS_RAM = Regex("""^Needs (\d+) GB of RAM$""")
 
 /** `gemini-2.5-flash stopped at the reply cap of 8192 tokens (MAX_TOKENS): …`: the page holds more text than one call. */
 private val REPLY_CAP = Regex("^(.+?) stopped at the reply cap of (\\d+) tokens")
+
+/** `... stopped at the reply cap of 420 tokens (length) after using 380 of them to think`: the model's own reasoning. */
+private val REPLY_CAP_THINKING = Regex("^(.+?) stopped at the reply cap of (\\d+) tokens \\([A-Z_]+\\) after using (\\d+) of them to think")
 
 /** `gemini-2.5-flash blocked this page (SAFETY)`: the provider's own filter refused the page. */
 private val BLOCKED_PAGE = Regex("^(.+?) blocked this page \\(([A-Z_]+)\\)")
@@ -131,6 +142,12 @@ private fun knownReason(context: Context, reason: String): String? {
     HTTP_CODE.find(reason)?.let { return westernDigits(context.getString(R.string.reason_http, it.groupValues[1].toInt())) }
     MODEL_NOT_NAMED.find(reason)?.let { return context.getString(R.string.reason_model_not_named, it.groupValues[1]) }
     NEEDS_RAM.find(reason)?.let { return context.getString(R.string.model_needs_ram, it.groupValues[1].toInt()) }
+    // The thinking one first: its sentence also starts with the reply cap, and the two say different things.
+    REPLY_CAP_THINKING.find(reason)?.let {
+        return westernDigits(
+            context.getString(R.string.reason_reply_cap_thinking, it.groupValues[1], it.groupValues[2].toInt(), it.groupValues[3].toInt()),
+        )
+    }
     REPLY_CAP.find(reason)?.let { return westernDigits(context.getString(R.string.reason_reply_cap, it.groupValues[1], it.groupValues[2].toInt())) }
     BLOCKED_PAGE.find(reason)?.let { return context.getString(R.string.reason_blocked, it.groupValues[1], it.groupValues[2]) }
     PAGES_IN_A_ROW.find(reason)?.let { return westernDigits(context.getString(R.string.reason_pages_in_a_row, it.groupValues[1].toInt())) }
@@ -150,6 +167,13 @@ private fun knownReason(context: Context, reason: String): String? {
         reason == "Unreadable page" -> context.getString(R.string.studio_error_unreadable)
         reason == "The clean layer could not be written" -> context.getString(R.string.reason_clean_failed)
         reason == "reply too large" -> context.getString(R.string.reason_reply_too_large)
+        reason == "contract:not-a-translation" -> context.getString(R.string.reason_contract_not_a_translation)
+        reason == "contract:shape-not-kept" -> context.getString(R.string.reason_contract_shape_not_kept)
+        reason == "contract:line-count" -> context.getString(R.string.reason_contract_line_count)
+        reason == "contract:no-shape-worked" -> context.getString(R.string.reason_contract_no_shape_worked)
+        // A page that spent its request ceiling is that page's failure, and the batch carries on to the next page: the
+        // row has to say what happened to it rather than that the engine is unavailable, which names nothing to do.
+        reason == PAGE_REQUEST_CAP -> context.getString(R.string.reason_page_request_cap)
         reason == "Unexpected error" -> context.getString(R.string.reason_unexpected)
         reason.startsWith("On-device model failed") || reason.startsWith("LiteRT-LM") ->
             context.getString(R.string.reason_model_load_failed)

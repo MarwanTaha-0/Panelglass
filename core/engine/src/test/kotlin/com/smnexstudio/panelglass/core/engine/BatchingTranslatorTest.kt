@@ -20,6 +20,7 @@ import com.smnexstudio.panelglass.core.engine.mt.DeepLEngine
 import com.smnexstudio.panelglass.core.engine.mt.GoogleTranslateEngine
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.engine.llm.LlmContract
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
@@ -182,8 +183,13 @@ class BatchingTranslatorTest {
             assertEquals(listOf("Hello", "BOOM", "Thanks"), out.map { it?.text })
             assertEquals(listOf("こんにちは", "ドン", null), out.map { it?.source })
             val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
-            // The reply is capped by the item count: a note asking for more cannot make the call write (and bill) more.
-            assertEquals(660, body["generationConfig"]!!.jsonObject["maxOutputTokens"]!!.jsonPrimitive.content.toInt())
+            // The reply budget follows the text going in, not the item count: two unread placeholders carry no text and
+            // the third line is five characters, so the ceiling is the floor plus the JSON around the three items. A note
+            // asking for more cannot make the call write (and bill) more.
+            assertEquals(
+                LlmContract.outputBudget(listOf("", "", "ありがとう")),
+                body["generationConfig"]!!.jsonObject["maxOutputTokens"]!!.jsonPrimitive.content.toInt(),
+            )
             val parts = body["contents"]!!.jsonArray[0].jsonObject["parts"]!!.jsonArray
             val payload = Json.parseToJsonElement(parts[0].jsonObject["text"]!!.jsonPrimitive.content).jsonArray
             assertEquals(listOf(true, true, false), payload.map { it.jsonObject["read"]?.jsonPrimitive?.content == "true" })

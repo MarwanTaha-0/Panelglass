@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.model.BubbleFont
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.Lang
@@ -34,6 +35,94 @@ class SettingsRepositoryTest {
     private val repo = SettingsRepository(store)
 
     private fun raw(key: String, value: String) = runBlocking { store.edit { it[stringPreferencesKey(key)] = value } }
+
+    /**
+     * What was decided for one model does not follow it to another: the shape, the thinking mechanism and the marker
+     * between a page's lines were all found by trying things on the entry's own model, and a marker the new model drops
+     * would leave that entry's pages asked line by line for good, because a remembered marker is never probed again.
+     */
+    /**
+     * A model or an address change forgets everything that was found by trying it on the old one, and nothing else.
+     *
+     * The thinking mechanism is the one that used to survive a model change: it hangs on the entry's id, so a new model
+     * would be sent a field nobody ever saw it take, and a remembered refusal would leave the switch dead on a model
+     * that was never asked. Renaming and reordering an entry change neither the model nor the address, so they keep
+     * all of it - including the order he arranged.
+     */
+    @Test fun aChangedModelDecidesNothingForTheNewOne() = runBlocking {
+        val entry = CustomAiEntry(
+            id = "c1", baseUrl = "https://api.example.com/v1", model = "nvidia/riva-translate-4b-instruct-v2", number = 1,
+            thinkingMode = "chat_template_kwargs", thinkingEvidence = CustomAiEntry.THINKING_CONFIRMED,
+            thinkingRefused = true, contract = "NMT_PAIR", pairSeparator = "\u27E6",
+        )
+        val second = CustomAiEntry(
+            id = "c2", baseUrl = "https://api.example.com/v1", model = "some/model", number = 2,
+            thinkingMode = "chat_template_kwargs", thinkingEvidence = CustomAiEntry.THINKING_CONFIRMED,
+            thinkingRefused = true, contract = "NMT_PAIR", pairSeparator = "\u27E6",
+        )
+        repo.setCustomKeys(listOf(entry, second))
+        // Renamed and reordered, with the same model and address: nothing was decided for a different one, so it all
+        // stays, and the order is the order he arranged.
+        repo.setCustomKeys(listOf(second.copy(number = 1), entry.copy(number = 2)))
+        val renamed = repo.current().customKeys
+        assertEquals(listOf("c2", "c1"), renamed.map { it.id }, "a rename keeps his order")
+        assertEquals("chat_template_kwargs", renamed.first { it.id == "c1" }.thinkingMode)
+        assertEquals(CustomAiEntry.THINKING_CONFIRMED, renamed.first { it.id == "c1" }.thinkingEvidence)
+        assertEquals("NMT_PAIR", renamed.first { it.id == "c1" }.contract)
+        assertEquals("\u27E6", renamed.first { it.id == "c1" }.pairSeparator)
+        // Only the model changes: the shape, the marker and the thinking mechanism go, with the verdict and the
+        // refusal that were about the old model. The rest of the list is untouched, in its order and with its numbers.
+        repo.setCustomKeys(renamed.map { if (it.id == "c1") it.copy(model = "qwen/qwen4-35b-a3b") else it })
+        val afterModel = repo.current().customKeys
+        val remodelled = afterModel.first { it.id == "c1" }
+        assertNull(remodelled.contract, "the shape goes with the model")
+        assertNull(remodelled.pairSeparator, "the marker goes with the model")
+        assertNull(remodelled.thinkingMode, "a model change forgets the mechanism found on the old model")
+        assertNull(remodelled.thinkingEvidence, "and the verdict that came with it")
+        assertFalse(remodelled.thinkingRefused, "and a refusal the new model was never asked about")
+        assertEquals(listOf("c2", "c1"), afterModel.map { it.id }, "a model change keeps his order")
+        assertEquals(2, remodelled.number, "a model change keeps its number")
+        assertEquals("chat_template_kwargs", afterModel.first { it.id == "c2" }.thinkingMode, "the other entry is untouched")
+        // Only the address changes, on an entry whose model did not: the mechanism, its verdict, the refusal and the
+        // marker go, and his own choice of shape stays.
+        val beforeAddress = repo.current().customKeys
+        repo.setCustomKeys(
+            beforeAddress.map { if (it.id == "c2") it.copy(baseUrl = "https://other.example.com/v1") else it },
+        )
+        val readdressed = repo.current().customKeys.first { it.id == "c2" }
+        assertNull(readdressed.thinkingMode, "an address change forgets the mechanism found on the old server")
+        assertNull(readdressed.thinkingEvidence)
+        assertFalse(readdressed.thinkingRefused)
+        assertNull(readdressed.pairSeparator)
+        // A shape the app settled on was found on the old address's model family, so it goes with it. A shape he picked
+        // is his own answer about how the page should be asked, and it stays.
+        assertNull(readdressed.contract, "a shape the app settled on goes with the address")
+        repo.setCustomKeys(repo.current().customKeys.map {
+            if (it.id == "c2") it.copy(contract = "PLAIN_INSTRUCTION", contractManual = true) else it
+        })
+        repo.setCustomKeys(repo.current().customKeys.map {
+            if (it.id == "c2") it.copy(baseUrl = "https://third.example.com/v1") else it
+        })
+        assertEquals("PLAIN_INSTRUCTION", repo.current().customKeys.first { it.id == "c2" }.contract, "his own pick stays")
+    }
+
+    /**
+     * A list of models belongs to the entry it was fetched for: an entry that is deleted takes its list with it, so the
+     * settings do not keep up to five hundred ids for every entry he has ever removed.
+     */
+    @Test fun aDeletedEntryTakesItsModelListWithIt() = runBlocking {
+        val one = CustomAiEntry("c1", "https://api.example.com/v1", "model-one", 1)
+        val two = CustomAiEntry("c2", "https://api.example.com/v1", "model-two", 2)
+        repo.setCustomKeys(listOf(one, two))
+        repo.setCustomModelList("c1", listOf("model-one", "model-one-large"))
+        repo.setCustomModelList("c2", listOf("model-two"))
+        assertEquals(setOf("c1", "c2"), repo.current().customModels.keys)
+
+        // The delete: the entry is written away and nothing else is said about it.
+        repo.setCustomKeys(listOf(one))
+        assertEquals(setOf("c1"), repo.current().customModels.keys)
+        assertEquals(listOf("model-one", "model-one-large"), repo.current().customModels["c1"])
+    }
 
     @Test fun aFreshInstallReadsTheDefaults() = runBlocking {
         assertEquals(Settings(), repo.current())

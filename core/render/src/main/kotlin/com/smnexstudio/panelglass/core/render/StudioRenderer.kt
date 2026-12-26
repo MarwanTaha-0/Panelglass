@@ -55,6 +55,17 @@ class StudioRenderer @Inject constructor() {
     }
 
     /**
+     * The same lettering with the text boxes already worked out.
+     *
+     * A page written in bands is drawn a band at a time, and a box measured from the page's own pixels cannot be
+     * measured from a band: the coordinates are the page's, the bitmap is not. Measured once over the whole page - from
+     * the clean layer, as [draw] does - every band then letters its own bubbles from the same boxes.
+     */
+    fun drawBoxed(canvas: Canvas, bubbles: List<Bubble>, tgt: Lang, scale: Float, boxes: Map<Long, FRect?>) {
+        for (b in bubbles) drawBubble(canvas, b, tgt, scale, boxes[b.id])
+    }
+
+    /**
      * The text box of [b] in page pixels: inside the balloon's paper when [b] is a speech balloon still shaped as its
      * detected rectangle and the paper is found; else the largest rectangle inside its polygon. A shape the user drew
      * is theirs and is used as drawn.
@@ -101,7 +112,7 @@ class StudioRenderer @Inject constructor() {
      * A corner's curve starts and ends [roundness] × half the shorter of its two edges away from it, so neighbouring
      * curves never overlap, at any size.
      */
-    internal fun shapePath(poly: List<com.smnexstudio.panelglass.core.model.Pt>, roundness: Float, scale: Float): Path {
+    fun shapePath(poly: List<com.smnexstudio.panelglass.core.model.Pt>, roundness: Float, scale: Float): Path {
         val path = Path()
         val n = poly.size
         val r = roundness.coerceIn(0f, 1f)

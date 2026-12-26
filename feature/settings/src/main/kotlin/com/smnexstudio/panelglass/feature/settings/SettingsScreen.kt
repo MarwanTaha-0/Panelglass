@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.smnexstudio.panelglass.core.ui.WidthClass
 import com.smnexstudio.panelglass.core.ui.widthClass
+import com.smnexstudio.panelglass.core.model.ModelChoice
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.ui.fonts.FontChoices
 import com.smnexstudio.panelglass.core.ui.fonts.FontBrowserSheet
@@ -46,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -101,6 +103,8 @@ internal class SettingsSheets {
     var appLang by mutableStateOf(false)
     var packs by mutableStateOf(false)
     var font by mutableStateOf(false)
+    /** The tokens window: what every model has cost over a period. */
+    var tokenUsage by mutableStateOf(false)
     var pageTarget by mutableStateOf(false)
     var deleting by mutableStateOf<MangaStorage?>(null)
 
@@ -189,6 +193,7 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
     val context = LocalContext.current
     val appLang = remember { AppLocale.current(context) }
 
+    if (sheets.tokenUsage) TokenUsageSheet(vm, onDismiss = { sheets.tokenUsage = false })
     if (sheets.font) FontBrowserSheet(
         s.readerFontId, s.defaultTargetLang, FontRole.DIALOGUE,
         FontChoices(
@@ -235,7 +240,7 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             engine = engine,
             hasKey = engine in keys,
             currentModel = s.modelFor(engine),
-            onSave = { key, model, baseUrl -> vm.saveEngineConfig(engine, key, model, baseUrl) },
+            onSave = { key, model, baseUrl, _ -> vm.saveEngineConfig(engine, key, model, baseUrl) },
             onRemove = if (engine in keys) ({ vm.removeKey(engine) }) else null,
             onDismiss = { sheets.keyFor = null; vm.clearNeedsKey() },
             modelChoices = choices.models,
@@ -255,16 +260,32 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
         // to ask yet, so its field stays free text until it is saved.
         val list = loaded[entry?.id]
         val tested = vm.customTest.collectAsStateWithLifecycle().value[entry?.id]
+        // The sheet and the request read the same catalogue, so the switch cannot promise an off the call will not send.
+        val thinkingControl by produceState(
+            com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED,
+            entry?.id, entry?.model, entry?.thinkingMode, entry?.thinkingRefused,
+        ) { value = vm.thinkingControlFor(entry) }
         val cached = entry?.id?.let { s.customModels[it] }.orEmpty()
+        val shapeUnknown by vm.modelShapeUnknown.collectAsStateWithLifecycle()
         ApiKeyDialog(
             engine = EngineId.CUSTOM,
             hasKey = entry != null && entry.id in keyed,
             currentModel = entry?.model.orEmpty(),
-            onSave = { key, model, baseUrl -> vm.saveCustomEntry(entry?.id, key, model, baseUrl) },
+            onSave = { key, model, baseUrl, think -> vm.saveCustomEntry(entry?.id, key, model, baseUrl, think) },
             onRemove = if (entry != null && entry.id in keyed) ({ vm.removeCustomEntryKey(entry.id) }) else null,
             onDismiss = { sheets.customKeyFor = null; vm.clearNeedsKey() },
             currentBaseUrl = entry?.baseUrl.orEmpty(),
-            modelChoices = (list?.models?.map { it.first } ?: cached).map { it to it },
+            allowThinking = entry?.allowThinking == true,
+            // A model that was sent every mechanism and thought anyway is drawn the same way as one that refused the
+            // field: the switch would do nothing, and the sheet says so with the reason.
+            contract = com.smnexstudio.panelglass.core.model.TranslationContract.named(
+                entry?.contract ?: com.smnexstudio.panelglass.core.model.TranslationContract
+                    .known(entry?.model.orEmpty())?.name,
+            ),
+            onContract = { picked -> entry?.id?.let { id -> vm.setCustomContract(id, picked.name) } },
+            thinkingEvidence = entry?.thinkingEvidence,
+            thinkingControl = thinkingControl,
+            modelChoices = list?.models ?: cached.map { ModelChoice(it, it) },
             modelsLoading = list?.loading == true,
             modelsError = list?.error,
             onLoadModels = entry?.let { e -> { typed -> vm.loadCustomModels(e.id, typed) } },
@@ -275,6 +296,10 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             testResult = tested?.line { context.getString(UiR.string.key_test_ok, it) },
             testFailed = tested?.error != null,
             onTest = entry?.let { e -> { typed, model -> vm.testCustomEntry(e.id, typed, model) } },
+            // What this entry's server addresses its models with, once it has told us, and whether the last save
+            // could not find out.
+            routePrefix = entry?.baseUrl?.let { s.customRoutePrefixes[it] },
+            shapeUnknown = shapeUnknown,
         )
     }
     if (sheets.customOrder) CustomOrderSheet(vm, s, onDismiss = { sheets.customOrder = false })

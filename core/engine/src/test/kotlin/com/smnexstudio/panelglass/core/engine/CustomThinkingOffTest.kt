@@ -1,0 +1,208 @@
+package com.smnexstudio.panelglass.core.engine
+
+import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.CustomProvider
+import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.RegionItem
+import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.TranslateRequest
+import com.smnexstudio.panelglass.core.model.maySwitchKey
+import kotlinx.coroutines.runBlocking
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.MockWebServer
+import org.junit.jupiter.api.AfterEach
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertThrows
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.BeforeEach
+import org.junit.jupiter.api.Test
+
+/**
+ * A translation asks the provider to skip the model's own thinking, and the entry's own switch decides whether it does.
+ *
+ * On a model that thinks first, the reasoning is billed against the same `max_tokens` ceiling as the answer: his
+ * five-line page was cut at 420 tokens the model spent thinking. So a translation sends the provider's own thinking-off
+ * field, off by default, and "allow the model to think" means sending nothing at all and letting the provider do what it
+ * does. A server that does not know the field answers 400, and the field is dropped and the call tried again.
+ */
+class CustomThinkingOffTest {
+    private lateinit var server: MockWebServer
+    private val ds = MemoryDataStore()
+    private val keys = testKeyStore(ds)
+    private val settings = testSettings(ds)
+    private val items = listOf(RegionItem(0, "img", RegionKind.ENCLOSED, "こんにちは"))
+    private val req = TranslateRequest(items, Lang.JA, Lang.EN)
+    private val ok = """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]"},"finish_reason":"stop"}]}"""
+
+    @BeforeEach fun start() { server = MockWebServer(); server.start() }
+    @AfterEach fun stop() { server.shutdown() }
+
+    private suspend fun engine(allowThinking: Boolean = false): CustomOpenAiEngine {
+        val base = server.url("/v1").toString()
+        settings.setCustomBaseUrl(base)
+        settings.setModel(EngineId.CUSTOM, "my-model")
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", base, "my-model", 1, allowThinking = allowThinking)))
+        keys.setCustom("c1", "sk-custom")
+        return CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+    }
+
+    private fun bodyOf(request: okhttp3.mockwebserver.RecordedRequest): JsonObject =
+        Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+
+    @Test
+    fun eachProviderGetsItsOwnWayOfSayingDoNotThink() {
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings)
+        // OpenAI's own route with no model to read: nothing is sent, because no effort value is documented as valid for
+        // every model. The verified ids are asked in ThinkingPolicyTest.
+        assertEquals(null, engine.thinkingOff(CustomProvider.GPT, anthropic = false))
+        // OpenRouter's own switch.
+        assertEquals("reasoning", engine.thinkingOff(CustomProvider.OPENROUTER, anthropic = false)?.first)
+        assertEquals("false", engine.thinkingOff(CustomProvider.OPENROUTER, anthropic = false)?.second?.jsonObject?.get("enabled")?.jsonPrimitive?.content)
+        // DeepSeek's own endpoint documents a toggle, not an effort level.
+        assertEquals("thinking", engine.thinkingOff(CustomProvider.DEEPSEEK, anthropic = false)?.first)
+        assertEquals("disabled", engine.thinkingOff(CustomProvider.DEEPSEEK, anthropic = false)?.second?.jsonObject?.get("type")?.jsonPrimitive?.content)
+        // Gemini's compatible endpoint takes the OpenAI effort field, and only its 2.5 models can be turned off - so the
+        // answer is by model, and a call with no model to read is sent no thinking field at all rather than a guess.
+        assertEquals(null, engine.thinkingOff(CustomProvider.GEMINI, anthropic = false), "an unknown Gemini id gets no field")
+        assertEquals("reasoning_effort", engine.thinkingOff(CustomProvider.GEMINI, anthropic = false, model = "gemini-2.5-flash-lite")?.first)
+        assertEquals("none", engine.thinkingOff(CustomProvider.GEMINI, anthropic = false, model = "gemini-2.5-flash-lite")?.second?.jsonPrimitive?.content)
+        // The deprecated 2.5 Flash routes elsewhere, so it is asked for the one value valid on both sides.
+        assertEquals("low", engine.thinkingOff(CustomProvider.GEMINI, anthropic = false, model = "gemini-2.5-flash")?.second?.jsonPrimitive?.content)
+        assertEquals("low", engine.thinkingOff(CustomProvider.GEMINI, anthropic = false, model = "gemini-3.8-flash")?.second?.jsonPrimitive?.content)
+        // A server he typed: the measured field, which is the one that gave a clean answer on both models that think.
+        assertEquals("reasoning_effort", engine.thinkingOff(CustomProvider.CUSTOM, anthropic = false)?.first)
+        assertEquals("none", engine.thinkingOff(CustomProvider.CUSTOM, anthropic = false)?.second?.jsonPrimitive?.content)
+        // Anthropic's Messages shape says it in its own field.
+        assertEquals("thinking", engine.thinkingOff(CustomProvider.CUSTOM, anthropic = true)?.first)
+        assertEquals("disabled", engine.thinkingOff(CustomProvider.CUSTOM, anthropic = true)?.second?.jsonObject?.get("type")?.jsonPrimitive?.content)
+    }
+
+    /**
+     * His correction, as a test: DeepSeek's toggle belongs to DeepSeek's own endpoint. A server he typed - which is
+     * what the NVIDIA address is - is never sent that field, whatever the model's name says.
+     */
+    @Test
+    fun deepSeekSToggleIsNotSentToAServerHeTyped() {
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings)
+        assertTrue(engine.thinkingCandidates(CustomProvider.DEEPSEEK, anthropic = false).any { it.first == "thinking" })
+        assertTrue(
+            engine.thinkingCandidates(CustomProvider.CUSTOM, anthropic = false).none { it.first == "thinking" },
+            "a server he typed was sent DeepSeek's own field",
+        )
+    }
+
+    /** Hiding reasoning from the reply is not turning it off: nothing in any ladder excludes it. */
+    @Test
+    fun hidingReasoningIsNotOfferedAsTurningItOff() {
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings)
+        val all = CustomProvider.entries.flatMap { p ->
+            engine.thinkingCandidates(p, anthropic = false) + listOfNotNull(engine.thinkingOff(p, anthropic = false))
+        }
+        assertTrue(all.none { (_, v) -> v.toString().contains("exclude") }, "a ladder hides the reasoning instead of turning it off: $all")
+    }
+
+    @Test
+    fun aTranslationAsksTheServerToSkipItsThinking() = runBlocking {
+        // The first thing a server he typed is asked for is no reasoning effort: measured on the live endpoint as the
+        // field that gave a clean short answer on both models that think.
+        server.enqueue(MockResponse().setBody(ok))
+        engine().translate(req)
+        val sent = bodyOf(server.takeRequest())
+        assertEquals("none", sent["reasoning_effort"]?.jsonPrimitive?.content)
+    }
+
+    @Test
+    fun theEntrysOwnSwitchSendsNothingAboutThinking() = runBlocking {
+        server.enqueue(MockResponse().setBody(ok))
+        engine(allowThinking = true).translate(req)
+        val sent = bodyOf(server.takeRequest())
+        assertNull(sent["chat_template_kwargs"], "a thinking field went out with thinking allowed")
+        assertNull(sent["reasoning_effort"])
+        assertNull(sent["reasoning"])
+        assertNull(sent["thinking"])
+    }
+
+    @Test
+    fun aServerThatRefusesTheFieldIsAskedAgainWithoutIt() = runBlocking {
+        // The first mechanism is refused by name: the next one is tried, and the rest of the request goes with it.
+        server.enqueue(
+            MockResponse().setResponseCode(400)
+                .setBody("""{"error":{"message":"Unknown field: reasoning_effort"}}"""),
+        )
+        server.enqueue(MockResponse().setBody(ok))
+        val out = engine().translate(req)
+        assertEquals(listOf("Hello"), out.map { it.text })
+        val first = bodyOf(server.takeRequest())
+        val second = bodyOf(server.takeRequest())
+        assertEquals("none", first["reasoning_effort"]?.jsonPrimitive?.content)
+        assertNull(second["reasoning_effort"], "the refused field was sent again")
+        // Temperature is kept on that attempt: only the field the server refused is dropped.
+        assertTrue(second.containsKey("temperature"))
+    }
+
+    /**
+     * A server that refuses the field is remembered on the entry, once: the sheet then says this model does not accept
+     * turning thinking off, instead of the app learning it again on every call.
+     */
+    @Test
+    fun aRefusedThinkingFieldIsRememberedOnTheEntry() = runBlocking {
+        // Every mechanism this server is offered is refused, so the entry records that the model keeps thinking rather
+        // than a field it refused: the sheet shows the switch dead, which is what that record is for.
+        repeat(12) {
+            server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unknown field"}}"""))
+        }
+        runCatching { engine().translate(req) }
+
+        val entry = settings.current().customKeys.first { it.id == "c1" }
+        assertTrue(
+            entry.thinkingMode == CustomAiEntry.THINKING_REFUSED,
+            "the outcome was not remembered on the entry: ${entry.thinkingMode}",
+        )
+    }
+
+    /** A call that goes through first time writes nothing: the entry is only marked when the server actually refused. */
+    @Test
+    fun aCallThatNeverNeededTheDropLeavesTheEntryAlone() = runBlocking {
+        server.enqueue(MockResponse().setBody(ok))
+        engine().translate(req)
+        val entry = settings.current().customKeys.first { it.id == "c1" }
+        assertFalse(entry.thinkingRefused, "an entry was marked refused without a refusal")
+    }
+
+    @Test
+    fun aReplyCutAfterThinkingSaysTheModelThoughtNotThatThePageIsLong() {
+        // Every mechanism is offered the same cut reply: the probe keeps looking for one that does not think, and the
+        // message is judged on the reply the call finally gets, which is this one.
+        val cut = MockResponse().setBody(
+            """{"choices":[{"message":{"content":"[{\"i\":0,\"te"},"finish_reason":"length"}],""" +
+                """"usage":{"completion_tokens_details":{"reasoning_tokens":380}}}""",
+        )
+        repeat(6) { server.enqueue(cut) }
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine().translate(req) } }
+        val failure = e.failure
+        assertTrue(failure is EngineFailure.Unavailable, "not a cut: $failure")
+        val reason = (failure as EngineFailure.Unavailable).reason
+        assertTrue("after using 380 of them to think" in reason, "the cut does not say the model thought: $reason")
+        assertFalse("page holds more text" in reason, "the page is blamed for the model's thinking")
+        // A cut is never the key and never the quota, so it can never switch keys.
+        assertFalse(failure.maySwitchKey)
+    }
+
+    @Test
+    fun aReplyCutWithNoThinkingStillBlamesThePage() {
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"[{\"i\":0,\"te"},"finish_reason":"length"}]}"""))
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine().translate(req) } }
+        val reason = (e.failure as EngineFailure.Unavailable).reason
+        assertTrue("the page holds more text than one call may write" in reason, "the page's own cut lost its sentence: $reason")
+    }
+}

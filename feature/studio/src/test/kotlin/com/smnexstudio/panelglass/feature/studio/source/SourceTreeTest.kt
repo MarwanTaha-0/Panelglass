@@ -41,6 +41,19 @@ class SourceTreeTest {
         assertTrue("the layout folder is not a series either", library.none { it.name == "downloads" })
     }
 
+    /**
+     * A series whose first chapters are empty is still a series.
+     *
+     * The scan told a series from a source by looking into the first three child folders and giving up on the fourth.
+     * Three empty chapter folders - a failed download, a chapter he cleared out - and the series was not a series at
+     * all: it vanished from the library list, and a batch had nothing to write back into.
+     */
+    @Test fun aSeriesWhoseFirstChaptersAreEmptyIsStillASeries() {
+        for (n in 1..3) tree.folder("local/Blue Box/Chapter $n")
+        tree.folder("local/Blue Box/Chapter 4").image("local/Blue Box/Chapter 4/001.jpg")
+        assertEquals(listOf("Blue Box"), scan().map { it.name })
+    }
+
     @Test fun chaptersComeBackInNumericOrderNotFolderOrder() {
         for (n in listOf("Chapter 2", "Chapter 10", "Chapter 1")) {
             tree.folder("local/Blue Box/$n").image("local/Blue Box/$n/001.jpg")

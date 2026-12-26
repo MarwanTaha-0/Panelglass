@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.source
 import android.net.Uri
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.SaveFormat
 import com.smnexstudio.panelglass.feature.studio.StorageSpace
@@ -70,7 +71,15 @@ interface ChapterWriter {
         sourceSeries: String? = null,
         beside: Boolean = false,
         replace: Boolean = false,
+        sourceChapter: String? = null,
     ): ChapterSave
+
+    /**
+     * Translates the series' description once, when the app has no translated one yet, so the save that follows reuses
+     * it. Called before a chapter is written; a batch with no save folder, a series already in its target language, or
+     * a series with no description does nothing and spends no call.
+     */
+    suspend fun prepareSummary(chapterId: Long, sourceChapter: String?, sourceSeries: String?) = Unit
 
     /**
      * Takes back a chapter this batch wrote, given the entry it recorded; false when it could not, so the batch can
@@ -97,6 +106,7 @@ interface ChapterWriter {
             sourceSeries: String?,
             beside: Boolean,
             replace: Boolean,
+            sourceChapter: String?,
         ): ChapterSave = ChapterSave.NotChosen
     }
 }
@@ -117,7 +127,23 @@ class ChapterSaver @Inject constructor(
     private val destination: SaveDestination,
     private val composer: PageComposer,
     private val scan: MihonScan,
+    /** The one call a series' description costs, made before the save that reuses it. */
+    private val summaries: SummarySource? = null,
 ) : ChapterWriter {
+
+    override suspend fun prepareSummary(chapterId: Long, sourceChapter: String?, sourceSeries: String?) {
+        try {
+            summaries?.prepare(chapterId, sourceChapter, sourceSeries)
+        } catch (e: CancellationException) {
+            // A cancel is the user saying stop, not the description failing. `runCatching` caught it with everything
+            // else, so a batch cancelled while the description was being translated went on into the save he had
+            // already cancelled and wrote the chapter anyway.
+            throw e
+        } catch (e: Throwable) {
+            // Anything else is the description's own trouble: the save builds the description itself, which costs one
+            // call rather than being wrong. That stays quiet.
+        }
+    }
 
     override suspend fun save(
         chapterId: Long,
@@ -125,10 +151,15 @@ class ChapterSaver @Inject constructor(
         sourceSeries: String?,
         beside: Boolean,
         replace: Boolean,
+        /** The chapter in the source tree, so its own ComicInfo can be copied rather than rebuilt. */
+        sourceChapter: String?,
     ): ChapterSave {
         val chapter = repo.getChapter(chapterId) ?: return ChapterSave.Failed("chapter $chapterId is gone")
         val manga = repo.getManga(chapter.mangaId) ?: return ChapterSave.Failed("the chapter's series is gone")
         val pages = repo.pageList(chapterId)
+        // The pages he accepted as they are. They are written as they are, and the written image carries the mark that
+        // says so: the mark goes on the output only, never on the source, the clean layer or the page he reviews.
+        val acceptedIds = settings.studioIgnoredPages().of(chapterId)
         // The folder the gate chose, or the series' own name: a " trans" batch writes beside the series it copies and
         // never into the folder that was already there.
         val seriesName = folder?.takeIf { it.isNotBlank() } ?: manga.title
@@ -172,16 +203,45 @@ class ChapterSaver @Inject constructor(
         val seriesInfo = sourceSeries
             ?.let { runCatching { scan.seriesInfo(Uri.parse(it)) }.getOrNull() }
             ?.let { ComicInfoXml.withMarker(ComicInfoXml.withLanguage(it, lang.code)).toByteArray(Charsets.UTF_8) }
+        // The chapter's own file, copied rather than rebuilt: every field this app does not model survives - the writer,
+        // the genre, the source page, the namespaced elements - and only what translating made wrong is changed. A real
+        // Mihon chapter file has no LanguageISO and no PageCount at all, so both are added; a file that already says a
+        // page count is corrected only when it disagrees. A source with no such file gets the four fields, as before.
+        // The description is a property of the series: a translated one the app already has is reused as it is, and
+        // nothing is translated here - the save path holds no engine, and a chapter is not the place to spend a call.
+        val sourceInfo = sourceChapter?.let { runCatching { scan.chapterInfoXml(it) }.getOrNull() }
+        // The source's own words, so a description already in this language can be told from a rewritten one.
+        val sourceSummary = sourceInfo?.let { ComicInfo.parse(it).summary }
+        // A series translated into the language it is already in needs nothing: the source's own description is the
+        // right one, and asking for a translation of it would spend a call to get the same words back.
+        val sameLanguage = manga.srcLang == lang
+        val translatedSummary = if (sameLanguage) sourceSummary else (ready as? SaveDestination.Ready.Ok)
+            ?.let { runCatching { it.save.translatedSummary(seriesName, lang, sourceSummary) }.getOrNull() }
+        val chapterInfo = sourceInfo
+            ?.let {
+                val withSummary = translatedSummary?.let { s -> SummaryReuse.withSummary(it, s) } ?: it
+                ComicInfoXml.withMarker(ComicInfoXml.withPageCount(ComicInfoXml.withLanguage(withSummary, lang.code), pages.size))
+            }
+            ?.toByteArray(Charsets.UTF_8)
         // The page is drawn into the destination as it is written: a batch holds one page in memory, never a chapter.
         val body: suspend (Int, OutputStream) -> Unit = { index, out ->
-            val drawn = composer.write(pages[index], lang, out, PageQuality.JPEG, ExportContent.TRANSLATED)
+            val drawn = composer.write(
+                pages[index], lang, out, PageQuality.JPEG, ExportContent.TRANSLATED,
+                accepted = pages[index].id in acceptedIds,
+            )
             if (!drawn) throw LocalSave.SaveFailed(LocalSave.SaveFailed.Reason.PAGE_FAILED, names[index])
         }
         return try {
             val written = when (ok.format) {
-                SaveFormat.FOLDER -> ok.save.chapter(seriesName, source, names, seriesInfo, replace = replace, body = body)
-                SaveFormat.CBZ -> ok.save.archive(seriesName, source, names, seriesInfo, replace = replace, body = body)
-                SaveFormat.ZIP -> ok.save.archive(seriesName, source, names, seriesInfo, extension = "zip", replace = replace, body = body)
+                SaveFormat.FOLDER -> ok.save.chapter(
+                    seriesName, source, names, seriesInfo, replace = replace, chapterInfo = chapterInfo, body = body,
+                )
+                SaveFormat.CBZ -> ok.save.archive(
+                    seriesName, source, names, seriesInfo, replace = replace, chapterInfo = chapterInfo, body = body,
+                )
+                SaveFormat.ZIP -> ok.save.archive(
+                    seriesName, source, names, seriesInfo, extension = "zip", replace = replace, chapterInfo = chapterInfo, body = body,
+                )
             }
             ChapterSave.Saved(
                 written.chapterFolder, written.pages,

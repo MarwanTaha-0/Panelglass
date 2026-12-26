@@ -18,6 +18,12 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import kotlinx.coroutines.delay
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.ui.Alignment
@@ -42,12 +48,44 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
  * its page then moves the art under patches already made. [note] takes the engine label's own slot rather than adding a
  * third line, so a site where prepare-ahead is off can say so without costing the reader that stability.
  */
+/**
+ * The wait's own line, and the only thing on this bar that changes every second.
+ *
+ * It recomposes from the deadline, not from a counter, so a missed tick is corrected by the next one. The effect is
+ * bound to this line's composition: the wait ending, the scan being cancelled, Stop, or the bar leaving the screen all
+ * end it, because there is nothing left to tick.
+ */
+@Composable
+private fun WaitLine(until: Long?, firstSeconds: Int, color: androidx.compose.ui.graphics.Color) {
+    if (until == null || until <= 0L) {
+        Text(numberedString(UiR.string.reader_rate_limited_waiting, firstSeconds), style = MaterialTheme.typography.bodyMedium, color = color)
+        return
+    }
+    var left by remember(until) { mutableIntStateOf(remainingWaitSeconds(until, System.currentTimeMillis())) }
+    LaunchedEffect(until) {
+        while (true) {
+            val now = System.currentTimeMillis()
+            val seconds = remainingWaitSeconds(until, now)
+            if (seconds != left) left = seconds
+            if (now >= until) break
+            delay(250L)
+        }
+    }
+    Text(numberedString(UiR.string.reader_rate_limited_waiting, left), style = MaterialTheme.typography.bodyMedium, color = color)
+}
+
 @Composable
 internal fun ReaderBarActive(
     working: Boolean,
     error: String?,
     scanStep: Int?,
     scanSteps: Int,
+    /** Seconds left of a rate limit's wait; the line says so and for how long. Null when nothing is being waited for. */
+    waitSeconds: Int? = null,
+    /** When that wait ends, in wall-clock ms: the line counts down to it. Null keeps [waitSeconds] as it is. */
+    waitUntil: Long? = null,
+    /** The per-minute budget is holding a request back: his own limit, so the line says that and not "rate limited". */
+    budgetWaiting: Boolean = false,
     patchCount: Int,
     engineLabel: String,
     note: String?,
@@ -56,13 +94,17 @@ internal fun ReaderBarActive(
     onCancelScan: () -> Unit,
     /** Asks the site's question again; null when no stored answer is holding prepare-ahead back. */
     onCheckAgain: (() -> Unit)? = null,
+    /** Carries on from the stop the scan gave up at; null unless a rate limit stopped it. */
+    onResume: (() -> Unit)? = null,
     onStop: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().heightIn(min = BAR_ROW_HEIGHT).padding(horizontal = 16.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (working) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tokens.Yellow)
+        // A wait is work in progress on the provider's side, not a success: the spinner says so where a check mark
+        // beside the words "rate limited" would read as the opposite of what the line says.
+        if (working || waitSeconds != null || budgetWaiting) CircularProgressIndicator(Modifier.size(16.dp), strokeWidth = 2.dp, color = Tokens.Yellow)
         else Icon(
             if (error != null) Icons.Filled.Warning else Icons.Filled.Check,
             contentDescription = null, modifier = Modifier.size(16.dp),
@@ -71,16 +113,25 @@ internal fun ReaderBarActive(
         Spacer(Modifier.size(12.dp))
         val proofPending = hiddenWindow == HiddenWindowOffer.QUEUED || hiddenWindow == HiddenWindowOffer.TESTING
         Column(Modifier.weight(1f)) {
-            Text(
-                when {
-                    scanStep != null -> numberedString(UiR.string.reader_scan_progress, scanStep, scanSteps)
-                    working -> stringResource(UiR.string.reader_translating)
-                    error != null -> error
-                    else -> numberedPlural(UiR.plurals.reader_patches, patchCount, patchCount)
-                },
-                style = MaterialTheme.typography.bodyMedium,
-                color = if (error != null && !working) Tokens.Error else Tokens.Bg,
-            )
+            if (waitSeconds != null) {
+                // The wait's own line, and the only thing here that changes every second: it counts down from the
+                // deadline, so it is the real remaining time and not a number frozen when the wait began.
+                WaitLine(waitUntil, waitSeconds, if (error != null && !working) Tokens.Error else Tokens.Bg)
+            } else {
+                Text(
+                    when {
+                        // His own per-minute limit, not the provider's: its own line, and no number, because the window
+                        // it is waiting for is the app's own minute and not something the provider asked for.
+                        budgetWaiting -> stringResource(UiR.string.reader_budget_waiting)
+                        scanStep != null -> numberedString(UiR.string.reader_scan_progress, scanStep, scanSteps)
+                        working -> stringResource(UiR.string.reader_translating)
+                        error != null -> error
+                        else -> numberedPlural(UiR.plurals.reader_patches, patchCount, patchCount)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = if (error != null && !working) Tokens.Error else Tokens.Bg,
+                )
+            }
             // Drawn on the reader's dark bar, and on the private window's night: the hairline is the colour for it.
             Text(
                 when (hiddenWindow) {
@@ -150,6 +201,7 @@ internal fun ReaderBarActive(
         }
         // A running scan has its own action: Cancel scan keeps the session and the patches, and scrolls the page back to
         // where the scan started. Without a scan the action is the plain Stop.
+        if (onResume != null) TextAction(stringResource(UiR.string.action_resume), Tokens.Yellow, onResume)
         if (scanStep != null) TextAction(stringResource(UiR.string.reader_scan_cancel), Tokens.Yellow, onCancelScan)
         else TextAction(stringResource(UiR.string.reader_stop), Tokens.Yellow, onStop)
     }

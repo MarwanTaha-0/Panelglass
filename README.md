@@ -31,6 +31,26 @@ configure yourself (Gemini, or any OpenAI-compatible server). There is no Panelg
 > This repository is a fork of [smnexstudio/Panelglass](https://github.com/smnexstudio/Panelglass) (Apache-2.0).
 > The `mihon-batch` branch carries the Mihon folder workflow and the fixes it needed. `main` follows upstream.
 
+## How this fork differs from upstream
+
+Upstream translates the page in front of you. This fork keeps that, and adds the work that comes after reading: taking
+a library you already have and translating it in bulk, with the lettering to match.
+
+- **A Mihon folder workflow.** Point the app at your Mihon folder, pick a series and the chapters you want, answer one
+  pre-flight sheet, and it translates them in order and writes them back as images, CBZ or ZIP. Point the save folder
+  at Mihon's own `local` folder and the translated chapters show up in Mihon, because that is the layout its local
+  source reads. Upstream has the Studio, one chapter at a time; this adds the queue, the resume, the run that survives
+  the screen going off, and the write-back into a library you already keep.
+- **Fonts on demand.** Two Arabic families ship inside the app; the other 32 come from a pinned catalogue when you pick
+  one, each checked against its size and SHA-256, and each with a preview subset so a family that is not on the phone
+  still draws its own sample line in the picker.
+- **A saved page keeps its own size.** A Studio save or export composes a long page a band at a time and writes it at
+  full resolution instead of at the size it was read at.
+- **Token usage** (Settings › Token usage): what the cloud engines reported spending, from a table on the phone, never
+  sent anywhere.
+- **Custom AI keys** can be listed and ordered, and a key that a provider refuses hands the page to the next one
+  instead of failing it.
+
 ## Screenshots
 
 The captures are not in the repository yet: `docs/Screenshots/` holds the theme and library shots today, and the seven
@@ -90,7 +110,9 @@ Read a Mihon library, translate its chapters, write them back.
   changed. Both layouts are read the same way: `<folder>/local/<series>/` and `<folder>/downloads/<source>/<series>/`.
 - **Series and chapters from disk.** Each series shows its cover and its `ComicInfo.xml` details (author, artist,
   genres, status, summary, language). Each chapter shows its number, title, page count and storage: a folder of images,
-  CBZ, ZIP, CB7 or 7z. A RAR is listed and refused, because the importer cannot read it.
+  CBZ, ZIP, CB7 or 7z. A RAR is listed and refused, because the importer cannot read it. A series is told from a source
+  folder by what its chapters hold; an empty chapter folder is no evidence either way, so three chapters you cleared
+  out do not make the series disappear from the list.
 - **Pick the chapters.** All of them are listed in the order the batch will run them, with the chapters the folder is
   missing holding their places. Chapters the library already holds translated are tagged and left unticked. A From/To
   range selects a block of them.
@@ -111,8 +133,11 @@ Read a Mihon library, translate its chapters, write them back.
 - **Choose where it lands.** Pick a save folder and a format: a folder of images, one CBZ per chapter, or one ZIP per
   chapter. Each chapter is written as `<series>/<chapter>`, its `ComicInfo.xml` is copied from the source with only
   `LanguageISO` updated, and a marker says the chapter came from Panelglass. Files this tool did not write are never
-  replaced, and a chapter that fails halfway leaves nothing behind. The destination is re-checked for every chapter, so
-  a revoked grant or a removed card stops the batch cleanly instead of failing mid-write.
+  replaced, and a chapter that fails halfway leaves nothing behind - including a chapter written again over a folder
+  this tool made, whose new pages are staged and swapped in, so a failure leaves the chapter that was there whole.
+  Deleting a chapter while a batch is running ends that chapter's run instead of leaving the queue waiting on it. The
+  destination is re-checked for every chapter, so a revoked grant or a removed card stops the batch cleanly instead of
+  failing mid-write.
 - **A cover you picked.** Six pictures are offered from the series folder (its own cover file, then the opening page of
   the next chapters), and AniList's public API is searched for more. The chosen one is written as `cover.jpg`, and only
   when the folder has no cover already.
@@ -159,6 +184,28 @@ The app letters a page with one font per kind of text, and it ships two of them.
   phone cannot draw, it does not letter in something you did not pick: the choice waits in Settings › Backup › "Fonts
   from your backup", each row with the kind of text it was chosen for, a download for a catalogue family, and Ignore.
   A font you added on the other phone cannot be fetched; its row says to add it again from My fonts.
+  A setting the file carries that is too long for this version is refused rather than cut - a list of your own Custom
+  AI servers is one value, and half of it is not a shorter list - and the Backup page names what was left out. A number
+  outside the range its setting allows comes back at the edge of that range, so a file from a version with a wider
+  range never leaves a value no screen could have set.
+
+### Backup and restore
+
+Settings › Backup & restore writes one JSON file and reads it back. It holds the things you would have to type again:
+your sites (with their languages, engine and ad-blocking choices), every series' glossary and notes, your translation
+notes, your settings, and the names of the three folders you picked. It does not hold API keys, downloaded models,
+Studio files, history or saved pages, and it never carries a font file.
+
+- **Folders are named, not restored.** A folder grant belongs to the phone that made it, so a restore asks you to pick
+  the folder again and shows the name the file remembered.
+- **Fonts you picked but do not have.** A restore clears such a pick to Auto, so no page is lettered in a face you did
+  not choose, and then offers it back in Settings › Backup › "Fonts from your backup": one row per kind of text, with a
+  download for a catalogue family and Ignore for the rest. A font you added on the other phone cannot be fetched, and
+  its row says so.
+- **A setting too long for this version** is refused and named rather than cut in half, and a number outside the range
+  its setting allows comes back at the edge of that range.
+- **Version 2** added the settings and the folder names. A version 1 file still restores everything it holds, and a
+  file from a newer version is refused before anything is written.
 
 ### The font catalogue
 
@@ -221,9 +268,28 @@ generator, run the checker, and commit the catalogue, the previews and their `OF
 | Qwen 2.5 1.5B | On the device, LiteRT-LM | About 1.6 GB model download | GPU when the phone supports it |
 | Gemma 4 E2B | On the device, LiteRT-LM | About 2.6 GB model; offered only on phones with 8 GB of RAM | The better offline quality of the two |
 | Gemini | Google's cloud | Your own API key | Reads the bubble crops itself, so no on-device OCR runs |
-| Custom AI | Your OpenAI-compatible server | HTTPS address, model name, key | Text only; no image ever leaves the phone |
+| Custom AI | A server you configure: OpenAI-compatible, or Claude's Messages API | HTTPS address, model name, key | Text only; no image ever leaves the phone |
 
-DeepL and OpenRouter exist in the code as placeholders and are not offered in the picker.
+The Custom AI sheet offers DeepSeek, Grok, GPT, OpenRouter and Gemini by name, each filling in its own
+OpenAI-compatible address, Claude on its own Messages API, and **Custom** for an address you type. The Gemini row
+there is Google's OpenAI-compatible layer: it takes extracted text like every other row, while the Gemini engine above
+is the one that reads the page crops itself.
+
+### Setting up an engine and a key
+
+1. **Settings › Engine** picks the translator. The on-device rows (Google Translate (ML Kit), Qwen, Gemma) need no key
+   and no account; the cloud rows (Gemini, Custom AI) do.
+2. **Gemini.** Make a key in Google AI Studio, paste it into the key field on the Engine page, and the app uses its
+   default model (`gemini-flash-latest`). The key is encrypted with an Android Keystore AES/GCM key and is never
+   written to a log.
+3. **Custom AI.** Pick a provider row (DeepSeek, Grok, GPT, OpenRouter, Gemini's OpenAI-compatible layer, or Claude on
+   its own Messages API) and the row fills in its own address; or pick Custom and type an HTTPS address and a model
+   name. Then paste the provider's key. A server you run yourself on your own network is the usual Custom case.
+4. **Models on the phone.** Qwen and Gemma are downloaded from Settings › Models on first use, and the same page
+   chooses the Qwen backend (GPU or CPU) and the CPU thread count. ML Kit language packs download on first use and
+   need nothing from you.
+5. **Check it.** Each Custom AI entry has a test call, so a key and a model are proven before a chapter uses them, and
+   the Studio's batch sheet names the engine the run will use before it starts.
 
 **Settings the on-device engines read.** Settings › Models holds the Qwen backend (GPU or CPU) and CPU threads, whose
 "Not specified" leaves the count to the engine; the count is used only while a model runs on the CPU, which means Qwen
@@ -233,6 +299,31 @@ bigger page is shrunk before it is read, and a lower limit can lose very small t
 the pause between pages and how many pages apart it comes, "Pause while the phone is hot or the battery is low" (the
 run waits, says why, and carries on by itself), and "Studio runs only while charging", which holds a Studio chapter on
 Qwen or Gemma until the charger is in and leaves the reader, Gemini and ML Kit alone.
+
+**A page that used up its requests.** A Custom AI server is asked at most 28 times for one page across every shape the
+run tries. A page that reaches that is failed as that page's own failure, the batch carries on to the next page, and the
+page's row says so instead of saying the engine was unavailable.
+
+**The file a long page is saved as.** The page size limit decides what the page is *read* at: a long strip over the
+limit is analysed at half size, and the lettering and the cleaning follow that. It no longer decides what the batch
+writes. A chapter the Studio saves or exports is written at the page's own size, composed in bands so the memory stays
+one band of about a megapixel: the original's pixels at full resolution, the cleaned balloons drawn back over them
+inside their own shapes, and the lettering redrawn at full size. A long page therefore comes out sharper than before
+and as a larger file - a page halved once is four times the pixels of the old output. The reader is not affected: it
+still reads a page at the limit and draws what it read.
+
+### Token usage
+
+Settings › **Token usage** shows what the cloud engines reported spending. It is read from a local table on the phone
+and is never sent anywhere.
+
+- The period's total comes first, then one line per model with its input, output and total.
+- The periods are 10 minutes, 1 hour, 12 hours, 24 hours, 3 days, 1 week, 1 month, 3 months and All. "All" means the
+  whole log, and the log keeps 90 days: older rows are dropped each time the app starts.
+- One row is written per call, only where the provider reports usage. Nothing is estimated: a reply that carries no
+  usage block writes no row. A local engine reports nothing and writes nothing, so it never appears.
+- **Hide** takes a model out of the list without changing the total. Hidden models are listed under the rest, with
+  **Show** beside them.
 
 ### Languages
 
@@ -276,8 +367,8 @@ echo "sdk.dir=$ANDROID_HOME" > local.properties
 adb install -r app/build/outputs/apk/debug/panelglass-0.7.0-debug.apk
 ```
 
-The APK is named `panelglass-<versionName>-<buildType>.apk`; a local build without `-PversionName` uses the default
-`0.7.0`. A debug build installs beside the release app as **Panelglass Debug** (`applicationIdSuffix = ".debug"`) and
+The APK is named `panelglass-<versionName>-<buildType>.apk`; a local build without `-PversionName` uses the default in
+`app/build.gradle.kts` (`0.7.0`). A debug build installs beside the release app as **Panelglass Debug** (`applicationIdSuffix = ".debug"`) and
 carries only the `arm64-v8a` native libraries, which keeps the CI build short. Release builds keep every ABI.
 
 ### Tests
@@ -308,7 +399,7 @@ unsigned. `versionCode` is derived from `versionName`, so every release installs
 
 | Workflow | When | What it does |
 |---|---|---|
-| `.github/workflows/debug-apk.yml` | every push to `mihon-batch` | debug APK, JVM tests in two groups, screenshot tests, artifacts |
+| `.github/workflows/debug-apk.yml` | every push to `mihon-batch`, and by hand on any branch | debug APK, JVM tests in three groups, screenshot tests, the font previews checked with HarfBuzz, artifacts |
 | `.github/workflows/ci.yml` | pull requests and pushes to `main` | unit tests, coverage report, debug build |
 | `.github/workflows/release.yml` | a `v*.*.*` tag on `main` | signed APK published as a GitHub Release |
 
@@ -410,6 +501,15 @@ pages are now in.
 
 If you point the save folder at Mihon's `local` folder. Mihon's local source reads `local/<series>/<chapter>/`, which is
 the layout a batch writes.
+</details>
+
+<details>
+<summary>What happens to a page longer than the size limit?</summary>
+
+The page is read at half size, and the cleaning and the lettering follow that, so a very long strip is not read at a
+resolution the phone cannot hold. The file the batch saves is not cut down with it: a Studio save or export writes the
+page at its own size, composed a band at a time, so the art outside the balloons keeps the detail the source had and
+the lettering is drawn at full size. The reader is unaffected and still draws what it read.
 </details>
 
 <details>

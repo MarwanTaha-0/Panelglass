@@ -30,17 +30,42 @@ object LlmContract {
      * The most a reply may cost in output tokens for [items] items: a bubble's `{i, source, text}` is ~60–70 tokens, so
      * [PER_ITEM_TOKENS] leaves room, and nothing a note asks for can make a call write (and bill) more.
      */
-    fun outputBudget(items: Int): Int = minOf(MAX_OUTPUT_TOKENS, BASE_OUTPUT_TOKENS + PER_ITEM_TOKENS * items.coerceAtLeast(1))
+    /**
+     * How many output tokens to ask for, from the text going in rather than from a count of items.
+     *
+     * A count of items says nothing about how long the answer is: five short lines and five long ones were given the
+     * same ceiling, and a single left-over item was given the tightest one in the app (420), which a model that thinks
+     * before it writes spends on its thinking and never on the answer. So the estimate follows the source text, adds
+     * the JSON around each item, and keeps a headroom for a model that thinks first. The ceiling is a ceiling, not a
+     * spend: asking for room the answer does not use costs nothing.
+     */
+    fun outputBudget(texts: List<String>): Int =
+        (THINKING_HEADROOM_TOKENS + texts.sumOf { PER_ITEM_TOKENS + tokensFor(it) })
+            .coerceIn(MIN_OUTPUT_TOKENS, MAX_OUTPUT_TOKENS)
 
-    const val BASE_OUTPUT_TOKENS = 300
-    const val PER_ITEM_TOKENS = 120
+    /** A rough token count for one piece of source text: two characters a token over-counts Latin and covers CJK. */
+    private fun tokensFor(text: String): Int = (text.length + CHARS_PER_TOKEN - 1) / CHARS_PER_TOKEN
+
+    const val MIN_OUTPUT_TOKENS = 512
     const val MAX_OUTPUT_TOKENS = 8192
+    /** The JSON around one item: its key, the quotes, and the commas. */
+    private const val PER_ITEM_TOKENS = 16
+    private const val CHARS_PER_TOKEN = 2
+    /** Room for a model that thinks before it answers. */
+    const val THINKING_HEADROOM_TOKENS = 512
 
     private val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
 
     fun systemPrompt(req: TranslateRequest): String = buildString {
-        append("You translate comic (manga/manhwa/manhua) text from ")
-        append(req.src.displayName).append(" to ").append(req.tgt.displayName).append(".\n")
+        if (req.sourceAgnostic) {
+            // The text may not be in the request's source language at all (a series description written in English
+            // beside Korean pages): say what to translate into, and nothing about what it is reading.
+            append("You translate comic (manga/manhwa/manhua) text into ")
+            append(req.tgt.displayName).append(".\n")
+        } else {
+            append("You translate comic (manga/manhwa/manhua) text from ")
+            append(req.src.displayName).append(" to ").append(req.tgt.displayName).append(".\n")
+        }
         append("Input: a JSON array of objects {i, imageId, kind, text}. Items with the same imageId come from the same page, in reading order.\n")
         // The compact form: the id is the key, so nothing is spent on repeating a key name per bubble. It parses as
         // strictly as the array did - every requested id, exactly once, nothing invented - and the array is still
@@ -81,7 +106,8 @@ object LlmContract {
             append("text region from the page. Read all the lettering in the crop yourself")
             if (req.src == Lang.JA || req.src.code.startsWith("zh")) append(" (vertical text is read in columns, top to bottom, right to left)")
             append(", then translate it. For those items reply [\"source\",\"translation\"]: source is exactly the text you read in the ")
-            append(req.src.displayName).append(" original, translation is its rendering. Their kind is a guess from the region's shape: ")
+            append(if (req.sourceAgnostic) "the original" else req.src.displayName + " original")
+            append(", translation is its rendering. Their kind is a guess from the region's shape: ")
             append("if the crop is a sound effect, translate it as one. If a crop has no legible text, reply with an empty source and text.\n")
         }
     }

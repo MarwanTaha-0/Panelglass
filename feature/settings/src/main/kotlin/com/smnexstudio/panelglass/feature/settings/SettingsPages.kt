@@ -134,6 +134,7 @@ import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.R as UiR
 import com.smnexstudio.panelglass.core.data.prefs.READER_PREFETCH_MAX
+import com.smnexstudio.panelglass.core.data.prefs.RATE_LIMIT_PER_MINUTE
 import com.smnexstudio.panelglass.core.data.prefs.STUDIO_PAGE_GAP_PAGES
 import com.smnexstudio.panelglass.core.ui.NumberRow
 import com.smnexstudio.panelglass.core.ui.RepeatingNumberStepper
@@ -235,10 +236,21 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         }
 
         SectionLabel(stringResource(UiR.string.set_engines_cloud))
+        // Above the engines, because it is about all of them: what each model has cost him, over a period he picks.
+        TokenCard(Modifier.padding(horizontal = 16.dp)) {
+            ValueRow(stringResource(UiR.string.set_tokens), "", onClick = { sheets.tokenUsage = true })
+        }
+        Spacer(Modifier.height(10.dp))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             val cloud = vm.engines.filter { it.needsKey }
             cloud.forEachIndexed { i, e ->
                 if (i > 0) CardDivider()
+                // Custom AI is not one row that opens a panel: each of his keys is a row of its own here, at the same
+                // level as Gemini, followed by the add button, the switch and the order.
+                if (e == EngineId.CUSTOM) {
+                    CustomKeyRows(vm, sheets, s)
+                    return@forEachIndexed
+                }
                 val selected = s.readerEngineId == e
                 val hasKey = e in keys
                 val open = openCloud == e
@@ -246,24 +258,14 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                 EngineOption(e, selected,
                     when (e) {
                         EngineId.GEMINI -> stringResource(UiR.string.set_engine_gemini_sub)
-                        // Which of his keys is in use, and what it runs: "Custom AI 2 · deepseek-chat". Before the
-                        // first start has written the list, the single address of an older version is what there is.
-                        EngineId.CUSTOM -> s.customKeyInUse()?.let { entry ->
-                            listOf(
-                                CustomAiEntry.label(s.customKeyIndex(entry.id)),
-                                entry.model.ifBlank { entry.baseUrl },
-                            ).filter { it.isNotBlank() }.joinToString(" · ")
-                        } ?: CustomProvider.of(s.customBaseUrl).takeIf { it.isPreset }
-                            ?.let { p -> listOf(p.displayName, s.modelFor(e)).filter { it.isNotBlank() }.joinToString(" · ") }
-                        ?: stringResource(UiR.string.set_engine_custom_sub)
                         else -> s.modelFor(e)
                     },
                     onSelect = { vm.selectEngine(EngineTarget.BROWSING, e) },
                     onOpen = toggleDetails,
                     trailing = {
-                        Box(Modifier.clip(RoundedCornerShape(10.dp)).clickable { sheets.openKey(e, s) }.padding(4.dp)) {
-                            StatusChip(stringResource(if (hasKey) UiR.string.set_key_saved else UiR.string.set_key_missing), good = hasKey)
-                        }
+                        // The mark, not the "Key saved" chip: the chip took the width the engine's own name needed and
+                        // the row read "Custom...", which names nothing.
+                        KeyMark(hasKey) { sheets.openKey(e, s) }
                         IconButton(onClick = toggleDetails) {
                             Icon(
                                 if (open) Icons.Filled.ExpandLess else Icons.Filled.ExpandMore,
@@ -272,15 +274,8 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                             )
                         }
                     },
-                    // Custom AI's own section: his keys, the one in use, the switch and the order. Every other cloud
-                    // provider keeps the read-only details and one key.
-                    below = if (!open) {
-                        null
-                    } else if (e == EngineId.CUSTOM) {
-                        ({ CustomKeysSection(vm, sheets, s) })
-                    } else {
-                        ({ CloudDetails(e, s, hasKey) { sheets.keyFor = e } })
-                    },
+                    // Every other cloud provider keeps its read-only details and its one key.
+                    below = if (!open) null else ({ CloudDetails(e, s, hasKey) { sheets.keyFor = e } }),
                 )
             }
         }
@@ -930,6 +925,30 @@ private fun StudioPage(vm: SettingsViewModel, onBack: (() -> Unit)?, onManageFon
                     style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(top = 10.dp),
                 )
             }
+            CardDivider()
+            // The provider's own limit, which no pause between pages answers: a batch is 40 calls a minute and more, so
+            // this is the one that keeps the requests under a ceiling the provider set. Off unless he asks for it.
+            Column(Modifier.fillMaxWidth().padding(14.dp)) {
+                ToggleCardRow(
+                    label = stringResource(UiR.string.set_rate_limit_on),
+                    secondary = stringResource(UiR.string.set_rate_limit_note),
+                    checked = s.rateLimitPerMinuteOn,
+                    onChange = { vm.setRateLimitPerMinuteOn(it) },
+                )
+                if (s.rateLimitPerMinuteOn) {
+                    Spacer(Modifier.height(10.dp))
+                    Text(
+                        numberedString(UiR.string.set_rate_limit_value, s.rateLimitPerMinute),
+                        style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft,
+                        modifier = Modifier.padding(bottom = 6.dp),
+                    )
+                    NumberRow(
+                        value = s.rateLimitPerMinute,
+                        range = RATE_LIMIT_PER_MINUTE,
+                        onChange = { vm.setRateLimitPerMinute(it) },
+                    )
+                }
+            }
         }
 
         SectionLabel(stringResource(UiR.string.set_export))
@@ -1399,7 +1418,11 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
                 // carries no font files, so a pick naming one this phone does not have could not letter a page.
                 val fonts = if (s.summary.fontsMissing == 0) "" else
                     "\n" + numberedString(UiR.string.backup_fonts_missing, s.summary.fontsMissing)
-                val line = stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) + folders + fonts
+                // A setting too long for this version is named instead of being written as a shorter, broken value:
+                // his list of servers is one JSON string, and a cut one reads back as no servers at all.
+                val refused = if (s.summary.settingsRefused.isEmpty()) "" else
+                    "\n" + stringResource(UiR.string.backup_settings_refused, s.summary.settingsRefused.joinToString(", "))
+                val line = stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) + folders + fonts + refused
                 line to Tokens.Ink
             }
             BackupUi.Stopped -> stringResource(UiR.string.backup_stopped) to Tokens.InkSoft

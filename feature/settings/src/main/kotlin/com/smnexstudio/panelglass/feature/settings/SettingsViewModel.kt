@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.settings
 
 import androidx.lifecycle.ViewModel
+import com.smnexstudio.panelglass.core.model.ModelChoice
 import com.smnexstudio.panelglass.core.model.TranslationNotes
 import com.smnexstudio.panelglass.core.data.backup.AppBackup
 import com.smnexstudio.panelglass.core.data.backup.BackupStopped
@@ -57,6 +58,7 @@ import com.smnexstudio.panelglass.core.model.NetworkKind
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
+import com.smnexstudio.panelglass.core.model.RoutePrefix
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.QwenBackend
@@ -75,6 +77,9 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import com.smnexstudio.panelglass.core.data.export.ExportFolders
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.SharingStarted
@@ -86,6 +91,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import com.smnexstudio.panelglass.core.ui.uiName
 import javax.inject.Inject
 
@@ -233,9 +239,12 @@ data class CustomTestState(val running: Boolean = false, val ms: Long? = null, v
 
 data class ModelChoices(
     val loading: Boolean = false,
-    val models: List<Pair<String, String>> = emptyList(),
+    val models: List<ModelChoice> = emptyList(),
     val error: String? = null,
 )
+
+/** How long a save waits for the route to teach its shape before it keeps the id exactly as typed. */
+private const val PREFIX_FETCH_MS = 4_000L
 
 @HiltViewModel
 class SettingsViewModel @Inject constructor(
@@ -265,7 +274,30 @@ class SettingsViewModel @Inject constructor(
     private val allowedHosts: NavigationAllowList,
     /** Reads the two folders' own names for the backup's hint; the grants themselves never travel. */
     private val folders: com.smnexstudio.panelglass.core.data.source.SourceFolders,
+    /** What the tokens window reads: the usage rows every paid call writes, and the models he hid. */
+    private val tokenUsage: com.smnexstudio.panelglass.core.data.repo.TokenUsageRepository,
 ) : ViewModel() {
+    /** The tokens window: the chosen period, the models that ran in it, and the period's total. */
+    private val _tokenRange = MutableStateFlow(com.smnexstudio.panelglass.core.data.repo.TokenRange.ALL)
+    /** Bumped after a hide or a show, so the window reads the store again instead of showing what it had. */
+    private val _tokenRefresh = MutableStateFlow(0)
+    val tokenUsageView: StateFlow<com.smnexstudio.panelglass.core.data.repo.TokenUsageView?> =
+        combine(_tokenRange, _tokenRefresh) { range, _ -> range }
+            .flatMapLatest { range -> flow { emit(tokenUsage.view(range)) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setTokenRange(range: com.smnexstudio.panelglass.core.data.repo.TokenRange) { _tokenRange.value = range }
+
+    /** Hides a model from the list; the period's total keeps what it spent. */
+    fun hideTokenModel(model: String) = viewModelScope.launch {
+        tokenUsage.hide(model)
+        _tokenRefresh.value++
+    }
+
+    fun showTokenModel(model: String) = viewModelScope.launch {
+        tokenUsage.unhide(model)
+        _tokenRefresh.value++
+    }
     val settings: StateFlow<Settings> = repo.settings.stateIn(viewModelScope, SharingStarted.Eagerly, Settings())
     val keys: StateFlow<Set<EngineId>> = registry.observeKeys().stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     /** On-device models this phone can hold (Gemma 4 E2B needs 8 GB of RAM); the rest are never shown. */
@@ -1003,7 +1035,35 @@ class SettingsViewModel @Inject constructor(
      * already did. A new entry goes at the end of his order - that is where he put it - and becomes the one in use when
      * it is the only one. His order is never rearranged here.
      */
-    fun saveCustomEntry(entryId: String?, key: String?, model: String?, baseUrl: String?) {
+    /**
+     * What the key sheet may say about its thinking switch for this entry and model.
+     *
+     * The same catalogue the request itself is built from answers it, so the sheet and the call cannot disagree: a
+     * documented reduction keeps the switch live and says it only reduces, a documented no-control or a refusal this
+     * entry's server actually gave draws it dead with that reason, and a model nobody verified claims nothing.
+     */
+    suspend fun thinkingControlFor(
+        entry: com.smnexstudio.panelglass.core.model.CustomAiEntry?,
+    ): com.smnexstudio.panelglass.core.model.ThinkingControl {
+        if (entry == null) return com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED
+        val refused = entry.thinkingRefused ||
+            entry.thinkingMode == com.smnexstudio.panelglass.core.model.CustomAiEntry.THINKING_REFUSED
+        val cap = if (entry.id.isBlank()) null else repo.customThinkingCap(entry.id, entry.model)
+        val provider = if (entry.baseUrl.isBlank()) {
+            com.smnexstudio.panelglass.core.model.CustomProvider.DEFAULT
+        } else {
+            com.smnexstudio.panelglass.core.model.CustomProvider.of(entry.baseUrl)
+        }
+        return com.smnexstudio.panelglass.core.engine.llm.ThinkingControls.of(
+            provider,
+            provider == com.smnexstudio.panelglass.core.model.CustomProvider.CLAUDE,
+            entry.model,
+            cap,
+            refused,
+        )
+    }
+
+    fun saveCustomEntry(entryId: String?, key: String?, model: String?, baseUrl: String?, allowThinking: Boolean = false) {
         val address = CustomEndpoint.normalize(baseUrl ?: return) ?: return
         val completesSelection = _needsKey.value == EngineId.CUSTOM
         _needsKey.value = null
@@ -1014,7 +1074,23 @@ class SettingsViewModel @Inject constructor(
             val s = settings.value
             val id = entryId ?: CustomAiEntry.nextId(s.customKeys)
             if (entryId == null && s.customKeys.size >= CustomAiEntry.MAX) return@launch
-            val entry = CustomAiEntry(id, address, model?.trim().orEmpty())
+            val existing = s.customKeys.firstOrNull { it.id == id }
+            // What this server addresses its models with, if it has told us: the id is stored in the form the route
+            // actually takes, so stored, shown and sent are one value. A route that has taught nothing yet is asked
+            // once, here, and the save goes ahead whatever the answer.
+            val typed = model?.trim().orEmpty()
+            val prefix = s.customRoutePrefixes[address] ?: learnRoutePrefix(address, id)
+            // A compatible route has no path template of its own to put a segment back, so the id is stored exactly as
+            // he typed it: stripping one here would change which model is called. The learned segment is used for the
+            // list's display only, where hiding it costs nothing.
+            val stored = if (typed.isEmpty()) typed else RoutePrefix.wireBase(typed, prefix, routeTemplate = null)
+            _modelShapeUnknown.value = typed.isNotEmpty() && prefix == null
+            // A new key takes the next number past the highest, and an edited one keeps the number it had: only a delete
+            // ever rewrites a number.
+            val entry = CustomAiEntry(
+                id, address, stored, existing?.number ?: CustomAiEntry.nextNumber(s.customKeys),
+                allowThinking = allowThinking,
+            )
             val list = if (entryId == null) {
                 s.customKeys + entry
             } else {
@@ -1027,6 +1103,30 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
+     * Whether the last save could not learn the route's shape, so the id was kept exactly as he typed it. The field says
+     * so instead of leaving him to wonder why one server's ids look different from another's.
+     */
+    private val _modelShapeUnknown = MutableStateFlow(false)
+    val modelShapeUnknown: StateFlow<Boolean> = _modelShapeUnknown.asStateFlow()
+
+    /**
+     * Asks the route once what it addresses its models with, and keeps the answer.
+     *
+     * The fetch is bounded and never fatal: no key, no connection, a server that does not answer - each of them is the
+     * same answer, that the shape is not known yet, and the save goes ahead with the id as typed. It is a list read,
+     * not a translation, so it is not a request the per-minute budget counts.
+     */
+    private suspend fun learnRoutePrefix(route: String, entryId: String): String? {
+        val entry = settings.value.customKeys.firstOrNull { it.id == entryId && it.baseUrl == route } ?: return null
+        val key = runCatching { registry.customKey(entryId) }.getOrNull() ?: return null
+        val prefix = withTimeoutOrNull(PREFIX_FETCH_MS) {
+            runCatching { custom.routePrefix(entry, key) }.getOrNull()
+        } ?: return null
+        repo.setCustomRoutePrefix(route, prefix)
+        return prefix
+    }
+
+    /**
      * Deletes one entry and its key. When it was the one in use, the next in his order takes over (the one before it
      * when it was last), which is the entry the confirmation named; a key before the pointer leaves the pointer alone.
      */
@@ -1036,7 +1136,8 @@ class SettingsViewModel @Inject constructor(
             if (s.customKeyIndex(id) < 0) return@launch
             val wasInUse = s.customKeyInUse()?.id == id
             val successor = s.customSuccessor(id)
-            repo.setCustomKeys(s.customKeys.filterNot { it.id == id })
+            // Deleting renumbers: what is left compacts in its numeric order, and his arrangement stays as he set it.
+            repo.setCustomKeys(CustomAiEntry.numbered(s.customKeys.filterNot { it.id == id }))
             registry.deleteCustomKey(id)
             // Nothing about an entry outlives it, its cached model list included.
             repo.forgetCustomModelList(id)
@@ -1058,9 +1159,32 @@ class SettingsViewModel @Inject constructor(
     }
 
     /** Picks the entry the app translates with. Only reachable with auto-switch off: on, the pointer follows the order. */
+    /**
+     * A pick he made in the list. With auto-switch on the selection follows his order and nothing moves, so instead of
+     * a silent no-op the screen is told to say why (see [selectionLocked]).
+     */
+    fun setRateLimitPerMinuteOn(on: Boolean) = viewModelScope.launch { repo.setRateLimitPerMinuteOn(on) }
+
+    /** The shape this entry's model is asked in: his pick, or the one the guard found worked. */
+    fun setCustomContract(entryId: String, contract: String?) =
+        viewModelScope.launch { repo.setCustomContract(entryId, contract) }
+
+    fun setRateLimitPerMinute(v: Int) = viewModelScope.launch { repo.setRateLimitPerMinute(v) }
+
     fun selectCustomEntry(id: String) {
+        if (settings.value.autoSwitchCustomKeys) {
+            _selectionLocked.value = true
+            return
+        }
+        _selectionLocked.value = false
         viewModelScope.launch { repo.setCustomSelectedKey(id) }
     }
+
+    /** Whether the last pick was refused because auto-switch is on: the list says why, in one sentence. */
+    private val _selectionLocked = MutableStateFlow(false)
+    val selectionLocked: StateFlow<Boolean> = _selectionLocked
+
+    fun clearSelectionLocked() { _selectionLocked.value = false }
 
     /**
      * Each entry's model list as its sheet shows it, by entry id: the list its server last answered with, or the reason
@@ -1093,9 +1217,10 @@ class SettingsViewModel @Inject constructor(
                 if (ids.isEmpty()) {
                     ModelChoices(error = context.getString(UiR.string.key_models_empty))
                 } else {
-                    // Only the ids are kept, so the next time the sheet opens the list is already there.
-                    repo.setCustomModelList(entryId, ids)
-                    ModelChoices(models = ids.map { it to it })
+                    // Only the ids are kept, so the next time the sheet opens the list is already there; the server's
+                    // verdict on each one comes back with the list, not from the cache.
+                    repo.setCustomModelList(entryId, ids.map { it.id })
+                    ModelChoices(models = ids)
                 }
             } catch (e: EngineException) {
                 ModelChoices(error = modelsError(e.failure))
@@ -1126,7 +1251,7 @@ class SettingsViewModel @Inject constructor(
             _customTest.update { it + (entryId to CustomTestState(running = true)) }
             val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: registry.customKey(entryId)
             val chosen = model?.trim()?.takeIf { it.isNotEmpty() } ?: entry.model
-            val label = CustomAiEntry.label(settings.value.customKeyIndex(entryId))
+            val label = CustomAiEntry.label(entry.number)
             val next = when {
                 key == null -> CustomTestState(error = context.getString(UiR.string.key_models_error_key))
                 chosen.isBlank() -> CustomTestState(error = context.getString(UiR.string.key_model_needed))
@@ -1181,7 +1306,8 @@ class SettingsViewModel @Inject constructor(
         modelsJob = viewModelScope.launch {
             _modelChoices.update { it.copy(loading = true, error = null) }
             _modelChoices.value = try {
-                ModelChoices(models = gemini.listModels(typedKey).map { it.id to it.displayName })
+                // Gemini's own list is already filtered to the models the key can call, so every one of them chats.
+                ModelChoices(models = gemini.listModels(typedKey).map { ModelChoice(it.id, it.displayName, canChat = true) })
             } catch (e: EngineException) {
                 ModelChoices(error = when (val f = e.failure) {
                     is EngineFailure.MissingKey -> context.getString(UiR.string.key_models_error_key)

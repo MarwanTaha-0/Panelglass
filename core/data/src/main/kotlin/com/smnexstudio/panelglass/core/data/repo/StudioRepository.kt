@@ -259,6 +259,7 @@ class StudioRepository @Inject constructor(
             // And the problem rows that name it, which is the one thing that still points at a series with no rows: a row
             // about a chapter that never came in carries the series' name and no id, and nothing else could ever clear it.
             forgetProblems(chapters.map { it.id }, series = manga.title)
+            forgetIgnoredPages(chapters.map { it.id })
             return
         }
         // Only now that every page folder is where a restore can find it: the cache entries, the rows, then the entry.
@@ -276,6 +277,7 @@ class StudioRepository @Inject constructor(
             db.glossary().deleteSeries(GlossaryEntry.studioKey(manga.id))
         }
         forgetProblems(chapters.map { it.id }, series = manga.title)
+        forgetIgnoredPages(chapters.map { it.id })
         val cover = files.moveCoverToTrash(id, manga.id)
         // What the entry takes on the phone, measured from the entry's own directory once everything is in it: its page
         // folders, its cover, and the rows.json that describes them. The page files alone left the rows out, and a
@@ -363,6 +365,7 @@ class StudioRepository @Inject constructor(
             renumberChapters(chapter.mangaId)
         }
         forgetProblems(listOf(chapter.id))
+        forgetIgnoredPages(listOf(chapter.id))
         // The entry's own directory, rows and all: what it takes on the phone, not the page files alone.
         index += TrashEntry(
             id = id, kind = TrashKind.CHAPTER, title = dao.manga(chapter.mangaId)?.title.orEmpty(),
@@ -389,6 +392,7 @@ class StudioRepository @Inject constructor(
             renumberChapters(chapter.mangaId)
         }
         forgetProblems(listOf(chapter.id))
+        forgetIgnoredPages(listOf(chapter.id))
         deleteFiles(pages)
     }
 
@@ -417,6 +421,18 @@ class StudioRepository @Inject constructor(
             p.chapterId in chapterIds || p.chapterIds.any { it in chapterIds } ||
                 (series != null && p.series.equals(series, ignoreCase = true))
         }
+    }
+
+    /**
+     * Forgets the pages he accepted as they are in these chapters.
+     *
+     * The record is keyed by chapter id and nothing removed a chapter's entry when the chapter was deleted, so the map
+     * kept the ids of chapters that no longer exist for as long as the app is installed. A chapter that is gone has no
+     * pages left to accept, and an id is never handed out again.
+     */
+    private suspend fun forgetIgnoredPages(chapterIds: Collection<Long>) {
+        val settings = settings ?: return
+        chapterIds.forEach { settings.clearStudioIgnoredPages(it) }
     }
 
     /**

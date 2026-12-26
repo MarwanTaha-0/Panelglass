@@ -39,7 +39,12 @@ class ScanSignal(val signal: android.os.CancellationSignal) : kotlin.coroutines.
 data class SourceEntry(val name: String, val uri: Uri, val directory: Boolean, val size: Long = 0)
 
 /** What a chapter archive holds: every entry a page can come from, and its `ComicInfo.xml` when it has one. */
-data class SourceArchive(val names: List<String>, val info: ComicInfo?)
+data class SourceArchive(
+    val names: List<String>,
+    val info: ComicInfo?,
+    /** The first ComicInfo's own text, as the archive holds it, for a copy that must keep what this app cannot model. */
+    val xml: String? = null,
+)
 
 /**
  * The picked Mihon folder, as the scan needs it: read a folder's entries, read a text file, read an archive. Written
@@ -161,13 +166,16 @@ class SystemSourceTree @Inject constructor(@ApplicationContext private val conte
                     // while a batch scans the same one deleted the other's unpacked inner archives under it, and the
                     // chapter came back with no page count - or with the wrong one - for no reason the user could see.
                     val work = File(scratch, "scan-" + System.nanoTime())
+                    var xml: String? = null
                     val info = try {
                         work.mkdirs()
-                        ArchiveReader(ImportLimits(), work).read(channel, onImage = { name, _ -> names += name })
+                        ArchiveReader(ImportLimits(), work).read(
+                            channel, onImage = { name, _ -> names += name }, onXml = { if (xml == null) xml = it },
+                        )
                     } finally {
                         work.deleteRecursively()
                     }
-                    SourceArchive(names, info)
+                    SourceArchive(names, info, xml)
                 }
             }
         } catch (e: IOException) {
@@ -223,4 +231,6 @@ abstract class SourceTreeModule {
     abstract fun chapterWriter(impl: ChapterSaver): ChapterWriter
     @Binds
     abstract fun chapterCopier(impl: SourceCopier): ChapterCopier
+    @Binds
+    abstract fun summarySource(impl: SummaryTranslator): SummarySource
 }

@@ -3,8 +3,10 @@ package com.smnexstudio.panelglass.core.engine
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.PAGE_REQUEST_CAP
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.TranslateRequest
@@ -13,7 +15,9 @@ import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.jsonArray
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
+import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.RecordedRequest
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -150,10 +154,14 @@ class CustomOpenAiEngineTest {
         assertEquals(0, server.requestCount)
     }
 
+    /**
+     * A 400 that names the request drops the thinking field first: it is the field only this app sends, so it is the
+     * likeliest to be the one a server does not know. Temperature is kept on that attempt.
+     */
     @Test
-    fun aServerThatRefusesTheTemperatureIsAskedOnceMoreWithoutIt() = runBlocking {
+    fun aRefusedFieldIsDroppedBeforeTemperatureIs() = runBlocking {
         keys.set(EngineId.CUSTOM, "sk-custom")
-        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter: 'temperature'"}}"""))
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unknown field: reasoning_effort"}}"""))
         server.enqueue(MockResponse().setBody(ok))
         val engine = engine()
 
@@ -162,23 +170,53 @@ class CustomOpenAiEngineTest {
         assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
         assertEquals(2, server.requestCount)
         val first = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
-        assertTrue("temperature" in first)
+        // The first thing a server he typed is asked for is no reasoning effort; that is the field this server refused.
+        assertTrue("reasoning_effort" in first)
         val second = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
-        assertFalse("temperature" in second)
-        // The rest of the request is the same.
+        assertFalse("reasoning_effort" in second)
+        assertTrue("temperature" in second, "temperature is dropped only after the field the server named")
         assertEquals("my-model", second["model"]!!.jsonPrimitive.content)
     }
 
+    /** A server that refuses both is asked once more with neither: the field, then temperature. */
     @Test
-    fun aServerThatRefusesTheRequestTwiceIsUnavailable() = runBlocking {
+    fun aServerThatRefusesBothIsAskedOnceMoreWithNeither() = runBlocking {
         keys.set(EngineId.CUSTOM, "sk-custom")
-        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter: 'temperature'"}}"""))
-        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter: 'temperature'"}}"""))
+        // The thinking mechanisms are refused first (the entry probes them once), then the plain attempt with
+        // temperature, and the last one with neither field goes through.
+        repeat(5) {
+            server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter"}}"""))
+        }
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = engine()
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+        var last: kotlinx.serialization.json.JsonObject? = null
+        while (true) {
+            val r = server.takeRequest(20, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break
+            last = Json.parseToJsonElement(r.body.readUtf8()).jsonObject
+        }
+        assertTrue(last != null, "no request was sent")
+        assertFalse("chat_template_kwargs" in last!!, "the last attempt still carried a thinking field: $last")
+        assertFalse("reasoning_effort" in last!!, "the last attempt still carried a thinking field: $last")
+        assertFalse("temperature" in last!!, "the last attempt still carried temperature: $last")
+    }
+
+    /** Three refusals in a row: the provider's own 400 is what the user reads, and nothing is retried again. */
+    @Test
+    fun aServerThatRefusesTheRequestEveryTimeIsUnavailable() = runBlocking {
+        keys.set(EngineId.CUSTOM, "sk-custom")
+        // Every mechanism and both plain attempts are refused: the call ends with the provider's own 400 and stops.
+        repeat(12) {
+            server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter: 'temperature'"}}"""))
+        }
         val engine = engine()
 
         val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
         assertTrue(e.failure is EngineFailure.Unavailable)
-        assertEquals(2, server.requestCount)
+        assertEquals(6, server.requestCount)
     }
 
     @Test
@@ -241,14 +279,16 @@ class CustomOpenAiEngineTest {
 
         assertEquals(listOf("Hello", "Thanks"), out.map { it.text })
         assertEquals(2, server.requestCount)
-        server.takeRequest()
+        val first = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
         val second = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
         val user = second["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
         // Only the missing item goes out again; the one already translated is not paid for twice.
         assertTrue(user.contains("\"i\":1") && user.contains("ありがとう"), user)
         assertFalse(user.contains("\"i\":0") || user.contains("こんにちは"), user)
-        // The reply cap follows the smaller request.
-        assertEquals(com.smnexstudio.panelglass.core.engine.llm.LlmContract.outputBudget(1), second["max_tokens"]!!.jsonPrimitive.content.toInt())
+        // The repair call is never given less room than the first one had: a smaller ceiling is how a left-over item
+        // ended up cut at the cap again.
+        val firstCap = first["max_tokens"]!!.jsonPrimitive.content.toInt()
+        assertEquals(firstCap, second["max_tokens"]!!.jsonPrimitive.content.toInt())
     }
 
     @Test
@@ -262,15 +302,24 @@ class CustomOpenAiEngineTest {
     }
 
     @Test
-    fun aSecondGarbledReplyIsMalformed() = runBlocking {
-        keys.set(EngineId.CUSTOM, "sk-custom")
-        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"nope"}}]}"""))
-        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"still nope"}}]}"""))
+    fun aReplyThatNeverHoldsTheShapeEndsAsAShapeRefusalNotAsUnavailable() = runBlocking {
+        entry()
+        // The JSON path retries a garbled reply once, and then the shape itself is the problem: every other shape is
+        // asked, each one answering with something that is not a translation either, and the failure names the reason.
+        // Every shape answers with its own question back, which is not a translation in any of them: the JSON path
+        // retries once and then the ladder walks the rest, and the failure names the reason rather than "unavailable".
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse {
+                val body = Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+                val asked = body["messages"]!!.jsonArray.last().jsonObject["content"]!!.jsonPrimitive.content
+                return reply(asked)
+            }
+        }
         val engine = engine()
 
         val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
-        assertTrue(e.failure is EngineFailure.Malformed)
-        assertEquals(2, server.requestCount)
+        val failure = e.failure as EngineFailure.Unavailable
+        assertTrue(failure.reason.startsWith("contract:"), failure.reason)
     }
 
     @Test
@@ -307,7 +356,9 @@ class CustomOpenAiEngineTest {
 
     @Test
     fun aReplyWithoutContentIsMalformed() = runBlocking {
-        keys.set(EngineId.CUSTOM, "sk-custom")
+        // The shape he picked, so the answer is judged on its own: with nothing decided the ladder would go on to the
+        // next shape after this one, which is a different question from what a reply with no content means.
+        entry(contract = "NORMAL", manual = true)
         server.enqueue(MockResponse().setBody("""{"choices":[{"message":{}}]}"""))
         server.enqueue(MockResponse().setBody("""{"choices":[{"message":{}}]}"""))
         val engine = engine()
@@ -366,5 +417,188 @@ class CustomOpenAiEngineTest {
         val out = engine.translate(req)
 
         assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+    }
+
+    /** An entry of his own, as the sheet saves one: its own id, address, model and key. */
+    private suspend fun entry(model: String = "my-model", contract: String? = null, manual: Boolean = false) {
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry(
+                    id = "c1", baseUrl = server.url("/v1").toString(), model = model, number = 1,
+                    contract = contract, contractManual = manual,
+                ),
+            ),
+        )
+        keys.setCustom("c1", "sk-custom")
+    }
+
+    private fun reply(content: String) =
+        MockResponse().setBody("""{"choices":[{"message":{"content":${Json.encodeToString(kotlinx.serialization.json.JsonPrimitive(content))}}}]}""")
+
+    /**
+     * The ladder is finished, not one step deep: the JSON answer came back as the source again, the next shape was
+     * found with a probe of the app's own few words, and the page was then asked in it and answered properly.
+     */
+    @Test
+    fun everyShapeIsTriedUntilOneTranslatesAndTheOneThatDidIsRemembered() = runBlocking {
+        entry()
+        // The JSON shape answers with the source itself: the guard refuses it.
+        server.enqueue(reply("""[{"i":0,"text":"こんにちは"},{"i":1,"text":"ありがとう"}]"""))
+        // The probe of the next shape (numbered lines): one line in, one translation out.
+        server.enqueue(reply("The lamp is on the table."))
+        // The page itself, in that shape: two lines, in order.
+        server.enqueue(reply("Hello\nThanks"))
+        val engine = engine()
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+        assertEquals(3, server.requestCount)
+        val stored = settings.current().customKeys.single()
+        assertEquals("NUMBERED_LINES", stored.contract, "the shape that translated is kept on the entry")
+        assertFalse(stored.contractManual, "and it is the app's finding, not his pick")
+    }
+
+    /** A key refused during the probe is that failure, and no other shape is asked after it. */
+    @Test
+    fun aRefusedKeyDuringAProbeIsNotAnsweredByAnotherShape() = runBlocking {
+        entry()
+        server.enqueue(reply("""[{"i":0,"text":"こんにちは"},{"i":1,"text":"ありがとう"}]"""))
+        server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"message":"Incorrect API key provided"}}"""))
+        val engine = engine()
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+        assertTrue(e.failure is EngineFailure.MissingKey)
+        assertEquals(2, server.requestCount)
+    }
+
+    /** A rate limit on the first shape is the answer: the page is not asked in another shape after it. */
+    @Test
+    fun aBusyServerStopsTheLadderAtTheFirstShape() = runBlocking {
+        entry()
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"rate limit"}}"""))
+        val engine = engine()
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+        assertTrue(e.failure is EngineFailure.RateLimited, e.failure.toString())
+        assertEquals(1, server.requestCount)
+    }
+
+    /** The shape he picked is the only one asked, and its refusal says what came back rather than "unavailable". */
+    @Test
+    fun aShapeHePickedIsNotMovedOn() = runBlocking {
+        entry(contract = "PLAIN_INSTRUCTION", manual = true)
+        // One line per call in this shape, and each answer is the source again: nothing translated, so the page is
+        // refused in the shape he picked rather than stepped past into another one.
+        server.enqueue(reply("こんにちは"))
+        server.enqueue(reply("ありがとう"))
+        val engine = engine()
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+        assertEquals("contract:not-a-translation", (e.failure as EngineFailure.Unavailable).reason)
+        assertEquals(2, server.requestCount)
+    }
+
+    /**
+     * A page has a ceiling on the requests it may make, across every shape the ladder tries: past it the page is failed
+     * rather than re-asked for ever, and the failure is the page's own.
+     */
+    @Test
+    fun aPageStopsAtItsRequestCeiling() = runBlocking {
+        entry(model = "some-model-nobody-listed")
+        val page = (1..30).map { RegionItem(it, "img", RegionKind.ENCLOSED, "line $it") }
+        // Every shape answers with a line that is not a translation of what it was given, so the ladder keeps walking.
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = reply("""[{"i":0,"text":"line 1"}]""")
+        }
+
+        val e = assertThrows(EngineException::class.java) {
+            runBlocking { engine().translate(TranslateRequest(page, Lang.JA, Lang.EN)) }
+        }
+        assertEquals(PAGE_REQUEST_CAP, (e.failure as EngineFailure.Unavailable).reason)
+        assertEquals(28, server.requestCount)
+    }
+
+    /** And an ordinary page, and a small line-mode page, stay far under it. */
+    @Test
+    fun anOrdinaryPageStaysUnderTheCeiling() = runBlocking {
+        entry()
+        server.enqueue(reply("""[{"i":0,"text":"Hello"},{"i":1,"text":"Thanks"}]"""))
+        engine().translate(req)
+        assertEquals(1, server.requestCount)
+    }
+
+    @Test
+    fun aSmallLinePageStaysUnderTheCeiling() = runBlocking {
+        entry(contract = "NUMBERED_LINES", manual = true)
+        server.enqueue(reply("Hello\nThanks"))
+        engine().translate(req)
+        assertEquals(1, server.requestCount)
+    }
+
+    /**
+     * A long page gets room for its own answer. The ceiling used to be 1024 tokens for the whole page, so a page past
+     * about 3600 characters was cut off, came back with fewer lines than it had, and was refused as a line-count
+     * mismatch and asked again in another shape.
+     */
+    @Test
+    fun aLongPageGetsRoomForItsOwnAnswer() = runBlocking {
+        entry(contract = "NUMBERED_LINES", manual = true)
+        // Sixty lines of forty characters: about 1200 tokens of source, past the old 1024 ceiling.
+        val page = (1..60).map { RegionItem(it, "img", RegionKind.ENCLOSED, "あ".repeat(40)) }
+        server.enqueue(reply(page.joinToString("\n") { "line ${it.i}" }))
+        val engine = engine()
+
+        engine.translate(TranslateRequest(page, Lang.JA, Lang.EN))
+
+        val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        val cap = body["max_tokens"]!!.jsonPrimitive.content.toInt()
+        assertTrue(cap > 1024, "the page is still cut at the old ceiling: $cap")
+        assertTrue(cap >= 1200, "the reply ceiling does not cover the page's own answer: $cap")
+    }
+
+    /** The probe asks the app's own few words, names itself, and asks for less room than the page does. */
+    @Test
+    fun theProbeNamesItselfAndAsksForLessThanThePage() = runBlocking {
+        entry()
+        server.enqueue(reply("""[{"i":0,"text":"こんにちは"},{"i":1,"text":"ありがとう"}]"""))
+        server.enqueue(reply("The lamp is on the table."))
+        server.enqueue(reply("Hello\nThanks"))
+        val engine = engine()
+
+        engine.translate(req)
+
+        server.takeRequest()
+        val probe = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        val probeText = probe["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue(probeText.contains("Panelglass shape probe"), probeText)
+        val page = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        val probeCap = probe["max_tokens"]!!.jsonPrimitive.content.toInt()
+        assertTrue(probeCap <= 512, "the probe asks for a few words' worth of reply, not a page: $probeCap")
+        assertEquals(2, page["messages"]!!.jsonArray.size)
+    }
+
+    /**
+     * A rate limit during the second step is that rate limit, not the first shape's refusal.
+     *
+     * The walk asks a second shape only after a shape refusal, so the interesting failure is the one that arrives there:
+     * the provider's own 429, with the wait it asked for, thrown as it is and with nothing asked after it. Before the
+     * ladder was finished this case was reported as "unavailable" carrying the first refusal's message.
+     */
+    @Test
+    fun aRateLimitDuringTheSecondStepKeepsItsOwnWaitAndEndsTheWalk() = runBlocking {
+        entry()
+        // The first shape answers with the source itself: a shape refusal, so the next shape is probed.
+        server.enqueue(reply("""[{"i":0,"text":"こんにちは"},{"i":1,"text":"ありがとう"}]"""))
+        server.enqueue(
+            MockResponse().setResponseCode(429).setHeader("Retry-After", "7")
+                .setBody("""{"error":{"message":"rate limit reached"}}"""),
+        )
+        val engine = engine()
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+        val failure = e.failure as EngineFailure.RateLimited
+        assertEquals(7_000L, failure.retryAfterMs, "the provider's own wait is the one that is kept")
+        assertEquals(2, server.requestCount, "a rate limit is not answered by asking a third time")
     }
 }

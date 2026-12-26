@@ -95,6 +95,9 @@ class PrepareAheadQueue(
         report = Report(pending = work, stop = "running")
         job = scope.launch {
             var screens = 0f
+            // Pages that actually prepared. A page whose translation threw is not one of them: counting it made the
+            // progress line say a page was ready when it was not, and the count is what he reads as "done".
+            var prepared = 0
             for ((index, identity) in work.withIndex()) {
                 pending = work.subList(index, work.size)
                 ensureActive()
@@ -111,9 +114,11 @@ class PrepareAheadQueue(
                 }
                 report = report.copy(active = identity, pending = work.drop(index + 1))
                 val used = try { translate(identity) } catch (e: kotlinx.coroutines.CancellationException) { throw e }
-                    catch (e: Exception) { 0f }
-                screens += used
-                report = report.copy(active = null, screens = screens, done = index + 1)
+                    catch (e: Exception) { null }
+                // A page that failed costs no screen and is not counted as prepared; the failure itself still surfaces
+                // where it did before, on that page when he reaches it.
+                if (used != null) { screens += used; prepared++ }
+                report = report.copy(active = null, screens = screens, done = prepared)
             }
             ensureActive()
             if (report.stop == "running") report = report.copy(stop = "window-finished")

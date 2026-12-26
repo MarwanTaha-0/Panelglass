@@ -114,6 +114,8 @@
     <string name="key_hint">API キー</string>
     <string name="key_hint_saved">API キー（保存済み · 空欄のままで維持）</string>
     <string name="key_model">モデル</string>
+    <string name="key_model_shape_unknown">このサーバーはモデル ID の形式をまだ示していないため、一覧はそのまま表示します。ID 自体は入力したとおりに保存・送信します。</string>
+    <string name="key_model_not_for_chat">翻訳には使えません</string>
     <string name="key_base_url">サーバーのアドレス</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">サーバーのアドレスです。HTTPS のみ。…/chat/completions までの完全なアドレスでも使えます。</string>
@@ -137,6 +139,20 @@
     </plurals>
     <string name="key_models_hint">モデルの一覧はキーから読み込まれます</string>
     <string name="key_refresh">一覧を更新</string>
+    <string name="key_allow_thinking">モデルに考えさせる</string>
+    <string name="key_allow_thinking_note">遅くなり、曖昧な行にしか効きません。ほとんどのページではオフが適切です。</string>
+    <string name="key_thinking_refused">このモデルのサーバーは思考のオフを受け付けないため、アプリはここで思考設定を変えません。</string>
+    <string name="key_thinking_no_control">このモデルの提供元は思考を止める方法を記載していないため、スイッチは何も行いません。</string>
+    <string name="key_thinking_reduces">このモデルは思考を減らすことしかできません。アプリは記載された最小レベルを要求し、モデルは考え続けます。</string>
+    <string name="key_thinking_confirmed">プロバイダーはこのモデルの推論を報告していないため、ここでは実際にオフです。</string>
+    <string name="key_thinking_unverified">プロバイダーは推論について何も報告していないため、オフを要求するだけで確認はできません。</string>
+    <string name="key_contract">このモデルへの依頼方法</string>
+    <string name="key_contract_note">モデル名から選ばれています。翻訳せずに返す場合は変更してください。</string>
+    <string name="key_contract_normal">通常の形式（JSON）</string>
+    <string name="key_contract_pair">翻訳モデル（言語ペア）</string>
+    <string name="key_contract_lines">番号付きの行</string>
+    <string name="key_contract_plain">直接の指示</string>
+    <string name="key_contract_pair_cost">1ページに1リクエスト。各行はまとめて送られ、あとで分割されます。</string>
     <string name="key_gemini_compat_note">OpenAI 互換エンドポイント経由の Gemini です。</string>
     <string name="key_model_needed">先にモデル ID を入力してください</string>
     <string name="key_test_note">テストは小さなリクエストを 1 回送り、少数のトークンを使います。</string>
@@ -219,6 +235,9 @@
     <string name="reader_scan_progress">ページをスキャン中… %1$d / %2$d</string>
     <string name="reader_scan_cancel">スキャンを中止</string>
     <string name="reader_scan_gaps">翻訳できなかった部分: %1$d</string>
+    <string name="reader_rate_limited_waiting">レート制限中、%1$s 秒待機</string>
+    <string name="reader_budget_waiting">リクエスト上限を待機中</string>
+    <string name="reader_rate_limited_stopped">%1$s がレート制限中のため、スキャンはここで停止しました。再開するとこの位置から続きます。</string>
     <string name="reader_scan_no_scroll">このページは全体がスクロールしないため、表示中の部分だけを翻訳しました</string>
     <string name="reader_scan_paused">スキャンを停止しました: 実行中はアプリを開いたままにしてください</string>
     <string name="reader_scan_confirm_title">ページ全体を翻訳しますか？</string>
@@ -291,6 +310,11 @@
     <string name="studio_status_completed">完結</string>
     <string name="studio_status_hiatus">休載中</string>
     <string name="studio_status_cancelled">打ち切り</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">停止</string>
+    <string name="studio_page_ignore">無視</string>
+    <string name="studio_page_ignore_rest">残りを無視</string>
+    <string name="studio_ignored">無視済み</string>
     <string name="studio_field_number">話数</string>
     <string name="studio_field_volume">巻</string>
     <string name="studio_field_chapter_title">章タイトル</string>
@@ -790,6 +814,7 @@
     <string name="backup_note">バックアップは好きな場所に保存するファイルです。API キー、その他の設定、ダウンロードしたモデル、スタジオのファイルは含まれません。</string>
     <string name="backup_pick_folders">この端末でこれらのフォルダをもう一度選んでください：%1$s。</string>
     <string name="backup_fonts_missing">このバックアップのフォント選択 %1$d 件がこの端末にありません。「バックアップのフォント」を開いてダウンロードするか、自動のままにしてください。</string>
+    <string name="backup_settings_refused">このバックアップの設定 %1$s 件はこのバージョンには長すぎるため復元されませんでした。切り詰めは行っていません。</string>
     <string name="backup_fonts_done">完了</string>
     <string name="backup_fonts_retry">再試行</string>
     <string name="backup_fonts_downloading">ダウンロード中…</string>
@@ -819,9 +844,19 @@
     <string name="set_custom_pick_note">Custom AI が翻訳に使うキーを選びます。</string>
     <string name="set_custom_order">並び順</string>
     <string name="set_custom_order_note">自動切り替えはこの順に進み、1 番目のキーから試します。並び順が自動で変わることはありません。</string>
+    <string name="set_custom_order_single">切り替えには 2 つ以上のキーが必要です。もう 1 つ追加すると、この並び順が意味を持ちます。</string>
+    <string name="set_custom_badge_saved">保存済み</string>
+    <string name="set_custom_badge_none">キーなし</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d 個のキー</item>
+    </plurals>
     <string name="set_custom_move_up">%1$s を上へ</string>
+    <string name="set_custom_move_up_word">上へ</string>
+    <string name="set_custom_move_down_word">下へ</string>
     <string name="set_custom_move_down">%1$s を下へ</string>
     <string name="set_custom_in_use">使用中</string>
+    <string name="set_custom_would_use">Custom AI のキー</string>
+    <string name="set_custom_selection_locked">自動切り替えがオンのため、使用中のキーはあなたの順番に従います。自分でキーを選ぶには自動切り替えをオフにしてください。</string>
     <string name="error_all_custom_keys">Custom AI のすべてのキーが失敗しました</string>
     <string name="error_model_not_found_short">%1$s はこのモデルを提供していません</string>
     <string name="error_limited_short">%1$s は回数制限中です</string>
@@ -878,6 +913,27 @@
     <string name="set_page_gap_note">バッチがページの合間に休むとき、これだけ待ちます。端末が熱くなりにくくなります。自分で開始した章は停止しません。</string>
     <string name="set_page_gap_every">何ページごと</string>
     <string name="set_page_gap_every_note">注意：3つの段階（読み取り、翻訳、描画）は順番に、全ページ数を処理します。\nそのため、作業上のページ数は実際の3倍になります。</string>
+    <string name="set_rate_limit_on">1分あたりのリクエストを制限</string>
+    <string name="set_rate_limit_note">バッチを提供元のレート制限内に保ちます。オフは速い代わりに制限エラーが増えます。</string>
+    <string name="set_rate_limit_value">1分あたり %1$s 回の呼び出し</string>
+    <string name="set_tokens">トークン使用量</string>
+    <string name="set_tokens_total">合計: %1$s トークン</string>
+    <string name="set_tokens_line">入力 %1$s · 出力 %2$s · 合計 %3$s</string>
+    <string name="set_tokens_amount">%1$s</string>
+    <string name="set_tokens_empty">この期間の使用量はまだありません。</string>
+    <string name="set_tokens_hide">非表示</string>
+    <string name="set_tokens_show">表示</string>
+    <string name="set_tokens_hidden_note">非表示のモデルも合計には含まれます。</string>
+    <string name="set_tokens_all">すべて</string>
+    <string name="set_tokens_10m">10分</string>
+    <string name="set_tokens_1h">1時間</string>
+    <string name="set_tokens_12h">12時間</string>
+    <string name="set_tokens_24h">24時間</string>
+    <string name="set_tokens_3d">3日</string>
+    <string name="set_tokens_1w">1週間</string>
+    <string name="set_tokens_1m">1か月</string>
+    <string name="set_tokens_3m">3か月</string>
+    <string name="set_tokens_kept">記録は90日分です。「すべて」はその全期間を指します。</string>
     <string name="set_export">書き出し</string>
     <string name="set_export_folder">既定のフォルダー</string>
     <string name="set_export_folder_note">マンガごとに選べます</string>
@@ -1271,9 +1327,11 @@
     <string name="reason_clean_failed">きれいにしたページを書き込めませんでした</string>
     <string name="reason_reply_too_large">プロバイダーの返答が長すぎました</string>
     <string name="reason_reply_cap">%1$s が応答の上限 %2$d トークンに達しました。このページの文字数は 1 回の呼び出しで書ける量を超えています</string>
+    <string name="reason_reply_cap_thinking">%1$s は %2$d トークンの応答上限のうち %3$d トークンを思考に使ったため、回答が途中で切れました。上限を上げるか、このキーでは思考をオフにしてください。</string>
     <string name="reason_pages_in_a_row">連続する %1$d ページを翻訳できませんでした</string>
     <string name="reason_blocked">%1$s がこのページをブロックしました（%2$s）</string>
     <string name="reason_unexpected">予期しないエラー</string>
+    <string name="reason_page_request_cap">このページは1ページに許された回数を超えて試行しました。もう一度実行してください。</string>
     <string name="reason_model_load_failed">端末上のモデルを読み込めませんでした</string>
     <string name="reason_http">プロバイダーは HTTP %1$d を返しました</string>
     <string name="set_prefetch_wifi_only">Wi-Fi のみ</string>
@@ -1312,4 +1370,9 @@
     <string name="studio_cover_only_found">6 件のうち %1$d 件の表紙のみ見つかりました。</string>
     <string name="studio_retry_wait">%1$d 秒後に再試行</string>
     <string name="studio_cover_anime">アニメ</string>
+    <string name="error_contract_refused">%1$s はこのページを翻訳できませんでした: %2$s</string>
+    <string name="reason_contract_not_a_translation">モデルは翻訳せずに答えました</string>
+    <string name="reason_contract_shape_not_kept">応答が求められた形式になっていません</string>
+    <string name="reason_contract_line_count">応答の行数がページと一致しません</string>
+    <string name="reason_contract_no_shape_worked">どの形式で尋ねてもページは翻訳されませんでした</string>
 </resources>

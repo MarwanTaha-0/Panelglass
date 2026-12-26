@@ -90,6 +90,30 @@ class StudioTrashTest {
     }
 
     /**
+     * The pages he accepted as they are go with the chapter he accepted them in.
+     *
+     * The record is keyed by chapter id and nothing ever removed a chapter's entry when the chapter was deleted: the
+     * map grew with every chapter he ever ignored a page in and never shrank, so a preference file kept the ids of
+     * chapters that no longer exist for as long as the app is installed.
+     */
+    @Test fun thePagesAcceptedAsTheyAreGoWithTheChapterTheyWereAcceptedIn() = runBlocking<Unit> {
+        val dao = db.studio()
+        val mangaId = series(chapters = 2)
+        val chapters = dao.chapters(mangaId)
+        val kept = dao.pages(chapters[1].id).map { it.id }
+        settings.ignoreStudioPages(chapters[0].id, dao.pages(chapters[0].id).map { it.id })
+        settings.ignoreStudioPages(chapters[1].id, kept)
+        assertEquals("both chapters are in the record", setOf(chapters[0].id, chapters[1].id), settings.studioIgnoredPages().byChapter.keys)
+
+        repo.deleteChapter(chapters[0])
+        assertTrue("the deleted chapter's record goes", settings.studioIgnoredPages().of(chapters[0].id).isEmpty())
+        assertEquals("and the chapter that is still there keeps its own", kept.toSet(), settings.studioIgnoredPages().of(chapters[1].id))
+
+        repo.deleteManga(repo.getManga(mangaId)!!)
+        assertTrue("the series' chapters take their records with them", settings.studioIgnoredPages().byChapter.isEmpty())
+    }
+
+    /**
      * A problem row is an offer to retry a chapter, and the only place a chapter that never reached the Studio is
      * named. Once the chapter is gone the offer is about nothing, so the row goes with it - and a row about another
      * chapter of the same series, or about one that never came in, stays.

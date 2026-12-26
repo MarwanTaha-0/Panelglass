@@ -130,6 +130,8 @@
     <string name="key_hint">مفتاح API</string>
     <string name="key_hint_saved">مفتاح API (محفوظ · اتركه فارغًا للإبقاء عليه)</string>
     <string name="key_model">النموذج</string>
+    <string name="key_model_shape_unknown">السيرفر ده لسه ما بانش شكل معرّفات الموديلات بتاعته، فالقائمة بتعرضها زي ما هي. المعرّف نفسه بيتحفظ ويتبعت زي ما كتبته بالظبط.</string>
+    <string name="key_model_not_for_chat">لا يصلح للترجمة</string>
     <string name="key_base_url">عنوان الخادم</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">عنوان خادمك. HTTPS فقط. يعمل أيضًا عنوان كامل ينتهي بـ …/chat/completions.</string>
@@ -163,6 +165,20 @@
     </plurals>
     <string name="key_models_hint">تُحمَّل قائمة النماذج من مفتاحك</string>
     <string name="key_refresh">تحديث القائمة</string>
+    <string name="key_allow_thinking">السماح للنموذج بالتفكير</string>
+    <string name="key_allow_thinking_note">أبطأ، ويفيد في الأسطر الغامضة فقط. الإيقاف هو المناسب لمعظم الصفحات.</string>
+    <string name="key_thinking_refused">سيرفر هذا النموذج ما بيقبلش إيقاف التفكير، فالتطبيق مابيغيّرش حاجة هنا.</string>
+    <string name="key_thinking_no_control">مزوّد هذا النموذج مابيوثّقش أي طريقة لإيقاف التفكير، فالمفتاح مش هيعمل حاجة.</string>
+    <string name="key_thinking_reduces">النموذج ده بيقلّل التفكير بس: التطبيق بيطلب أقل مستوى موثّق، والنموذج بيفضل يفكّر.</string>
+    <string name="key_thinking_confirmed">المزوّد مبلّغش عن أي تفكير للنموذج ده، فالتفكير متوقف فعلاً هنا.</string>
+    <string name="key_thinking_unverified">المزوّد مبلّغش عن التفكير أصلاً، فالتطبيق بيطلب إيقافه بس مش مؤكد.</string>
+    <string name="key_contract">إزاي الموديل بيتبعتله النص</string>
+    <string name="key_contract_note">اتحدد من اسم الموديل. غيّره لو الموديل بيرد من غير ترجمة.</string>
+    <string name="key_contract_normal">صيغتنا (JSON)</string>
+    <string name="key_contract_pair">موديل ترجمة (رمز اللغة)</string>
+    <string name="key_contract_lines">سطور مرقّمة</string>
+    <string name="key_contract_plain">طلب مباشر</string>
+    <string name="key_contract_pair_cost">طلب واحد لكل صفحة: السطور بتتبعت مع بعض، مفصولة بحاجة تفرّقها تاني.</string>
     <string name="key_gemini_compat_note">Gemini عبر نقطة النهاية المتوافقة مع OpenAI.</string>
     <string name="key_model_needed">اكتب معرّف طراز أولًا</string>
     <string name="key_test_note">يرسل الاختبار طلبًا صغيرًا واحدًا ويستهلك بضع وحدات.</string>
@@ -253,6 +269,9 @@
     <string name="reader_scan_progress">جارٍ مسح الصفحة… %1$d من %2$d</string>
     <string name="reader_scan_cancel">إلغاء المسح</string>
     <string name="reader_scan_gaps">أجزاء من الصفحة لم تُترجم: %1$d</string>
+    <string name="reader_rate_limited_waiting">تم بلوغ حد الطلبات، انتظار %1$s ث</string>
+    <string name="reader_budget_waiting">مستني حد الطلبات</string>
+    <string name="reader_rate_limited_stopped">%1$s وصل لحد الطلبات، لذا توقف المسح هنا. استئناف يكمل من هذا الموضع.</string>
     <string name="reader_scan_no_scroll">لا يتم تمرير هذه الصفحة ككل، لذا تُرجم الجزء الظاهر فقط</string>
     <string name="reader_scan_paused">توقف المسح: أبقِ التطبيق مفتوحًا أثناء تشغيله</string>
     <string name="reader_scan_confirm_title">ترجمة الصفحة كاملة؟</string>
@@ -325,6 +344,11 @@
     <string name="studio_status_completed">مكتملة</string>
     <string name="studio_status_hiatus">متوقفة مؤقتًا</string>
     <string name="studio_status_cancelled">ملغاة</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">متوقف</string>
+    <string name="studio_page_ignore">تجاهل</string>
+    <string name="studio_page_ignore_rest">تجاهل الباقي</string>
+    <string name="studio_ignored">متجاهل</string>
     <string name="studio_field_number">رقم الفصل</string>
     <string name="studio_field_volume">المجلد</string>
     <string name="studio_field_chapter_title">عنوان الفصل</string>
@@ -888,6 +912,7 @@
     <string name="backup_note">النسخة الاحتياطية ملف تحتفظ به أينما شئت. لا تحتوي أبدًا على مفاتيح API أو إعدادات أخرى أو نماذج منزّلة أو ملفات الاستوديو.</string>
     <string name="backup_pick_folders">اختر هذه المجلدات مرة أخرى على هذا الهاتف: %1$s.</string>
     <string name="backup_fonts_missing">%1$d من اختيارات الخطوط في هذه النسخة الاحتياطية غير موجودة على هذا الهاتف. افتح «خطوط من نسختك الاحتياطية» لتنزيلها أو لتبقى تلقائي.</string>
+    <string name="backup_settings_refused">%1$s من الإعدادات في هذه النسخة أطول من أن تستعيدها هذه النسخة، فلم تُستعد. لم يُقصّ منها شيء.</string>
     <string name="backup_fonts_done">تم</string>
     <string name="backup_fonts_retry">حاول مرة أخرى</string>
     <string name="backup_fonts_downloading">جارٍ التنزيل…</string>
@@ -917,9 +942,19 @@
     <string name="set_custom_pick_note">اختر المفتاح الذي يترجم به Custom AI.</string>
     <string name="set_custom_order">الترتيب</string>
     <string name="set_custom_order_note">يتبع التبديل التلقائي هذا الترتيب، الأول أولًا. ترتيبك لا يعيد ترتيب نفسه.</string>
+    <string name="set_custom_order_single">التبديل يحتاج إلى أكثر من مفتاح. أضف مفتاحًا آخر ليصبح لهذا الترتيب معنى.</string>
+    <string name="set_custom_badge_saved">محفوظ</string>
+    <string name="set_custom_badge_none">لا مفتاح</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d مفاتيح</item>
+    </plurals>
     <string name="set_custom_move_up">نقل %1$s لأعلى</string>
+    <string name="set_custom_move_up_word">أعلى</string>
+    <string name="set_custom_move_down_word">أسفل</string>
     <string name="set_custom_move_down">نقل %1$s لأسفل</string>
     <string name="set_custom_in_use">قيد الاستخدام</string>
+    <string name="set_custom_would_use">مفتاح Custom AI</string>
+    <string name="set_custom_selection_locked">التبديل التلقائي مفعّل، فالمفتاح المستخدم يمشي مع ترتيبك. أوقف التبديل التلقائي عشان تختار مفتاح بنفسك.</string>
     <string name="error_all_custom_keys">فشلت كل مفاتيح Custom AI</string>
     <string name="error_model_not_found_short">%1$s لا يوفّر هذا الطراز</string>
     <string name="error_limited_short">%1$s محدود المعدل</string>
@@ -979,6 +1014,27 @@
     <string name="set_page_gap_note">تنتظر الدفعة هذه المدة عند الوقوف بين الصفحات، فيبقى الهاتف أبرد. الفصل الذي تبدأه بنفسك لا يتوقف أبدًا.</string>
     <string name="set_page_gap_every">كل كام صفحة</string>
     <string name="set_page_gap_every_note">ملحوظة، في كل مرحلة من الثلاثة بالترتيب (قراءة، ترجمة، رسم) يتم التعامل مع العدد الكامل للصفحات.\nلذا فإن العدد الوظيفي للصفحات ثلاثة أمثال العدد الحقيقي.</string>
+    <string name="set_rate_limit_on">حدّ الطلبات في الدقيقة</string>
+    <string name="set_rate_limit_note">يبقي الدفعة تحت حدّ المزوّد نفسه. الإيقاف أسرع، لكنه يعرّضك لأخطاء حدّ أكتر.</string>
+    <string name="set_rate_limit_value">%1$s طلب في الدقيقة</string>
+    <string name="set_tokens">استهلاك Tokens</string>
+    <string name="set_tokens_total">الإجمالي: %1$s توكن</string>
+    <string name="set_tokens_line">%1$s دخل · %2$s خروج · الإجمالي %3$s</string>
+    <string name="set_tokens_amount">%1$s</string>
+    <string name="set_tokens_empty">مفيش استهلاك مسجّل في الفترة دي لسه.</string>
+    <string name="set_tokens_hide">إخفاء</string>
+    <string name="set_tokens_show">إظهار</string>
+    <string name="set_tokens_hidden_note">النماذج المخفية لسه محسوبة في الإجمالي.</string>
+    <string name="set_tokens_all">الكل</string>
+    <string name="set_tokens_10m">10 دقائق</string>
+    <string name="set_tokens_1h">ساعة</string>
+    <string name="set_tokens_12h">12 ساعة</string>
+    <string name="set_tokens_24h">24 ساعة</string>
+    <string name="set_tokens_3d">3 أيام</string>
+    <string name="set_tokens_1w">أسبوع</string>
+    <string name="set_tokens_1m">شهر</string>
+    <string name="set_tokens_3m">3 شهور</string>
+    <string name="set_tokens_kept">السجل بيحتفظ بـ90 يوم؛ «الكل» يعني كل الفترة دي.</string>
     <string name="set_export">التصدير</string>
     <string name="set_export_folder">المجلد الافتراضي</string>
     <string name="set_save_format_title">صيغة الحفظ</string>
@@ -1446,9 +1502,11 @@
     <string name="reason_clean_failed">تعذّر كتابة الصفحة المنظَّفة</string>
     <string name="reason_reply_too_large">ردّ المزوّد كان أطول من اللازم</string>
     <string name="reason_reply_cap">وصل %1$s إلى سقف الردّ عند %2$d توكن: الصفحة فيها نصّ أكتر من اللي نداء واحد يقدر يكتبه</string>
+    <string name="reason_reply_cap_thinking">استخدم %1$s عدد %3$d من حدّ الردّ البالغ %2$d توكن في التفكير، فانقطع الجواب. ارفع الحدّ أو أوقف التفكير لهذا المفتاح.</string>
     <string name="reason_pages_in_a_row">مااتترجمتش %1$d صفحات ورا بعض</string>
     <string name="reason_blocked">%1$s حجب هذه الصفحة (%2$s)</string>
     <string name="reason_unexpected">خطأ غير متوقّع</string>
+    <string name="reason_page_request_cap">الصفحة دي طلبت محاولات أكتر من اللي صفحة واحدة مسموح لها. شغّلها تاني.</string>
     <string name="reason_model_load_failed">تعذّر تحميل النموذج على الجهاز</string>
     <string name="reason_http">ردّ المزوّد بـ HTTP %1$d</string>
     <string name="studio_export_format_cbz">CBZ</string>
@@ -1467,4 +1525,9 @@
     <string name="studio_cover_only_found">لم يُعثر إلا على %1$d من ستة أغلفة.</string>
     <string name="studio_retry_wait">هيحاول تاني بعد %1$d ثانية</string>
     <string name="studio_cover_anime">أنمي</string>
+    <string name="error_contract_refused">%1$s لم يستطع ترجمة هذه الصفحة: %2$s</string>
+    <string name="reason_contract_not_a_translation">الموديل ردّ من غير ما يترجم</string>
+    <string name="reason_contract_shape_not_kept">الردّ مش على الشكل اللي اتطلب</string>
+    <string name="reason_contract_line_count">عدد السطور في الردّ مختلف عن عدد سطور الصفحة</string>
+    <string name="reason_contract_no_shape_worked">مفيش صيغة من الصيغ اللي ينفع يتطلب بيها الموديل ترجمت الصفحة</string>
 </resources>

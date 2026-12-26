@@ -77,6 +77,12 @@ class BatchingTranslator @Inject constructor(
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /**
+     * Told before each wait on a transient failure, with the failure and the length of the wait, so a screen that has a
+     * bar to keep honest can say what is happening instead of spinning. Null when nothing is watching (a batch, a test).
+     */
+    @Volatile var onWait: ((EngineFailure, Long) -> Unit)? = null
+
     private class Pending(
         val item: RegionItem, val crop: Bitmap?, val src: Lang, val tgt: Lang, val glossary: Map<String, String>, val context: List<ContextPair>,
         /** The engine reads [crop] itself; [item] has no text. */
@@ -88,6 +94,11 @@ class BatchingTranslator @Inject constructor(
         val montage: Boolean = false,
         /** The user's notes for this series ([TranslateConfig.notes]); items with other notes never share a call. */
         val notes: String = "",
+        /**
+         * The waits ledger of the work this item belongs to, taken from the caller's coroutine. The call itself runs in
+         * the translator's own scope, so without carrying it here the waits of a page would be counted nowhere.
+         */
+        val ledger: WaitLedger? = null,
     ) {
         val result = CompletableDeferred<Reading>()
         /** Set when the caller stopped waiting; the batch it was flushed into is cancelled once every member is. */
@@ -122,6 +133,9 @@ class BatchingTranslator @Inject constructor(
     /** As [translate], with what the engine read for [TextRegion.unread] regions. */
     suspend fun translateReading(job: TranslateJob): List<Reading?> {
         val cfg = job.cfg
+        // The caller's ledger, if it has one: the batch runs in this translator's scope, so a wait inside it must be
+        // carried across to be counted against the caller's stage rather than nowhere.
+        val ledger = kotlin.coroutines.coroutineContext.waitLedger
         val out = arrayOfNulls<Reading>(job.regions.size)
         val pending = ArrayList<Pair<Int, Pending>>()
 
@@ -151,7 +165,7 @@ class BatchingTranslator @Inject constructor(
             // 258 tokens to read it a second time. Only one nothing legible came out of is worth a montage cell.
             val montage = region.kind == RegionKind.SFX && !region.unread && region.text.none { it.isLetter() }
             val p = local.getOrPut(dedupeKey) {
-                Pending(RegionItem(0, job.imageId, region.kind, region.text.trim()), job.crops[i], cfg.src, cfg.tgt, cfg.glossary, job.priorContext, montage = montage, notes = cfg.notes)
+                Pending(RegionItem(0, job.imageId, region.kind, region.text.trim()), job.crops[i], cfg.src, cfg.tgt, cfg.glossary, job.priorContext, montage = montage, notes = cfg.notes, ledger = ledger)
             }
             pending += i to p
         }
@@ -222,7 +236,12 @@ class BatchingTranslator @Inject constructor(
         if (lane.items.isEmpty()) lanes.remove(laneKey)
         val batch = Batch(members)
         members.forEach { it.batch = batch }
-        batch.job = scope.launch { runBatch(lane.engineId, members) }
+        // The batch runs in this translator's scope, with the page's wait ledger in its context, so a wait the engine
+        // makes on that page's behalf is counted against that page's stage and nowhere else.
+        val page = members.firstOrNull()?.ledger
+        batch.job = scope.launch(page?.let { WaitScope(it) } ?: kotlin.coroutines.EmptyCoroutineContext) {
+            runBatch(lane.engineId, members)
+        }
     }
 
     /** The caller went away: unsent items leave the lane, and a running batch with no waiter left is cancelled. */
@@ -267,6 +286,8 @@ class BatchingTranslator @Inject constructor(
         var attempt = 0
         while (true) {
             try {
+                // The per-minute budget is taken per request, down in the HTTP layer where every engine request passes,
+                // so a batch's probes and per-line calls are counted too and nothing here has to remember it.
                 val result = engine.translate(req).associateBy { it.i }
                 batch.forEachIndexed { idx, p ->
                     val got = result[idx]
@@ -278,8 +299,14 @@ class BatchingTranslator @Inject constructor(
                 batch.forEach { it.result.cancel(e) }
                 throw e
             } catch (e: EngineException) {
-                val wait = EngineRetry.delayFor(e.failure, ++attempt)
-                if (wait != null) { delay(wait); continue }
+                val failure = e.failure
+                val wait = EngineRetry.delayFor(failure, ++attempt)
+                if (wait != null) {
+                    onWait?.invoke(failure, wait)
+                    // Counted, so a stage watchdog over this batch does not charge the provider's own wait against its cap.
+                    ProviderWait.during(wait)
+                    continue
+                }
                 batch.forEach { it.result.completeExceptionally(e) }
                 return
             } catch (e: Exception) {

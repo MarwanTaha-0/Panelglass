@@ -116,6 +116,8 @@
     <string name="key_hint">API कुंजी</string>
     <string name="key_hint_saved">API कुंजी (सेव है · बनाए रखने के लिए खाली छोड़ें)</string>
     <string name="key_model">मॉडल</string>
+    <string name="key_model_shape_unknown">इस सर्वर ने अपनी मॉडल आईडी का रूप नहीं बताया, इसलिए सूची उन्हें वैसे ही दिखाती है। आईडी वैसे ही सहेजी और भेजी जाती है जैसे आप लिखते हैं।</string>
+    <string name="key_model_not_for_chat">अनुवाद के लिए नहीं</string>
     <string name="key_base_url">सर्वर का पता</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">आपके सर्वर का पता। केवल HTTPS। पूरा …/chat/completions पता भी काम करता है।</string>
@@ -141,6 +143,20 @@
     </plurals>
     <string name="key_models_hint">मॉडल की सूची आपकी कुंजी से लोड होती है</string>
     <string name="key_refresh">सूची रीफ़्रेश करें</string>
+    <string name="key_allow_thinking">मॉडल को सोचने दें</string>
+    <string name="key_allow_thinking_note">धीमा, और केवल अस्पष्ट पंक्तियों में मदद करता है। अधिकतर पृष्ठों के लिए बंद ही सही है।</string>
+    <string name="key_thinking_refused">इस मॉडल का सर्वर सोचना बंद करना स्वीकार नहीं करता, इसलिए ऐप यहाँ सोचना नहीं बदलता।</string>
+    <string name="key_thinking_no_control">इस मॉडल का प्रदाता सोच बंद करने का कोई तरीका नहीं बताता, इसलिए स्विच कुछ नहीं करेगा।</string>
+    <string name="key_thinking_reduces">यह मॉडल सोच सिर्फ़ घटा सकता है: ऐप प्रदाता का सबसे निचला स्तर भेजता है, और मॉडल फिर भी सोचता है।</string>
+    <string name="key_thinking_confirmed">प्रदाता ने इस मॉडल के लिए कोई तर्क नहीं बताया, इसलिए यहाँ सोच वाकई बंद है।</string>
+    <string name="key_thinking_unverified">प्रदाता ने तर्क के बारे में कुछ नहीं कहा, इसलिए यह केवल बंद करने का अनुरोध है, पुष्टि नहीं।</string>
+    <string name="key_contract">यह मॉडल कैसे पूछा जाता है</string>
+    <string name="key_contract_note">मॉडल के नाम से चुना गया। अगर यह बिना अनुवाद के जवाब दे तो बदलें।</string>
+    <string name="key_contract_normal">हमारा प्रारूप (JSON)</string>
+    <string name="key_contract_pair">अनुवाद मॉडल (भाषा जोड़ी)</string>
+    <string name="key_contract_lines">क्रमांकित पंक्तियाँ</string>
+    <string name="key_contract_plain">सीधा निर्देश</string>
+    <string name="key_contract_pair_cost">हर पेज पर एक अनुरोध: पंक्तियाँ साथ जाती हैं और फिर अलग होती हैं।</string>
     <string name="key_gemini_compat_note">OpenAI-संगत एंडपॉइंट से Gemini।</string>
     <string name="key_model_needed">पहले मॉडल आईडी लिखें</string>
     <string name="key_test_note">जाँच एक छोटा अनुरोध भेजती है और कुछ टोकन खर्च करती है।</string>
@@ -224,6 +240,9 @@
     <string name="reader_scan_progress">पेज स्कैन हो रहा है… %2$d में से %1$d</string>
     <string name="reader_scan_cancel">स्कैन रद्द करें</string>
     <string name="reader_scan_gaps">पेज के जो हिस्से अनुवाद नहीं हुए: %1$d</string>
+    <string name="reader_rate_limited_waiting">दर सीमित है, %1$s सेकंड प्रतीक्षा</string>
+    <string name="reader_budget_waiting">अनुरोध सीमा की प्रतीक्षा</string>
+    <string name="reader_rate_limited_stopped">%1$s की अनुरोध सीमा पूरी हो गई, इसलिए स्कैन यहीं रुका। फिर से शुरू यहीं से आगे बढ़ेगा।</string>
     <string name="reader_scan_no_scroll">यह पेज पूरा एक साथ स्क्रॉल नहीं होता, इसलिए केवल दिखने वाला हिस्सा अनुवाद हुआ</string>
     <string name="reader_scan_paused">स्कैन रुका: चलते समय ऐप खुला रखें</string>
     <string name="reader_scan_confirm_title">पूरा पेज अनुवाद करें?</string>
@@ -296,6 +315,11 @@
     <string name="studio_status_completed">पूरी</string>
     <string name="studio_status_hiatus">विराम पर</string>
     <string name="studio_status_cancelled">रद्द</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">रुका हुआ</string>
+    <string name="studio_page_ignore">छोड़ें</string>
+    <string name="studio_page_ignore_rest">बाकी छोड़ें</string>
+    <string name="studio_ignored">छोड़ा गया</string>
     <string name="studio_field_number">अध्याय सं.</string>
     <string name="studio_field_volume">खंड</string>
     <string name="studio_field_chapter_title">अध्याय का शीर्षक</string>
@@ -806,6 +830,7 @@
     <string name="backup_note">बैकअप एक फ़ाइल है जिसे आप कहीं भी रख सकते हैं। इसमें कभी API कुंजियाँ, अन्य सेटिंग्स, डाउनलोड किए मॉडल या स्टूडियो फ़ाइलें नहीं होतीं।</string>
     <string name="backup_pick_folders">इस फ़ोन पर ये फ़ोल्डर फिर से चुनें: %1$s।</string>
     <string name="backup_fonts_missing">इस बैकअप में %1$d फ़ॉन्ट चयन इस फ़ोन पर नहीं हैं। उन्हें डाउनलोड करने या अपने आप रखने के लिए «आपके बैकअप के फ़ॉन्ट» खोलें।</string>
+    <string name="backup_settings_refused">इस बैकअप की %1$s सेटिंग्स इस संस्करण के लिए बहुत लंबी थीं और बहाल नहीं हुईं। कुछ भी काटा नहीं गया।</string>
     <string name="backup_fonts_done">हो गया</string>
     <string name="backup_fonts_retry">फिर कोशिश करें</string>
     <string name="backup_fonts_downloading">डाउनलोड हो रहा है…</string>
@@ -835,9 +860,19 @@
     <string name="set_custom_pick_note">वह कुंजी चुनें जिससे Custom AI अनुवाद करे।</string>
     <string name="set_custom_order">क्रम</string>
     <string name="set_custom_order_note">अपने आप बदलना इसी क्रम से चलता है, पहले पहली कुंजी। आपका क्रम कभी खुद नहीं बदलता।</string>
+    <string name="set_custom_order_single">बदलने के लिए एक से अधिक कुंजी चाहिए। एक और कुंजी जोड़ें, तभी यह क्रम काम आएगा।</string>
+    <string name="set_custom_badge_saved">सहेजी गई</string>
+    <string name="set_custom_badge_none">कोई कुंजी नहीं</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d कुंजियाँ</item>
+    </plurals>
     <string name="set_custom_move_up">%1$s ऊपर ले जाएँ</string>
+    <string name="set_custom_move_up_word">ऊपर</string>
+    <string name="set_custom_move_down_word">नीचे</string>
     <string name="set_custom_move_down">%1$s नीचे ले जाएँ</string>
     <string name="set_custom_in_use">इस्तेमाल में</string>
+    <string name="set_custom_would_use">Custom AI की कुंजी</string>
+    <string name="set_custom_selection_locked">ऑटो-स्विच चालू है, इसलिए इस्तेमाल हो रही कुंजी आपके क्रम के साथ चलती है। खुद कुंजी चुनने के लिए ऑटो-स्विच बंद करें।</string>
     <string name="error_all_custom_keys">Custom AI की सभी कुंजियाँ विफल रहीं</string>
     <string name="error_model_not_found_short">%1$s यह मॉडल नहीं देता</string>
     <string name="error_limited_short">%1$s दर-सीमित है</string>
@@ -894,6 +929,27 @@
     <string name="set_page_gap_note">बैच पेजों के बीच रुकते समय इतना रुकता है, जिससे फ़ोन ठंडा रहता है। आपने खुद शुरू किया अध्याय कभी नहीं रुकता।</string>
     <string name="set_page_gap_every">हर कितने पेज</string>
     <string name="set_page_gap_every_note">ध्यान दें: तीनों चरण क्रम से (पढ़ना, अनुवाद, चित्रण) पूरी पेज संख्या पर काम करते हैं।\nइसलिए जितनी पेजों पर काम होता है वह असली संख्या का तीन गुना है।</string>
+    <string name="set_rate_limit_on">प्रति मिनट अनुरोध सीमित करें</string>
+    <string name="set_rate_limit_note">बैच को प्रदाता की अपनी दर सीमा के भीतर रखता है। बंद होने पर तेज़, पर ज़्यादा दर-सीमा त्रुटियाँ।</string>
+    <string name="set_rate_limit_value">प्रति मिनट %1$s कॉल</string>
+    <string name="set_tokens">टोकन खपत</string>
+    <string name="set_tokens_total">कुल: %1$s टोकन</string>
+    <string name="set_tokens_line">%1$s इन · %2$s आउट · कुल %3$s</string>
+    <string name="set_tokens_amount">%1$s</string>
+    <string name="set_tokens_empty">इस अवधि में अभी कोई खपत दर्ज नहीं है।</string>
+    <string name="set_tokens_hide">छिपाएँ</string>
+    <string name="set_tokens_show">दिखाएँ</string>
+    <string name="set_tokens_hidden_note">छिपाए गए मॉडल भी कुल में गिने जाते हैं।</string>
+    <string name="set_tokens_all">सब</string>
+    <string name="set_tokens_10m">10 मिनट</string>
+    <string name="set_tokens_1h">1 घंटा</string>
+    <string name="set_tokens_12h">12 घंटे</string>
+    <string name="set_tokens_24h">24 घंटे</string>
+    <string name="set_tokens_3d">3 दिन</string>
+    <string name="set_tokens_1w">1 सप्ताह</string>
+    <string name="set_tokens_1m">1 महीना</string>
+    <string name="set_tokens_3m">3 महीने</string>
+    <string name="set_tokens_kept">लॉग 90 दिन रखता है; "सब" का मतलब उतना ही है।</string>
     <string name="set_export">एक्सपोर्ट</string>
     <string name="set_export_folder">डिफ़ॉल्ट फ़ोल्डर</string>
     <string name="set_export_folder_note">हर मंगा अपना फ़ोल्डर चुन सकता है</string>
@@ -1298,9 +1354,11 @@
     <string name="reason_clean_failed">साफ़ किया गया पेज लिखा नहीं जा सका</string>
     <string name="reason_reply_too_large">प्रदाता का जवाब बहुत लंबा था</string>
     <string name="reason_reply_cap">%1$s %2$d टोकन की उत्तर सीमा तक पहुँच गया: इस पेज में एक कॉल के लिख सकने से ज़्यादा टेक्स्ट है</string>
+    <string name="reason_reply_cap_thinking">%1$s ने अपनी %2$d टोकन की उत्तर सीमा में से %3$d टोकन सोचने में लगाए, इसलिए उत्तर कट गया। सीमा बढ़ाएँ या इस कुंजी के लिए सोचना बंद करें।</string>
     <string name="reason_pages_in_a_row">लगातार %1$d पेज का अनुवाद नहीं हो सका</string>
     <string name="reason_blocked">%1$s ने इस पेज को ब्लॉक किया (%2$s)</string>
     <string name="reason_unexpected">अनपेक्षित त्रुटि</string>
+    <string name="reason_page_request_cap">इस पेज ने एक पेज के लिए अनुमत संख्या से ज़्यादा प्रयास मांगे। इसे फिर चलाएँ।</string>
     <string name="reason_model_load_failed">डिवाइस पर मौजूद मॉडल लोड नहीं हो सका</string>
     <string name="reason_http">प्रदाता ने HTTP %1$d के साथ जवाब दिया</string>
     <string name="set_prefetch_wifi_only">सिर्फ़ Wi-Fi पर</string>
@@ -1339,4 +1397,9 @@
     <string name="studio_cover_only_found">छह में से केवल %1$d कवर मिले।</string>
     <string name="studio_retry_wait">%1$d सेकंड में फिर कोशिश</string>
     <string name="studio_cover_anime">एनीमे</string>
+    <string name="error_contract_refused">%1$s इस पेज का अनुवाद नहीं कर सका: %2$s</string>
+    <string name="reason_contract_not_a_translation">मॉडल ने अनुवाद किए बिना जवाब दिया</string>
+    <string name="reason_contract_shape_not_kept">जवाब माँगी गई शक्ल में नहीं है</string>
+    <string name="reason_contract_line_count">जवाब में पेज से अलग संख्या में पंक्तियाँ हैं</string>
+    <string name="reason_contract_no_shape_worked">मॉडल से पूछी जा सकने वाली कोई भी शक्ल पेज का अनुवाद नहीं कर सकी</string>
 </resources>

@@ -48,6 +48,23 @@ class LlmContractTest {
         assertTrue(e.failure is EngineFailure.Malformed)
     }
 
+    /**
+     * A series description is often written in English beside Korean pages. A request that says so must not tell the
+     * model what language it is reading: it asks for the target and names no source.
+     */
+    @Test
+    fun aSourceAgnosticRequestNamesNoSourceLanguage() {
+        val items = listOf(RegionItem(0, "img1", RegionKind.ENCLOSED, "A blurb about the series."))
+        val agnostic = LlmContract.systemPrompt(TranslateRequest(items, Lang.KO, Lang.AR, sourceAgnostic = true))
+        assertTrue(agnostic.contains(Lang.AR.displayName), "it asks for the target")
+        assertFalse(agnostic.contains(Lang.KO.displayName), "it names no source")
+        assertFalse(agnostic.contains("text from "), agnostic)
+        // The ordinary request is unchanged: a page really is in the source language.
+        val plain = LlmContract.systemPrompt(TranslateRequest(items, Lang.KO, Lang.AR))
+        assertTrue(plain.contains(" from "))
+        assertTrue(plain.contains(Lang.KO.displayName))
+    }
+
     @Test
     fun promptCarriesTheMontageExplanationAndThePageCarriesItsTerms() {
         val items = listOf(RegionItem(0, "img1", RegionKind.ENCLOSED, "ルフィはどこ"))
@@ -216,20 +233,35 @@ class LlmContractTest {
         assertEquals(1_000L, EngineRetry.delayFor(over, 1))
         assertEquals(2_000L, EngineRetry.delayFor(over, 2))
         assertEquals(null, EngineRetry.delayFor(over, 3))
-        // A long Retry-After is capped so one retry cannot eat the screen budget.
-        assertEquals(EngineRetry.MAX_DELAY_MS, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI, 30_000), 1))
+        // A rate limit's wait is the provider's own number, honoured up to a minute: a server that says 60 s is not
+        // asked again after four seconds, which is what the old cap did.
+        assertEquals(30_000L, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI, 30_000), 1))
+        assertEquals(EngineRetry.MAX_RATE_LIMIT_DELAY_MS, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI, 60_000), 1))
+        // Asked for a long wait, it is waited once and tried once more; a second refusal is the provider's answer, so a
+        // run can never sit on one call for minutes.
+        assertEquals(null, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI, 60_000), 2))
+        assertEquals(null, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI, 30_000), 2))
+        // A short number still backs off a few times, and the last one is bounded too.
+        assertEquals(2_000L, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI), 1))
+        assertEquals(6_000L, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI), 3))
         assertEquals(null, EngineRetry.delayFor(EngineFailure.RateLimited(EngineId.GEMINI), 4))
         assertEquals(null, EngineRetry.delayFor(EngineFailure.Unavailable(EngineId.GEMINI), 1))
         assertEquals(null, EngineRetry.delayFor(EngineFailure.MissingKey(EngineId.GEMINI), 1))
     }
 
     @Test
-    fun theReplyBudgetGrowsWithTheItemsUpToACap() {
-        assertEquals(420, LlmContract.outputBudget(1))
-        assertEquals(1500, LlmContract.outputBudget(10))
-        // A full batch (60 items) fits under the cap; more would be capped.
-        assertEquals(7500, LlmContract.outputBudget(60))
-        assertEquals(LlmContract.MAX_OUTPUT_TOKENS, LlmContract.outputBudget(70))
-        assertEquals(420, LlmContract.outputBudget(0))
+    fun theReplyBudgetFollowsTheTextAndStaysUnderACap() {
+        // A short line gets the floor plus the thinking headroom, not the 420 that was too little for a thinking model.
+        assertTrue(LlmContract.outputBudget(listOf("こんにちは")) >= LlmContract.MIN_OUTPUT_TOKENS)
+        // Five short lines are more than one, and far more than the 420 a single left-over item used to get.
+        assertTrue(LlmContract.outputBudget(List(5) { "ありがとう" }) >= 512)
+        // The budget follows the text: ten times the source is ten times the estimate, up to the ceiling.
+        val short = LlmContract.outputBudget(listOf("short"))
+        val long = LlmContract.outputBudget(listOf("x".repeat(400)))
+        assertTrue(long > short + 100, "a long line did not raise the budget: $short then $long")
+        assertEquals(LlmContract.MAX_OUTPUT_TOKENS, LlmContract.outputBudget(listOf("x".repeat(40_000))))
+        assertEquals(LlmContract.MIN_OUTPUT_TOKENS, LlmContract.outputBudget(emptyList()))
+        // The thinking headroom is part of every estimate, so a model that thinks has room to answer afterwards.
+        assertTrue(LlmContract.outputBudget(listOf("abc")) >= LlmContract.THINKING_HEADROOM_TOKENS)
     }
 }

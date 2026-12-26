@@ -117,4 +117,18 @@ class PageScanPlanTest {
         assertFalse(PageScanPlan.isTransient(EngineFailure.QuotaExceeded(e)))
         assertFalse(PageScanPlan.isTransient(null))
     }
+
+    @Test fun aRateLimitIsWaitedOutAtTheSameStopAndNeverEndsTheScan() {
+        val e = EngineId.GEMINI
+        // A rate limit is passing, like a busy server: the stop is tried again rather than left as a gap.
+        assertTrue(PageScanPlan.isTransient(EngineFailure.RateLimited(e)))
+        assertFalse(PageScanPlan.endsScan(EngineFailure.RateLimited(e)))
+        // The engine layer already waited the provider's own number before the refusal came back, so the scan does not
+        // wait a second time for the same number: it tries the stop again at once.
+        assertEquals(0L, PageScanPlan.retryWaitMs(EngineFailure.RateLimited(e, 5_000), 1))
+        assertEquals(0L, PageScanPlan.retryWaitMs(EngineFailure.RateLimited(e, 90_000), 1))
+        // Everything else keeps the scan's own short backoff.
+        assertEquals(2_000L, PageScanPlan.retryWaitMs(EngineFailure.Overloaded(e), 1))
+        assertEquals(4_000L, PageScanPlan.retryWaitMs(EngineFailure.Network(e), 2))
+    }
 }

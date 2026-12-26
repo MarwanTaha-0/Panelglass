@@ -62,8 +62,29 @@ class AndroidFontPresenceTest {
 
         val file = File(StudioFonts.catalogueDir, entry.download!!.relativePath)
         file.parentFile!!.mkdirs()
-        file.writeBytes(ByteArray(entry.downloadSize.toInt()))
+        file.writeBytes(fontBytes(entry.downloadSize.toInt()))
         assertTrue("the installed file is what makes a family here", presence.here("cat:amiri"))
+    }
+
+    /**
+     * A real font's bytes padded to [size]: a file that really landed, at the size the catalogue pins. The downloader
+     * checks the hash on the way in; the lettering path only sees the size and that the file starts like a font.
+     */
+    private fun fontBytes(size: Int): ByteArray =
+        context.assets.open("fonts/tajawal/Tajawal-Regular.ttf").use { it.readBytes() }.copyOf(size)
+
+    /**
+     * A file of the right length with nothing but zeros in it is not a font, so it is not "here" either: a corrupt file
+     * must not be able to keep a pick that would letter in the fallback.
+     */
+    @Test fun aCorruptFileIsNotHereEvenAtTheRightSize() {
+        init()
+        val entry = StudioFonts.find("cat:amiri") ?: error("amiri is not in the catalogue")
+        val file = File(StudioFonts.catalogueDir, entry.download!!.relativePath)
+        file.parentFile!!.mkdirs()
+        file.writeBytes(ByteArray(entry.downloadSize.toInt()))
+        assertFalse("zeros are not a font", presence.here("cat:amiri"))
+        assertFalse("the renderer would not letter with it", StudioFonts.canLetter(entry))
     }
 
     /** An id no catalogue has is not known, so the restore clears it instead of offering a download nothing serves. */

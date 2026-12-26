@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.settings
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -36,6 +38,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -149,6 +153,46 @@ internal fun LegendItem(color: Color, text: String, textColor: Color = Tokens.In
 @Composable
 internal fun PageNote(text: String) {
     Text(text, style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft, modifier = Modifier.padding(start = 32.dp, end = 24.dp, top = 8.dp))
+}
+
+/**
+ * The key state beside an entry's model: a small glyph and a word, muted, and not a control of any kind. The way into
+ * the sheet is the row's Edit button, so nothing here is shaped like a button.
+ */
+@Composable
+internal fun KeyState(hasKey: Boolean) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Icon(
+            Icons.Filled.VpnKey, contentDescription = null,
+            tint = if (hasKey) Tokens.InkSoft else Tokens.InkFaint, modifier = Modifier.size(13.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            stringResource(if (hasKey) UiR.string.set_custom_badge_saved else UiR.string.set_custom_badge_none),
+            fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 11.sp,
+            color = if (hasKey) Tokens.InkSoft else Tokens.InkFaint, maxLines = 1,
+        )
+    }
+}
+
+/**
+ * The key state as a mark instead of the words: the "Key saved" chip was wide enough to squeeze the name beside it down
+ * to "Cust...", and the name is the only thing that tells one Custom AI key from another. The mark is still the way into
+ * the key sheet, and its description carries the state for TalkBack, so dropping the words loses nothing.
+ */
+@Composable
+internal fun KeyMark(hasKey: Boolean, onClick: () -> Unit) {
+    val state = stringResource(if (hasKey) UiR.string.set_key_saved else UiR.string.set_key_missing)
+    Box(
+        Modifier.size(44.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick)
+            .semantics { contentDescription = state },
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(
+            Icons.Filled.VpnKey, contentDescription = null,
+            tint = if (hasKey) Tokens.Ink else Tokens.InkFaint, modifier = Modifier.size(20.dp),
+        )
+    }
 }
 
 /** A small status chip ("Key saved", "Ready"). */

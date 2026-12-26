@@ -19,8 +19,13 @@ import com.smnexstudio.panelglass.core.model.modelMayBeTheCause
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.TranslateRequest
+import kotlinx.coroutines.async
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
@@ -159,6 +164,45 @@ class HttpFailureWireTest {
         assertEquals(EngineFailure.Network(EngineId.GEMINI), failureOf { gemini().translate(req) })
         server.enqueue(MockResponse().setBody(ok).setSocketPolicy(SocketPolicy.DISCONNECT_DURING_RESPONSE_BODY))
         assertEquals(EngineFailure.Network(EngineId.GEMINI), failureOf { gemini().translate(req) })
+    }
+
+    /**
+     * The registry's own retry sleep is a wait the provider asked for, and it says so: the stage watchdog reads that
+     * counter, so a 429 that asks for more time than the reader's cap does not fail the page it was retrying.
+     */
+    @Test fun theRegistryMarksTheProvidersWaitWhileItSleeps() = runBlocking<Unit> {
+        server.enqueue(MockResponse().setResponseCode(429).setHeader("Retry-After", "1").setBody("""{"error":{"message":"slow down"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+        val reg = registry(gemini())
+        val call = async { reg.translate(req, EngineId.GEMINI) }
+
+        var seen = false
+        withTimeout(3_000) { while (!seen) { seen = ProviderWait.isWaiting; if (!seen) delay(10) } }
+        call.await()
+        assertTrue("the registry slept on the provider's Retry-After without saying it was waiting", seen)
+        assertFalse("the wait was still counted after the call returned", ProviderWait.isWaiting)
+    }
+
+    /**
+     * The repair call carries the montage only when a missing item is one of its cells: the repair note no longer names
+     * the cells, so a montage attached to a page whose missing items are ordinary bubbles is a picture the call pays for
+     * and nothing in it ever refers to. Robolectric because the image is base64'd through android.util.Base64.
+     */
+    @Test fun theRepairCallSendsTheMontageOnlyForAMissingCell() = runBlocking<Unit> {
+        // Item 0 is the montage's cell and comes back in the first reply; item 1 is an ordinary bubble and does not.
+        val page = TranslateRequest(
+            listOf(RegionItem(0, "img", RegionKind.ENCLOSED, "invented line"), RegionItem(1, "img", RegionKind.ENCLOSED, "another line")),
+            Lang.JA, Lang.EN, sfxMontage = ByteArray(8), sfxMontageIndices = listOf(0),
+        )
+        server.enqueue(MockResponse().setBody(ok))
+        server.enqueue(MockResponse().setBody("""{"candidates":[{"content":{"parts":[{"text":"[{\"i\":1,\"text\":\"Thanks\"}]"}]}}]}"""))
+
+        gemini().translate(page)
+
+        server.takeRequest()
+        val retry = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+        val parts = retry["contents"]!!.jsonArray[0].jsonObject["parts"]!!.jsonArray
+        assertEquals("the repair call carried a picture nothing in it refers to: $parts", 1, parts.size)
     }
 
     @Test fun rateLimitsCarryTheServersRetryAfter() = runBlocking<Unit> {

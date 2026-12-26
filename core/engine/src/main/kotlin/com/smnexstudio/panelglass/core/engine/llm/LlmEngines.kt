@@ -27,11 +27,20 @@ import javax.inject.Singleton
  * key's own `models.list` once per run instead of being sent (the API rejects it as "unexpected model name format").
  */
 @Singleton
+/** The path one Gemini model is addressed at: the segment in front of the id is this route's own. */
+internal const val MODEL_PATH = "models/{model}:generateContent"
+
 class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureKeyStore, private val settings: SettingsRepository) : LlmEngine(support, keys) {
     override val id = EngineId.GEMINI
     override val warmUrl = "https://generativelanguage.googleapis.com/"
     /** API root; a `var` so tests can point it at a MockWebServer. */
     var baseUrl = "https://generativelanguage.googleapis.com/v1beta"
+
+    /**
+     * The path one model is addressed at on this route, with the id where it belongs. The segment in front of the id is
+     * this route's addressing and comes from here, so no other part of the app has to know it.
+     */
+    internal val modelPath: String get() = MODEL_PATH
 
     private val resolved = java.util.concurrent.ConcurrentHashMap<String, String>()
 
@@ -75,7 +84,7 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
             try {
                 val resp = try {
                     support.post(
-                        id, "$baseUrl/models/$model:generateContent",
+                        id, "$baseUrl/${addressed(model)}:generateContent",
                         mapOf("x-goog-api-key" to c.key, "Content-Type" to "application/json"), body(model, level, system, turns, maxOutputTokens),
                     )
                 } finally {
@@ -157,15 +166,32 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
         return GeminiModelAdvice.ordered(sorted)
     }
 
+    /**
+     * A model as this route's path addresses it. The segment in front of the id is this route's own, read from the path
+     * template rather than named here, and one the stored id already carries is not doubled.
+     */
+    private fun addressed(model: String): String =
+        com.smnexstudio.panelglass.core.model.RoutePrefix.addressed(model, MODEL_PATH)
+
     private suspend fun fetchModels(apiKey: String): List<Pair<String, String>> {
         val list = support.get(id, "$baseUrl/models?pageSize=1000", mapOf("x-goog-api-key" to apiKey))
         return parseModels(list).also { found -> listedIds = found.map { it.first }.toSet() }
     }
 
-    private fun parseModels(list: JsonElement): List<Pair<String, String>> =
-        runCatching { list.jsonObject["models"]!!.jsonArray }.getOrNull().orEmpty().mapNotNull { m ->
+    private fun parseModels(list: JsonElement): List<Pair<String, String>> {
+        val rows = runCatching { list.jsonObject["models"]!!.jsonArray }.getOrNull().orEmpty().toList()
+        val raw = rows.mapNotNull { m -> m.objOrEmpty()["name"]?.jsonPrimitive?.content?.trim()?.takeIf { it.isNotEmpty() } }
+        // Per list, never per id: Gemini's own list puts "models/" in front of every name, so the list is read without
+        // it; a name that does not carry it leaves every name as it came. The interior of an id is never edited.
+        return parseModels(rows, com.smnexstudio.panelglass.core.model.RoutePrefix.learned(raw))
+    }
+
+    private fun parseModels(rows: List<JsonElement>, prefix: String?): List<Pair<String, String>> =
+        rows.mapNotNull { m ->
             val o = m.objOrEmpty()
-            val name = o["name"]?.jsonPrimitive?.content?.removePrefix("models/") ?: return@mapNotNull null
+            val name = o["name"]?.jsonPrimitive?.content?.trim()
+                ?.let { com.smnexstudio.panelglass.core.model.RoutePrefix.shown(it, prefix) }
+                ?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
             val methods = runCatching { o["supportedGenerationMethods"]!!.jsonArray.map { it.jsonPrimitive.content } }.getOrNull()
             if (methods != null && "generateContent" !in methods) return@mapNotNull null
             name to (o["displayName"]?.jsonPrimitive?.content ?: name)
@@ -285,7 +311,11 @@ abstract class OpenAiCompatibleEngine(
         val resp = support.post(id, endpoint, headers, body)
         // A provider that cut the reply at max_tokens says so in choices[0].finish_reason, and the content behind it is
         // a truncated array: read before the parse, so the cut stops the run instead of costing a repair call too.
-        stopAtCap(resp.str("choices", "0", "finish_reason"), model, maxOutputTokens)
+        stopAtCap(
+            resp.str("choices", "0", "finish_reason"), model, maxOutputTokens,
+            // OpenRouter and the compatible servers say how much of the reply the model spent thinking.
+            resp.str("usage", "completion_tokens_details", "reasoning_tokens")?.toIntOrNull(),
+        )
         return resp.str("choices", "0", "message", "content") ?: throw EngineException(EngineFailure.Malformed(id))
     }
 }

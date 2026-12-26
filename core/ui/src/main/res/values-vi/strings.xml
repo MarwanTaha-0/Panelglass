@@ -114,6 +114,8 @@
     <string name="key_hint">Khóa API</string>
     <string name="key_hint_saved">Khóa API (đã lưu · để trống để giữ nguyên)</string>
     <string name="key_model">Mô hình</string>
+    <string name="key_model_shape_unknown">Máy chủ này chưa cho biết dạng id mô hình của nó, nên danh sách hiển thị nguyên như nhận được. Còn id thì được lưu và gửi đúng như bạn nhập.</string>
+    <string name="key_model_not_for_chat">không dùng để dịch</string>
     <string name="key_base_url">Địa chỉ máy chủ</string>
     <string name="key_base_url_hint">https://api.example.com/v1</string>
     <string name="key_base_url_note">Địa chỉ máy chủ của bạn. Chỉ HTTPS. Địa chỉ đầy đủ …/chat/completions cũng dùng được.</string>
@@ -137,6 +139,20 @@
     </plurals>
     <string name="key_models_hint">Danh sách mô hình được tải từ khóa của bạn</string>
     <string name="key_refresh">Làm mới danh sách</string>
+    <string name="key_allow_thinking">Cho phép mô hình suy nghĩ</string>
+    <string name="key_allow_thinking_note">Chậm hơn, và chỉ hữu ích với những dòng mơ hồ. Với hầu hết trang, tắt là đúng.</string>
+    <string name="key_thinking_refused">Máy chủ của mô hình này không chấp nhận tắt suy nghĩ, nên ứng dụng không đụng tới ở đây.</string>
+    <string name="key_thinking_no_control">Nhà cung cấp của mô hình này không ghi cách tắt suy luận, nên công tắc sẽ không làm gì.</string>
+    <string name="key_thinking_reduces">Mô hình này chỉ giảm suy luận: ứng dụng yêu cầu mức thấp nhất được ghi, và mô hình vẫn suy nghĩ.</string>
+    <string name="key_thinking_confirmed">Nhà cung cấp không báo cáo suy luận cho mô hình này, nên ở đây đã tắt thật.</string>
+    <string name="key_thinking_unverified">Nhà cung cấp không nói gì về suy luận, nên đây chỉ là yêu cầu tắt, chưa xác nhận được.</string>
+    <string name="key_contract">Cách gửi yêu cầu cho mô hình này</string>
+    <string name="key_contract_note">Chọn theo tên mô hình. Đổi nếu mô hình trả lời mà không dịch.</string>
+    <string name="key_contract_normal">Định dạng của chúng tôi (JSON)</string>
+    <string name="key_contract_pair">Mô hình dịch (cặp ngôn ngữ)</string>
+    <string name="key_contract_lines">Dòng đánh số</string>
+    <string name="key_contract_plain">Chỉ dẫn trực tiếp</string>
+    <string name="key_contract_pair_cost">Một yêu cầu cho mỗi trang: các dòng đi cùng nhau rồi tách lại.</string>
     <string name="key_gemini_compat_note">Gemini qua điểm cuối tương thích OpenAI.</string>
     <string name="key_model_needed">Nhập id mô hình trước</string>
     <string name="key_test_note">Kiểm tra gửi một yêu cầu nhỏ và dùng vài token.</string>
@@ -219,6 +235,9 @@
     <string name="reader_scan_progress">Đang quét trang… %1$d/%2$d</string>
     <string name="reader_scan_cancel">Hủy quét</string>
     <string name="reader_scan_gaps">Phần của trang chưa dịch được: %1$d</string>
+    <string name="reader_rate_limited_waiting">Bị giới hạn tốc độ, chờ %1$s giây</string>
+    <string name="reader_budget_waiting">Đang chờ giới hạn yêu cầu</string>
+    <string name="reader_rate_limited_stopped">%1$s đã chạm giới hạn tốc độ, nên quét dừng tại đây. Tiếp tục sẽ chạy tiếp từ chỗ này.</string>
     <string name="reader_scan_no_scroll">Trang này không cuộn như một khối, nên chỉ phần đang hiển thị được dịch</string>
     <string name="reader_scan_paused">Đã dừng quét: hãy giữ ứng dụng mở trong khi quét</string>
     <string name="reader_scan_confirm_title">Dịch toàn bộ trang?</string>
@@ -291,6 +310,11 @@
     <string name="studio_status_completed">Đã hoàn thành</string>
     <string name="studio_status_hiatus">Tạm ngưng</string>
     <string name="studio_status_cancelled">Đã hủy</string>
+    <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
+    <string name="studio_chapter_stopped">Đã dừng</string>
+    <string name="studio_page_ignore">Bỏ qua</string>
+    <string name="studio_page_ignore_rest">Bỏ qua phần còn lại</string>
+    <string name="studio_ignored">Đã bỏ qua</string>
     <string name="studio_field_number">Số chương</string>
     <string name="studio_field_volume">Tập</string>
     <string name="studio_field_chapter_title">Tên chương</string>
@@ -790,6 +814,7 @@
     <string name="backup_note">Bản sao lưu là một tệp bạn giữ ở bất kỳ đâu. Nó không bao giờ chứa khóa API, cài đặt khác, mô hình đã tải hay tệp Studio.</string>
     <string name="backup_pick_folders">Chọn lại các thư mục này trên điện thoại này: %1$s.</string>
     <string name="backup_fonts_missing">%1$d lựa chọn phông chữ trong bản sao lưu này không có trên điện thoại này. Mở “Phông chữ từ bản sao lưu” để tải chúng, hoặc giữ Tự động.</string>
+    <string name="backup_settings_refused">%1$s cài đặt trong bản sao lưu này quá dài so với phiên bản này nên không được khôi phục. Không có gì bị cắt bớt.</string>
     <string name="backup_fonts_done">Xong</string>
     <string name="backup_fonts_retry">Thử lại</string>
     <string name="backup_fonts_downloading">Đang tải…</string>
@@ -819,9 +844,19 @@
     <string name="set_custom_pick_note">Chọn khóa mà Custom AI dùng để dịch.</string>
     <string name="set_custom_order">Thứ tự</string>
     <string name="set_custom_order_note">Tự động đổi đi theo thứ tự này, thử khóa đầu tiên trước. Thứ tự của bạn không bao giờ tự sắp xếp lại.</string>
+    <string name="set_custom_order_single">Chuyển khóa cần nhiều hơn một khóa. Thêm một khóa nữa để thứ tự này có ý nghĩa.</string>
+    <string name="set_custom_badge_saved">Đã lưu</string>
+    <string name="set_custom_badge_none">Không có khóa</string>
+    <plurals name="set_custom_order_count">
+        <item quantity="other">%1$d khóa</item>
+    </plurals>
     <string name="set_custom_move_up">Đưa %1$s lên</string>
+    <string name="set_custom_move_up_word">Lên</string>
+    <string name="set_custom_move_down_word">Xuống</string>
     <string name="set_custom_move_down">Đưa %1$s xuống</string>
     <string name="set_custom_in_use">Đang dùng</string>
+    <string name="set_custom_would_use">Khóa của Custom AI</string>
+    <string name="set_custom_selection_locked">Tự động chuyển đang bật nên khóa đang dùng đi theo thứ tự của bạn. Tắt tự động chuyển để tự chọn khóa.</string>
     <string name="error_all_custom_keys">Mọi khóa Custom AI đều thất bại</string>
     <string name="error_model_not_found_short">%1$s không cung cấp mô hình này</string>
     <string name="error_limited_short">%1$s bị giới hạn tần suất</string>
@@ -878,6 +913,27 @@
     <string name="set_page_gap_note">Một lô sẽ chờ chừng này khi dừng giữa các trang, giúp máy mát hơn. Chương bạn tự bắt đầu không bao giờ bị giữ lại.</string>
     <string name="set_page_gap_every">Cứ mấy trang</string>
     <string name="set_page_gap_every_note">Lưu ý: ba giai đoạn theo thứ tự (đọc, dịch, vẽ) đều xử lý toàn bộ số trang.\nVì vậy số trang khi làm việc là gấp ba số trang thật.</string>
+    <string name="set_rate_limit_on">Giới hạn yêu cầu mỗi phút</string>
+    <string name="set_rate_limit_note">Giữ lô chạy dưới giới hạn tốc độ của nhà cung cấp. Tắt thì nhanh hơn nhưng gặp lỗi giới hạn nhiều hơn.</string>
+    <string name="set_rate_limit_value">%1$s lệnh gọi mỗi phút</string>
+    <string name="set_tokens">Mức dùng token</string>
+    <string name="set_tokens_total">Tổng: %1$s token</string>
+    <string name="set_tokens_line">%1$s vào · %2$s ra · tổng %3$s</string>
+    <string name="set_tokens_amount">%1$s</string>
+    <string name="set_tokens_empty">Chưa có mức dùng nào trong khoảng này.</string>
+    <string name="set_tokens_hide">Ẩn</string>
+    <string name="set_tokens_show">Hiện</string>
+    <string name="set_tokens_hidden_note">Mô hình đã ẩn vẫn được tính trong tổng.</string>
+    <string name="set_tokens_all">Tất cả</string>
+    <string name="set_tokens_10m">10 phút</string>
+    <string name="set_tokens_1h">1 giờ</string>
+    <string name="set_tokens_12h">12 giờ</string>
+    <string name="set_tokens_24h">24 giờ</string>
+    <string name="set_tokens_3d">3 ngày</string>
+    <string name="set_tokens_1w">1 tuần</string>
+    <string name="set_tokens_1m">1 tháng</string>
+    <string name="set_tokens_3m">3 tháng</string>
+    <string name="set_tokens_kept">Nhật ký lưu 90 ngày; "Tất cả" nghĩa là toàn bộ khoảng đó.</string>
     <string name="set_export">Xuất</string>
     <string name="set_export_folder">Thư mục mặc định</string>
     <string name="set_export_folder_note">Mỗi truyện có thể chọn riêng</string>
@@ -1274,9 +1330,11 @@
     <string name="reason_clean_failed">Không ghi được trang đã làm sạch</string>
     <string name="reason_reply_too_large">Phản hồi của nhà cung cấp quá dài</string>
     <string name="reason_reply_cap">%1$s đã chạm giới hạn trả lời %2$d token: trang này có nhiều chữ hơn mức một lần gọi có thể viết</string>
+    <string name="reason_reply_cap_thinking">%1$s đã dùng %3$d trong giới hạn trả lời %2$d token để suy nghĩ nên câu trả lời bị cắt. Hãy tăng giới hạn hoặc tắt suy nghĩ cho khóa này.</string>
     <string name="reason_pages_in_a_row">Không dịch được %1$d trang liên tiếp</string>
     <string name="reason_blocked">%1$s đã chặn trang này (%2$s)</string>
     <string name="reason_unexpected">lỗi không mong đợi</string>
+    <string name="reason_page_request_cap">Trang này đã yêu cầu nhiều lần thử hơn mức một trang được phép. Hãy chạy lại.</string>
     <string name="reason_model_load_failed">Không nạp được mô hình trên máy</string>
     <string name="reason_http">Nhà cung cấp trả lời HTTP %1$d</string>
     <string name="set_prefetch_wifi_only">Chỉ Wi-Fi</string>
@@ -1315,4 +1373,9 @@
     <string name="studio_cover_only_found">Chỉ tìm thấy %1$d trong sáu bìa.</string>
     <string name="studio_retry_wait">Thử lại sau %1$d giây</string>
     <string name="studio_cover_anime">Anime</string>
+    <string name="error_contract_refused">%1$s không dịch được trang này: %2$s</string>
+    <string name="reason_contract_not_a_translation">mô hình trả lời mà không dịch</string>
+    <string name="reason_contract_shape_not_kept">câu trả lời không giữ đúng dạng được yêu cầu</string>
+    <string name="reason_contract_line_count">số dòng trong câu trả lời khác với trang</string>
+    <string name="reason_contract_no_shape_worked">không dạng hỏi nào dịch được trang này</string>
 </resources>
