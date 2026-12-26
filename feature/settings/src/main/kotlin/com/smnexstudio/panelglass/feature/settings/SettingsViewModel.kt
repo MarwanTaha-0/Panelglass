@@ -1302,7 +1302,7 @@ class SettingsViewModel @Inject constructor(
             val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: saved?.let { registry.customKey(it.id) }
             val chosen = model?.trim()?.takeIf { it.isNotEmpty() } ?: entry.model
             // A sheet that is not saved yet has no number to name: the engine's own name is what its line can say.
-            val label = if (saved != null) CustomAiEntry.label(entry.number) else EngineId.CUSTOM.uiName()
+            val label = if (saved != null) CustomAiEntry.label(entry.number) else EngineId.CUSTOM.uiName(context)
             val next = when {
                 key == null -> CustomTestState(error = context.getString(UiR.string.key_models_error_key))
                 chosen.isBlank() -> CustomTestState(error = context.getString(UiR.string.key_model_needed))
