@@ -5,6 +5,49 @@ versions follow [Semantic Versioning](https://semver.org/). A pull request adds 
 release time a maintainer renames that heading to the version and date (see CONTRIBUTING › Releases). The release
 workflow publishes the version's section as the GitHub Release notes.
 
+## [0.9.0] - 2026-12-26
+
+### Added
+
+- **A list of Custom AI servers** (Settings › Custom AI): each entry keeps its own address, model and key, and can be added, reordered and deleted. Each one has a test call, so a key and a model are proven before a chapter uses them.
+- **A key that is refused hands the page on**: a rate limit or a refused key moves the page to the next entry in your order, and only a failure about the key itself hands over, so one bad key no longer costs the page.
+- **Claude and Gemini as rows**: Claude is its own engine on `/v1/messages`, with its own headers and model list, and Gemini's OpenAI-compatible layer is a preset, so a Gemini key can sit in your list and take part in the ordering.
+- **A per-minute call budget** (Settings › Studio), off unless you turn it on. A wait on it says it is waiting on your own limit rather than on a stalled engine.
+- **Thinking, judged by the reply**: a Custom AI entry is asked for no reasoning in the shape its own documentation gives, once per entry, and what the server answers decides whether that mechanism is kept. A model that refuses it is remembered, and the sheet says which answer it has.
+- **Token usage** (Settings › Token usage): the period's total first, then one line per model with its input, output and total, over ten periods from 10 minutes to All. Hide takes a model out of the list without changing the total. Only what a provider reports is recorded; nothing is estimated, and a local engine writes nothing.
+- **Fonts on demand**: a catalogue of 34 Arabic families, each pinned to one commit of Google's fonts with its size and SHA-256. Tajawal and Lalezar ship inside the app; the other 32 download from the picker, whose rows show the state, the size, a retry and a delete.
+- **A preview for every family**: a family that is not on the phone still draws its own sample line in the picker, from a subset carrying only that sentence. A preview can never letter a page: the catalogue cannot name one as a lettering file, the lettering check refuses an entry without one, and a font whose only file is a preview is lettered in the fallback.
+- **Settings › Storage › Fonts**: every font byte the app keeps - the families you downloaded, the fonts you added, and the leftovers of a download that never finished - each with its size and a delete.
+- **A restore that asks about fonts**: a pick this phone cannot draw is cleared to Auto rather than lettered in a face you did not choose, and offered back in Settings › Backup, one row per kind of text, with a download for a catalogue family and Ignore for the rest. A font you added on the other phone says to add it again.
+- **A page you accept as it is** (Studio) carries a small mark on the written image and no longer holds its chapter out of the library.
+- **A page has a ceiling on the requests it may make**: 28 on a Custom AI server, and a page that reaches it fails as that page rather than stopping the batch.
+
+### Changed
+
+- **A saved page keeps its own size.** A chapter the Studio saves or exports is composed a band at a time and written at the page's full resolution, so a long strip is no longer written at the size it was read at. The reader still reads at the page size limit and draws what it read.
+- **Every engine is asked in the shape its own documentation gives**, once, and only that shape; a refusal says which part of the request stopped it.
+- **The reply budget follows the text**, so a long page gets room for its own answer and a translation asks for no thinking.
+- **The marker between the lines is `(##)`**, the one that survived both models, and a marker a model rewrote is not the marker that was sent.
+- **Resume carries on at the stop the scan gave up at**, not at the top of the page.
+- **A setting too long for this version** is refused and named rather than cut in half, a number outside the range its setting allows comes back at the edge of that range, and the per-minute limit travels in a backup like every other setting.
+- **The model list reads as a list**: narrower rows, smaller names, more space between them, and the totals grouped.
+
+### Fixed
+
+- **A small scroll in the reader** is translated instead of being ignored, the viewport is captured 300 ms sooner after you stop, and coming back to a viewport already translated is served from the patch cache instead of being translated again.
+- **A fling in the reader** no longer redraws and rescales every bubble on screen once per frame: the patches stay where they sit on the page and the layer moves with the scroll.
+- **A bubble is drawn the moment its own text lands**, in groups of four on the on-device engine, instead of the whole reply being awaited before anything appears.
+- **The page prepared below the screen** is drawn when you scroll to it instead of being translated a second time, and preparing ahead gives up after eight seconds when a page never finishes loading.
+- **A popup the reader refuses** no longer keeps its throwaway window, a page image is capped at 32 MB with a deadline, and the wait for images still loading ends when nothing on screen is left untranslated.
+- **Opening a Mihon folder** no longer closes the app on an archive that declares more entries than the cap allows, and a chapter saved into Mihon's local library has its series and chapter names sanitised.
+- **A chapter written again over a folder this tool made** stages its new pages and swaps them in, so a failure leaves the chapter that was there whole; a chapter deleted while a batch runs ends that chapter's run instead of leaving the queue waiting on it.
+- **A cancelled description call stops the save** instead of being swallowed, the series description is translated once and read from the description itself, and the pages you accepted go with the chapter you accepted them in.
+- **A font file that is not a font** cannot letter a page and does not stop the app: the family answers that it cannot letter, the page is drawn in the fallback, and the family is remembered as broken instead of throwing on every draw.
+- **A family whose download fails** says so and offers the download again, a delete that cannot finish names the family it could not remove, and the picker's rows stay one height so no row is cut in half above the footer.
+- **A release date on an Arabic phone** is read in the digits that phone writes, and numbers stay Western throughout the app on a phone whose own digits are not.
+- **Arabic and Russian counts** read right at every number, the scrollbar sits on the left in an Arabic interface, and the warning that this phone's library is the only copy is in every app language.
+- **A batch that cannot reach its save folder** tells you to pick the folder again and try that chapter, in Arabic as in English, instead of telling you to carry on without it.
+
 ## [0.8.14] - 2026-12-17
 
 ### Added
