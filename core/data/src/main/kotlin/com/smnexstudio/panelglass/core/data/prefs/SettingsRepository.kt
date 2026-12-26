@@ -1094,8 +1094,10 @@ class SettingsRepository @Inject constructor(
                     was != null && was.baseUrl != entry.baseUrl -> entry.copy(
                         thinkingMode = null, thinkingEvidence = null, thinkingRefused = false, pairSeparator = null,
                         // A different address is a different server, and what the old one took the key in says nothing
-                        // about this one: the next test call learns it again from Bearer.
+                        // about this one: the next test call learns it again from Bearer, and a header he picked by hand
+                        // goes with it, since a pick is about the server it was made on.
                         auth = CustomAuth.BEARER,
+                        authManual = false,
                         // A shape the app settled on was found on the old address's model family, so it goes. A shape he
                         // picked is his own answer about how he wants the page asked, and it stays.
                         contract = if (was.contractManual) was.contract else null,
@@ -1220,18 +1222,22 @@ class SettingsRepository @Inject constructor(
      * back to "the family table decides, and the guard may move it on".
      */
     /**
-     * Records which header this entry's server took the key in, once its own answer said so.
+     * Records which header this entry's server takes the key in.
      *
-     * Learned, never asked: a server that answers 401 or 403 to Bearer and takes `x-api-key` is remembered here, and
-     * every later call to that entry sends the one that worked. Bearer is what an entry starts with, so nothing has to
-     * be stored for the common case.
+     * [manual] says where it came from: true when he picked it in the sheet, false when the server's own answer taught
+     * it. A learned header is what a server took; a picked one is his answer about his own gateway, so the test call
+     * uses it as it stands and probes nothing until the key or the address changes. Bearer is what an entry starts with,
+     * so nothing has to be stored for the common case.
      */
-    suspend fun setCustomAuth(entryId: String, auth: CustomAuth) {
+    suspend fun setCustomAuth(entryId: String, auth: CustomAuth, manual: Boolean = true) {
         if (entryId.isBlank()) return
         dataStore.edit { p ->
             val list = customKeysOf(p[K.customKeys])
-            if (list.none { it.id == entryId && it.auth != auth }) return@edit
-            p[K.customKeys] = customKeysJson.encodeToString(list.map { if (it.id == entryId) it.copy(auth = auth) else it })
+            val current = list.firstOrNull { it.id == entryId } ?: return@edit
+            if (current.auth == auth && current.authManual == manual) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(
+                list.map { if (it.id == entryId) it.copy(auth = auth, authManual = manual) else it },
+            )
         }
     }
 

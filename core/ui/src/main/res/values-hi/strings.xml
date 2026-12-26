@@ -151,6 +151,8 @@
     <string name="key_thinking_confirmed">प्रदाता ने इस मॉडल के लिए कोई तर्क नहीं बताया, इसलिए यहाँ सोच वाकई बंद है।</string>
     <string name="key_thinking_unverified">प्रदाता ने तर्क के बारे में कुछ नहीं कहा, इसलिए यह केवल बंद करने का अनुरोध है, पुष्टि नहीं।</string>
     <string name="key_contract">यह मॉडल कैसे पूछा जाता है</string>
+    <string name="key_auth">कुंजी कैसे भेजी जाती है</string>
+    <string name="key_auth_note">सर्वर से पता चला। अगर सर्वर कुंजी अस्वीकार करे तो इसे बदलें।</string>
     <string name="key_contract_note">मॉडल के नाम से चुना गया। अगर यह बिना अनुवाद के जवाब दे तो बदलें।</string>
     <string name="key_contract_normal">हमारा प्रारूप (JSON)</string>
     <string name="key_contract_pair">अनुवाद मॉडल (भाषा जोड़ी)</string>

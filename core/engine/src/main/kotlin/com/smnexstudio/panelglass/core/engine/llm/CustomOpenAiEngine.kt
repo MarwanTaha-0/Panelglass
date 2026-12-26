@@ -369,20 +369,25 @@ class CustomOpenAiEngine @Inject constructor(
 
     /** One plain request: a system line and one user turn, the reply read as text. */
     /**
-     * The key header this server takes, as learned: `Authorization: Bearer` for everything until a server answers
-     * otherwise, and `x-api-key` for the ones that refused Bearer and took this instead. Never both in one request: a
-     * server that wants one of them is entitled to refuse a request carrying the other.
+     * The key header this server takes, as learned or as he picked: `Authorization: Bearer` until a server answers
+     * otherwise, `x-api-key` for the gateways that refused Bearer and took this instead, and `api-key` for the Azure
+     * OpenAI ones. Never two of them in one request: a server that wants one is entitled to refuse a request carrying
+     * another.
      */
-    private fun authHeader(auth: CustomAuth, key: String): Map<String, String> =
-        if (auth == CustomAuth.X_API_KEY) mapOf("x-api-key" to key) else mapOf("Authorization" to "Bearer $key")
+    private fun authHeader(auth: CustomAuth, key: String): Map<String, String> = when (auth) {
+        CustomAuth.BEARER -> mapOf("Authorization" to "Bearer $key")
+        CustomAuth.X_API_KEY -> mapOf("x-api-key" to key)
+        CustomAuth.API_KEY -> mapOf("api-key" to key)
+    }
 
     /**
      * Which header this server takes the key in, learned from its own answer.
      *
-     * The entry's model list is asked with Bearer first. Only a 401 or a 403 - the two answers that mean the key rather
-     * than the request - sends the same request again with `x-api-key`; anything else (a network failure, a 404, a
-     * server with no list) teaches nothing and leaves the entry as it was. Null means nothing was learned, so the entry
-     * keeps the header it already had.
+     * The entry's model list is asked with Bearer first, then `x-api-key`, then `api-key` - the three shapes an
+     * OpenAI-compatible gateway takes a key in - and only a 401 or a 403 - the two answers that mean the key rather than
+     * the request - moves the request on to the next header; anything else (a network failure, a 404, a server with no
+     * list) teaches nothing and leaves the entry as it was. Null means nothing was learned, so the entry keeps the header
+     * it already had.
      *
      * Anthropic's own address is not asked: it speaks the Messages shape with its own headers, and its path is
      * untouched by this.
@@ -391,7 +396,7 @@ class CustomOpenAiEngine @Inject constructor(
         val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests) ?: return null
         if (isAnthropic(base)) return null
         val url = base.trimEnd('/') + "/models"
-        for (auth in listOf(CustomAuth.BEARER, CustomAuth.X_API_KEY)) {
+        for (auth in CustomAuth.entries) {
             val reply = runCatching {
                 support.get(id, url, authHeader(auth, key) + ("Accept" to "application/json"))
             }

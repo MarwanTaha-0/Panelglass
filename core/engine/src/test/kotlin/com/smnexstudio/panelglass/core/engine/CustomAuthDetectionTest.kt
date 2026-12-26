@@ -21,9 +21,9 @@ import org.junit.jupiter.api.Test
  * Which header a Custom AI server takes the key in, learned from its own answer.
  *
  * The app asks the entry's model list with Bearer first, because that is the OpenAI convention and what every server
- * it has met so far takes. Only a 401 or a 403 - the two answers that mean the key rather than the request - sends the
- * same request again with `x-api-key`, and never both headers in one request: a server that wants one is entitled to
- * refuse a request carrying the other.
+ * it has met so far takes, then `x-api-key`, then Azure OpenAI's `api-key`. Only a 401 or a 403 - the two answers that
+ * mean the key rather than the request - sends the same request again with the next header, and never two headers in one
+ * request: a server that wants one is entitled to refuse a request carrying another.
  */
 class CustomAuthDetectionTest {
     private lateinit var server: MockWebServer
@@ -78,6 +78,39 @@ class CustomAuthDetectionTest {
         assertEquals(2, server.requestCount)
     }
 
+    /** A gateway that refuses the first two takes Azure OpenAI's `api-key`, which is the third and last shape asked. */
+    @Test
+    fun aServerThatRefusesBothFirstHeadersIsLearnedAsApiKey() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(401))
+        server.enqueue(MockResponse().setResponseCode(403))
+        server.enqueue(MockResponse().setBody(list))
+        val learned = engine().detectAuth(entry(), "sk-1")
+        assertEquals(CustomAuth.API_KEY, learned)
+        assertEquals("the three shapes are asked once each, in order", 3, server.requestCount)
+        val first = server.takeRequest()
+        assertEquals("Bearer sk-1", first.getHeader("Authorization"))
+        assertNull(first.getHeader("x-api-key"))
+        assertNull(first.getHeader("api-key"))
+        val second = server.takeRequest()
+        assertEquals("sk-1", second.getHeader("x-api-key"))
+        assertNull("a refused header must not be sent beside the one that replaced it", second.getHeader("Authorization"))
+        assertNull(second.getHeader("api-key"))
+        val third = server.takeRequest()
+        assertEquals("sk-1", third.getHeader("api-key"))
+        assertNull(third.getHeader("Authorization"))
+        assertNull("three headers must never travel together", third.getHeader("x-api-key"))
+    }
+
+    /** All three refused: nothing is learned, and no fourth attempt is invented. */
+    @Test
+    fun aServerThatRefusesAllThreeTeachesNothing() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(401))
+        server.enqueue(MockResponse().setResponseCode(403))
+        server.enqueue(MockResponse().setResponseCode(401))
+        assertNull(engine().detectAuth(entry(), "sk-1"))
+        assertEquals(3, server.requestCount)
+    }
+
     /** An answer that is not about the key teaches nothing, and the second header is never tried on a guess. */
     @Test
     fun aServerThatFailsForAnotherReasonTeachesNothing() = runBlocking {
@@ -101,5 +134,23 @@ class CustomAuthDetectionTest {
         val sent = server.takeRequest()
         assertEquals("sk-1", sent.getHeader("x-api-key"))
         assertNull("the refused header must not travel beside the learned one", sent.getHeader("Authorization"))
+    }
+
+    /** The Azure shape travels the same way: the learned `api-key` header and neither of the other two. */
+    @Test
+    fun theTranslationSendsTheApiKeyHeader() = runBlocking {
+        keys.set(EngineId.CUSTOM, "sk-1")
+        settings.setCustomBaseUrl(server.url("/v1").toString())
+        settings.setModel(EngineId.CUSTOM, "my-model")
+        settings.setCustomKeys(listOf(entry(auth = CustomAuth.API_KEY)))
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]"}}]}"""))
+        val items = listOf(RegionItem(0, "img", RegionKind.ENCLOSED, "こんにちは"))
+
+        engine().translate(TranslateRequest(items, Lang.JA, Lang.EN))
+
+        val sent = server.takeRequest()
+        assertEquals("sk-1", sent.getHeader("api-key"))
+        assertNull(sent.getHeader("Authorization"))
+        assertNull(sent.getHeader("x-api-key"))
     }
 }

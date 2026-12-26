@@ -147,6 +147,8 @@
     <string name="key_thinking_confirmed">ผู้ให้บริการไม่ได้รายงานการคิดของโมเดลนี้ ที่นี่จึงปิดจริง</string>
     <string name="key_thinking_unverified">ผู้ให้บริการไม่บอกอะไรเกี่ยวกับการคิด ที่นี่จึงเป็นแค่การขอปิด ยังยืนยันไม่ได้</string>
     <string name="key_contract">วิธีส่งคำขอให้โมเดลนี้</string>
+    <string name="key_auth">วิธีส่งคีย์</string>
+    <string name="key_auth_note">ตรวจพบจากเซิร์ฟเวอร์ เปลี่ยนได้หากเซิร์ฟเวอร์ปฏิเสธคีย์</string>
     <string name="key_contract_note">เลือกจากชื่อโมเดล เปลี่ยนได้ถ้าโมเดลตอบโดยไม่แปล</string>
     <string name="key_contract_normal">รูปแบบของเรา (JSON)</string>
     <string name="key_contract_pair">โมเดลแปลภาษา (คู่ภาษา)</string>

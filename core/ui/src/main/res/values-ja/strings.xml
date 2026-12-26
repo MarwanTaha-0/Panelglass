@@ -147,6 +147,8 @@
     <string name="key_thinking_confirmed">プロバイダーはこのモデルの推論を報告していないため、ここでは実際にオフです。</string>
     <string name="key_thinking_unverified">プロバイダーは推論について何も報告していないため、オフを要求するだけで確認はできません。</string>
     <string name="key_contract">このモデルへの依頼方法</string>
+    <string name="key_auth">キーの送信方法</string>
+    <string name="key_auth_note">サーバーの応答から判定しました。サーバーがキーを拒否する場合は変更してください。</string>
     <string name="key_contract_note">モデル名から選ばれています。翻訳せずに返す場合は変更してください。</string>
     <string name="key_contract_normal">通常の形式（JSON）</string>
     <string name="key_contract_pair">翻訳モデル（言語ペア）</string>

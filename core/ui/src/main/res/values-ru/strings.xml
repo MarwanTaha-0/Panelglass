@@ -159,6 +159,8 @@
     <string name="key_thinking_confirmed">Провайдер не сообщил о рассуждениях для этой модели, значит здесь они действительно отключены.</string>
     <string name="key_thinking_unverified">Провайдер ничего не говорит о рассуждениях: мы просим отключить, но подтвердить нельзя.</string>
     <string name="key_contract">Как запрашивается эта модель</string>
+    <string name="key_auth">Как отправляется ключ</string>
+    <string name="key_auth_note">Определено по ответу сервера. Измените, если сервер отклоняет ключ.</string>
     <string name="key_contract_note">Выбрано по имени модели. Измените, если она отвечает без перевода.</string>
     <string name="key_contract_normal">Наш формат (JSON)</string>
     <string name="key_contract_pair">Модель перевода (языковая пара)</string>

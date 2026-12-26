@@ -283,6 +283,10 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
                     .known(entry?.model.orEmpty())?.name,
             ),
             onContract = { picked -> entry?.id?.let { id -> vm.setCustomContract(id, picked.name) } },
+            // The header this entry's key travels in: what its server's answer taught, shown here so he can see it, and
+            // his to change. A new entry has no server yet, so the row states Bearer and offers no choice.
+            auth = entry?.auth ?: com.smnexstudio.panelglass.core.model.CustomAuth.BEARER,
+            onAuth = { picked -> entry?.id?.let { id -> vm.setCustomAuth(id, picked) } },
             thinkingEvidence = entry?.thinkingEvidence,
             thinkingControl = thinkingControl,
             modelChoices = list?.models ?: cached.map { ModelChoice(it, it) },
