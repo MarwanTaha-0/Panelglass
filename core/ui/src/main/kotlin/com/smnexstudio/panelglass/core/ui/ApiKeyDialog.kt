@@ -368,6 +368,40 @@ fun ApiKeyCard(
                     fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
                 )
             }
+            if (onLoadModels != null) {
+                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        when {
+                            modelsLoading -> stringResource(R.string.key_models_loading)
+                            modelsError != null -> modelsError
+                            modelChoices.isNotEmpty() -> numberedPlural(R.plurals.key_models_count, modelChoices.size, modelChoices.size)
+                            else -> stringResource(R.string.key_models_hint)
+                        },
+                        fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
+                        color = if (modelsError != null) Tokens.ErrorText else Tokens.MutedText, modifier = Modifier.weight(1f),
+                    )
+                    TextAction(stringResource(R.string.key_refresh), Tokens.AccentText) { onLoadModels(key.trim().ifEmpty { null }) }
+                }
+            }
+            // The list and the test sit under the model they are about, before the notes that describe how the request
+            // is shaped: what he is choosing here is the model, and these two are how he finds out it answers.
+            // The test is offered as soon as there is a key, the saved one or one typed and not saved: trying it never
+            // waits for a save. The button carries the spinner while the request is out and cannot be tapped again, and
+            // the one line beneath it is where the outcome lands: works, or the reason it failed. No waiting words.
+            if (onTest != null && (hasKey || key.isNotBlank())) {
+                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
+                    WaitingAction(stringResource(R.string.key_test), waiting = testing) {
+                        onTest(key.trim().ifEmpty { null }, model.trim())
+                    }
+                }
+                Text(
+                    testResult ?: stringResource(R.string.key_test_note),
+                    fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
+                    color = if (testFailed) Tokens.ErrorText else Tokens.MutedText,
+                    maxLines = 2, overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
+                )
+            }
             // How the key travels: the header this entry's server took, shown so he can see it, and his to change.
             if (wantsBaseUrl) {
                 Spacer(Modifier.height(10.dp))
@@ -511,38 +545,6 @@ fun ApiKeyCard(
                         }
                         }
                     }
-                }
-            }
-            // Offered as soon as there is a key, the saved one or one typed and not saved: trying it never waits for a
-            // save. The button carries the spinner while the request is out and cannot be tapped again, and the one line
-            // beneath it is where the outcome lands: works, or the reason it failed. No waiting words anywhere.
-            if (onTest != null && (hasKey || key.isNotBlank())) {
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End) {
-                    WaitingAction(stringResource(R.string.key_test), waiting = testing) {
-                        onTest(key.trim().ifEmpty { null }, model.trim())
-                    }
-                }
-                Text(
-                    testResult ?: stringResource(R.string.key_test_note),
-                    fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
-                    color = if (testFailed) Tokens.ErrorText else Tokens.MutedText,
-                    maxLines = 2, overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp),
-                )
-            }
-            if (onLoadModels != null) {
-                Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        when {
-                            modelsLoading -> stringResource(R.string.key_models_loading)
-                            modelsError != null -> modelsError
-                            modelChoices.isNotEmpty() -> numberedPlural(R.plurals.key_models_count, modelChoices.size, modelChoices.size)
-                            else -> stringResource(R.string.key_models_hint)
-                        },
-                        fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp,
-                        color = if (modelsError != null) Tokens.ErrorText else Tokens.MutedText, modifier = Modifier.weight(1f),
-                    )
-                    TextAction(stringResource(R.string.key_refresh), Tokens.AccentText) { onLoadModels(key.trim().ifEmpty { null }) }
                 }
             }
         }
