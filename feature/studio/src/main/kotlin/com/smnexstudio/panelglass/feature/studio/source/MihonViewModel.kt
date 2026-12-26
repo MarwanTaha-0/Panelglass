@@ -269,6 +269,17 @@ class MihonViewModel @Inject constructor(
          */
         val unfinished: Int = 0,
         /**
+         * Chapters of this batch that stopped without finishing: their run ended with a page it could not translate,
+         * or the batch could not write them. A cancel is not one of these - a cancelled batch could be carried on
+         * already - and the difference is the whole reason the sheet had no way out of a chapter that failed.
+         */
+        val stopped: List<Long> = emptyList(),
+        /**
+         * Pages of those chapters the engine could not translate. A chapter with one of them is not written at all,
+         * so a sheet that only counted pages could say 77 of 77 and leave the chapter out of the folder.
+         */
+        val failedPages: Int = 0,
+        /**
          * Chapters the batch translated and never wrote anywhere, because no save folder is picked. They are done as far
          * as the Studio is concerned and they are the only copy of their pages, so the sheet says so and offers the one
          * answer that puts them in a folder.
@@ -300,10 +311,17 @@ class MihonViewModel @Inject constructor(
                 pagesTotal = it.pagesTotal,
                 paused = it.paused,
                 running = it.active,
-                canCarryOn = !it.active && it.items.any { item -> item.status == BatchStatus.CANCELLED },
+                // A chapter that failed is carried on the same way a cancelled one is: it is unfinished, its record
+                // is here, and the only way to finish it is to run it again.
+                canCarryOn = !it.active && it.items.any { item ->
+                    item.status == BatchStatus.CANCELLED || item.status == BatchStatus.FAILED
+                },
                 leftOut = skipped,
                 saved = it.items.count { item -> item.wrote != null },
                 unfinished = it.items.count { item -> item.status != BatchStatus.DONE },
+                stopped = it.items.filter { item -> item.status == BatchStatus.FAILED }.map { item -> item.chapterId },
+                failedPages = it.items.filter { item -> item.status == BatchStatus.FAILED }
+                    .sumOf { item -> runs[item.chapterId]?.failedPages ?: 0 },
                 notSaved = it.items.filter { item -> item.status == BatchStatus.DONE && !item.written }
                     .map { item -> item.chapterId },
                 // The gate's own reason, read from the run it is holding: the sheet says what the notification says,
@@ -341,8 +359,42 @@ class MihonViewModel @Inject constructor(
     fun pauseBatch() = runner.pause()
     fun resumeBatch() = runner.resume()
 
-    /** Carries on a batch that stopped with chapters left, from the first of them. */
-    fun carryOnBatch() = runner.carryOn()
+    /**
+     * Carries on a batch that stopped with chapters left, from the first of them.
+     *
+     * The chapters that stopped are named: a carry-on puts back the cancelled ones on its own, and a chapter whose
+     * run ended with a page it could not translate is not one of those. Naming it is what makes this tap do something
+     * for a failed chapter instead of bringing the sheet back to the same 100% and the same "done".
+     */
+    fun carryOnBatch() = runner.carryOn(retry = stoppedChapters())
+
+    /** The chapters of the batch that stopped without finishing: the ones a carry-on has to put back in the queue. */
+    private fun stoppedChapters(): List<Long> =
+        runner.queue.value?.items?.filter { item -> item.status == BatchStatus.FAILED }?.map { item -> item.chapterId }
+            .orEmpty()
+
+    /**
+     * Writes the chapters that stopped over pages the engine could not translate, leaving those pages as they are.
+     *
+     * The Studio already has the answer for a chapter with a bad page: a page he has accepted is not a page that
+     * failed, so the run that follows skips it and ends finished, and a finished run is the only kind that is written.
+     * This is that answer from the batch's own sheet, so a page the engine refused cannot leave the chapter, and the
+     * batch, with no way out of the screen it stopped on.
+     */
+    fun saveWithFailedPages() = viewModelScope.launch {
+        val stopped = runner.queue.value?.items?.filter { item -> item.status == BatchStatus.FAILED }.orEmpty()
+        if (stopped.isEmpty()) return@launch
+        for (item in stopped) {
+            val failed = withContext(Dispatchers.IO) {
+                repo.pageList(item.chapterId).filter { page -> page.failed != null }.map { page -> page.id }
+            }
+            // A chapter that failed at its write and not at a page has nothing to accept: it is simply run again.
+            if (failed.isEmpty()) continue
+            settings.ignoreStudioPages(item.chapterId, failed.toSet())
+            settings.dropProblem { problem -> problem.chapterId == item.chapterId || item.chapterId in problem.chapterIds }
+        }
+        runner.carryOn(retry = stopped.map { item -> item.chapterId })
+    }
 
     /**
      * Whether putting the batch away is asking first: it still holds chapters that only its record can bring back.

@@ -1,8 +1,10 @@
 package com.smnexstudio.panelglass.feature.settings
 
+import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.CustomAuth
+import com.smnexstudio.panelglass.core.ui.R as UiR
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -14,6 +16,7 @@ import kotlinx.coroutines.withTimeout
 import kotlinx.coroutines.withTimeoutOrNull
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -127,5 +130,55 @@ class CustomAuthPickTest {
         await("the new key to be saved") { now().auth == CustomAuth.BEARER }
 
         assertFalse("his pick survived a new key", now().authManual)
+    }
+
+    /**
+     * A key that was sent and refused is not a missing key.
+     *
+     * The line said "needs an API key" for a 401 on a saved key, which is what a person reads as "the app lost my
+     * key": the sheet shows the key as saved, and it is saved. Here the server refuses every header, so the line names
+     * the header the key was refused in.
+     */
+    @Test
+    fun aRefusedKeyIsNotCalledAMissingOne() = runBlocking {
+        start(entry(auth = CustomAuth.BEARER, manual = true))
+        val vm = rig.vm()
+        rig.registry.setCustomKey("c1", "sk-1")
+        val refused = 401 to """{"error":{"message":"bad key"}}"""
+        // The test call, then the probe's three headers: all four refused.
+        rig.replies += listOf(refused, 401 to "", 401 to "", 401 to "")
+
+        vm.testCustomEntry("c1", null, "my-model")
+        val state = awaitResult(vm, "c1")
+
+        val context = ApplicationProvider.getApplicationContext<Context>()
+        assertEquals(context.getString(UiR.string.key_test_refused, "Bearer"), state.error)
+        // And the server's own answer is there, so the reason is read from the server rather than guessed at.
+        assertTrue("the status the server gave is missing: ${state.detail}", state.detail?.contains("HTTP 401") == true)
+        assertTrue("the server's own message is missing: ${state.detail}", state.detail?.contains("bad key") == true)
+    }
+
+    /**
+     * A header he picked that the server refuses is the one case that says the pick is wrong for this gateway: the
+     * probe runs then, the header that answers is kept, and the test asks again with it.
+     */
+    @Test
+    fun aRefusedPickHandsTheQuestionBackToTheServer() = runBlocking {
+        start(entry(auth = CustomAuth.BEARER, manual = true))
+        val vm = rig.vm()
+        rig.registry.setCustomKey("c1", "sk-1")
+        rig.replies += listOf(
+            401 to """{"error":{"message":"bad header"}}""",
+            401 to "",
+            200 to """{"data":[{"id":"my-model"}]}""",
+            200 to """{"choices":[{"message":{"content":"OK"}}]}""",
+        )
+
+        vm.testCustomEntry("c1", null, "my-model")
+        val state = awaitResult(vm, "c1")
+
+        assertNull("the test still failed after the server took another header", state.error)
+        assertEquals(CustomAuth.X_API_KEY, now().auth)
+        assertFalse("the header the server took was recorded as his own pick", now().authManual)
     }
 }

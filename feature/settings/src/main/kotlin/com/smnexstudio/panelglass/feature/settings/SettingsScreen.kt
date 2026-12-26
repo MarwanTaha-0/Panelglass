@@ -246,7 +246,7 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             modelChoices = choices.models,
             modelsLoading = choices.loading,
             modelsError = choices.error,
-            onLoadModels = if (engine == EngineId.GEMINI) ({ typed -> vm.loadModels(engine, typed) }) else null,
+            onLoadModels = if (engine == EngineId.GEMINI) ({ typed, _ -> vm.loadModels(engine, typed) }) else null,
             currentBaseUrl = s.customBaseUrl,
         )
     }
@@ -258,8 +258,11 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
         val entry = target.entryId?.let { id -> s.customKeys.firstOrNull { it.id == id } }
         // The list it last answered with, from the cache; the button asks the server again. A new entry has no address
         // to ask yet, so its field stays free text until it is saved.
-        val list = loaded[entry?.id]
-        val tested = vm.customTest.collectAsStateWithLifecycle().value[entry?.id]
+        // A sheet that has not been saved yet keeps its list and its test under one slot of their own: it has no id
+        // until it is saved, and both actions are offered before that - the list is what the model is picked from.
+        val slot = entry?.id ?: DRAFT_ENTRY
+        val list = loaded[slot]
+        val tested = vm.customTest.collectAsStateWithLifecycle().value[slot]
         // The sheet and the request read the same catalogue, so the switch cannot promise an off the call will not send.
         val thinkingControl by produceState(
             com.smnexstudio.panelglass.core.model.ThinkingControl.UNVERIFIED,
@@ -292,14 +295,15 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             modelChoices = list?.models ?: cached.map { ModelChoice(it, it) },
             modelsLoading = list?.loading == true,
             modelsError = list?.error,
-            onLoadModels = entry?.let { e -> { typed -> vm.loadCustomModels(e.id, typed) } },
+            onLoadModels = { typed, typedAddress -> vm.loadCustomModels(entry?.id, typed, typedAddress) },
             entryKey = entry?.id,
             // A cached list opens on what the server last said; the button is how it is asked again.
             autoLoadModels = false,
             testing = tested?.running == true,
             testResult = tested?.line { context.getString(UiR.string.key_test_ok, it) },
             testFailed = tested?.error != null,
-            onTest = entry?.let { e -> { typed, model -> vm.testCustomEntry(e.id, typed, model) } },
+            testDetail = tested?.detail,
+            onTest = { typed, model, typedAddress -> vm.testCustomEntry(entry?.id, typed, model, typedAddress) },
             // What this entry's server addresses its models with, once it has told us, and whether the last save
             // could not find out.
             routePrefix = entry?.baseUrl?.let { s.customRoutePrefixes[it] },

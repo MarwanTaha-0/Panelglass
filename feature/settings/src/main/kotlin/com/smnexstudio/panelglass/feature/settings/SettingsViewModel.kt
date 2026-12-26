@@ -32,6 +32,7 @@ import com.smnexstudio.panelglass.core.engine.EngineRegistry
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.llm.GeminiEngine
 import com.smnexstudio.panelglass.core.render.StudioFonts
+import com.smnexstudio.panelglass.core.ui.headerLabel
 import com.smnexstudio.panelglass.core.ui.message
 import com.smnexstudio.panelglass.core.ui.bidiIsolated
 import com.smnexstudio.panelglass.core.ui.reasonFor
@@ -53,6 +54,7 @@ import com.smnexstudio.panelglass.core.model.CatalogueFontState
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.FontId
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.ServerReply
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.NetworkKind
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
@@ -225,9 +227,23 @@ enum class BrowsingWipe { IDLE, RUNNING, CLEARED, PARTIAL }
 /** A cloud Try that has not answered in this long is stopped as "took too long". */
 internal const val TRY_TIMEOUT_MS = 45_000L
 
+/**
+ * The slot a sheet that has not been saved yet uses for its model list and its test call.
+ *
+ * A new entry has no id until it is saved, and its server can still be asked before that: the list is what he picks the
+ * model from, so waiting for a save would ask him to type a model id to get the list of model ids.
+ */
+internal const val DRAFT_ENTRY = "draft"
+
 /** The model dropdown's content for the key sheet: the key's own model list, fetched on demand. */
 /** One of his entries' test call, as its sheet shows it. */
-data class CustomTestState(val running: Boolean = false, val ms: Long? = null, val error: String? = null) {
+data class CustomTestState(
+    val running: Boolean = false,
+    val ms: Long? = null,
+    val error: String? = null,
+    /** What the server itself answered, under [error]: the status and the sentence it sent, never our paraphrase. */
+    val detail: String? = null,
+) {
     /** "Works in 1.2 s", in the sheet's own words, or the failure's sentence. */
     fun line(ok: (String) -> String): String? = when {
         running -> null
@@ -1222,30 +1238,41 @@ class SettingsViewModel @Inject constructor(
      * address that was only typed. A failure leaves the field free text and says in one line why the list is empty;
      * saving the entry never waits for this.
      */
-    fun loadCustomModels(entryId: String, typedKey: String?) {
-        val entry = settings.value.customKeys.firstOrNull { it.id == entryId } ?: return
+    fun loadCustomModels(entryId: String?, typedKey: String?, baseUrl: String? = null) {
+        val saved = entryId?.let { id -> settings.value.customKeys.firstOrNull { it.id == id } }
+        val address = saved?.baseUrl ?: CustomEndpoint.normalize(baseUrl.orEmpty()) ?: return
+        val slot = saved?.id ?: DRAFT_ENTRY
         customModelsJob?.cancel()
         customModelsJob = viewModelScope.launch {
-            _customModels.update { it + (entryId to ModelChoices(loading = true)) }
-            val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: registry.customKey(entryId)
+            _customModels.update { it + (slot to ModelChoices(loading = true)) }
+            val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: saved?.let { registry.customKey(it.id) }
             if (key == null) {
-                _customModels.update { it + (entryId to ModelChoices(error = context.getString(UiR.string.key_models_error_key))) }
+                _customModels.update { it + (slot to ModelChoices(error = context.getString(UiR.string.key_models_error_key))) }
                 return@launch
             }
+            // A saved entry asks with the header its server taught. One that is not saved yet has taught nothing, so the
+            // header is learned here exactly as the test call learns it - otherwise a gateway that refuses Bearer hands
+            // over no list at all, and the button looks broken on the one screen that exists to fill the field in.
+            val draft = saved ?: CustomAiEntry(DRAFT_ENTRY, address, "", 0)
+            val auth = if (saved == null) {
+                runCatching { custom.detectAuth(draft, key) }.getOrNull() ?: draft.auth
+            } else {
+                draft.auth
+            }
             val next = try {
-                val ids = custom.listModels(entry, key)
+                val ids = custom.listModels(draft.copy(auth = auth), key)
                 if (ids.isEmpty()) {
                     ModelChoices(error = context.getString(UiR.string.key_models_empty))
                 } else {
                     // Only the ids are kept, so the next time the sheet opens the list is already there; the server's
-                    // verdict on each one comes back with the list, not from the cache.
-                    repo.setCustomModelList(entryId, ids.map { it.id })
+                    // verdict on each one comes back with the list, not from the cache. A draft has no cache to write.
+                    if (saved != null) repo.setCustomModelList(saved.id, ids.map { it.id })
                     ModelChoices(models = ids)
                 }
             } catch (e: EngineException) {
                 ModelChoices(error = modelsError(e.failure))
             }
-            _customModels.update { it + (entryId to next) }
+            _customModels.update { it + (slot to next) }
         }
     }
 
@@ -1264,34 +1291,82 @@ class SettingsViewModel @Inject constructor(
      * switches no key, and the failure it reports is worded by the same function the ring's per-key lines use, so the
      * two can never say different things about the same failure. A second tap while one is in flight is ignored.
      */
-    fun testCustomEntry(entryId: String, typedKey: String?, model: String?) {
-        val entry = settings.value.customKeys.firstOrNull { it.id == entryId } ?: return
-        if (_customTest.value[entryId]?.running == true) return
+    fun testCustomEntry(entryId: String?, typedKey: String?, model: String?, baseUrl: String? = null) {
+        val saved = entryId?.let { id -> settings.value.customKeys.firstOrNull { it.id == id } }
+        val address = saved?.baseUrl ?: CustomEndpoint.normalize(baseUrl.orEmpty()) ?: return
+        val slot = saved?.id ?: DRAFT_ENTRY
+        if (_customTest.value[slot]?.running == true) return
         customTestJob = viewModelScope.launch {
-            _customTest.update { it + (entryId to CustomTestState(running = true)) }
-            val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: registry.customKey(entryId)
+            _customTest.update { it + (slot to CustomTestState(running = true)) }
+            val entry = saved ?: CustomAiEntry(DRAFT_ENTRY, address, model?.trim().orEmpty(), 0)
+            val key = typedKey?.trim()?.takeIf { it.isNotEmpty() } ?: saved?.let { registry.customKey(it.id) }
             val chosen = model?.trim()?.takeIf { it.isNotEmpty() } ?: entry.model
-            val label = CustomAiEntry.label(entry.number)
+            // A sheet that is not saved yet has no number to name: the engine's own name is what its line can say.
+            val label = if (saved != null) CustomAiEntry.label(entry.number) else EngineId.CUSTOM.uiName(context)
             val next = when {
                 key == null -> CustomTestState(error = context.getString(UiR.string.key_models_error_key))
                 chosen.isBlank() -> CustomTestState(error = context.getString(UiR.string.key_model_needed))
-                else -> try {
-                    // The header comes first: a server that wants x-api-key answers 401 to the test call otherwise,
-                    // and the sheet would report a good key as refused. What it takes is saved on the entry, unless he
-                    // picked one himself: his pick is used as it stands, and only a new key or a new address hands the
-                    // question back to the server.
-                    val learned =
-                        if (entry.authManual) entry.auth else runCatching { custom.detectAuth(entry, key) }.getOrNull()
-                    if (!entry.authManual && learned != null && learned != entry.auth) {
-                        repo.setCustomAuth(entryId, learned, manual = false)
-                    }
-                    CustomTestState(ms = custom.testModel(if (learned != null) entry.copy(auth = learned) else entry, key, chosen))
-                } catch (e: EngineException) {
-                    CustomTestState(error = e.failure.reasonFor(context, label, { it.joinToString() }))
-                }
+                else -> testWithTheHeaderTheServerTakes(entry, saved?.id, key, chosen, label)
             }
-            _customTest.update { it + (entryId to next) }
+            _customTest.update { it + (slot to next) }
         }
+    }
+
+    /**
+     * The test call, sent with the header this entry's server takes.
+     *
+     * The header comes first: a server that wants `x-api-key` answers 401 to the test call otherwise, and the sheet would
+     * report a good key as refused. What it takes is saved on the entry, unless he picked one himself - his pick is used
+     * as it stands, and a new key or a new address is what hands the question back to the server.
+     *
+     * A server that refuses the key anyway is the one case worth asking again: a 401 or a 403 means this gateway takes
+     * the key in another header, whether the one it refused was his pick or one learned from the model list, so the
+     * probe runs then, a header that answers is adopted, and the test asks again with it. When nothing answers, the line
+     * names the header the key was refused in, because "needs an API key" is not what happened: a key was saved, sent,
+     * and refused.
+     */
+    private suspend fun testWithTheHeaderTheServerTakes(
+        entry: CustomAiEntry,
+        entryId: String?,
+        key: String,
+        model: String,
+        label: String,
+    ): CustomTestState {
+        val learned = if (entry.authManual) null else runCatching { custom.detectAuth(entry, key) }.getOrNull()
+        if (entryId != null && learned != null && learned != entry.auth) repo.setCustomAuth(entryId, learned, manual = false)
+        val used = learned ?: entry.auth
+        return try {
+            CustomTestState(ms = custom.testModel(entry.copy(auth = used), key, model))
+        } catch (e: EngineException) {
+            if (e.failure !is EngineFailure.MissingKey) {
+                return CustomTestState(
+                    error = e.failure.reasonFor(context, label, { it.joinToString() }),
+                    detail = replyLine(e.failure.serverReply),
+                )
+            }
+            // Refused. The header is the suspect, so the server is asked which one it takes before the line says
+            // anything; a header that answers is kept and the test asks again with it.
+            val better = runCatching { custom.detectAuth(entry, key) }.getOrNull()
+            if (better != null && better != entry.auth) {
+                if (entryId != null) repo.setCustomAuth(entryId, better, manual = false)
+                val ms = runCatching { custom.testModel(entry.copy(auth = better), key, model) }.getOrNull()
+                if (ms != null) return CustomTestState(ms = ms)
+            }
+            CustomTestState(
+                error = context.getString(UiR.string.key_test_refused, used.headerLabel()),
+                detail = replyLine(e.failure.serverReply),
+            )
+        }
+    }
+
+    /**
+     * The server's own answer as the sheet's second line: the status it gave and the sentence it sent, isolated so an
+     * English message inside an Arabic sheet reads in its own direction. Null when nothing answered.
+     */
+    private fun replyLine(reply: ServerReply?): String? {
+        if (reply == null) return null
+        val text = "HTTP ${reply.status}" + if (reply.message.isBlank()) "" else " · ${reply.message}"
+        return bidiIsolated(text)
     }
 
     /** The one line a sheet says when a model list could not be had, in the UI's language. */

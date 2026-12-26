@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio.source
 import android.content.Context
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
@@ -112,4 +113,41 @@ class BatchProgressSheetTest {
         compose.onNodeWithText(said).assertExists()
         compose.onNodeWithText(context.getString(UiR.string.studio_problem_pick_folder)).assertExists()
     }
+
+    /**
+     * A chapter that stopped over a page the engine could not translate: the sheet offers a way out of it.
+     *
+     * The count on this sheet says what was worked on, so a chapter with one bad page reads as 77 of 77 while the
+     * chapter is not in the folder at all. The answer that writes it is here: the bad page left as it is.
+     */
+    @Test
+    fun aChapterThatStoppedOverAFailedPageOffersToWriteItWithThatPageLeftAlone() {
+        var asked = false
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                BatchProgressSheetBody(stopped(failedPages = 1), onSaveWithFailed = { asked = true })
+            }
+        }
+        compose.onNodeWithText(context.getString(UiR.string.studio_batch_save_with_failed)).assertExists().performClick()
+        assertTrue("the sheet's own answer was not given", asked)
+        // And the way back that is a run: a chapter that failed is carried on like a cancelled one.
+        compose.onNodeWithText(context.getString(UiR.string.studio_progress_resume)).assertExists()
+    }
+
+    /** The same sheet for a chapter that failed at its write: nothing to accept, so nothing offers to accept it. */
+    @Test
+    fun aChapterWithNoFailedPageOffersNothingToLeaveAlone() {
+        compose.setContent {
+            PanelglassTheme(AppTheme.DEFAULT) {
+                BatchProgressSheetBody(stopped(failedPages = 0))
+            }
+        }
+        compose.onNodeWithText(context.getString(UiR.string.studio_batch_save_with_failed)).assertDoesNotExist()
+    }
+
+    /** A batch stopped on a chapter that failed: the count is what was worked on, and the sheet says so. */
+    private fun stopped(failedPages: Int) = MihonViewModel.Progress(
+        position = 3, size = 12, pagesDone = 77, pagesTotal = 77,
+        paused = false, running = false, canCarryOn = true, stopped = listOf(7L), failedPages = failedPages,
+    )
 }

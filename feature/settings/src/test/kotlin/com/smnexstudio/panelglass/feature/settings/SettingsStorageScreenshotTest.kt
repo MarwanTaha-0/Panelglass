@@ -50,7 +50,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.Settings
@@ -690,6 +692,23 @@ class SettingsStorageScreenshotTest {
         card(models = sampleModels, auth = com.smnexstudio.panelglass.core.model.CustomAuth.API_KEY)
     }
 
+    /**
+     * The sheet at a large type size on a narrow screen: the three header names are all on it, and SAVE keeps its own
+     * width instead of being squeezed into a sliver with its letters stacked.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w320dp-h700dp-xhdpi")
+    fun theKeySheetAtALargeTypeSizeIsDrawnInEnglish() = keySheet("custom-sheet-large-type-en", fontScale = 1.9f) {
+        card(models = sampleModels, auth = com.smnexstudio.panelglass.core.model.CustomAuth.API_KEY)
+    }
+
+    /** The same state in Arabic. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w320dp-h700dp-xhdpi")
+    fun theKeySheetAtALargeTypeSizeIsDrawnInArabic() = keySheet("custom-sheet-large-type-ar", fontScale = 1.9f) {
+        card(models = sampleModels, auth = com.smnexstudio.panelglass.core.model.CustomAuth.API_KEY)
+    }
+
     /** The same row in Arabic, where the three header names must still read left to right. */
     @Test
     @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h1020dp-xhdpi")
@@ -708,6 +727,50 @@ class SettingsStorageScreenshotTest {
     @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
     fun theCustomKeySheetWithNoListIsDrawnInEnglish() =
         keySheet("custom-sheet-empty-en") { card(models = emptyList(), error = "This server returned no models") }
+
+    /**
+     * A sheet for an entry that is not saved yet: a key typed, no model, and the list and the test already offered,
+     * because the list is what the model is picked from.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h900dp-xhdpi")
+    fun aNewEntryIsOfferedTheListBeforeItIsSavedInEnglish() = keySheet("custom-sheet-new-entry-en") {
+        card(models = emptyList(), currentModel = "", hasKey = false, baseUrl = "https://api.x.ai/v1")
+    }
+
+    /** The same state in Arabic. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h900dp-xhdpi")
+    fun aNewEntryIsOfferedTheListBeforeItIsSavedInArabic() = keySheet("custom-sheet-new-entry-ar") {
+        card(models = emptyList(), currentModel = "", hasKey = false, baseUrl = "https://api.x.ai/v1")
+    }
+
+    /**
+     * A refused key, with the server's own answer under the sheet's sentence: the status it gave and the message it
+     * sent, so the reason is read from the server rather than guessed at.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h1020dp-xhdpi")
+    fun theRefusedTestShowsTheServersOwnAnswerInEnglish() = keySheet("custom-sheet-refused-en") {
+        card(
+            models = sampleModels,
+            testResult = "The server refused the key in Bearer. Try another header, or another key.",
+            testFailed = true,
+            testDetail = "HTTP 401 · Invalid API key provided",
+        )
+    }
+
+    /** The same state in Arabic, where the server's English sentence must still read left to right. */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h1020dp-xhdpi")
+    fun theRefusedTestShowsTheServersOwnAnswerInArabic() = keySheet("custom-sheet-refused-ar") {
+        card(
+            models = sampleModels,
+            testResult = "السيرفر رفض المفتاح بالهيدر Bearer. جرّب هيدر تاني، أو مفتاح تاني.",
+            testFailed = true,
+            testDetail = "\u2068HTTP 401 · Invalid API key provided\u2069",
+        )
+    }
 
     /** A model whose provider documents no off at all: the switch is dead and says why. */
     @Test
@@ -1620,6 +1683,7 @@ class SettingsStorageScreenshotTest {
         testing: Boolean = false,
         testResult: String? = null,
         testFailed: Boolean = false,
+        testDetail: String? = null,
         hasKey: Boolean = true,
         contract: com.smnexstudio.panelglass.core.model.TranslationContract =
             com.smnexstudio.panelglass.core.model.TranslationContract.NORMAL,
@@ -1639,7 +1703,7 @@ class SettingsStorageScreenshotTest {
             modelChoices = models.map { com.smnexstudio.panelglass.core.model.ModelChoice(it, it) },
             modelsLoading = false,
             modelsError = error,
-            onLoadModels = {},
+            onLoadModels = { _, _ -> },
             currentBaseUrl = baseUrl,
             entryKey = "c1",
             allowThinking = allowThinking,
@@ -1648,7 +1712,8 @@ class SettingsStorageScreenshotTest {
             testing = testing,
             testResult = testResult,
             testFailed = testFailed,
-            onTest = { _, _ -> },
+            testDetail = testDetail,
+            onTest = { _, _, _ -> },
             contract = contract,
             // Given, so the rows are drawn as the choice they are rather than as a statement about the model.
             onContract = {},
@@ -1658,12 +1723,18 @@ class SettingsStorageScreenshotTest {
         )
     }
 
-    private fun keySheet(name: String, content: @Composable () -> Unit) {
+    private fun keySheet(name: String, fontScale: Float = 1f, content: @Composable () -> Unit) {
         rig = SettingsRig(ApplicationProvider.getApplicationContext())
         rig.vm()
         compose.setContent {
             val arabic = LocalConfiguration.current.locales[0].language == "ar"
-            CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            // The type size a phone's accessibility setting can ask for: the sheet has to hold together there too, and
+            // the actions were the part that did not.
+            val density = LocalDensity.current
+            CompositionLocalProvider(
+                LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr,
+                LocalDensity provides Density(density.density, fontScale),
+            ) {
                 PanelglassTheme(AppTheme.DEFAULT) {
                     Box(
                         Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT).padding(6.dp),

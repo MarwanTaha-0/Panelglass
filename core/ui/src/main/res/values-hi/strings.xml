@@ -162,6 +162,7 @@
     <string name="key_gemini_compat_note">OpenAI-संगत एंडपॉइंट से Gemini।</string>
     <string name="key_model_needed">पहले मॉडल आईडी लिखें</string>
     <string name="key_test_note">जाँच एक छोटा अनुरोध भेजती है और कुछ टोकन खर्च करती है।</string>
+    <string name="key_test_refused">सर्वर ने %1$s में कुंजी अस्वीकार कर दी। दूसरा हेडर या दूसरी कुंजी आज़माएँ।</string>
     <string name="key_test_ok">काम करता है, %1$s में</string>
     <string name="key_test_running">जाँच हो रही है…</string>
     <string name="key_test">जाँचें</string>
@@ -1195,6 +1196,7 @@
     <string name="studio_progress_cancel_note">जिस पेज पर है उसके बाद रुकता है, फिर पूछता है: सेव किया हुआ रखें या हटाएँ। बाकी बाद में जारी रखा जा सकता है।</string>
     <string name="studio_progress_pause">ठहराएँ</string>
     <string name="studio_progress_resume">बैच जारी रखें</string>
+    <string name="studio_batch_save_with_failed">विफल पेजों को जैसे हैं वैसे ही रखकर अध्याय सहेजें</string>
     <string name="studio_progress_paused_note">पेजों के बीच ठहराव।</string>
     <string name="studio_progress_stopped_note">%1$d अध्याय बाकी हैं।</string>
     <string name="studio_progress_done">हो गया</string>

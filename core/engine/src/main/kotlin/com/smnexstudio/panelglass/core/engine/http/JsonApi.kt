@@ -6,6 +6,7 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.engine.CallThrottle
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.ServerReply
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.NetworkKind
 import kotlinx.serialization.SerializationException
@@ -182,13 +183,16 @@ class HttpEngineSupport(
 
         fun mapStatus(engine: EngineId, code: Int, body: String, retryAfter: String?): EngineFailure {
             val lower = body.lowercase()
+            // The server's own sentence, and the status it came with: a screen that shows it does not have to guess why
+            // the call was refused. Anything that looks like a credential is already stripped by [errorMessage].
+            val reply = ServerReply(code, errorMessage(body) ?: body.trim().replace(Regex("\\s+"), " ").take(200))
             return when (code) {
-                401 -> EngineFailure.MissingKey(engine)
+                401 -> EngineFailure.MissingKey(engine, reply)
                 // A 403 is usually the key, but Google also answers it for a project that needs verification or
                 // billing: "add a key" would send the user round in a circle, so the provider's reason is shown.
                 // Only Google's 403 is known to mean more than the key; every other provider keeps 403 = key.
-                403 -> if (engine != EngineId.GEMINI || lower.isBlank() || KEY_WORDS.any { it in lower }) EngineFailure.MissingKey(engine)
-                else EngineFailure.Unavailable(engine, "HTTP 403" + (errorMessage(body)?.let { ": $it" } ?: ""))
+                403 -> if (engine != EngineId.GEMINI || lower.isBlank() || KEY_WORDS.any { it in lower }) EngineFailure.MissingKey(engine, reply)
+                else EngineFailure.Unavailable(engine, "HTTP 403" + (errorMessage(body)?.let { ": $it" } ?: ""), reply)
                 402 -> EngineFailure.QuotaExceeded(engine)
                 // The server gave up waiting for the request: transient, like a timeout.
                 408 -> EngineFailure.Network(engine, NetworkKind.TIMEOUT)
@@ -199,13 +203,13 @@ class HttpEngineSupport(
                 301, 302, 303, 307, 308 -> EngineFailure.Unavailable(engine, "HTTP $code: the server redirects this address; use the address it redirects to")
                 // Any other 400 is the provider refusing *our request* (an option the chosen model does not support, an
                 // unknown field): the provider's reason is what the user needs, not "unusable reply".
-                400 -> if ("api key" in lower || "api_key" in lower) EngineFailure.MissingKey(engine)
-                else EngineFailure.Unavailable(engine, "HTTP 400" + (errorMessage(body)?.let { ": $it" } ?: ""))
+                400 -> if ("api key" in lower || "api_key" in lower) EngineFailure.MissingKey(engine, reply)
+                else EngineFailure.Unavailable(engine, "HTTP 400" + (errorMessage(body)?.let { ": $it" } ?: ""), reply)
                 500, 502, 503, 504, 529 -> EngineFailure.Overloaded(
                     engine, (retryAfter?.toLongOrNull()?.times(1000)) ?: 1_000,
                     "HTTP $code" + (errorMessage(body)?.let { ": $it" } ?: ""),
                 )
-                else -> EngineFailure.Unavailable(engine, "HTTP $code" + (errorMessage(body)?.let { ": $it" } ?: ""))
+                else -> EngineFailure.Unavailable(engine, "HTTP $code" + (errorMessage(body)?.let { ": $it" } ?: ""), reply)
             }
         }
 

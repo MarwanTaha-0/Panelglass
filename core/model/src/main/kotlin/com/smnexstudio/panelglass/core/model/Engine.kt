@@ -78,7 +78,16 @@ const val PAGE_REQUEST_CAP = "page:request-cap"
 @Serializable
 sealed class EngineFailure {
     abstract val engine: EngineId
-    @Serializable data class MissingKey(override val engine: EngineId) : EngineFailure()
+    /**
+     * The server's own answer, when one answered: the status and the message it sent, kept as it came so a screen can
+     * show what the server said rather than our name for it. Null when nothing answered - a local refusal, a dead
+     * connection, a reply that could not be read.
+     */
+    open val serverReply: ServerReply? get() = null
+    @Serializable data class MissingKey(
+        override val engine: EngineId,
+        override val serverReply: ServerReply? = null,
+    ) : EngineFailure()
     @Serializable data class QuotaExceeded(override val engine: EngineId) : EngineFailure()
     @Serializable data class RateLimited(override val engine: EngineId, val retryAfterMs: Long = 2_000) : EngineFailure()
     /**
@@ -105,11 +114,19 @@ sealed class EngineFailure {
         override val engine: EngineId,
         val keys: List<KeyTrouble> = emptyList(),
     ) : EngineFailure()
-    @Serializable data class Unavailable(override val engine: EngineId, val reason: String = "") : EngineFailure() {
+    @Serializable data class Unavailable(
+        override val engine: EngineId,
+        val reason: String = "",
+        override val serverReply: ServerReply? = null,
+    ) : EngineFailure() {
         /** HTTP 404: the provider does not know the model (retired, renamed, or not open to this key). */
         val isModelNotFound: Boolean get() = reason.startsWith("HTTP 404")
     }
 }
+
+/** What a server answered when a call failed: the status, and its own message with anything key-shaped taken out. */
+@Serializable
+data class ServerReply(val status: Int, val message: String = "")
 
 /** One of the user's own keys and why it did not answer, for [EngineFailure.CustomKeysExhausted]. */
 @Serializable

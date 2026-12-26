@@ -162,6 +162,7 @@
     <string name="key_gemini_compat_note">Gemini através do seu endpoint compatível com OpenAI.</string>
     <string name="key_model_needed">Escreva primeiro um id de modelo</string>
     <string name="key_test_note">O teste envia um pedido pequeno e gasta alguns tokens.</string>
+    <string name="key_test_refused">O servidor recusou a chave em %1$s. Tente outro cabeçalho ou outra chave.</string>
     <string name="key_test_ok">Funciona, em %1$s</string>
     <string name="key_test_running">A testar…</string>
     <string name="key_test">Testar</string>
@@ -1195,6 +1196,7 @@
     <string name="studio_progress_cancel_note">Para depois da página em que está e depois pergunta: manter o que está guardado ou removê-lo. O resto pode ser retomado mais tarde.</string>
     <string name="studio_progress_pause">Pausar</string>
     <string name="studio_progress_resume">Continuar o lote</string>
+    <string name="studio_batch_save_with_failed">Salvar o capítulo com as páginas com falha como estão</string>
     <string name="studio_progress_paused_note">Em pausa entre páginas.</string>
     <string name="studio_progress_stopped_note">Capítulos que faltam: %1$d.</string>
     <string name="studio_progress_done">Pronto</string>

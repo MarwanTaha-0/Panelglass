@@ -158,6 +158,7 @@
     <string name="key_gemini_compat_note">Gemini qua điểm cuối tương thích OpenAI.</string>
     <string name="key_model_needed">Nhập id mô hình trước</string>
     <string name="key_test_note">Kiểm tra gửi một yêu cầu nhỏ và dùng vài token.</string>
+    <string name="key_test_refused">Máy chủ đã từ chối khóa trong %1$s. Hãy thử tiêu đề khác hoặc khóa khác.</string>
     <string name="key_test_ok">Hoạt động, trong %1$s</string>
     <string name="key_test_running">Đang kiểm tra…</string>
     <string name="key_test">Kiểm tra</string>
@@ -1178,6 +1179,7 @@
     <string name="studio_progress_cancel_note">Dừng sau trang đang làm, rồi hỏi bạn: giữ những gì đã lưu hay xoá đi. Phần còn lại có thể làm tiếp sau.</string>
     <string name="studio_progress_pause">Tạm dừng</string>
     <string name="studio_progress_resume">Tiếp tục lô</string>
+    <string name="studio_batch_save_with_failed">Lưu chương với các trang lỗi giữ nguyên</string>
     <string name="studio_progress_paused_note">Tạm dừng giữa các trang.</string>
     <string name="studio_progress_stopped_note">Còn %1$d chương.</string>
     <string name="studio_progress_done">Xong</string>

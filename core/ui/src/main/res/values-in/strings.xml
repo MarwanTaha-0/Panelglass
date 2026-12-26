@@ -158,6 +158,7 @@
     <string name="key_gemini_compat_note">Gemini lewat endpoint yang kompatibel dengan OpenAI.</string>
     <string name="key_model_needed">Tulis id model dulu</string>
     <string name="key_test_note">Uji mengirim satu permintaan kecil dan memakai sedikit token.</string>
+    <string name="key_test_refused">Server menolak kunci di %1$s. Coba header lain, atau kunci lain.</string>
     <string name="key_test_ok">Berhasil, dalam %1$s</string>
     <string name="key_test_running">Menguji…</string>
     <string name="key_test">Uji</string>
@@ -1178,6 +1179,7 @@
     <string name="studio_progress_cancel_note">Berhenti setelah halaman yang sedang dikerjakan, lalu bertanya: simpan yang sudah tersimpan, atau hapus. Sisanya bisa dilanjutkan nanti.</string>
     <string name="studio_progress_pause">Jeda</string>
     <string name="studio_progress_resume">Lanjutkan batch</string>
+    <string name="studio_batch_save_with_failed">Simpan bab dengan halaman yang gagal apa adanya</string>
     <string name="studio_progress_paused_note">Jeda di antara halaman.</string>
     <string name="studio_progress_stopped_note">Sisa %1$d bab.</string>
     <string name="studio_progress_done">Selesai</string>
