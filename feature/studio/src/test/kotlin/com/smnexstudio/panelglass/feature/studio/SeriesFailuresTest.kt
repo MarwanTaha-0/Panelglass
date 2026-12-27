@@ -63,8 +63,8 @@ class SeriesFailuresTest {
     private lateinit var runner: StudioBatchRunner
     private lateinit var actions: SeriesFailureActions
 
-    /** What a press asked the batch for, in order: the batch itself is not run here. */
-    private val asked = mutableListOf<List<Long>>()
+    /** What a press asked the batch for: the chapters in order, and the pages per chapter when it was a selection. */
+    private val asked = mutableListOf<Pair<List<Long>, Map<Long, Set<Long>>>>()
 
     @Before fun setUp() {
         RunLog.clear()
@@ -72,7 +72,7 @@ class SeriesFailuresTest {
         root = File(context.filesDir, "series-failures-test").apply { deleteRecursively(); mkdirs() }
         repo = StudioRepository(db, StudioFiles(File(root, "studio")))
         runner = StudioBatchRunner(StudioTranslator(repo, NoStages, NoLoader, NoResolver, settings), repo, settings, ChapterWriter.None, ChapterCopier.None)
-        actions = SeriesFailureActions(repo, settings, runner).apply { startBatch = { asked += it } }
+        actions = SeriesFailureActions(repo, settings, runner).apply { startBatch = { chapters, pages -> asked += chapters to pages } }
     }
 
     @After fun tearDown() {
@@ -114,9 +114,13 @@ class SeriesFailuresTest {
 
         val failures = actions.failures(mangaId).first()
 
-        assertEquals("one page of the first chapter worked and is not a failed page", 5, failures.pages)
+        assertEquals("one page of the first chapter worked and is not an unfinished page", 5, failures.count)
         assertEquals(chapters, failures.chapters)
-        assertEquals(1, failures.byChapter.getValue(chapters[0]).size)
+        assertEquals(1, failures.byChapter.first { it.first == chapters[0] }.second.size)
+        val row = failures.pages.first()
+        assertEquals("the row names the chapter it is in", 1f, row.chapterNumber)
+        assertEquals("and the page's place in it", 1, row.index)
+        assertTrue("and the page's image, for the thumbnail", row.file.isNotEmpty())
     }
 
     /** A page he accepted is not a failed page: it is neither counted nor tried again. */
@@ -127,8 +131,8 @@ class SeriesFailuresTest {
 
         val failures = actions.failures(mangaId).first()
 
-        assertEquals(3, failures.pages)
-        assertFalse("the accepted page is still in the list", firstPage in failures.byChapter.getValue(chapters[0]))
+        assertEquals(3, failures.count)
+        assertFalse("the accepted page is still in the list", failures.pages.any { it.pageId == firstPage })
     }
 
     /**
@@ -142,7 +146,8 @@ class SeriesFailuresTest {
         val pages = actions.retry(failures)
 
         assertEquals(4, pages)
-        assertEquals("the chapter with nothing wrong is not queued", listOf(chapters[1], chapters[2]), asked.single())
+        assertEquals("the chapter with nothing wrong is not queued", listOf(chapters[1], chapters[2]), asked.single().first)
+        assertEquals("a retry of everything names no pages: the run's own rule takes every page that has none", emptyMap<Long, Set<Long>>(), asked.single().second)
         assertTrue("the press is in the run log with its counts", RunLog.snapshot().any { it.contains("series retry: 4") })
     }
 
@@ -155,7 +160,7 @@ class SeriesFailuresTest {
 
         assertTrue(failures.isEmpty)
         assertEquals(0, pages)
-        assertEquals(emptyList<List<Long>>(), asked)
+        assertEquals(emptyList<Pair<List<Long>, Map<Long, Set<Long>>>>(), asked)
     }
 
     /**
@@ -172,9 +177,42 @@ class SeriesFailuresTest {
         val ignored = settings.studioIgnoredPages()
         assertEquals(2, ignored.of(chapters[0]).size)
         assertEquals(1, ignored.of(chapters[1]).size)
-        assertEquals("both chapters are run so they can be written", chapters, asked.single())
+        assertEquals("both chapters are run so they can be written", chapters, asked.single().first)
         assertTrue(RunLog.snapshot().any { it.contains("series ignore: 3") })
         assertTrue("and the bar is empty afterwards", actions.failures(mangaId).first().isEmpty)
+    }
+
+    /**
+     * A selection narrows the retry to the pages he ticked: the batch is given their chapter with those pages named, so
+     * the pages he left unticked - and every page that worked - are not attempted.
+     */
+    @Test fun aSelectionRetriesOnlyThePagesHeTicked() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 2, pages = 3)
+        val failures = actions.failures(mangaId).first()
+        val ticked = failures.pages.filter { it.chapterId == chapters[0] }.take(2).mapTo(linkedSetOf()) { it.pageId }
+
+        val pages = actions.retry(failures, selected = ticked)
+
+        assertEquals(2, pages)
+        val (askedChapters, askedPages) = asked.single()
+        assertEquals("only the chapter of the ticked pages is queued", listOf(chapters[0]), askedChapters)
+        assertEquals("and only those pages in it", mapOf(chapters[0] to ticked), askedPages)
+        assertTrue(RunLog.snapshot().any { it.contains("series retry: 2") })
+    }
+
+    /** The same for ignore: only the ticked pages are accepted, and only their chapter is run afterwards. */
+    @Test fun aSelectionAcceptsOnlyThePagesHeTicked() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 2, pages = 3)
+        val failures = actions.failures(mangaId).first()
+        val ticked = setOf(failures.pages.first { it.chapterId == chapters[1] }.pageId)
+
+        val pages = actions.ignore(failures, selected = ticked)
+
+        assertEquals(1, pages)
+        val ignored = settings.studioIgnoredPages()
+        assertEquals(ticked, ignored.of(chapters[1]))
+        assertTrue("nothing in the other chapter was accepted", ignored.of(chapters[0]).isEmpty())
+        assertEquals("the chapter whose page was accepted is run so it can be written", listOf(chapters[1]), asked.single().first)
     }
 
     private companion object {

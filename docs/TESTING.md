@@ -20,7 +20,7 @@ For architectural components under test, see [ARCHITECTURE.md](ARCHITECTURE.md).
   - [core:render (62 tests)](#corerender-62-tests)
   - [core:pipeline (27 tests)](#corepipeline-27-tests)
   - [feature:browser (67 tests)](#featurebrowser-67-tests)
-  - [feature:studio (264 tests)](#featurestudio-264-tests)
+  - [feature:studio (272 tests)](#featurestudio-272-tests)
   - [feature:settings (65 tests)](#featuresettings-65-tests)
   - [feature:library (16 tests)](#featurelibrary-16-tests)
   - [app (21 tests)](#app-21-tests)
@@ -37,7 +37,7 @@ For architectural components under test, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│  TOTAL JVM UNIT TESTS: 916 tests across 124 test classes (all passing) │
+│  TOTAL JVM UNIT TESTS: 924 tests across 125 test classes (all passing) │
 │  INSTRUMENTED TESTS:   2 on-device hardware tests                      │
 │  CODE COVERAGE (from the last 690-test run, not yet re-measured):      │
 │  56.9% Line / 41.7% Branch; logic 66.9%, Compose UI 41.8%              │
@@ -203,7 +203,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `BlockListRepositoryTest`| 7 | Blocklist download, merging, and fallback mechanisms (AdGuard to StevenBlack). |
 | `WebBrowsingDataTest` | 1 | Settings' browsing-data figure: counts the WebView's profile and cache files and nothing else. |
 
-### feature:studio (264 tests)
+### feature:studio (272 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
 |---|---|---|
 | `CanvasTransformTest` | 10 | Review canvas zoom/pan maths (1×–8×); selection tracking; keyboard resize handling. |
@@ -232,7 +232,8 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `ReviewPanelsTest` | 22 | Review editor controls: typography styling, color pickers, bubble reshaping, brush tool. |
 | `ExportViewModelTest` | 10 | View model state machine for chapter export workflows. |
 | `ExportScreenTest` | 6 | Compose UI test for chapter export selection screens. |
-| `SeriesFailuresTest` | 5 | The series' failed pages: counted chapter by chapter without the pages he accepted, retried only in the chapters that still hold one, and accepted (then run) by the ignore action. |
+| `SeriesFailuresTest` | 7 | The series' unfinished pages: counted chapter by chapter without the pages he accepted, retried only in the chapters that still hold one, a selection that narrows both actions to the pages he ticked, and what ignore writes and runs. |
+| `UnfinishedPagesSheetScreenshotTest` | 3 | The list the count opens, in Arabic: the pages grouped under their chapters, both actions drawn disabled with nothing ticked, and each action asking for its own work. |
 | `ImportViewModelTest` | 14 | View model state machine for import flows and metadata assignment. |
 | `FontsViewModelTest` | 6 | Custom user font import, validation, and role assignment. |
 | `ReviewSavingTest` | 5 | Validates that bubble text edits auto-save 400 ms after typing pauses. |

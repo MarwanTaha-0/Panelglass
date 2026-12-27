@@ -47,6 +47,14 @@ data class BatchItem(
     val written: Boolean = false,
     /** Where the chapter came from, so it can be copied back in once its working copy is gone. */
     val source: BatchSource? = null,
+    /**
+     * The pages of this chapter the batch is about, when it was started for a selection: null means the whole chapter.
+     *
+     * The series screen's list of unfinished pages retries the pages he ticked and nothing else, so the selection has to
+     * travel with the batch that runs it - a selection that only narrowed the start would be lost the moment the batch
+     * was carried on after a stop.
+     */
+    val pageIds: List<Long>? = null,
 )
 
 /**
@@ -259,6 +267,17 @@ data class BatchQueue(
         fun of(chapterIds: List<Long>, now: Long, sources: Map<Long, BatchSource>): BatchQueue =
             BatchQueue(
                 items = chapterIds.map { BatchItem(it, source = sources[it]) },
+                startedAt = now,
+                updatedAt = now,
+            )
+
+        /**
+         * A batch of [chapterIds] where each chapter runs only the pages in [pageTargets], for the series screen's
+         * selection. A chapter with no entry in [pageTargets] runs whole.
+         */
+        fun of(chapterIds: List<Long>, now: Long, sources: Map<Long, BatchSource>, pageTargets: Map<Long, List<Long>>): BatchQueue =
+            BatchQueue(
+                items = chapterIds.map { BatchItem(it, source = sources[it], pageIds = pageTargets[it]?.takeIf { p -> p.isNotEmpty() }) },
                 startedAt = now,
                 updatedAt = now,
             )

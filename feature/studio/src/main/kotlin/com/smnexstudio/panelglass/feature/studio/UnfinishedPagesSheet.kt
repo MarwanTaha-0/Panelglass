@@ -1,0 +1,168 @@
+package com.smnexstudio.panelglass.feature.studio
+
+import androidx.compose.foundation.background
+import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.smnexstudio.panelglass.core.ui.CheckDisc
+import com.smnexstudio.panelglass.core.ui.Jakarta
+import com.smnexstudio.panelglass.core.ui.PrimaryPill
+import com.smnexstudio.panelglass.core.ui.Radii
+import com.smnexstudio.panelglass.core.ui.TextAction
+import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.core.ui.numberedString
+import androidx.compose.ui.res.stringResource
+import java.io.File
+import com.smnexstudio.panelglass.core.ui.R as UiR
+
+/**
+ * The series' unfinished pages, as a list he can pick from: which chapter, which page, what it looks like, and a tick.
+ *
+ * The list is the answer to the question the count raises - "which ones?" - so it opens from the count itself, groups
+ * the pages under the chapter they belong to, and offers the same two answers as the bar above it, narrowed to what he
+ * ticked. The bar's own buttons stay about every page, which is why this is a list to choose from rather than a second
+ * place to press the same thing.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun UnfinishedPagesSheet(
+    failures: SeriesFailures,
+    picked: Set<Long>,
+    pageFile: (String) -> File,
+    onToggle: (Long) -> Unit,
+    onPickAll: () -> Unit,
+    onRetry: () -> Unit,
+    onIgnore: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
+        UnfinishedPagesSheetBody(failures, picked, pageFile, onToggle, onPickAll, onRetry, onIgnore, onDismiss)
+    }
+}
+
+/**
+ * What the sheet draws inside its window.
+ *
+ * Kept apart from the sheet itself so a frame can be drawn of it: a sheet is a window of its own, and a capture taken in a
+ * test only reaches the activity's window, so a frame of the whole sheet comes out blank - and that window keeps
+ * Robolectric's left-to-right direction whatever the locale says. Drawn inside the screen, it follows the screen.
+ */
+@Composable
+internal fun UnfinishedPagesSheetBody(
+    failures: SeriesFailures,
+    picked: Set<Long>,
+    pageFile: (String) -> File,
+    onToggle: (Long) -> Unit,
+    onPickAll: () -> Unit,
+    onRetry: () -> Unit,
+    onIgnore: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(start = 20.dp, end = 8.dp, top = 4.dp, bottom = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(Modifier.weight(1f)) {
+                Text(
+                    stringResource(UiR.string.studio_unfinished_title),
+                    fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 17.sp, color = Tokens.Ink,
+                )
+                Text(
+                    numberedString(UiR.string.studio_series_failed, failures.count),
+                    fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.InkSoft,
+                )
+            }
+            Icon(
+                Icons.Filled.Close, contentDescription = stringResource(UiR.string.action_close), tint = Tokens.InkSoft,
+                modifier = Modifier.clip(RoundedCornerShape(Radii.round)).clickable(onClick = onDismiss)
+                    .padding(10.dp).size(18.dp),
+            )
+        }
+        // A long series has a long list: it scrolls inside a sheet that keeps its own two actions in reach.
+        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+            failures.byChapter.forEach { (chapterId, pages) ->
+                item(key = "chapter-$chapterId") {
+                    Text(
+                        stringResource(UiR.string.studio_chapter_short, pages.first().chapterLabel),
+                        fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 13.sp, color = Tokens.Ink,
+                        modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp),
+                    )
+                }
+                items(pages, key = { it.pageId }) { page ->
+                    val on = page.pageId in picked
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(Radii.row))
+                            .background(if (on) Tokens.YellowTint else Tokens.Card)
+                            .clickable { onToggle(page.pageId) }.padding(horizontal = 8.dp, vertical = 6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        CheckDisc(on)
+                        Spacer(Modifier.width(10.dp))
+                        PageThumb(pageFile(page.file), Modifier.size(width = 34.dp, height = 48.dp), targetDp = 48)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            numberedString(UiR.string.studio_unfinished_page, page.index + 1),
+                            fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.Ink,
+                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
+                        )
+                    }
+                }
+            }
+        }
+        // The two actions, and the one press that answers the list whole: a sheet with nothing ticked offers neither
+        // action as if it could do something.
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            TextAction(stringResource(UiR.string.studio_unfinished_select_all), Tokens.InkSoft, onPickAll)
+            Spacer(Modifier.weight(1f))
+            PrimaryPill(
+                stringResource(UiR.string.studio_unfinished_retry_selected), onClick = onRetry,
+                enabled = picked.isNotEmpty(), letterSpaced = true,
+            )
+            Spacer(Modifier.width(8.dp))
+            Box(
+                Modifier.clip(RoundedCornerShape(Radii.pill)).border(1.5.dp, if (picked.isEmpty()) Tokens.Border else Tokens.Ink, RoundedCornerShape(Radii.pill))
+                    .clickable(enabled = picked.isNotEmpty(), onClick = onIgnore)
+                    .padding(horizontal = 18.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    stringResource(UiR.string.studio_unfinished_ignore_selected),
+                    fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 14.sp,
+                    color = if (picked.isEmpty()) Tokens.InkFaint else Tokens.Ink,
+                )
+            }
+        }
+        Spacer(Modifier.height(8.dp))
+    }
+}

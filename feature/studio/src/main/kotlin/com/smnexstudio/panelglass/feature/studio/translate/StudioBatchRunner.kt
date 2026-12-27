@@ -9,6 +9,7 @@ import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.PageFailure
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
+import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.model.BatchStatus
@@ -251,9 +252,10 @@ class StudioBatchRunner @Inject constructor(
         sourceSeries: String? = null,
         beside: List<String> = emptyList(),
         replace: List<String> = emptyList(),
+        pageTargets: Map<Long, List<Long>> = emptyMap(),
     ) {
         if (chapterIds.isEmpty()) return
-        val queue = BatchQueue.of(chapterIds, uniqueStamp(), sources)
+        val queue = BatchQueue.of(chapterIds, uniqueStamp(), sources, pageTargets)
             .copy(folder = folder, sourceSeries = sourceSeries, beside = beside, replace = replace)
         try {
             // A batch started while another is going waits its turn instead of replacing it. Replacing it used to cancel
@@ -643,7 +645,31 @@ class StudioBatchRunner @Inject constructor(
         }
     }
 
-    private fun startRetry(chapterIds: List<Long>, from: BatchQueue) {
+    /**
+     * Runs a selection of pages again: [pageTargets] names, per chapter, exactly the pages to attempt.
+     *
+     * The same batch path as [retry] - the run service, the notification, the progress, the save folder the batch was
+     * given - with the selection carried on each chapter so that a page he did not tick is not attempted and a page that
+     * worked is never paid for twice.
+     */
+    fun retryPages(pageTargets: Map<Long, Set<Long>>) {
+        val targets = pageTargets.filterValues { it.isNotEmpty() }
+        if (targets.isEmpty()) return
+        val chapterIds = targets.keys.toList()
+        val asLists = targets.mapValues { (_, ids) -> ids.toList() }
+        val from = _queue.value
+        if (from != null) {
+            startRetry(chapterIds, from, asLists)
+            return
+        }
+        scope.launch {
+            val saved = settings.studioBatch()
+            if (_queue.value != null || job?.isActive == true) return@launch
+            if (saved == null) start(chapterIds, pageTargets = asLists) else startRetry(chapterIds, saved, asLists)
+        }
+    }
+
+    private fun startRetry(chapterIds: List<Long>, from: BatchQueue, pageTargets: Map<Long, List<Long>> = emptyMap()) {
         val sources = chapterIds
             .mapNotNull { id -> from.items.firstOrNull { it.chapterId == id }?.source?.let { id to it } }
             .toMap()
@@ -657,6 +683,7 @@ class StudioBatchRunner @Inject constructor(
             sourceSeries = from.sourceSeries,
             beside = from.beside.filter { it in names },
             replace = from.replace.filter { it in names },
+            pageTargets = pageTargets,
         )
     }
 
@@ -857,6 +884,17 @@ class StudioBatchRunner @Inject constructor(
      * Works through [queue] chapter by chapter. Each chapter is started and then watched until its run leaves the
      * active phases, so the next one never starts while this one is still reading or translating.
      */
+    /**
+     * How many pages of [chapterId] are still unfinished: not translated, and not accepted as they are.
+     *
+     * The one question a selection run has to ask before the chapter is written, because a selection finishing says
+     * nothing about the pages outside it.
+     */
+    private suspend fun unfinishedPages(chapterId: Long): Int {
+        val ignored = settings.studioIgnoredPages().of(chapterId)
+        return repo.pageList(chapterId).count { StudioStage.TRANSLATED !in it.stages && it.id !in ignored }
+    }
+
     private suspend fun drive(queue: BatchQueue) {
         // The estimate starts over here: a batch that carries on after a stop was loaded and warmed again, and the phone
         // it resumes on is not the phone it stopped on, so the pages before the stop are not a base for what is left.
@@ -906,13 +944,17 @@ class StudioBatchRunner @Inject constructor(
                 record(chapterId, ProblemKind.CHAPTER_EMPTY)
                 continue
             }
-            q = q.copy(current = index, pagesInCurrent = 0, pagesInChapter = pages, updatedAt = now())
+            // A chapter run for a selection counts the pages of that selection: the batch's progress is about the work
+            // it was asked for, not about the pages it was told to leave alone.
+            val targets = q.items.getOrNull(index)?.pageIds?.toSet()?.takeIf { it.isNotEmpty() }
+            q = q.copy(current = index, pagesInCurrent = 0, pagesInChapter = targets?.size ?: pages, updatedAt = now())
                 .withStatus(index, BatchStatus.RUNNING)
             q = q.copy(pagesTotal = q.pagesBefore + pages + pagesAfter(q, index))
             write(q)
 
-            // A batch's chapter, which is the run that takes the pause between pages he set (Settings › Studio).
-            translator.start(chapterId, batch = true)
+            // A batch's chapter, which is the run that takes the pause between pages he set (Settings › Studio). A
+            // chapter the batch was given a selection for runs those pages and no others.
+            if (targets != null) translator.startPages(chapterId, targets) else translator.start(chapterId, batch = true)
             // A run's start no longer clears a pause of its own for a batch (see [StudioTranslator.start]), so the
             // batch's pause is put back for the chapter that just began: pausing at the moment one chapter ended used to
             // be dropped and the batch carried on through the next chapter.
@@ -954,6 +996,19 @@ class StudioBatchRunner @Inject constructor(
             val chapterDone = if (end.phase == RunPhase.DONE) pages else end.done
             q = q.copy(pagesBefore = q.pagesBefore + chapterDone, pagesInCurrent = 0, updatedAt = now())
                 .withStatus(index, statusOf(end.phase))
+            // A run given a selection finishes when those pages are done, and that is not the same as the chapter being
+            // finished: the pages he did not tick are still untranslated. Only a chapter with nothing left unfinished is
+            // written out - the same rule a whole-chapter run meets by attempting every page - so a selection can never
+            // put a half-translated chapter into his library.
+            val unfinished = if (end.phase == RunPhase.DONE && targets != null) unfinishedPages(chapterId) else 0
+            if (end.phase == RunPhase.DONE && targets != null && unfinished > 0) {
+                q = q.withStatus(index, BatchStatus.FAILED)
+                write(q)
+                // ENGINE rather than SOURCE: these pages are not unreadable, they were simply not part of the selection,
+                // so ticking them and pressing again is exactly what finishes the chapter.
+                record(chapterId, ProblemKind.PAGES_FAILED, pages = unfinished, pageFailure = PageFailure.ENGINE)
+                continue
+            }
             // A chapter that was read and translated is written back before it counts as done: a chapter the library
             // never got is not finished, however well its pages came out.
             if (end.phase == RunPhase.DONE) {

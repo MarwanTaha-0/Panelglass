@@ -44,12 +44,12 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 class SeriesFailuresBarScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
-    private fun bar(count: Int, onRetry: () -> Unit = {}, onIgnore: () -> Unit = {}) {
+    private fun bar(count: Int, onOpen: () -> Unit = {}, onRetry: () -> Unit = {}, onIgnore: () -> Unit = {}) {
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 PanelglassTheme(AppTheme.DEFAULT) {
                     Column(Modifier.fillMaxWidth().background(Color.White)) {
-                        SeriesFailuresBar(count = count, onRetry = onRetry, onIgnore = onIgnore)
+                        SeriesFailuresBar(count = count, onOpen = onOpen, onRetry = onRetry, onIgnore = onIgnore)
                     }
                 }
             }
@@ -101,6 +101,29 @@ class SeriesFailuresBarScreenshotTest {
         compose.onNodeWithText(text(UiR.string.studio_series_failed_none)).assertExists()
         compose.onNodeWithText(text(UiR.string.studio_series_retry_failed)).assertIsNotEnabled()
         compose.onNodeWithText(text(UiR.string.studio_series_ignore_failed)).assertIsNotEnabled()
+    }
+
+    /**
+     * The count is a button of its own, and pressing it asks for the list of which pages those are. At zero there is
+     * nothing behind it, so it is not offered.
+     */
+    @Test
+    fun theCountOpensTheListOfPages() {
+        var opened = 0
+        bar(count = 4, onOpen = { opened++ })
+        compose.waitForIdle()
+
+        compose.onNodeWithText(countLine(4)).performClick()
+        compose.runOnIdle { assertEquals("the list was not asked for", 1, opened) }
+    }
+
+    /** At zero the count is a sentence, not a way in: there is no list to open, so it is drawn disabled. */
+    @Test
+    fun theCountIsNotAWayInWhenNothingIsUnfinished() {
+        bar(count = 0)
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(UiR.string.studio_series_failed_none)).assertIsNotEnabled()
     }
 
     /** Each button asks for its own action, and neither asks for the other one. */

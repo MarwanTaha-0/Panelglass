@@ -171,6 +171,16 @@ class StudioTranslator @Inject constructor(
         enqueue(chapterId, redo = false, batch = false, legacyChoice = null, requestedPageIds = pageIds.toSet())
     }
 
+    /**
+     * A selection run as one chapter of a batch: the same pages-only rule as [startRemainingPages], but the batch owns
+     * it, so it keeps the run service, the notification and the progress - and the batch is what writes a finished
+     * chapter out. An empty selection never expands to a chapter run.
+     */
+    fun startPages(chapterId: Long, pageIds: Set<Long>) {
+        if (pageIds.isEmpty()) return
+        enqueue(chapterId, redo = false, batch = true, legacyChoice = null, requestedPageIds = pageIds.toSet())
+    }
+
     private fun enqueue(
         chapterId: Long, redo: Boolean, batch: Boolean, legacyChoice: LegacyTranslations?, requestedPageIds: Set<Long>?,
     ) {

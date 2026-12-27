@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.smnexstudio.panelglass.core.ui.widthClass
+import com.smnexstudio.panelglass.core.ui.Radii
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,6 +28,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -184,13 +186,16 @@ class MangaViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SeriesFailures())
 
     /**
-     * Tries the series' failed pages again, and only them: the batch is given the chapters that still hold one, and the
-     * pages already translated or accepted are skipped by the run itself.
+     * Tries the series' unfinished pages again, and only them: the batch is given the chapters that still hold one, and
+     * the pages already translated or accepted are skipped by the run itself. With [selected], only those pages.
      */
-    fun retryFailed() = viewModelScope.launch { failures.retry(seriesFailures.value) }
+    fun retryFailed(selected: Set<Long>? = null) = viewModelScope.launch { failures.retry(seriesFailures.value, selected) }
 
-    /** Accepts the series' failed pages as they are, then runs their chapters so they finish and are written. */
-    fun ignoreFailed() = viewModelScope.launch { failures.ignore(seriesFailures.value) }
+    /** Accepts the series' unfinished pages as they are, then runs their chapters so they finish and are written. */
+    fun ignoreFailed(selected: Set<Long>? = null) = viewModelScope.launch { failures.ignore(seriesFailures.value, selected) }
+
+    /** A page's image on disk, for the sheet's thumbnail. */
+    fun pageFile(rel: String): File = repo.files.file(rel)
 
     /**
      * True once the library has answered and the series is not there. False before the first answer, so a screen that
@@ -571,6 +576,10 @@ fun MangaScreen(
     var movingChapter by remember { mutableStateOf<Chapter?>(null) }
     var deletingChapter by remember { mutableStateOf<Chapter?>(null) }
     var retranslatingChapter by remember { mutableStateOf<Chapter?>(null) }
+    // The list of unfinished pages, and the pages ticked in it. The selection is page ids: an action from the sheet is
+    // about those pages and no others, while the two buttons above it stay about all of them.
+    var unfinishedOpen by remember { mutableStateOf(false) }
+    var unfinishedPicked by remember { mutableStateOf<Set<Long>>(emptySet()) }
     val m = manga
     if (m == null) {
         // The series left the library while its screen was open: say so and leave the way back, rather than a blank
@@ -627,7 +636,12 @@ fun MangaScreen(
             // be done with them across the whole series. Above the list rather than beside Import and Export, because
             // those two are about getting chapters in and out and these are about the work already in it.
             item(key = "failed") {
-                SeriesFailuresBar(count = failed.pages, onRetry = vm::retryFailed, onIgnore = vm::ignoreFailed)
+                SeriesFailuresBar(
+                    count = failed.count,
+                    onOpen = { unfinishedPicked = emptySet(); unfinishedOpen = true },
+                    onRetry = { vm.retryFailed() },
+                    onIgnore = { vm.ignoreFailed() },
+                )
             }
             item(key = "label") {
                 Row(verticalAlignment = Alignment.Bottom) {
@@ -661,6 +675,23 @@ fun MangaScreen(
             chapterList()
         }
     }
+
+    if (unfinishedOpen) UnfinishedPagesSheet(
+        failures = failed,
+        picked = unfinishedPicked,
+        pageFile = vm::pageFile,
+        onToggle = { id -> unfinishedPicked = if (id in unfinishedPicked) unfinishedPicked - id else unfinishedPicked + id },
+        onPickAll = {
+            unfinishedPicked = if (unfinishedPicked.size == failed.count) {
+                emptySet()
+            } else {
+                failed.pages.mapTo(linkedSetOf()) { it.pageId }
+            }
+        },
+        onRetry = { vm.retryFailed(unfinishedPicked); unfinishedOpen = false },
+        onIgnore = { vm.ignoreFailed(unfinishedPicked); unfinishedOpen = false },
+        onDismiss = { unfinishedOpen = false },
+    )
 
     if (changingCover) {
         val title = m.title
@@ -1048,24 +1079,42 @@ private fun BigButton(text: String, icon: ImageVector, filled: Boolean, modifier
 }
 
 /**
- * The series' failed pages: how many there are, and the two answers the whole series can give them at once.
+ * The series' unfinished pages: how many there are, the way into the list of them, and the two answers the whole series
+ * can give at once.
  *
- * Both buttons are drawn disabled at zero, so the bar says what the series' state is instead of hiding when there is
- * nothing to do: a screen that grew a row only on a bad day would move the chapter list under his thumb.
+ * The count is a button of its own - a bordered row the height of a thumb, its number larger than the sentence around it,
+ * with an arrow that says there is something behind it - because the list of which pages did not finish is the first
+ * thing he asks when the count is not zero. Everything is drawn disabled at zero, so the bar says what the series' state
+ * is instead of hiding when there is nothing to do: a screen that grew a row only on a bad day would move the chapter
+ * list under his thumb.
  */
 @Composable
-internal fun SeriesFailuresBar(count: Int, onRetry: () -> Unit, onIgnore: () -> Unit) {
+internal fun SeriesFailuresBar(count: Int, onOpen: () -> Unit, onRetry: () -> Unit, onIgnore: () -> Unit) {
     val any = count > 0
+    val shape = RoundedCornerShape(Radii.card)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
-        Text(
-            if (any) {
-                numberedString(UiR.string.studio_series_failed, count)
-            } else {
-                stringResource(UiR.string.studio_series_failed_none)
-            },
-            fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp,
-            color = if (any) Tokens.ErrorText else Tokens.MutedText,
-        )
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
+                .background(if (any) Tokens.YellowTint else Color.Transparent)
+                .border(1.5.dp, if (any) Tokens.Ink else Tokens.Border, shape)
+                .clickable(enabled = any, onClick = onOpen)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (any) {
+                    numberedString(UiR.string.studio_series_failed, count)
+                } else {
+                    stringResource(UiR.string.studio_series_failed_none)
+                },
+                fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 15.sp,
+                color = if (any) Tokens.Ink else Tokens.MutedText, modifier = Modifier.weight(1f),
+            )
+            if (any) Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, tint = Tokens.Ink,
+                modifier = Modifier.size(22.dp),
+            )
+        }
         Spacer(Modifier.height(8.dp))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             BigButton(

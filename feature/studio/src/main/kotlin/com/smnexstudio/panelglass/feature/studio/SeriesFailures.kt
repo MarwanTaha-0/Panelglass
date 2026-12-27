@@ -12,44 +12,78 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * The pages a series left failed, chapter by chapter, in the series' own order.
- *
- * A page he has accepted as it is is not in here: accepting a page is his answer about it, so it is not a page that
- * failed and not a page to try again. [chapters] is what a batch is started with, which is why the order matters - a
- * series' failed pages are tried in the order its chapters are listed.
+ * One page a run left unfinished, with what the sheet needs to show it and to name it: its chapter, its place in it, and
+ * its image for the thumbnail.
  */
-data class SeriesFailures(val byChapter: Map<Long, Set<Long>> = emptyMap()) {
-    /** How many failed pages the series has, across every chapter. */
-    val pages: Int get() = byChapter.values.sumOf { it.size }
-
-    /** The chapters that still hold a failed page, in the series' order. */
-    val chapters: List<Long> get() = byChapter.keys.toList()
-
-    val isEmpty: Boolean get() = byChapter.isEmpty()
+data class UnfinishedPage(
+    val chapterId: Long,
+    val pageId: Long,
+    /** The chapter's printed number, or null when it has none and goes by its title. */
+    val chapterNumber: Float? = null,
+    val chapterTitle: String = "",
+    /** 0-based place in the chapter; the sheet draws it 1-based, as the chapter screen does. */
+    val index: Int = 0,
+    /** The page's image, relative to the Studio root. */
+    val file: String = "",
+) {
+    /** The chapter as the sheet names it: its number when it has one, its title otherwise. */
+    val chapterLabel: String get() = chapterNumber?.let { com.smnexstudio.panelglass.core.model.Chapter.formatNumber(it) } ?: chapterTitle
 }
 
 /**
- * What the series' failed pages are: every page a run left failed, minus the ones he accepted, chapter by chapter.
+ * The pages a series left unfinished, chapter by chapter, in the series' own order.
  *
- * [rows] arrive in the series' own order (the query sorts by chapter then by page), so the map keeps it: the batch is
- * given the chapters in the order the screen lists them, which is the order he reads.
+ * A page he has accepted as it is is not in here: accepting a page is his answer about it, so it is not a page that did
+ * not finish and not a page to try again. [chapters] is what a batch is started with, which is why the order matters.
+ */
+data class SeriesFailures(val pages: List<UnfinishedPage> = emptyList()) {
+    /** How many unfinished pages the series has, across every chapter. */
+    val count: Int get() = pages.size
+
+    /** The chapters that still hold an unfinished page, in the series' order. */
+    val chapters: List<Long> get() = pages.map { it.chapterId }.distinct()
+
+    /** The pages grouped by chapter, in the order they arrive: what the sheet lists under each chapter's name. */
+    val byChapter: List<Pair<Long, List<UnfinishedPage>>> get() = pages.groupBy { it.chapterId }.toList()
+
+    val isEmpty: Boolean get() = pages.isEmpty()
+
+    /** The pages of [chapterId], which is what a batch about that chapter is given when only some are wanted. */
+    fun of(chapterId: Long): Set<Long> = pages.filter { it.chapterId == chapterId }.mapTo(linkedSetOf()) { it.pageId }
+
+    /** The chapters and pages of [selected], as the batch takes a selection: one entry per chapter, in series order. */
+    fun selection(selected: Set<Long>): Map<Long, Set<Long>> {
+        val byChapter = LinkedHashMap<Long, LinkedHashSet<Long>>()
+        for (page in pages) {
+            if (page.pageId in selected) byChapter.getOrPut(page.chapterId) { LinkedHashSet() } += page.pageId
+        }
+        return byChapter
+    }
+}
+
+/**
+ * What the series' unfinished pages are: every page a run left unfinished, minus the ones he accepted, chapter by
+ * chapter in the series' order (the query sorts by chapter then by page, and this keeps that order).
  */
 fun seriesFailures(rows: List<FailedPageRow>, ignored: StudioIgnoredPages): SeriesFailures {
-    val byChapter = LinkedHashMap<Long, LinkedHashSet<Long>>()
-    for (row in rows) {
-        if (row.pageId in ignored.of(row.chapterId)) continue
-        byChapter.getOrPut(row.chapterId) { LinkedHashSet() } += row.pageId
+    val pages = rows.mapNotNull { row ->
+        if (row.pageId in ignored.of(row.chapterId)) return@mapNotNull null
+        UnfinishedPage(
+            chapterId = row.chapterId, pageId = row.pageId, chapterNumber = row.chapterNumber,
+            chapterTitle = row.chapterTitle, index = row.pageIndex, file = row.file,
+        )
     }
-    return SeriesFailures(byChapter.mapValues { it.value.toSet() })
+    return SeriesFailures(pages)
 }
 
 /**
- * The two things the series' failed pages can be answered with, from the series screen's bar.
+ * The two things the series' unfinished pages can be answered with, from the series screen's bar and its sheet.
  *
- * Both go through the batch ([StudioBatchRunner.retry]), not the chapter screen's own run: a batch is what carries the
- * run service, the notification and the progress, so a press here keeps going when he leaves the app, and a batch is
- * also what writes a finished chapter into the save folder. The batch translates a chapter's pages that carry no
- * translation and are not accepted, so a page that worked is never paid for a second time.
+ * Both go through the batch ([StudioBatchRunner.retry], [StudioBatchRunner.retryPages]), not the chapter screen's own
+ * run: a batch is what carries the run service, the notification and the progress, so a press here keeps going when he
+ * leaves the app, and a batch is also what writes a finished chapter into the save folder. A page that worked is never
+ * paid for a second time: the batch runs a chapter's pages that carry no translation and are not accepted, and a
+ * selection narrows that further.
  */
 @Singleton
 class SeriesFailureActions @Inject constructor(
@@ -59,42 +93,52 @@ class SeriesFailureActions @Inject constructor(
 ) {
     /**
      * The batch's own entry point, behind a field so a test can see what a press asked for without running a batch.
-     * Nothing in the app replaces it.
+     * [pageTargets] is empty for "the whole chapters", and names the pages per chapter for a selection.
      */
-    internal var startBatch: (List<Long>) -> Unit = { runner.retry(it) }
+    internal var startBatch: (List<Long>, Map<Long, Set<Long>>) -> Unit = { chapters, pageTargets ->
+        if (pageTargets.isEmpty()) runner.retry(chapters) else runner.retryPages(pageTargets)
+    }
 
-    /** The series' failed pages as they change: a page that translates, or one he accepts, leaves this list. */
+    /** The series' unfinished pages as they change: a page that translates, or one he accepts, leaves this list. */
     fun failures(mangaId: Long): Flow<SeriesFailures> =
         combine(repo.failedPages(mangaId), settings.studioIgnoredPagesFlow()) { rows, ignored ->
             seriesFailures(rows, ignored)
         }
 
     /**
-     * Tries [failures] again: only their chapters are queued, in the series' order, and inside them only the pages that
-     * still have no translation. Nothing else in the series is touched, and a chapter with no failed page is not queued
-     * at all. Returns how many pages that is, for the line the run log keeps.
+     * Tries [failures] again - all of them, or only the pages in [selected] - and nothing else.
+     *
+     * Only their chapters are queued, in the series' order, and inside them only the pages that still have no
+     * translation: a chapter with nothing unfinished is not queued at all, a page that worked is not touched, and a
+     * selection leaves the pages he did not tick alone. Returns how many pages that is, for the line the run log keeps.
      */
-    suspend fun retry(failures: SeriesFailures): Int {
-        if (failures.isEmpty) return 0
-        RunLog.add("series retry: ${failures.pages} failed page(s) in ${failures.chapters.size} chapter(s)")
-        startBatch(failures.chapters)
-        return failures.pages
+    suspend fun retry(failures: SeriesFailures, selected: Set<Long>? = null): Int {
+        val wanted = failures.selection(selected ?: failures.pages.mapTo(linkedSetOf()) { it.pageId })
+        if (wanted.isEmpty()) return 0
+        val pages = wanted.values.sumOf { it.size }
+        RunLog.add("series retry: $pages page(s) in ${wanted.size} chapter(s)")
+        startBatch(wanted.keys.toList(), if (selected == null) emptyMap() else wanted)
+        return pages
     }
 
     /**
-     * Accepts [failures] as they are, then runs their chapters once more so they finish and are written with those
-     * pages left alone.
+     * Accepts [failures] as they are - all of them, or only the pages in [selected] - then runs their chapters once more
+     * so they finish and are written with those pages left alone.
      *
      * The problem rows about those chapters go with the same press: a chapter held in the list because of pages that
      * are now accepted would otherwise stay there saying it still cannot be written. Returns how many pages that is.
      */
-    suspend fun ignore(failures: SeriesFailures): Int {
-        if (failures.isEmpty) return 0
-        failures.byChapter.forEach { (chapterId, pageIds) -> settings.ignoreStudioPages(chapterId, pageIds) }
-        val chapters = failures.chapters.toSet()
+    suspend fun ignore(failures: SeriesFailures, selected: Set<Long>? = null): Int {
+        val wanted = failures.selection(selected ?: failures.pages.mapTo(linkedSetOf()) { it.pageId })
+        if (wanted.isEmpty()) return 0
+        wanted.forEach { (chapterId, pageIds) -> settings.ignoreStudioPages(chapterId, pageIds) }
+        val chapters = wanted.keys.toSet()
         settings.dropProblem { it.chapterId in chapters || it.chapterIds.any { id -> id in chapters } }
-        RunLog.add("series ignore: ${failures.pages} failed page(s) in ${chapters.size} chapter(s)")
-        startBatch(failures.chapters)
-        return failures.pages
+        val pages = wanted.values.sumOf { it.size }
+        RunLog.add("series ignore: $pages page(s) in ${chapters.size} chapter(s)")
+        // A chapter whose pages are now all accepted (or were already translated) finishes and is written; one with
+        // pages still unfinished is left unsaved by the run itself, which is the truth about it.
+        startBatch(chapters.toList(), emptyMap())
+        return pages
     }
 }

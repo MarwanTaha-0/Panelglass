@@ -44,7 +44,7 @@ class SeriesFailuresBarEnglishScreenshotTest {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 PanelglassTheme(AppTheme.DEFAULT) {
                     Column(Modifier.fillMaxWidth().background(Color.White)) {
-                        SeriesFailuresBar(count = 12, onRetry = {}, onIgnore = {})
+                        SeriesFailuresBar(count = 12, onOpen = {}, onRetry = {}, onIgnore = {})
                     }
                 }
             }
@@ -62,5 +62,42 @@ class SeriesFailuresBarEnglishScreenshotTest {
         compose.onNodeWithText(count).assertExists()
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_series_retry_failed)).assertExists()
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_series_ignore_failed)).assertExists()
+    }
+
+    /** The list the count opens, in English: the words that are longest for these two actions. */
+    @Test
+    fun theSheetIsDrawnInEnglish() {
+        val failures = SeriesFailures(
+            listOf(
+                UnfinishedPage(11L, 101L, 12f, "", 0, "pages/a/original.png"),
+                UnfinishedPage(11L, 102L, 12f, "", 3, "pages/b/original.png"),
+                UnfinishedPage(12L, 201L, 13f, "", 1, "pages/c/original.png"),
+            ),
+        )
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Column(Modifier.fillMaxWidth().background(Color.White)) {
+                        UnfinishedPagesSheetBody(
+                            failures = failures,
+                            picked = setOf(101L, 201L),
+                            pageFile = { File(it) },
+                            onToggle = {}, onPickAll = {}, onRetry = {}, onIgnore = {}, onDismiss = {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val view = compose.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File("build/screenshots").apply { mkdirs() }.resolve("series-failed-sheet-en.png").outputStream()
+            .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_unfinished_title)).assertExists()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_unfinished_retry_selected)).assertExists()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_unfinished_ignore_selected)).assertExists()
     }
 }

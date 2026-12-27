@@ -49,6 +49,14 @@ data class ChapterProgress(
 data class FailedPageRow(
     val chapterId: Long,
     val pageId: Long,
+    /** The chapter's printed number, for the row that names it; null when the chapter has none. */
+    val chapterNumber: Float? = null,
+    /** The chapter's own title, shown when it has no number to name it by. */
+    val chapterTitle: String = "",
+    /** 0-based place in the chapter, so the sheet says "page 4" the way the chapter screen does. */
+    val pageIndex: Int = 0,
+    /** The page's image, relative to the Studio root, for the sheet's thumbnail. */
+    val file: String = "",
 )
 
 /** A chapter with its progress (`12/20 reviewed`) and first page. */
@@ -149,7 +157,8 @@ interface StudioDao {
      */
     @Query(
         """
-        SELECT p.chapterId AS chapterId, p.id AS pageId
+        SELECT p.chapterId AS chapterId, p.id AS pageId, c.number AS chapterNumber, c.title AS chapterTitle,
+          p.`index` AS pageIndex, p.file AS file
         FROM studio_page p JOIN studio_chapter c ON p.chapterId = c.id
         WHERE c.mangaId = :mangaId AND p.failed IS NOT NULL
         ORDER BY c.sortOrder, c.id, p.`index`
