@@ -63,13 +63,18 @@ class SeriesFailuresBarScreenshotTest {
             .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    private fun text(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
+    /** A label as the sheet words it. With no arguments the plain overload is used: the vararg one formats, and a
+     *  sentence with a placeholder and nothing to put in it throws. */
+    private fun text(id: Int, vararg args: Any) =
+        if (args.isEmpty()) compose.activity.getString(id) else compose.activity.getString(id, *args)
 
     /**
      * The count line as the bar draws it: the app writes its numbers in Western digits in every language, so the
-     * expectation is formatted the same way rather than with the device's digits.
+     * expectation is formatted the same way rather than with the device's digits. The format is read unformatted from
+     * the resources for the same reason - [text] with no arguments would leave the placeholder in it.
      */
-    private fun countLine(n: Int) = String.format(Locale.US, text(UiR.string.studio_series_failed), n)
+    private fun countLine(n: Int) =
+        String.format(Locale.US, compose.activity.resources.getString(UiR.string.studio_series_failed), n)
 
     /** A series with pages to answer for: the count is drawn, and both buttons are there to press. */
     @Test
