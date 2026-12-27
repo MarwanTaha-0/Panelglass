@@ -1405,4 +1405,5 @@
     <string name="set_context_lines_note">페이지 앞의 몇 줄을 문맥으로 엔진에 보낼지 정합니다. 0이면 보내지 않습니다.</string>
     <string name="memory_term_auto">자동</string>
     <string name="memory_term_suggestion">제안: %1$s</string>
+    <string name="memory_term_use_suggestion">사용</string>
 </resources>

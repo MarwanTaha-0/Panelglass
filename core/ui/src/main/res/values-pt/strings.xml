@@ -1432,4 +1432,5 @@
     <string name="set_context_lines_note">Quantas linhas antes de uma página os motores recebem para dar continuidade. 0 não envia nenhuma.</string>
     <string name="memory_term_auto">Auto</string>
     <string name="memory_term_suggestion">Sugestão: %1$s</string>
+    <string name="memory_term_use_suggestion">Usar</string>
 </resources>

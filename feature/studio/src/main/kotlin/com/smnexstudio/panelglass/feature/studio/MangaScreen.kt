@@ -680,21 +680,11 @@ fun MangaScreen(
                 BigButton(stringResource(UiR.string.studio_import_chapter), Icons.Outlined.FileDownload, filled = true, modifier = Modifier.weight(1f)) { choosingSource = true }
                 BigButton(stringResource(UiR.string.studio_export), Icons.Outlined.FileUpload, filled = false, enabled = pages > 0, modifier = Modifier.weight(1f)) { onExport(m.id) }
             }
-            // The series' own wording: the terms the engines are told, and the build that reads them back out of the
-            // chapters it has already translated.
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                BigButton(stringResource(UiR.string.studio_glossary_open), Icons.Outlined.Translate, filled = false, modifier = Modifier.weight(1f)) { glossaryOpen = true }
-                BigButton(
-                    stringResource(UiR.string.studio_glossary_build), Icons.Outlined.Refresh, filled = false,
-                    enabled = !buildingGlossary, modifier = Modifier.weight(1f),
-                ) { vm.buildGlossary() }
-            }
-            val built = glossaryResult
-            if (built != null) Text(
-                glossaryResultLine(built),
-                style = MaterialTheme.typography.bodySmall,
-                color = if (built is GlossaryBuildResult.Failed) Tokens.ErrorText else Tokens.InkSoft,
-                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            GlossaryActionsRow(
+                building = buildingGlossary,
+                result = glossaryResult,
+                onOpen = { glossaryOpen = true },
+                onBuild = { vm.buildGlossary() },
             )
         }
         val chapterList: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit = {
@@ -750,6 +740,8 @@ fun MangaScreen(
         onDeleteTerm = vm::deleteTerm,
         onNotes = vm::saveSeriesNotes,
         onDismiss = { glossaryOpen = false },
+        // Taking the suggestion is his press: his term keeps its place, and the offered rendering becomes his own.
+        onUseSuggestion = { entry, offered -> vm.saveTerm(entry.copy(target = offered, suggestion = null)) },
     )
 
     if (unfinishedOpen) UnfinishedPagesSheet(
@@ -1139,6 +1131,38 @@ internal fun SummaryCard(
 
 /** A wide button: yellow and filled, or outlined. */
 @Composable
+/**
+ * The series' own wording: the terms the engines are told, and the build that reads them back out of the chapters it has
+ * already translated.
+ *
+ * Internal rather than private so a picture test draws the row on its own, in the width and direction the screen gives
+ * it: the two buttons are the whole of what the screen added, and the line under them is what a build answered.
+ */
+@Composable
+internal fun GlossaryActionsRow(building: Boolean, result: GlossaryBuildResult?, onOpen: () -> Unit, onBuild: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            BigButton(
+                stringResource(UiR.string.studio_glossary_open), Icons.Outlined.Translate, filled = false,
+                modifier = Modifier.weight(1f), onClick = onOpen,
+            )
+            BigButton(
+                stringResource(UiR.string.studio_glossary_build), Icons.Outlined.Refresh, filled = false,
+                enabled = !building, modifier = Modifier.weight(1f), onClick = onBuild,
+            )
+        }
+        if (result != null) Text(
+            glossaryResultLine(result),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (result is GlossaryBuildResult.Failed) Tokens.ErrorText else Tokens.InkSoft,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+        )
+    }
+}
+
 /** What a glossary build answered, in the screen's words rather than the failure's. */
 @Composable
 private fun glossaryResultLine(result: GlossaryBuildResult): String = when (result) {

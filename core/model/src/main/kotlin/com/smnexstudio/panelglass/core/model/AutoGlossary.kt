@@ -119,9 +119,9 @@ object AutoGlossary {
             val hisOwn = his[k]
             if (hisOwn != null) {
                 // His row keeps his rendering: the other one is offered beside it, and only when it is a different one.
-                if (key(hisOwn.target) != key(target) && hisOwn.suggestion?.let { key(it) } != key(target)) {
-                    suggest += Suggestion(hisOwn.id, target)
-                }
+                // It is offered on every build that finds it, because the write clears the proposals of the last build
+                // before it sets this one: a proposal skipped here as "already there" would be the one just cleared.
+                if (key(hisOwn.target) != key(target)) suggest += Suggestion(hisOwn.id, target)
                 continue
             }
             if (mine[k]?.let { key(it.target) == key(target) } == true) continue

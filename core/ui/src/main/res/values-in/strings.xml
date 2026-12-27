@@ -1406,4 +1406,5 @@
     <string name="set_context_lines_note">Berapa baris sebelum halaman yang dikirim ke mesin untuk kesinambungan. 0 berarti tidak ada.</string>
     <string name="memory_term_auto">Otomatis</string>
     <string name="memory_term_suggestion">Saran: %1$s</string>
+    <string name="memory_term_use_suggestion">Pakai</string>
 </resources>

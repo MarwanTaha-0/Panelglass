@@ -1492,4 +1492,5 @@
     <string name="set_context_lines_note">Сколько строк перед страницей передаётся движкам для связности. 0 — не передавать.</string>
     <string name="memory_term_auto">Авто</string>
     <string name="memory_term_suggestion">Предложение: %1$s</string>
+    <string name="memory_term_use_suggestion">Взять</string>
 </resources>

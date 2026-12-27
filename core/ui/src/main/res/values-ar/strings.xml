@@ -1560,4 +1560,5 @@
     <string name="set_context_lines_note">عدد الأسطر اللي قبل الصفحة اللي بتتبعت للنماذج عشان الاستمرارية. 0 معناه إن مفيش سياق بيتبعت.</string>
     <string name="memory_term_auto">تلقائي</string>
     <string name="memory_term_suggestion">اقتراح: %1$s</string>
+    <string name="memory_term_use_suggestion">استخدمه</string>
 </resources>

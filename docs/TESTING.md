@@ -234,6 +234,8 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `ExportScreenTest` | 6 | Compose UI test for chapter export selection screens. |
 | `SeriesFailuresTest` | 7 | The series' unfinished pages: counted chapter by chapter without the pages he accepted, retried only in the chapters that still hold one, a selection that narrows both actions to the pages he ticked, and what ignore writes and runs. |
 | `UnfinishedPagesSheetScreenshotTest` | 3 | The list the count opens, in Arabic: the pages grouped under their chapters, both actions drawn disabled with nothing ticked, and each action asking for its own work. |
+| `GlossaryActionsScreenshotTest` | 2 | The series' two glossary actions in Arabic: the row itself, and the row while a build is going with the build button disabled and the line it answered under it. |
+| `GlossaryActionsEnglishScreenshotTest` | 1 | The same row in English, whose two labels are the longest. |
 | `ImportViewModelTest` | 14 | View model state machine for import flows and metadata assignment. |
 | `FontsViewModelTest` | 6 | Custom user font import, validation, and role assignment. |
 | `ReviewSavingTest` | 5 | Validates that bubble text edits auto-save 400 ms after typing pauses. |

@@ -1468,4 +1468,5 @@
     <string name="set_context_lines_note">How many lines before a page the engines are given for continuity. 0 sends none.</string>
     <string name="memory_term_auto">Auto</string>
     <string name="memory_term_suggestion">Suggested: %1$s</string>
+    <string name="memory_term_use_suggestion">Use it</string>
 </resources>
