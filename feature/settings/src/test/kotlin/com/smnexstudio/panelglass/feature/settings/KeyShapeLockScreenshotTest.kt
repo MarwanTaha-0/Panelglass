@@ -73,7 +73,7 @@ class KeyShapeLockScreenshotTest {
         }
     }
 
-    private fun save(name: String, view: View) {
+    private fun capture(name: String, view: View) {
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         File("build/screenshots").apply { mkdirs() }.resolve("$name.png").outputStream()
@@ -87,7 +87,7 @@ class KeyShapeLockScreenshotTest {
         sheet(locked = true)
         compose.waitForIdle()
 
-        save("settings-key-shape-locked-ar", compose.activity.window.decorView)
+        capture("settings-key-shape-locked-ar", compose.activity.window.decorView)
         compose.onNodeWithText(text(UiR.string.key_contract)).assertExists()
         compose.onNodeWithText(text(UiR.string.key_contract_locked)).assertExists()
         compose.onNodeWithText(text(UiR.string.key_contract_locked_note)).assertExists()
@@ -98,7 +98,7 @@ class KeyShapeLockScreenshotTest {
         sheet(locked = false, rtl = false)
         compose.waitForIdle()
 
-        save("settings-key-shape-auto-en", compose.activity.window.decorView)
+        capture("settings-key-shape-auto-en", compose.activity.window.decorView)
         compose.onNodeWithText(text(UiR.string.key_contract_auto)).assertExists()
         compose.onNodeWithText(text(UiR.string.key_contract_locked_note)).assertDoesNotExist()
     }
@@ -121,11 +121,14 @@ class KeyShapeLockScreenshotTest {
      */
     @Test
     fun theLockedFailureSaysTheShapeIsLocked() {
-        val said = EngineFailure.Unavailable(EngineId.CUSTOM, "contract:locked").message(compose.activity) { it.joinToString() }
+        // The names of missing language packs are not what this sentence is about, but the call still takes them: a
+        // trailing lambda would land on inReader instead, which is the Boolean after it.
+        val said = EngineFailure.Unavailable(EngineId.CUSTOM, "contract:locked")
+            .message(compose.activity, packNames = { it.joinToString() })
         sheet(locked = true, testResult = said)
         compose.waitForIdle()
 
-        save("settings-key-shape-locked-failure-ar", compose.activity.window.decorView)
+        capture("settings-key-shape-locked-failure-ar", compose.activity.window.decorView)
         compose.onNodeWithText(text(UiR.string.reason_contract_locked), substring = true).assertExists()
     }
 }
