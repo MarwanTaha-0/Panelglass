@@ -62,10 +62,13 @@ class TranslationContractTest {
 
     @Test fun aSingleWordIsOneTokenWhateverSpaceSurroundsIt() {
         // What the engines ask before failing a page over a refused answer: a page of these is left as the page drew it.
-        assertTrue(TranslationGuard.singleToken("ドン"), "a word with no spaces is not one token")
-        assertTrue(TranslationGuard.singleToken("  GOAL! "), "the spaces around it are not part of the word")
-        assertFalse(TranslationGuard.singleToken("ドン バン"), "two words are not one token")
-        assertFalse(TranslationGuard.singleToken("Hello there"), "a line is not one token")
-        assertFalse(TranslationGuard.singleToken("   "), "a blank line is not a word")
+        // The marks around a word do not change the answer, and a script that writes without spaces is still a script of
+        // words: what makes a line is a space inside it or a sentence's own separator.
+        listOf("ドン", "GOAL!", "huh...?", "何だって！？", "Spider-Man", "don't").forEach {
+            assertTrue(TranslationGuard.singleToken(it), "\"$it\" is one word")
+        }
+        listOf("こんにちは、元気ですか", "待って、行かないで", "ドン バン", "Hello there", "3.5", "   ").forEach {
+            assertFalse(TranslationGuard.singleToken(it), "\"$it\" is a line, not one word")
+        }
     }
 }
