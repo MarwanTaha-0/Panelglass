@@ -494,7 +494,7 @@ private fun LanguagesPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack:
                 )
                 CapButton("-", s.contextLines > Settings.CONTEXT_LINES.first) { vm.setContextLines(s.contextLines - 1) }
                 Text(
-                    numberedString(UiR.string.set_context_lines_value, s.contextLines.toString()),
+                    numberedString(UiR.string.set_context_lines_value, s.contextLines),
                     fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
                     textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 44.dp),
                 )
