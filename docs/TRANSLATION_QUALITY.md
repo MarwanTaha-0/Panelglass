@@ -57,6 +57,25 @@ Each engine has distinct trade-offs between speed, offline capability, OCR robus
 > [!NOTE]
 > Character notes and pronoun hints are passed directly to **Gemini, Gemma 4, Qwen 2.5, and Custom AI**. Google ML Kit does not accept prompt instructions; it applies exact dictionary term substitution.
 
+### What each route is told
+
+The same three things - the two lines before the page, the glossary terms this page actually says, and your notes -
+reach every model that can hold a prompt, each in the way that model takes them:
+
+| Route | Preceding lines | Glossary | Notes |
+|---|---|---|---|
+| Gemini, Custom AI (JSON contract) | `Context:` block in the user turn | `Glossary` block in the user turn, page-filtered | System prompt |
+| Custom AI, numbered shape | `Lines just before this page` in the system line | `Glossary` block in the system line, page-filtered | System line |
+| Custom AI, plain shape (one line a call) | same, in the system line | `Glossary` block for that line's own terms only | System line |
+| Custom AI, PLaMo Translate | `chat_template_kwargs.context` | `chat_template_kwargs.glossary`, a list of `{source, target}` for the page's terms only | none: the model refuses a system message outright |
+| On-device (Gemma 4, Qwen 2.5) | `Earlier lines` in the system prompt | `Glossary:` inline, page-filtered | System prompt |
+| Google Translate (ML Kit) | none | term substitution only | none |
+| Custom AI, pair shape (`nllb-200` and other NMT servers) | none | none | none: the engine's format is the pair and the raw text |
+
+An empty block is never sent: a page with no continuity and no terms carries no heading, and PLaMo's request gets no
+`context` or `glossary` key at all. A glossary entry with a blank side - which the PLaMo server refuses the whole page
+over - is left out rather than sent.
+
 ---
 
 ## Source Language: Manual vs. Automatic

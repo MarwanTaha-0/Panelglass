@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.engine.llm
 
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
+import com.smnexstudio.panelglass.core.engine.PromptParts
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
 import com.smnexstudio.panelglass.core.model.ModelChoice
 import com.smnexstudio.panelglass.core.model.PairSeparator
@@ -47,6 +48,12 @@ import javax.inject.Singleton
  */
 /** The Anthropic API version this app sends, as its documentation requires on every call. */
 private const val ANTHROPIC_VERSION = "2023-06-01"
+
+/**
+ * The one string a PLaMo request may not carry anywhere in a message or a `chat_template_kwargs` value: the server
+ * answers 400 for it. A term or a line that happens to hold it is left out rather than failing the whole page.
+ */
+private const val PLAMO_RESERVED = "<|plamo:"
 
 @Singleton
 class CustomOpenAiEngine @Inject constructor(
@@ -327,17 +334,23 @@ class CustomOpenAiEngine @Inject constructor(
                 if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
             TranslationContract.PLAIN_INSTRUCTION -> {
-                val system = "Translate to ${req.tgt.displayName}. Reply with the translation only."
+                val base = "Translate to ${req.tgt.displayName}. Reply with the translation only."
                 for (item in req.items) {
-                    val reply = plainCall(system, item.text, ONE_LINE_TOKENS, budget)
+                    // One line per call, so the glossary is the terms of this line: a term the line never says would be
+                    // paid for on every line of the page. The continuity lines and the notes ride in the system line,
+                    // which leaves the user turn exactly the line being translated.
+                    val reply = plainCall(proseSystem(base, req, listOf(item.text)), item.text, ONE_LINE_TOKENS, budget)
                     if (TranslationGuard.refusal(reply, item.text, req.tgt) != null) continue
                     out += TranslatedItem(item.i, reply.trim())
                 }
                 if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
             TranslationContract.NUMBERED_LINES -> {
-                val system = "Translate each numbered line to ${req.tgt.displayName}. " +
+                val base = "Translate each numbered line to ${req.tgt.displayName}. " +
                     "Reply with the same number of lines, same order, no numbers and no prose."
+                // The blocks go in the system line and never in the user turn: that turn is what the reply is counted
+                // against, line for line.
+                val system = proseSystem(base, req, req.items.map { it.text })
                 val numbered = req.items.mapIndexed { index, item -> "${index + 1}. ${item.text}" }.joinToString("\n")
                 val reply = plainCall(system, numbered, numberedBudget(req), budget)
                 val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -357,7 +370,16 @@ class CustomOpenAiEngine @Inject constructor(
                 // PreferredAI's PLaMo Translate: one user turn holding the page's lines, and the pair in the request's own
                 // chat template kwargs. No system message, no tools, no separator of our own - the newline is the one the
                 // model was measured to keep, twenty lines out for twenty in.
-                val reply = plamoCall(req.items.map { it.text }, req.src, req.tgt, budget)
+                //
+                // The page's continuity lines and the terms it uses travel the way this model takes them: `context` and
+                // `glossary` in the same kwargs, both optional and both left out when empty. A system message is the one
+                // thing it refuses outright, so the reader's notes have no place here.
+                val lines = req.items.map { it.text }
+                val reply = plamoCall(
+                    lines, req.src, req.tgt, budget,
+                    context = PromptParts.context(req.priorContext).trim(),
+                    glossary = PromptParts.glossaryTerms(req.glossary, lines),
+                )
                 // A trailing blank line is the model's own formatting, not an extra line of the page; a line missing in
                 // the middle is the count, and the page fails as it does in the numbered shape.
                 val answered = reply.lines().map { it.trim() }.dropLastWhile { it.isEmpty() }
@@ -376,10 +398,10 @@ class CustomOpenAiEngine @Inject constructor(
     }
 
     /**
-     * One PLaMo Translate call: the page's lines in a single user turn, separated by newlines, and the language pair in
-     * `chat_template_kwargs`.
+     * One PLaMo Translate call: the page's lines in a single user turn, separated by newlines, the language pair in
+     * `chat_template_kwargs`, and the page's context and terms in the same kwargs when it has any.
      *
-     * Nothing else goes in the request, and no reply ceiling: the server's own default is a token and a half of answer
+     * No system message, no tools and no reply ceiling: the server's own default is a token and a half of answer
      * per token of input plus 256, which is the headroom a page needs - a ceiling of our own arithmetic would cut the
      * last line off a page that translates a little long, and a cut line is a count that does not match.
      *
@@ -388,7 +410,14 @@ class CustomOpenAiEngine @Inject constructor(
      * travels in the template's own fields and the codes are the plain ones - `ar`, not `ar-EG`. The lines are sent
      * exactly as they were read.
      */
-    private suspend fun plamoCall(lines: List<String>, src: Lang, tgt: Lang, budget: PageBudget): String {
+    private suspend fun plamoCall(
+        lines: List<String>,
+        src: Lang,
+        tgt: Lang,
+        budget: PageBudget,
+        context: String = "",
+        glossary: List<Pair<String, String>> = emptyList(),
+    ): String {
         budget.spend()
         val entry = settings.current().customKeyInUse()
         val base = CustomEndpoint.normalize(entry?.baseUrl ?: settings.current().customBaseUrl, allowHttpForTests)
@@ -397,14 +426,37 @@ class CustomOpenAiEngine @Inject constructor(
         val reply = support.post(
             id, base.trimEnd('/') + "/chat/completions",
             authHeader(entry?.auth ?: CustomAuth.BEARER, key) + ("Content-Type" to "application/json"),
-            plamoBody(modelOf(entry), lines, src, tgt),
+            plamoBody(modelOf(entry), lines, src, tgt, context, glossary),
         )
         return contentOf(reply) ?: throw EngineException(EngineFailure.Malformed(id))
     }
 
-    /** The request a PLaMo Translate model takes: one user turn, the pair in the template's own kwargs, nothing else. */
-    internal fun plamoBody(model: String, lines: List<String>, src: Lang, tgt: Lang): JsonObject =
-        buildJsonObject {
+    /**
+     * The request a PLaMo Translate model takes: one user turn, the pair in the template's own kwargs, and the page's
+     * context and terms there too when there are any.
+     *
+     * `context` is the reference text the whole request is read against (the lines before this page); `glossary` is a
+     * list of `{"source", "target"}` and each entry may carry those two keys only. Both are optional and both are
+     * absent when empty - an empty string or an empty array is a value the model reads, not a missing one. An entry
+     * with a blank side, and any value holding the template's reserved token, would make the server refuse the whole
+     * page with a 400, so those are left out here instead.
+     */
+    internal fun plamoBody(
+        model: String,
+        lines: List<String>,
+        src: Lang,
+        tgt: Lang,
+        context: String = "",
+        glossary: List<Pair<String, String>> = emptyList(),
+    ): JsonObject {
+        val usableContext = context.trim().takeIf { it.isNotEmpty() && !it.contains(PLAMO_RESERVED) }
+        val usableTerms = glossary
+            .filter { (source, target) ->
+                source.isNotBlank() && target.isNotBlank() &&
+                    !source.contains(PLAMO_RESERVED) && !target.contains(PLAMO_RESERVED)
+            }
+            .take(PromptParts.MAX_TERMS)
+        return buildJsonObject {
             put("model", s(model))
             put("messages", buildJsonArray {
                 add(obj("role" to s("user"), "content" to s(lines.joinToString("\n"))))
@@ -412,8 +464,29 @@ class CustomOpenAiEngine @Inject constructor(
             put("chat_template_kwargs", buildJsonObject {
                 put("target_lang", s(TranslationContract.plamoCode(tgt)))
                 put("source_lang", s(TranslationContract.plamoCode(src)))
+                if (usableContext != null) put("context", s(usableContext))
+                if (usableTerms.isNotEmpty()) {
+                    put("glossary", buildJsonArray {
+                        for ((source, target) in usableTerms) add(buildJsonObject {
+                            put("source", s(source))
+                            put("target", s(target))
+                        })
+                    })
+                }
             })
         }
+    }
+
+    /**
+     * A prose shape's system line: its own instruction, then the page's blocks when there are any.
+     *
+     * [texts] is what the glossary is filtered against - the whole page for a shape that answers once, the one line for
+     * a shape that answers line by line.
+     */
+    private fun proseSystem(base: String, req: TranslateRequest, texts: List<String>): String {
+        val blocks = PromptParts.blocks(req.priorContext, req.glossary, texts, req.notes)
+        return if (blocks.isBlank()) base else base + "\n" + blocks
+    }
 
     /**
      * The reply budget for a page of numbered lines: the room the answer needs, not the room the JSON contract's ceiling

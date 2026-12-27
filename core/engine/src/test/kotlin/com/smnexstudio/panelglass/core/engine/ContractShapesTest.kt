@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.engine
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.engine.llm.REASON_SHAPE_LOCKED
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -21,6 +22,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -262,6 +264,76 @@ class ContractShapesTest {
         val out = engine(TranslationContract.NUMBERED_LINES).translate(req)
         assertEquals(listOf("أهلاً", "أراك"), out.map { it.text })
         assertEquals(1, bodies().size, "a page is one call in this shape")
+    }
+
+    /**
+     * The numbered shape carries the page's terms, its continuity lines and the reader's notes in its system line, so
+     * the user turn stays exactly the lines the reply is counted against.
+     */
+    @Test
+    fun theNumberedShapeCarriesTheTermsTheContextAndTheNotes() = runBlocking {
+        server.enqueue(reply("أهلاً\nأراك"))
+        val request = TranslateRequest(
+            items, Lang.EN, Lang.AR,
+            glossary = linkedMapOf("Hello" to "أهلاً", "Dragon" to "تنين"),
+            priorContext = listOf(ContextPair("Goodbye", "وداعاً")),
+            notes = "Mina is a girl.",
+        )
+
+        engine(TranslationContract.NUMBERED_LINES).translate(request)
+
+        val bodies = bodies()
+        assertEquals(1, bodies.size, "a page is one call in this shape")
+        val messages = Json.parseToJsonElement(bodies[0]).jsonObject["messages"]!!.jsonArray
+        val system = messages[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue(system.contains("Glossary (always use these renderings):\n- Hello => أهلاً"), system)
+        assertFalse(system.contains("Dragon"), "a term the page does not say is not sent: $system")
+        assertTrue(system.contains("- Goodbye => وداعاً"), system)
+        assertTrue(system.contains("Mina is a girl."), system)
+        assertEquals(
+            "1. Hello there\n2. See you",
+            messages[1].jsonObject["content"]!!.jsonPrimitive.content,
+            "the user turn is the lines and nothing else: it is what the reply is counted against",
+        )
+    }
+
+    /** Nothing to add means no block at all: no heading, and no dangling line where one would have been. */
+    @Test
+    fun aPageWithNothingToAddCarriesNoEmptyBlocks() = runBlocking {
+        server.enqueue(reply("أهلاً\nأراك"))
+
+        engine(TranslationContract.NUMBERED_LINES).translate(req)
+
+        val messages = Json.parseToJsonElement(bodies()[0]).jsonObject["messages"]!!.jsonArray
+        val system = messages[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertFalse(system.contains("Glossary"), system)
+        assertFalse(system.contains("Lines just before"), system)
+        assertFalse(system.contains("Notes from the reader"), system)
+        assertFalse(system.endsWith("\n"), "a block that has nothing left an empty line behind: $system")
+    }
+
+    /**
+     * This shape asks one line at a time, so each call carries the terms of the line it is translating and no others.
+     */
+    @Test
+    fun thePlainShapeCarriesOnlyTheTermsOfTheLineItIsTranslating() = runBlocking {
+        server.enqueue(reply("أهلاً"))
+        server.enqueue(reply("أراك"))
+        val request = TranslateRequest(
+            items, Lang.EN, Lang.AR,
+            glossary = linkedMapOf("Hello" to "أهلاً", "See you" to "أراك"),
+        )
+
+        engine(TranslationContract.PLAIN_INSTRUCTION).translate(request)
+
+        val bodies = bodies()
+        assertEquals(2, bodies.size, "this shape asks one line at a time")
+        val first = Json.parseToJsonElement(bodies[0]).jsonObject["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content
+        val second = Json.parseToJsonElement(bodies[1]).jsonObject["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue(first.contains("- Hello => أهلاً"), first)
+        assertFalse(first.contains("See you"), "the second line's term rode on the first call: $first")
+        assertTrue(second.contains("- See you => أراك"), second)
+        assertFalse(second.contains("Hello"), "the first line's term rode on the second call: $second")
     }
 
     @Test

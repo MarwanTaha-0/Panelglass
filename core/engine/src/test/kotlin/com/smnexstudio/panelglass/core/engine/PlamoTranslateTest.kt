@@ -199,6 +199,73 @@ class PlamoTranslateTest {
         assertEquals("en", body["chat_template_kwargs"]!!.jsonObject["target_lang"]!!.jsonPrimitive.content)
     }
 
+    /**
+     * The page's continuity lines and the terms it uses travel the way this model takes them: `context` as one string
+     * and `glossary` as a list of `{source, target}`, and only the terms the page itself says.
+     */
+    @Test
+    fun thePageContextAndTermsGoInTheTemplateKwargs() = runBlocking {
+        saved()
+        server.enqueue(MockResponse().setBody(reply("مرحبا\nكيف حالك")))
+        val page = items("ミナと話した", "元気だよ")
+        val request = TranslateRequest(
+            page, Lang.JA, Lang.AR,
+            glossary = linkedMapOf("ミナ" to "Mina", "先輩" to "senpai"),
+            priorContext = listOf(ContextPair("おはよう", "Good morning"), ContextPair("行こう", "Let's go")),
+        )
+
+        engine().translate(request)
+
+        val kwargs = bodyOf(server.takeRequest())["chat_template_kwargs"]!!.jsonObject
+        assertEquals(
+            "- おはよう => Good morning\n- 行こう => Let's go",
+            kwargs["context"]!!.jsonPrimitive.content,
+            "the lines before the page, as the other prompts show them",
+        )
+        val glossary = kwargs["glossary"]!!.jsonArray
+        assertEquals(1, glossary.size, "only the term this page says: 先輩 is not on it")
+        assertEquals(
+            setOf("source", "target"),
+            glossary[0].jsonObject.keys,
+            "an entry carries those two keys and nothing else",
+        )
+        assertEquals("ミナ", glossary[0].jsonObject["source"]!!.jsonPrimitive.content)
+        assertEquals("Mina", glossary[0].jsonObject["target"]!!.jsonPrimitive.content)
+    }
+
+    /** Nothing to say means no key at all: an empty string or an empty array is a value the model reads as one. */
+    @Test
+    fun anEmptyContextAndAnEmptyGlossaryAreNotSent() = runBlocking {
+        saved()
+        server.enqueue(MockResponse().setBody(reply("مرحبا")))
+
+        engine().translate(TranslateRequest(items("one"), Lang.EN, Lang.AR))
+
+        val kwargs = bodyOf(server.takeRequest())["chat_template_kwargs"]!!.jsonObject
+        assertNull(kwargs["context"], "an empty context was sent")
+        assertNull(kwargs["glossary"], "an empty glossary was sent")
+    }
+
+    /**
+     * The server answers 400 for a glossary entry with a blank side, which would cost the whole page its translation: a
+     * term like that is left out of the list here instead.
+     */
+    @Test
+    fun aTermTheServerWouldRefuseIsLeftOut() = runBlocking {
+        saved()
+        server.enqueue(MockResponse().setBody(reply("مرحبا")))
+        val request = TranslateRequest(
+            items("one ミナ"), Lang.JA, Lang.AR,
+            glossary = linkedMapOf("ミナ" to "Mina", " " to "blank source", "one" to ""),
+        )
+
+        engine().translate(request)
+
+        val glossary = bodyOf(server.takeRequest())["chat_template_kwargs"]!!.jsonObject["glossary"]!!.jsonArray
+        assertEquals(1, glossary.size, "the terms with a blank side were sent")
+        assertEquals("ミナ", glossary[0].jsonObject["source"]!!.jsonPrimitive.content)
+    }
+
     private companion object {
         const val MODEL = "plamo-3.0-translate"
     }

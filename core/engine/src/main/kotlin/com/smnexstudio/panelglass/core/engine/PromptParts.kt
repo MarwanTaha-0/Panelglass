@@ -19,11 +19,41 @@ object PromptParts {
 
     /** `- term => rendering` per glossary entry, one per line. */
     fun glossaryList(glossary: Map<String, String>, texts: List<String> = emptyList()): String =
-        terms(glossary, texts).joinToString("") { "- " + pair(it.key, it.value) + "\n" }
+        glossaryTerms(glossary, texts).joinToString("") { "- " + pair(it.first, it.second) + "\n" }
 
     /** `term => rendering; …` on one line. */
     fun glossaryInline(glossary: Map<String, String>, texts: List<String> = emptyList()): String =
-        terms(glossary, texts).joinToString("; ") { pair(it.key, it.value) }
+        glossaryTerms(glossary, texts).joinToString("; ") { pair(it.first, it.second) }
+
+    /**
+     * The terms themselves, in the order they were stored: the ones [texts] uses, capped at [MAX_TERMS].
+     *
+     * A prompt that shows them as text uses [glossaryList]; a route that takes them as data (PLaMo's `glossary` in
+     * `chat_template_kwargs`) takes them here, so both carry the same page-filtered set.
+     */
+    fun glossaryTerms(glossary: Map<String, String>, texts: List<String> = emptyList()): List<Pair<String, String>> =
+        terms(glossary, texts).map { it.key to it.value }
+
+    /**
+     * The blocks a prose prompt carries beyond its own instruction: the lines just before the page, the terms this call
+     * uses, and the reader's notes. A block with nothing in it is left out whole, heading included.
+     *
+     * A shape that answers line for line takes them in its system line, so the user turn it counts stays exactly the
+     * lines it asked about.
+     */
+    fun blocks(prior: List<ContextPair>, glossary: Map<String, String>, texts: List<String>, notes: String): String =
+        buildString {
+            if (prior.isNotEmpty()) {
+                append("Lines just before this page, for continuity only - do not translate them or repeat them:\n")
+                append(context(prior))
+            }
+            val terms = glossaryList(glossary, texts)
+            if (terms.isNotBlank()) append("Glossary (always use these renderings):\n").append(terms)
+            if (notes.isNotBlank()) {
+                append("Notes from the reader about this series (follow them; use the characters' pronouns and genders where the source leaves the subject out):\n")
+                append(notes.trim()).append('\n')
+            }
+        }
 
     /**
      * The terms a prompt carries: only the ones whose source text occurs in [texts], the page this call is about.
