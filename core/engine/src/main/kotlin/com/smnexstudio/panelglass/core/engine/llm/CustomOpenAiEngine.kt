@@ -231,7 +231,8 @@ class CustomOpenAiEngine @Inject constructor(
      *
      * One bubble the model echoed, read in the wrong script or answered with nothing is not evidence that the shape is
      * wrong, and the pipeline's own contract for a refused item is to leave it alone. Only an answer where nothing at
-     * all survived is a refusal of the shape, and that is what moves the ladder to the next one.
+     * all survived is a refusal of the shape, and that is what moves the ladder to the next one - and not even that when
+     * every line asked for was one word with no spaces ([onlySingleWords]).
      */
     /**
      * The guard's own refusal: the model answered, and what it answered was not a translation in the shape asked for.
@@ -254,6 +255,17 @@ class CustomOpenAiEngine @Inject constructor(
         }
     }
 
+    /**
+     * Whether every line the request asked for is one word with no spaces: a page of shouts and sound effects.
+     *
+     * A refusal is evidence of a broken shape only when a real line was asked for. A page of single words has nothing a
+     * refusal can be about - a model may simply have no word for a shout - and the pipeline's contract for a refused
+     * item is to leave it as the page drew it. So such a page is answered with an empty result rather than a refusal: no
+     * shape behind it is asked, no page fails, and every bubble of it stays as drawn while the run carries on.
+     */
+    private fun onlySingleWords(req: TranslateRequest): Boolean =
+        req.items.isNotEmpty() && req.items.all { TranslationGuard.singleToken(it.text) }
+
     private fun judge(req: TranslateRequest, items: List<TranslatedItem>): List<TranslatedItem> {
         val sources = req.items.associate { it.i to it.text }
         var why: String? = null
@@ -264,8 +276,11 @@ class CustomOpenAiEngine @Inject constructor(
             if (refusal != null && why == null) why = "$refusal (${source.take(40)}...)"
             refusal == null
         }
-        // Nothing survived: the answer is not a translation in this shape, which is the ladder's business.
-        if (kept.isEmpty() && items.isNotEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, why.orEmpty())
+        // Nothing survived: the answer is not a translation in this shape, which is the ladder's business - unless the
+        // page was nothing but single words, which is left as drawn instead.
+        if (kept.isEmpty() && items.isNotEmpty() && !onlySingleWords(req)) {
+            throw GuardRefusal(REASON_NOT_A_TRANSLATION, why.orEmpty())
+        }
         return kept
     }
 
@@ -331,7 +346,8 @@ class CustomOpenAiEngine @Inject constructor(
                     }
                 }
                 // Every line refused: that is the shape, and the ladder is what answers it.
-                if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
+                // A page of single words is not evidence of a broken shape: it is left as drawn rather than failed.
+                if (out.isEmpty() && !onlySingleWords(req)) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
             TranslationContract.PLAIN_INSTRUCTION -> {
                 val base = "Translate to ${req.tgt.displayName}. Reply with the translation only."
@@ -343,7 +359,8 @@ class CustomOpenAiEngine @Inject constructor(
                     if (TranslationGuard.refusal(reply, item.text, req.tgt) != null) continue
                     out += TranslatedItem(item.i, reply.trim())
                 }
-                if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
+                // A page of single words is not evidence of a broken shape: it is left as drawn rather than failed.
+                if (out.isEmpty() && !onlySingleWords(req)) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
             TranslationContract.NUMBERED_LINES -> {
                 val base = "Translate each numbered line to ${req.tgt.displayName}. " +
@@ -364,7 +381,8 @@ class CustomOpenAiEngine @Inject constructor(
                     if (TranslationGuard.refusal(line, item.text, req.tgt) != null) continue
                     out += TranslatedItem(item.i, line)
                 }
-                if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
+                // A page of single words is not evidence of a broken shape: it is left as drawn rather than failed.
+                if (out.isEmpty() && !onlySingleWords(req)) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
             TranslationContract.PLAMO_TRANSLATE -> {
                 // PreferredAI's PLaMo Translate: one user turn holding the page's lines, and the pair in the request's own
@@ -390,7 +408,8 @@ class CustomOpenAiEngine @Inject constructor(
                     if (TranslationGuard.refusal(answered[index], item.text, req.tgt) != null) continue
                     out += TranslatedItem(item.i, answered[index])
                 }
-                if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
+                // A page of single words is not evidence of a broken shape: it is left as drawn rather than failed.
+                if (out.isEmpty() && !onlySingleWords(req)) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
             TranslationContract.NORMAL -> Unit
         }

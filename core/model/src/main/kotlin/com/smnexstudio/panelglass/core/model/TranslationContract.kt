@@ -123,4 +123,16 @@ object TranslationGuard {
         if (a.none { it.code in script }) return "the model answered in the wrong script for ${tgt.displayName}"
         return null
     }
+
+    /**
+     * One word with no spaces: a bubble whose whole text is a single token.
+     *
+     * A page of these is a page of shouts and sound effects, and a model that will not translate one is not a model that
+     * failed the page: the pipeline leaves such a bubble as the page drew it. A refusal says something about the shape
+     * only when a real line was asked for, so the engines' page-level refusal does not apply to a page of these.
+     */
+    fun singleToken(text: String): Boolean {
+        val t = text.trim()
+        return t.isNotEmpty() && t.none { it.isWhitespace() }
+    }
 }
