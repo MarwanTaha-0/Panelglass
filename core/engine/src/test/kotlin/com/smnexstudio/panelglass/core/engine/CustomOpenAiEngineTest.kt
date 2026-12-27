@@ -33,9 +33,16 @@ class CustomOpenAiEngineTest {
     private val ds = MemoryDataStore()
     private val keys = testKeyStore(ds)
     private val settings = testSettings(ds)
+    /**
+     * Two lines of the page, each more than one word.
+     *
+     * The guard leaves a page whose every line is one word with no spaces as the page drew it instead of refusing it
+     * ([PerItemRefusalTest] is where that behaviour is pinned), so a fixture of one-word lines would never reach the
+     * refusals and the shape ladder this class is about. Keep the lines multi-word.
+     */
     private val items = listOf(
-        RegionItem(0, "img", RegionKind.ENCLOSED, "こんにちは"),
-        RegionItem(1, "img", RegionKind.ENCLOSED, "ありがとう"),
+        RegionItem(0, "img", RegionKind.ENCLOSED, "こんにちは、元気ですか"),
+        RegionItem(1, "img", RegionKind.ENCLOSED, "ありがとう、助かりました"),
     )
     private val req = TranslateRequest(items, Lang.JA, Lang.EN)
 
@@ -283,8 +290,8 @@ class CustomOpenAiEngineTest {
         val second = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
         val user = second["messages"]!!.jsonArray[1].jsonObject["content"]!!.jsonPrimitive.content
         // Only the missing item goes out again; the one already translated is not paid for twice.
-        assertTrue(user.contains("\"i\":1") && user.contains("ありがとう"), user)
-        assertFalse(user.contains("\"i\":0") || user.contains("こんにちは"), user)
+        assertTrue(user.contains("\"i\":1") && user.contains("ありがとう、助かりました"), user)
+        assertFalse(user.contains("\"i\":0") || user.contains("こんにちは、元気ですか"), user)
         // The repair call is never given less room than the first one had: a smaller ceiling is how a left-over item
         // ended up cut at the cap again.
         val firstCap = first["max_tokens"]!!.jsonPrimitive.content.toInt()
@@ -443,7 +450,7 @@ class CustomOpenAiEngineTest {
     fun everyShapeIsTriedUntilOneTranslatesAndTheOneThatDidIsRemembered() = runBlocking {
         entry()
         // The JSON shape answers with the source itself: the guard refuses it.
-        server.enqueue(reply("""[{"i":0,"text":"こんにちは"},{"i":1,"text":"ありがとう"}]"""))
+        server.enqueue(reply("""[{"i":0,"text":"こんにちは、元気ですか"},{"i":1,"text":"ありがとう、助かりました"}]"""))
         // The probe of the next shape (numbered lines): one line in, one translation out.
         server.enqueue(reply("The lamp is on the table."))
         // The page itself, in that shape: two lines, in order.
@@ -463,7 +470,7 @@ class CustomOpenAiEngineTest {
     @Test
     fun aRefusedKeyDuringAProbeIsNotAnsweredByAnotherShape() = runBlocking {
         entry()
-        server.enqueue(reply("""[{"i":0,"text":"こんにちは"},{"i":1,"text":"ありがとう"}]"""))
+        server.enqueue(reply("""[{"i":0,"text":"こんにちは、元気ですか"},{"i":1,"text":"ありがとう、助かりました"}]"""))
         server.enqueue(MockResponse().setResponseCode(401).setBody("""{"error":{"message":"Incorrect API key provided"}}"""))
         val engine = engine()
 
@@ -490,8 +497,8 @@ class CustomOpenAiEngineTest {
         entry(contract = "PLAIN_INSTRUCTION", manual = true)
         // One line per call in this shape, and each answer is the source again: nothing translated, so the page is
         // refused in the shape he picked rather than stepped past into another one.
-        server.enqueue(reply("こんにちは"))
-        server.enqueue(reply("ありがとう"))
+        server.enqueue(reply("こんにちは、元気ですか"))
+        server.enqueue(reply("ありがとう、助かりました"))
         val engine = engine()
 
         val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
@@ -561,7 +568,7 @@ class CustomOpenAiEngineTest {
     @Test
     fun theProbeNamesItselfAndAsksForLessThanThePage() = runBlocking {
         entry()
-        server.enqueue(reply("""[{"i":0,"text":"こんにちは"},{"i":1,"text":"ありがとう"}]"""))
+        server.enqueue(reply("""[{"i":0,"text":"こんにちは、元気ですか"},{"i":1,"text":"ありがとう、助かりました"}]"""))
         server.enqueue(reply("The lamp is on the table."))
         server.enqueue(reply("Hello\nThanks"))
         val engine = engine()
@@ -589,7 +596,7 @@ class CustomOpenAiEngineTest {
     fun aRateLimitDuringTheSecondStepKeepsItsOwnWaitAndEndsTheWalk() = runBlocking {
         entry()
         // The first shape answers with the source itself: a shape refusal, so the next shape is probed.
-        server.enqueue(reply("""[{"i":0,"text":"こんにちは"},{"i":1,"text":"ありがとう"}]"""))
+        server.enqueue(reply("""[{"i":0,"text":"こんにちは、元気ですか"},{"i":1,"text":"ありがとう、助かりました"}]"""))
         server.enqueue(
             MockResponse().setResponseCode(429).setHeader("Retry-After", "7")
                 .setBody("""{"error":{"message":"rate limit reached"}}"""),

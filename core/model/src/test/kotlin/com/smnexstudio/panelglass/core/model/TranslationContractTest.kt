@@ -1,7 +1,9 @@
 package com.smnexstudio.panelglass.core.model
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
@@ -56,5 +58,14 @@ class TranslationContractTest {
         // A number the model wrote in the target's own digits: not identical to the source, and no letters to judge.
         assertNull(TranslationGuard.refusal("١٢", "12", Lang.AR))
         assertNull(TranslationGuard.refusal("—", "——", Lang.JA))
+    }
+
+    @Test fun aSingleWordIsOneTokenWhateverSpaceSurroundsIt() {
+        // What the engines ask before failing a page over a refused answer: a page of these is left as the page drew it.
+        assertTrue(TranslationGuard.singleToken("ドン"), "a word with no spaces is not one token")
+        assertTrue(TranslationGuard.singleToken("  GOAL! "), "the spaces around it are not part of the word")
+        assertFalse(TranslationGuard.singleToken("ドン バン"), "two words are not one token")
+        assertFalse(TranslationGuard.singleToken("Hello there"), "a line is not one token")
+        assertFalse(TranslationGuard.singleToken("   "), "a blank line is not a word")
     }
 }
