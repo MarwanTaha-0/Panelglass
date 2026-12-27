@@ -36,6 +36,15 @@ data class CustomAiEntry(
      */
     val authManual: Boolean = false,
     /**
+     * Whether the header in [auth] is locked: the key travels in that header and in no other.
+     *
+     * Unlocked, the app answers for the entry - it asks the entry's own model list with Bearer, then `x-api-key`, then
+     * `api-key`, and adopts whichever the server takes, and a refusal on a saved key is asked again the same way.
+     * Locked, his pick is final: the header he chose is the one sent, nothing is probed, and a server that refuses it is
+     * reported as a refusal with the lock named, so the lock can be opened instead of the app choosing over him.
+     */
+    val authLocked: Boolean = false,
+    /**
      * Whether this entry's model may spend the reply on its own thinking.
      *
      * Off by default: a translation needs no reasoning, and on a model that thinks first the reasoning is billed against

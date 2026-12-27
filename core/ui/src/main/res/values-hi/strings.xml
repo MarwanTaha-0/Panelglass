@@ -153,6 +153,9 @@
     <string name="key_contract">यह मॉडल कैसे पूछा जाता है</string>
     <string name="key_auth">कुंजी कैसे भेजी जाती है</string>
     <string name="key_auth_note">सर्वर से पता चला। अगर सर्वर कुंजी अस्वीकार करे तो इसे बदलें।</string>
+    <string name="key_auth_lock">हैडर लॉक करें</string>
+    <string name="key_auth_unlock">हैडर अनलॉक करें</string>
+    <string name="key_auth_locked_note">लॉक है: कुंजी सिर्फ़ इसी हैडर में भेजी जाती है। कुछ और आज़माया नहीं जाता, और मना करने पर दूसरा हैडर आज़माने के बजाय बता दिया जाता है।</string>
     <string name="key_contract_note">मॉडल के नाम से चुना गया। अगर यह बिना अनुवाद के जवाब दे तो बदलें।</string>
     <string name="key_contract_normal">हमारा प्रारूप (JSON)</string>
     <string name="key_contract_pair">अनुवाद मॉडल (भाषा जोड़ी)</string>
@@ -168,6 +171,7 @@
     <string name="key_model_needed">पहले मॉडल आईडी लिखें</string>
     <string name="key_test_note">जाँच एक छोटा अनुरोध भेजती है और कुछ टोकन खर्च करती है।</string>
     <string name="key_test_refused">सर्वर ने %1$s में कुंजी अस्वीकार कर दी। दूसरा हेडर या दूसरी कुंजी आज़माएँ।</string>
+    <string name="key_test_refused_locked">सर्वर ने %1$s में कुंजी अस्वीकार की, और हैडर लॉक है। ऐप को कोई और हैडर खोजने देने के लिए अनलॉक करें।</string>
     <string name="key_test_ok">काम करता है, %1$s में</string>
     <string name="key_test_running">जाँच हो रही है…</string>
     <string name="key_test">जाँचें</string>

@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
@@ -46,6 +47,8 @@ class KeyShapeLockScreenshotTest {
         locked: Boolean,
         onLock: (Boolean) -> Unit = {},
         testResult: String? = null,
+        authLocked: Boolean = false,
+        onLockAuth: ((Boolean) -> Unit)? = null,
     ) {
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -67,6 +70,8 @@ class KeyShapeLockScreenshotTest {
                         onContract = {},
                         contractLocked = locked,
                         onLockContract = onLock,
+                        authLocked = authLocked,
+                        onLockAuth = onLockAuth,
                         testResult = testResult,
                         testFailed = testResult != null,
                     )
@@ -105,6 +110,48 @@ class KeyShapeLockScreenshotTest {
         compose.onNodeWithText(text(UiR.string.key_contract_auto)).performClick()
 
         assertEquals("the lock was not asked for", true, asked)
+    }
+
+    /**
+     * The lock on the header, which is the same switch one section down: locked, the key travels in the header the sheet
+     * shows and the note says so, in place of the sentence that the app will find one for him.
+     */
+    @Test
+    fun theLockedHeaderIsDrawnInArabic() {
+        sheet(locked = false, authLocked = true, onLockAuth = {})
+        compose.waitForIdle()
+
+        capture("settings-key-header-locked-ar", compose.activity.window.decorView)
+        compose.onNodeWithText(text(UiR.string.key_auth_locked_note)).assertExists()
+        compose.onNodeWithText(text(UiR.string.key_auth_note)).assertDoesNotExist()
+        // Locked, the switch offers to open: its own words, which is what tells the two locks apart in one picture.
+        compose.onNodeWithContentDescription(text(UiR.string.key_auth_unlock)).assertExists()
+    }
+
+    /** Pressing it asks for the other state, and the sheet reads the header it is locked to from where it is saved. */
+    @Test
+    fun pressingTheHeaderLockAsksForIt() {
+        var asked: Boolean? = null
+        sheet(locked = false, authLocked = false, onLockAuth = { asked = it })
+        compose.waitForIdle()
+
+        compose.onNodeWithContentDescription(text(UiR.string.key_auth_lock)).performClick()
+
+        assertEquals("the header lock was not asked for", true, asked)
+    }
+
+    /**
+     * A key refused in the locked header: the line says the key was refused in it and that the lock is why nothing else
+     * was tried, instead of "try another header" as though the app would.
+     */
+    @Test
+    fun theLockedHeaderRefusalSaysItIsLocked() {
+        val refused = text(UiR.string.key_test_refused_locked).format("x-api-key")
+        sheet(locked = false, authLocked = true, onLockAuth = {}, testResult = refused)
+        compose.waitForIdle()
+
+        capture("settings-key-header-locked-refusal-ar", compose.activity.window.decorView)
+        compose.onNodeWithText(refused).assertExists()
     }
 
     /**

@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.Canvas
 import androidx.activity.ComponentActivity
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -50,6 +51,8 @@ class KeyShapeLockEnglishScreenshotTest {
                     onContract = {},
                     contractLocked = false,
                     onLockContract = {},
+                    authLocked = false,
+                    onLockAuth = {},
                 )
             }
         }
@@ -67,5 +70,8 @@ class KeyShapeLockEnglishScreenshotTest {
         // The picture has to be in the language its name says: the words are the app's own, not a default fallback.
         compose.onNodeWithText(compose.activity.getString(UiR.string.key_contract_auto)).assertExists()
         compose.onNodeWithText(compose.activity.getString(UiR.string.key_contract_locked_note)).assertDoesNotExist()
+        // The header's lock is in the same picture, unlocked: the sheet opens with both switches open.
+        compose.onNodeWithContentDescription(compose.activity.getString(UiR.string.key_auth_lock)).assertExists()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.key_auth_locked_note)).assertDoesNotExist()
     }
 }

@@ -1100,8 +1100,10 @@ class SettingsRepository @Inject constructor(
                         // A different address is a different server, and what the old one took the key in says nothing
                         // about this one: the next test call learns it again from Bearer, and a header he picked by hand
                         // goes with it, since a pick is about the server it was made on.
-                        auth = CustomAuth.BEARER,
-                        authManual = false,
+                        // A locked header is his own decision about this entry, and a new address does not unmake it.
+                        auth = if (was.authLocked) was.auth else CustomAuth.BEARER,
+                        authManual = if (was.authLocked) was.authManual else false,
+                        authLocked = was.authLocked,
                         // A shape the app settled on was found on the old address's model family, so it goes. A shape he
                         // picked is his own answer about how he wants the page asked, and it stays.
                         contract = if (was.contractManual || was.contractLocked) was.contract else null,
@@ -1225,6 +1227,26 @@ class SettingsRepository @Inject constructor(
      * The contract this entry is asked in: what he picked in the sheet, or the one the guard found worked. Null puts it
      * back to "the family table decides, and the guard may move it on".
      */
+    /**
+     * Locks the header this entry's key travels in, or gives the question back to the app.
+     *
+     * [header] is what the sheet is showing, and locking pins exactly that: from then on the key is sent in it and in no
+     * other, nothing is probed, and a refusal is reported rather than answered by another header. Unlocking leaves the
+     * header where it is and lets the app ask the server again.
+     */
+    suspend fun setCustomAuthLocked(entryId: String, locked: Boolean, header: CustomAuth? = null) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            val current = list.firstOrNull { it.id == entryId } ?: return@edit
+            val auth = if (locked) header ?: current.auth else current.auth
+            if (current.authLocked == locked && current.auth == auth) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(
+                list.map { if (it.id == entryId) it.copy(auth = auth, authLocked = locked) else it },
+            )
+        }
+    }
+
     /**
      * Records which header this entry's server takes the key in.
      *

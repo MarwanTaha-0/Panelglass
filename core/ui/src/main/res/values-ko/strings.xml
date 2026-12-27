@@ -149,6 +149,9 @@
     <string name="key_contract">이 모델에 요청하는 방식</string>
     <string name="key_auth">키 전송 방식</string>
     <string name="key_auth_note">서버 응답에서 확인했습니다. 서버가 키를 거부하면 변경하세요.</string>
+    <string name="key_auth_lock">전송 방식 잠금</string>
+    <string name="key_auth_unlock">전송 방식 잠금 해제</string>
+    <string name="key_auth_locked_note">잠김: 키는 이 방식으로만 전송됩니다. 다른 방식은 시도하지 않으며, 거부되면 그대로 보고합니다.</string>
     <string name="key_contract_note">모델 이름에서 선택되었습니다. 번역 없이 답하면 변경하세요.</string>
     <string name="key_contract_normal">기본 형식(JSON)</string>
     <string name="key_contract_pair">번역 모델(언어 쌍)</string>
@@ -164,6 +167,7 @@
     <string name="key_model_needed">먼저 모델 ID를 입력하세요</string>
     <string name="key_test_note">테스트는 작은 요청 하나를 보내고 토큰을 조금 사용합니다.</string>
     <string name="key_test_refused">서버가 %1$s의 키를 거부했습니다. 다른 헤더나 다른 키를 사용해 보세요.</string>
+    <string name="key_test_refused_locked">서버가 %1$s의 키를 거부했고 전송 방식이 잠겨 있습니다. 잠금을 풀면 앱이 받아 주는 방식을 찾습니다.</string>
     <string name="key_test_ok">%1$s 만에 작동합니다</string>
     <string name="key_test_running">테스트 중…</string>
     <string name="key_test">테스트</string>

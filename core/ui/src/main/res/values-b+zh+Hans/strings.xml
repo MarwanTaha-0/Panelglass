@@ -149,6 +149,9 @@
     <string name="key_contract">模型接收文本的方式</string>
     <string name="key_auth">密钥的发送方式</string>
     <string name="key_auth_note">由服务器应答判定。如果服务器拒绝该密钥，可以更改。</string>
+    <string name="key_auth_lock">锁定发送方式</string>
+    <string name="key_auth_unlock">解锁发送方式</string>
+    <string name="key_auth_locked_note">已锁定：密钥只以这种方式发送。不会尝试其他方式，被拒绝时会直接报告，而不是改试另一种。</string>
     <string name="key_contract_note">根据模型名称自动选择。如果模型返回未翻译的内容，请更改。</string>
     <string name="key_contract_normal">我们的格式（JSON）</string>
     <string name="key_contract_pair">翻译模型（语言对）</string>
@@ -164,6 +167,7 @@
     <string name="key_model_needed">请先填写模型 ID</string>
     <string name="key_test_note">测试会发送一个小请求并消耗少量 token。</string>
     <string name="key_test_refused">服务器拒绝了 %1$s 中的密钥。请换一个请求头，或换一个密钥。</string>
+    <string name="key_test_refused_locked">服务器拒绝了 %1$s 中的密钥，发送方式已锁定。解锁后应用会另找一种可用的方式。</string>
     <string name="key_test_ok">可用，用时 %1$s</string>
     <string name="key_test_running">正在测试…</string>
     <string name="key_test">测试</string>

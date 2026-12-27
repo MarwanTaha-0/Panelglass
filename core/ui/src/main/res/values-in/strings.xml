@@ -149,6 +149,9 @@
     <string name="key_contract">Cara model ini diminta</string>
     <string name="key_auth">Cara kunci dikirim</string>
     <string name="key_auth_note">Terdeteksi dari server. Ubah jika server menolak kunci.</string>
+    <string name="key_auth_lock">Kunci header</string>
+    <string name="key_auth_unlock">Buka kunci header</string>
+    <string name="key_auth_locked_note">Terkunci: kunci hanya dikirim di header ini. Tidak ada yang dicoba, dan penolakan dilaporkan alih-alih mencoba header lain.</string>
     <string name="key_contract_note">Dipilih dari nama model. Ubah jika model menjawab tanpa menerjemahkan.</string>
     <string name="key_contract_normal">Format kami (JSON)</string>
     <string name="key_contract_pair">Model terjemahan (pasangan bahasa)</string>
@@ -164,6 +167,7 @@
     <string name="key_model_needed">Tulis id model dulu</string>
     <string name="key_test_note">Uji mengirim satu permintaan kecil dan memakai sedikit token.</string>
     <string name="key_test_refused">Server menolak kunci di %1$s. Coba header lain, atau kunci lain.</string>
+    <string name="key_test_refused_locked">Server menolak kunci di %1$s, dan header terkunci. Buka kuncinya agar aplikasi menemukan header yang diterima.</string>
     <string name="key_test_ok">Berhasil, dalam %1$s</string>
     <string name="key_test_running">Menguji…</string>
     <string name="key_test">Uji</string>

@@ -149,6 +149,9 @@
     <string name="key_contract">このモデルへの依頼方法</string>
     <string name="key_auth">キーの送信方法</string>
     <string name="key_auth_note">サーバーの応答から判定しました。サーバーがキーを拒否する場合は変更してください。</string>
+    <string name="key_auth_lock">送信方法を固定</string>
+    <string name="key_auth_unlock">固定を解除</string>
+    <string name="key_auth_locked_note">固定中: キーはこの方法でのみ送信されます。他の方法は試さず、拒否された場合はそのまま報告します。</string>
     <string name="key_contract_note">モデル名から選ばれています。翻訳せずに返す場合は変更してください。</string>
     <string name="key_contract_normal">通常の形式（JSON）</string>
     <string name="key_contract_pair">翻訳モデル（言語ペア）</string>
@@ -164,6 +167,7 @@
     <string name="key_model_needed">先にモデル ID を入力してください</string>
     <string name="key_test_note">テストは小さなリクエストを 1 回送り、少数のトークンを使います。</string>
     <string name="key_test_refused">サーバーは %1$s のキーを拒否しました。別のヘッダーか別のキーをお試しください。</string>
+    <string name="key_test_refused_locked">サーバーは %1$s のキーを拒否しました。送信方法が固定されています。固定を解除するとアプリが受け入れられる方法を探します。</string>
     <string name="key_test_ok">%1$s で応答しました</string>
     <string name="key_test_running">テスト中…</string>
     <string name="key_test">テスト</string>

@@ -1214,6 +1214,15 @@ class SettingsViewModel @Inject constructor(
     fun setCustomAuth(entryId: String, auth: CustomAuth) =
         viewModelScope.launch { repo.setCustomAuth(entryId, auth, manual = true) }
 
+    /**
+     * The lock on the header, as he set it in the sheet: [header] is what the sheet shows, and locking pins exactly it.
+     *
+     * Locked, the key travels in that header and no other - nothing is probed and no refusal is answered by trying the
+     * next one - and the test line says the header is locked and can be unlocked.
+     */
+    fun setCustomAuthLocked(entryId: String, locked: Boolean, header: CustomAuth) =
+        viewModelScope.launch { repo.setCustomAuthLocked(entryId, locked, header) }
+
     fun setRateLimitPerMinute(v: Int) = viewModelScope.launch { repo.setRateLimitPerMinute(v) }
 
     fun selectCustomEntry(id: String) {
@@ -1362,7 +1371,13 @@ class SettingsViewModel @Inject constructor(
                 if (ms != null) return CustomTestState(ms = ms)
             }
             CustomTestState(
-                error = context.getString(UiR.string.key_test_refused, used.headerLabel()),
+                // A locked header is not the app's to work around: the line says the key was refused in it and that the
+                // lock is why no other was tried, instead of "try another header" as though the app would.
+                error = if (entry.authLocked) {
+                    context.getString(UiR.string.key_test_refused_locked, used.headerLabel())
+                } else {
+                    context.getString(UiR.string.key_test_refused, used.headerLabel())
+                },
                 detail = replyLine(e.failure.serverReply),
             )
         }

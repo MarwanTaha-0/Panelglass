@@ -175,6 +175,9 @@
     <string name="key_contract">إزاي الموديل بيتبعتله النص</string>
     <string name="key_auth">إزاي المفتاح بيتبعت</string>
     <string name="key_auth_note">اتكشف من رد السيرفر. غيّره لو السيرفر بيرفض المفتاح.</string>
+    <string name="key_auth_lock">اقفل طريقة الإرسال</string>
+    <string name="key_auth_unlock">افتح القفل</string>
+    <string name="key_auth_locked_note">مقفول: يُرسل المفتاح بهذه الطريقة وحدها. لا يُجرَّب غيرها، ويُبلَّغ بالرفض بدل تجربة طريقة أخرى.</string>
     <string name="key_contract_note">اتحدد من اسم الموديل. غيّره لو الموديل بيرد من غير ترجمة.</string>
     <string name="key_contract_normal">صيغتنا (JSON)</string>
     <string name="key_contract_pair">موديل ترجمة (رمز اللغة)</string>
@@ -190,6 +193,7 @@
     <string name="key_model_needed">اكتب معرّف طراز أولًا</string>
     <string name="key_test_note">يرسل الاختبار طلبًا صغيرًا واحدًا ويستهلك بضع وحدات.</string>
     <string name="key_test_refused">السيرفر رفض المفتاح بالهيدر %1$s. جرّب هيدر تاني، أو مفتاح تاني.</string>
+    <string name="key_test_refused_locked">السيرفر رفض المفتاح في %1$s، والطريقة مقفولة. افتح القفل ليجد التطبيق طريقة تُقبل.</string>
     <string name="key_test_ok">يعمل، في %1$s</string>
     <string name="key_test_running">جارٍ الاختبار…</string>
     <string name="key_test">اختبار</string>

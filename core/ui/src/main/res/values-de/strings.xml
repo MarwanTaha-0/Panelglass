@@ -153,6 +153,9 @@
     <string name="key_contract">Wie dieses Modell angesprochen wird</string>
     <string name="key_auth">Wie der Schlüssel gesendet wird</string>
     <string name="key_auth_note">Vom Server erkannt. Ändere es, wenn der Server den Schlüssel ablehnt.</string>
+    <string name="key_auth_lock">Header sperren</string>
+    <string name="key_auth_unlock">Sperre aufheben</string>
+    <string name="key_auth_locked_note">Gesperrt: Der Schlüssel wird nur in diesem Header gesendet. Nichts wird ausprobiert, und eine Ablehnung wird gemeldet, statt einen anderen Header zu versuchen.</string>
     <string name="key_contract_note">Aus dem Modellnamen gewählt. Ändern, wenn das Modell ohne Übersetzung antwortet.</string>
     <string name="key_contract_normal">Unser Format (JSON)</string>
     <string name="key_contract_pair">Übersetzungsmodell (Sprachpaar)</string>
@@ -168,6 +171,7 @@
     <string name="key_model_needed">Zuerst eine Modell-ID eingeben</string>
     <string name="key_test_note">Der Test sendet eine kleine Anfrage und verbraucht einige Token.</string>
     <string name="key_test_refused">Der Server hat den Schlüssel in %1$s abgelehnt. Versuche einen anderen Header oder einen anderen Schlüssel.</string>
+    <string name="key_test_refused_locked">Der Server hat den Schlüssel in %1$s abgelehnt, und der Header ist gesperrt. Hebe die Sperre auf, damit die App einen passenden findet.</string>
     <string name="key_test_ok">Funktioniert, in %1$s</string>
     <string name="key_test_running">Wird getestet…</string>
     <string name="key_test">Testen</string>

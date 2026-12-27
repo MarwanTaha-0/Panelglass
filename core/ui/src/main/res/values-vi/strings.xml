@@ -149,6 +149,9 @@
     <string name="key_contract">Cách gửi yêu cầu cho mô hình này</string>
     <string name="key_auth">Cách gửi khóa</string>
     <string name="key_auth_note">Được phát hiện từ máy chủ. Đổi nếu máy chủ từ chối khóa.</string>
+    <string name="key_auth_lock">Khóa cách gửi khóa</string>
+    <string name="key_auth_unlock">Mở khóa cách gửi khóa</string>
+    <string name="key_auth_locked_note">Đã khóa: khóa chỉ được gửi theo cách này. Không thử cách khác, và khi bị từ chối sẽ báo lại thay vì thử cách khác.</string>
     <string name="key_contract_note">Chọn theo tên mô hình. Đổi nếu mô hình trả lời mà không dịch.</string>
     <string name="key_contract_normal">Định dạng của chúng tôi (JSON)</string>
     <string name="key_contract_pair">Mô hình dịch (cặp ngôn ngữ)</string>
@@ -164,6 +167,7 @@
     <string name="key_model_needed">Nhập id mô hình trước</string>
     <string name="key_test_note">Kiểm tra gửi một yêu cầu nhỏ và dùng vài token.</string>
     <string name="key_test_refused">Máy chủ đã từ chối khóa trong %1$s. Hãy thử tiêu đề khác hoặc khóa khác.</string>
+    <string name="key_test_refused_locked">Máy chủ từ chối khóa trong %1$s và cách gửi đang bị khóa. Mở khóa để ứng dụng tìm cách được chấp nhận.</string>
     <string name="key_test_ok">Hoạt động, trong %1$s</string>
     <string name="key_test_running">Đang kiểm tra…</string>
     <string name="key_test">Kiểm tra</string>

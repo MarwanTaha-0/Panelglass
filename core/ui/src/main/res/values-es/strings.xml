@@ -153,6 +153,9 @@
     <string name="key_contract">Cómo se le pide a este modelo</string>
     <string name="key_auth">Cómo se envía la clave</string>
     <string name="key_auth_note">Detectado por el servidor. Cámbialo si el servidor rechaza la clave.</string>
+    <string name="key_auth_lock">Bloquear la cabecera</string>
+    <string name="key_auth_unlock">Desbloquear la cabecera</string>
+    <string name="key_auth_locked_note">Bloqueada: la clave se envía solo en esta cabecera. No se prueba nada más, y un rechazo se informa en lugar de probar otra cabecera.</string>
     <string name="key_contract_note">Elegido por el nombre del modelo. Cámbialo si responde sin traducir.</string>
     <string name="key_contract_normal">Nuestro formato (JSON)</string>
     <string name="key_contract_pair">Modelo de traducción (par de idiomas)</string>
@@ -168,6 +171,7 @@
     <string name="key_model_needed">Escribe antes un id de modelo</string>
     <string name="key_test_note">La prueba envía una petición pequeña y consume algunos tokens.</string>
     <string name="key_test_refused">El servidor rechazó la clave en %1$s. Prueba otra cabecera u otra clave.</string>
+    <string name="key_test_refused_locked">El servidor rechazó la clave en %1$s, y la cabecera está bloqueada. Desbloquéala para que la app encuentre una que responda.</string>
     <string name="key_test_ok">Funciona, en %1$s</string>
     <string name="key_test_running">Probando…</string>
     <string name="key_test">Probar</string>

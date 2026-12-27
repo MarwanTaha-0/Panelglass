@@ -299,6 +299,12 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             // his to change. A new entry has no server yet, so the row states Bearer and offers no choice.
             auth = entry?.auth ?: com.smnexstudio.panelglass.core.model.CustomAuth.BEARER,
             onAuth = { picked -> entry?.id?.let { id -> vm.setCustomAuth(id, picked) } },
+            // The lock on the header: his answer that the app must stop probing for one. Locking pins the header the
+            // sheet is showing, so what he sees is what every later request sends the key in.
+            authLocked = entry?.authLocked == true,
+            onLockAuth = { locked ->
+                entry?.let { e -> vm.setCustomAuthLocked(e.id, locked, e.auth) }
+            },
             thinkingEvidence = entry?.thinkingEvidence,
             thinkingControl = thinkingControl,
             modelChoices = list?.models ?: cached.map { ModelChoice(it, it) },

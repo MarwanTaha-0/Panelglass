@@ -153,6 +153,9 @@
     <string name="key_contract">Comment ce modèle est sollicité</string>
     <string name="key_auth">Comment la clé est envoyée</string>
     <string name="key_auth_note">Détecté par le serveur. Changez-le si le serveur refuse la clé.</string>
+    <string name="key_auth_lock">Verrouiller l\'en-tête</string>
+    <string name="key_auth_unlock">Déverrouiller l\'en-tête</string>
+    <string name="key_auth_locked_note">Verrouillée : la clé n\'est envoyée que dans cet en-tête. Rien n\'est essayé, et un refus est signalé au lieu d\'essayer un autre en-tête.</string>
     <string name="key_contract_note">Choisi d\'après le nom du modèle. À changer s\'il répond sans traduire.</string>
     <string name="key_contract_normal">Notre format (JSON)</string>
     <string name="key_contract_pair">Modèle de traduction (paire de langues)</string>
@@ -168,6 +171,7 @@
     <string name="key_model_needed">Entrez un id de modèle</string>
     <string name="key_test_note">Le test envoie une petite requête et consomme quelques jetons.</string>
     <string name="key_test_refused">Le serveur a refusé la clé dans %1$s. Essayez un autre en-tête ou une autre clé.</string>
+    <string name="key_test_refused_locked">Le serveur a refusé la clé dans %1$s, et l\'en-tête est verrouillé. Déverrouillez-le pour que l\'app en trouve un qui réponde.</string>
     <string name="key_test_ok">Fonctionne, en %1$s</string>
     <string name="key_test_running">Test en cours…</string>
     <string name="key_test">Tester</string>

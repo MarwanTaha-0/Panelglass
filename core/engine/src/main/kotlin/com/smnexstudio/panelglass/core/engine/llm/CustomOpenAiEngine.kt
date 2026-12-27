@@ -401,6 +401,9 @@ class CustomOpenAiEngine @Inject constructor(
      * untouched by this.
      */
     suspend fun detectAuth(entry: CustomAiEntry, key: String): CustomAuth? {
+        // A locked header is his answer about his own gateway: asking the server which one it takes would be the app
+        // choosing over him, so nothing is asked at all and the stored header stands.
+        if (entry.authLocked) return null
         val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests) ?: return null
         if (isAnthropic(base)) return null
         val url = base.trimEnd('/') + "/models"

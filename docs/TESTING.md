@@ -14,14 +14,14 @@ For architectural components under test, see [ARCHITECTURE.md](ARCHITECTURE.md).
 - [Test Harness Architecture & Seams](#test-harness-architecture--seams)
 - [Unit Test Catalog by Module](#unit-test-catalog-by-module)
   - [core:model (84 tests)](#coremodel-84-tests)
-  - [core:data (100 tests)](#coredata-100-tests)
-  - [core:engine (151 tests)](#coreengine-151-tests)
+  - [core:data (101 tests)](#coredata-101-tests)
+  - [core:engine (153 tests)](#coreengine-153-tests)
   - [core:ocr (45 tests)](#coreocr-45-tests)
   - [core:render (62 tests)](#corerender-62-tests)
   - [core:pipeline (27 tests)](#corepipeline-27-tests)
   - [feature:browser (67 tests)](#featurebrowser-67-tests)
   - [feature:studio (259 tests)](#featurestudio-259-tests)
-  - [feature:settings (62 tests)](#featuresettings-62-tests)
+  - [feature:settings (65 tests)](#featuresettings-65-tests)
   - [feature:library (16 tests)](#featurelibrary-16-tests)
   - [app (21 tests)](#app-21-tests)
   - [core:ui (18 tests)](#coreui-18-tests)
@@ -37,7 +37,7 @@ For architectural components under test, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│  TOTAL JVM UNIT TESTS: 897 tests across 120 test classes (all passing) │
+│  TOTAL JVM UNIT TESTS: 903 tests across 120 test classes (all passing) │
 │  INSTRUMENTED TESTS:   2 on-device hardware tests                      │
 │  CODE COVERAGE (from the last 690-test run, not yet re-measured):      │
 │  56.9% Line / 41.7% Branch; logic 66.9%, Compose UI 41.8%              │
@@ -122,7 +122,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `PatchCacheTest` | 5 | Disk LRU cache round-trip; cache eviction under byte budgets; corrupted file recovery. |
 | `ReleaseInfoTest` | 11 | GitHub release JSON parser; draft/prerelease filtering; SHA-256 asset verification; path traversal protection. |
 | `AppUpdatesTest` | 20 | Update lifecycle against local server; update dialog states; APK checksum verification; daily cadence limits. |
-| `SettingsRepositoryTest` | 19 | DataStore settings persistence; language pair history; model preferences; charging-only run states. |
+| `SettingsRepositoryTest` | 20 | DataStore settings persistence; language pair history; model preferences; charging-only run states; the locks on a Custom AI entry's shape and header. |
 | `SystemDownloadsQueueTest` | 7 | Android `DownloadManager` lifecycle wrapper; handles interrupted downloads and deduplication. |
 | `UnmigratedVersionsTest` | 2 | Graceful handling of unmigrated database versions (rebuilds clean DB without crashing). |
 | `SystemDownloadsIntegrityTest`| 5 | SHA-256 verification of downloaded models before moving to production directories. |
@@ -234,7 +234,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `FontsViewModelTest` | 6 | Custom user font import, validation, and role assignment. |
 | `ReviewSavingTest` | 5 | Validates that bubble text edits auto-save 400 ms after typing pauses. |
 
-### feature:settings (62 tests)
+### feature:settings (65 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
 |---|---|---|
 | `SettingsViewModelTest` | 13 | Engine selection flows; API key sheets; language swapping; storage measurement. |
@@ -243,8 +243,8 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `MarkdownLiteTest` | 6 | In-app Markdown renderer: parses headings, links, bullets, and privacy documents. |
 | `SettingsSearchTest` | 4 | In-app settings search indexing and fuzzy query matching. |
 | `EnginePickerTest` | 5 | UI test for the engine selection dialog and API key entry prompts. |
-| `KeyShapeLockScreenshotTest` | 3 | The lock on the shape a Custom AI entry is asked in, drawn in Arabic: locked, the switch itself, and the sentence a page gets when the locked shape could not carry it. |
-| `KeyShapeLockEnglishScreenshotTest` | 1 | The same section in English and unlocked, which is the state the sheet opens in. |
+| `KeyShapeLockScreenshotTest` | 6 | The locks on a Custom AI entry's sheet, drawn in Arabic: the shape's lock (locked, the switch itself, and the sentence a page gets when the locked shape could not carry it), and the header's (locked, the switch itself, and the sentence a key refused in a locked header gets). |
+| `KeyShapeLockEnglishScreenshotTest` | 1 | The same two sections in English and unlocked, which is the state the sheet opens in. |
 
 ### feature:library (16 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |

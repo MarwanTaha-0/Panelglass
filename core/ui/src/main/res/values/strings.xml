@@ -202,6 +202,9 @@
     <string name="key_contract">How this model is asked</string>
     <string name="key_auth">How the key is sent</string>
     <string name="key_auth_note">Learned from the server. Change it if the server refuses the key.</string>
+    <string name="key_auth_lock">Lock the header</string>
+    <string name="key_auth_unlock">Unlock the header</string>
+    <string name="key_auth_locked_note">Locked: the key is sent in this header and no other. Nothing is probed, and a refusal is reported instead of another header being tried.</string>
     <string name="key_contract_note">Picked from the model\'s name. Change it if the model answers without translating.</string>
     <string name="key_contract_normal">Our format (JSON)</string>
     <string name="key_contract_pair">Translation model (language pair)</string>
@@ -217,6 +220,7 @@
     <string name="key_model_needed">Type a model id first</string>
     <string name="key_test_note">Test sends one small request and uses a few tokens.</string>
     <string name="key_test_refused">The server refused the key in %1$s. Try another header, or another key.</string>
+    <string name="key_test_refused_locked">The server refused the key in %1$s, and the header is locked. Unlock it to let the app find one that answers.</string>
     <string name="key_test_ok">Works, in %1$s</string>
     <string name="key_test_running">Testing…</string>
     <string name="key_test">Test</string>

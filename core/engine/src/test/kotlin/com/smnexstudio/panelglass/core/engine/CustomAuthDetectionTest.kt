@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.core.engine
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.CustomAuth
+import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.RegionItem
@@ -14,6 +15,7 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
 
@@ -36,8 +38,11 @@ class CustomAuthDetectionTest {
 
     private fun engine() = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
 
-    private fun entry(base: String = server.url("/v1").toString(), auth: CustomAuth = CustomAuth.BEARER) =
-        CustomAiEntry("c1", base, "my-model", 1, auth = auth)
+    private fun entry(
+        base: String = server.url("/v1").toString(),
+        auth: CustomAuth = CustomAuth.BEARER,
+        authLocked: Boolean = false,
+    ) = CustomAiEntry("c1", base, "my-model", 1, auth = auth, authLocked = authLocked)
 
     private val list = """{"data":[{"id":"my-model"}]}"""
 
@@ -126,6 +131,42 @@ class CustomAuthDetectionTest {
         val sent = server.takeRequest()
         assertEquals("sk-1", sent.getHeader("x-api-key"))
         assertNull(sent.getHeader("Authorization"), "the refused header must not travel beside the learned one")
+    }
+
+    /**
+     * A locked header is not asked about: the server is not asked which header it takes at all, because the answer would
+     * be the app choosing over his own setting.
+     */
+    @Test
+    fun aLockedHeaderIsNeverProbed() = runBlocking {
+        assertNull(engine().detectAuth(entry(auth = CustomAuth.X_API_KEY, authLocked = true), "sk-1"))
+        assertEquals(0, server.requestCount, "a locked header must not put a single question to the server")
+    }
+
+    /**
+     * And a locked header that is refused is refused: the call fails, and not one request goes out in another header to
+     * look for one that answers. The other two headers are what an unlocked entry would have tried.
+     */
+    @Test
+    fun aRefusedLockedHeaderIsNotSwitchedForAnother() = runBlocking {
+        keys.setCustom("c1", "sk-1")
+        settings.setCustomBaseUrl(server.url("/v1").toString())
+        settings.setModel(EngineId.CUSTOM, "my-model")
+        settings.setCustomKeys(listOf(entry(auth = CustomAuth.X_API_KEY, authLocked = true)))
+        val refused = """{"error":{"message":"no"}}"""
+        repeat(4) { server.enqueue(MockResponse().setResponseCode(401).setBody(refused)) }
+        val items = listOf(RegionItem(0, "img", RegionKind.ENCLOSED, "こんにちは"))
+
+        val failure = runCatching { engine().translate(TranslateRequest(items, Lang.JA, Lang.EN)) }.exceptionOrNull()
+
+        assertTrue(failure is EngineException, "a refused locked header must fail the call")
+        assertTrue(server.requestCount > 0, "the key has to be sent in the locked header")
+        val sent = (1..server.requestCount).map { server.takeRequest() }
+        sent.forEach {
+            assertEquals("sk-1", it.getHeader("x-api-key"), "every request carries the locked header")
+            assertNull(it.getHeader("Authorization"), "the locked entry must not try Bearer")
+            assertNull(it.getHeader("api-key"), "the locked entry must not try api-key")
+        }
     }
 
     /** The Azure shape travels the same way: the learned `api-key` header and neither of the other two. */

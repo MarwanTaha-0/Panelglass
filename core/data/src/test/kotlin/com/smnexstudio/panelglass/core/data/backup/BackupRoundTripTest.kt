@@ -11,6 +11,7 @@ import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.CustomAuth
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -113,7 +114,7 @@ class BackupRoundTripTest {
         assertTrue("no folder permission is restored", SettingsRepository(after).current().mihonTreeUri == null)
     }
 
-    /** The lock on a shape rides in the entry it was set on: the other phone gets it back with the entry. */
+    /** The locks on a shape and on a header ride in the entry they were set on: the other phone gets them back. */
     @Test fun aLockedShapeComesBackWithItsEntry() = runBlocking {
         val before = MemoryDataStore()
         SettingsRepository(before).setCustomKeys(
@@ -121,6 +122,7 @@ class BackupRoundTripTest {
                 CustomAiEntry(
                     "c1", "https://api.example.com/v1", "some/model", 1,
                     contract = "PLAIN_INSTRUCTION", contractLocked = true,
+                    auth = CustomAuth.X_API_KEY, authLocked = true,
                 ),
             ),
         )
@@ -136,6 +138,8 @@ class BackupRoundTripTest {
         val restored = SettingsRepository(after).current().customKeys.single()
         assertEquals("PLAIN_INSTRUCTION", restored.contract)
         assertTrue("the lock did not come back with its entry", restored.contractLocked)
+        assertEquals(CustomAuth.X_API_KEY, restored.auth)
+        assertTrue("the header lock did not come back with its entry", restored.authLocked)
     }
 
     private companion object {

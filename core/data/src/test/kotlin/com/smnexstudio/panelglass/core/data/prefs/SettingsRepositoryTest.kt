@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.model.BubbleFont
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.CustomAuth
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.Lang
@@ -136,6 +137,34 @@ class SettingsRepositoryTest {
         val open = repo.current().customKeys.single()
         assertFalse(open.contractLocked, "the lock was not cleared")
         assertEquals("PLAIN_INSTRUCTION", open.contract, "unlocking does not change the shape")
+    }
+
+    /**
+     * The lock on the header: what the sheet shows is pinned when the switch is pressed, and it holds where a header the
+     * app settled on would have been forgotten - a new address, whose server is a different server and may take the key
+     * in another header.
+     */
+    @Test fun theLockedHeaderIsPinnedAndOutlivesAnAddressChange() = runBlocking {
+        repo.setCustomKeys(
+            listOf(CustomAiEntry("c1", "https://api.example.com/v1", "some/model", 1, auth = CustomAuth.BEARER)),
+        )
+
+        repo.setCustomAuthLocked("c1", locked = true, header = CustomAuth.X_API_KEY)
+        val locked = repo.current().customKeys.single()
+        assertEquals(CustomAuth.X_API_KEY, locked.auth, "locking pins the header the sheet was showing")
+        assertTrue(locked.authLocked, "the lock was not stored")
+
+        // An unlocked header goes back to Bearer on a new address, since the old server's answer says nothing about the
+        // new one. A locked one is his own decision about the entry, and it stays.
+        repo.setCustomKeys(repo.current().customKeys.map { it.copy(baseUrl = "https://other.example.com/v1") })
+        assertEquals(CustomAuth.X_API_KEY, repo.current().customKeys.single().auth, "a locked header survives a new address")
+        assertTrue(repo.current().customKeys.single().authLocked)
+
+        // Unlocking gives the question back to the app and leaves the header where it is.
+        repo.setCustomAuthLocked("c1", locked = false)
+        val open = repo.current().customKeys.single()
+        assertFalse(open.authLocked, "the lock was not cleared")
+        assertEquals(CustomAuth.X_API_KEY, open.auth, "unlocking does not change the header")
     }
 
     /**
