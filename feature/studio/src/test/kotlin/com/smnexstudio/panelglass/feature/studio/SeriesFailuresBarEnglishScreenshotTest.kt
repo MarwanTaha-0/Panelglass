@@ -22,6 +22,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.util.Locale
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
@@ -57,7 +58,8 @@ class SeriesFailuresBarEnglishScreenshotTest {
             .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
         // The picture has to be in the language its name says: the words are the app's own, not a default fallback.
-        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_series_failed, 12)).assertExists()
+        val count = String.format(Locale.US, compose.activity.getString(UiR.string.studio_series_failed), 12)
+        compose.onNodeWithText(count).assertExists()
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_series_retry_failed)).assertExists()
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_series_ignore_failed)).assertExists()
     }

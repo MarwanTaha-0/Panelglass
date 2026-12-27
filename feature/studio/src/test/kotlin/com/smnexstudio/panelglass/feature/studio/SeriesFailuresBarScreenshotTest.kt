@@ -28,6 +28,7 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
+import java.util.Locale
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
@@ -64,6 +65,12 @@ class SeriesFailuresBarScreenshotTest {
 
     private fun text(id: Int, vararg args: Any) = compose.activity.getString(id, *args)
 
+    /**
+     * The count line as the bar draws it: the app writes its numbers in Western digits in every language, so the
+     * expectation is formatted the same way rather than with the device's digits.
+     */
+    private fun countLine(n: Int) = String.format(Locale.US, text(UiR.string.studio_series_failed), n)
+
     /** A series with pages to answer for: the count is drawn, and both buttons are there to press. */
     @Test
     fun theBarDrawsTheFailedPagesAndBothAnswers() {
@@ -71,7 +78,7 @@ class SeriesFailuresBarScreenshotTest {
         compose.waitForIdle()
 
         save("series-failed-bar-ar", compose.activity.window.decorView)
-        compose.onNodeWithText(text(UiR.string.studio_series_failed, 7)).assertExists()
+        compose.onNodeWithText(countLine(7)).assertExists()
         compose.onNodeWithText(text(UiR.string.studio_series_retry_failed)).assertIsEnabled()
         compose.onNodeWithText(text(UiR.string.studio_series_ignore_failed)).assertIsEnabled()
     }
