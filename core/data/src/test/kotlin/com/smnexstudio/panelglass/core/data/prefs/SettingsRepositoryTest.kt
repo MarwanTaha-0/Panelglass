@@ -115,27 +115,27 @@ class SettingsRepositoryTest {
 
         repo.setCustomContractLocked("c1", locked = true, shape = "PLAIN_INSTRUCTION")
         val locked = repo.current().customKeys.single()
-        assertEquals("locking pins the shape the sheet was showing", "PLAIN_INSTRUCTION", locked.contract)
+        assertEquals("PLAIN_INSTRUCTION", locked.contract, "locking pins the shape the sheet was showing")
         assertTrue(locked.contractLocked, "the lock was not stored")
 
         // A new model: a shape the app settled on goes with it, and a locked one is his own decision about the entry.
         repo.setCustomKeys(repo.current().customKeys.map { it.copy(model = "other/model") })
-        assertEquals("a locked shape survives a new model", "PLAIN_INSTRUCTION", repo.current().customKeys.single().contract)
+        assertEquals("PLAIN_INSTRUCTION", repo.current().customKeys.single().contract, "a locked shape survives a new model")
         assertTrue(repo.current().customKeys.single().contractLocked)
 
         // And a new address.
         repo.setCustomKeys(repo.current().customKeys.map { it.copy(baseUrl = "https://other.example.com/v1") })
         assertEquals(
-            "a locked shape survives a new address",
             "PLAIN_INSTRUCTION",
             repo.current().customKeys.single().contract,
+            "a locked shape survives a new address",
         )
 
         // Unlocking gives the question back and leaves the shape where it is.
         repo.setCustomContractLocked("c1", locked = false)
         val open = repo.current().customKeys.single()
         assertFalse(open.contractLocked, "the lock was not cleared")
-        assertEquals("unlocking does not change the shape", "PLAIN_INSTRUCTION", open.contract)
+        assertEquals("PLAIN_INSTRUCTION", open.contract, "unlocking does not change the shape")
     }
 
     /**

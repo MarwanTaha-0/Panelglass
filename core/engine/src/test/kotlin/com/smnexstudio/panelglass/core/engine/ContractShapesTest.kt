@@ -73,6 +73,17 @@ class ContractShapesTest {
         return CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
     }
 
+    /**
+     * A reply carrying [content] as the assistant's text, escaped so the body is JSON.
+     *
+     * The class's own [reply] is for answers with no quotes in them; a JSON array sent through it makes a body the
+     * engine cannot parse, which is a different failure from the one these tests are about.
+     */
+    private fun quotedReply(content: String): MockResponse {
+        val escaped = content.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+        return MockResponse().setBody("""{"choices":[{"message":{"content":"$escaped"},"finish_reason":"stop"}]}""")
+    }
+
     private fun bodies(): List<String> = buildList {
         while (true) {
             val r = server.takeRequest(50, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break
@@ -312,7 +323,7 @@ class ContractShapesTest {
     fun aLockedShapeIsTheOnlyOneAskedAndItsFailureSaysSo() = runBlocking {
         val echoed = """[{"i":0,"text":"Hello there"},{"i":1,"text":"See you"}]"""
         server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
-            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse = reply(echoed)
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse = quotedReply(echoed)
         }
 
         val failure = runCatching { engine(TranslationContract.NORMAL, locked = true).translate(req) }.exceptionOrNull()
@@ -330,7 +341,7 @@ class ContractShapesTest {
     @Test
     fun aLockedShapeIsAskedEvenWhenTheModelNameSaysAnother() = runBlocking {
         // A pair family by name, so an entry the app decides for would be asked in the pair shape first.
-        server.enqueue(reply("""[{"i":0,"text":"إلى اللقاء"},{"i":1,"text":"أهلاً"}]"""))
+        server.enqueue(quotedReply("""[{"i":0,"text":"إلى اللقاء"},{"i":1,"text":"أهلاً"}]"""))
 
         val out = engine(TranslationContract.NORMAL, locked = true).translate(req)
 
@@ -343,9 +354,13 @@ class ContractShapesTest {
     /** The same entry unlocked: the model's name decides, and the JSON answer is not what that shape takes. */
     @Test
     fun anUnlockedShapeStillFollowsTheModelName() = runBlocking {
-        server.enqueue(reply("""[{"i":0,"text":"إلى اللقاء"},{"i":1,"text":"أهلاً"}]"""))
+        server.enqueue(quotedReply("""[{"i":0,"text":"إلى اللقاء"},{"i":1,"text":"أهلاً"}]"""))
+        val e = engine(null)
+        // A marker already measured, so the pair shape is one call: the probe's own ladder is another test's subject,
+        // and an unenqueued probe would answer with an empty body that says nothing about the shape.
+        settings.setCustomPairSeparator("c1", PairSeparator.encode(PairSeparator.HASH))
 
-        val failure = runCatching { engine(null).translate(req) }.exceptionOrNull()
+        val failure = runCatching { e.translate(req) }.exceptionOrNull()
 
         assertTrue(failure is EngineException, "the pair shape took a JSON answer as a translated page")
         val sent = bodies()
