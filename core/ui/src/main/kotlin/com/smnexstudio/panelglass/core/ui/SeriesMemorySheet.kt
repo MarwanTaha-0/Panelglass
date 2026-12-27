@@ -137,8 +137,24 @@ fun SeriesMemorySheet(
 private fun TermRow(t: GlossaryEntry, readOnly: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
     Row(Modifier.fillMaxWidth().then(if (readOnly) Modifier else Modifier.clickable(onClick = onEdit)).padding(start = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(t.target, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    t.target, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                // A term the app found in the series' own translations rather than one he wrote: it is his to edit and
+                // to delete like any other, and the mark is what tells the two apart.
+                if (t.auto) Text(
+                    stringResource(R.string.memory_term_auto), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp,
+                    color = Tokens.InkSoft, modifier = Modifier.padding(start = 8.dp),
+                )
+            }
             Text(t.source, fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Another rendering the app found for a term he already wrote: offered beside his, never in place of it.
+            if (t.suggestion != null) Text(
+                numberedString(R.string.memory_term_suggestion, t.suggestion), fontFamily = Jakarta, fontSize = 12.sp,
+                color = Tokens.InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
         }
         if (t.pronoun != null) Text(
             t.pronoun.label(), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp, color = Tokens.AccentText,

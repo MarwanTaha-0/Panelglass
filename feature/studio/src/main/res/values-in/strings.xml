@@ -5,4 +5,9 @@
     <string name="studio_backend_fallback_title">Model berjalan di tempat lain</string>
     <string name="studio_backend_fallback_cpu">Gagal dimuat di CPU, jadi berjalan di GPU. Pilihannya ada di Setelan › Model.</string>
     <string name="studio_backend_fallback_gpu">Gagal dimuat di GPU, jadi berjalan di CPU. Pilihannya ada di Setelan › Model.</string>
+    <string name="studio_glossary_open">Nama &amp; istilah</string>
+    <string name="studio_glossary_build">Buat nama &amp; istilah</string>
+    <string name="studio_glossary_built">%1$d ditambahkan, %2$d disarankan</string>
+    <string name="studio_glossary_skipped">Butuh 3 bab terjemahan: baru %1$d</string>
+    <string name="studio_glossary_needs_ai">Mesin Studio bukan model obrolan. Pilih Gemini atau Custom AI di Pengaturan</string>
 </resources>

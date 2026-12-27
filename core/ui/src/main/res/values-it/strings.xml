@@ -1430,4 +1430,6 @@
     <string name="set_context_lines_title">Righe di contesto</string>
     <string name="set_context_lines_value">%1$d</string>
     <string name="set_context_lines_note">Quante righe prima di una pagina ricevono i motori per la continuità. 0 non ne invia nessuna.</string>
+    <string name="memory_term_auto">Auto</string>
+    <string name="memory_term_suggestion">Suggerimento: %1$s</string>
 </resources>

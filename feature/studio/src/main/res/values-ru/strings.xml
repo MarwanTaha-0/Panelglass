@@ -5,4 +5,9 @@
     <string name="studio_backend_fallback_title">Модель работала в другом месте</string>
     <string name="studio_backend_fallback_cpu">Не удалось загрузить на ЦП, поэтому модель работала на графическом ускорителе. Выбор — в Настройки › Модели.</string>
     <string name="studio_backend_fallback_gpu">Не удалось загрузить на графическом ускорителе, поэтому модель работала на ЦП. Выбор — в Настройки › Модели.</string>
+    <string name="studio_glossary_open">Имена и термины</string>
+    <string name="studio_glossary_build">Собрать имена и термины</string>
+    <string name="studio_glossary_built">Добавлено %1$d, предложено %2$d</string>
+    <string name="studio_glossary_skipped">Нужно 3 переведённые главы: сейчас %1$d</string>
+    <string name="studio_glossary_needs_ai">Движок Studio не чат-модель. Выберите Gemini или Custom AI в настройках</string>
 </resources>

@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -136,9 +137,23 @@ data class GlossaryEntry(
     val source: String,
     val target: String,
     val pronoun: Pronoun? = null,
+    /**
+     * True for a term the app found in the series' own finished translations ([AutoGlossary]); false for one he wrote.
+     * An automatic term is his to edit and to delete, and the app's next build never writes over a term he wrote.
+     */
+    @ColumnInfo(defaultValue = "0") val auto: Boolean = false,
+    /**
+     * A rendering the app proposed for a term he already has: the row keeps his own [target], and this is the other
+     * reading it found, offered rather than applied. Null when there is nothing to propose.
+     */
+    val suggestion: String? = null,
 ) {
     /** This entry with both sides trimmed and cut to [MAX_CHARS]. */
-    fun capped(): GlossaryEntry = copy(source = source.trim().take(MAX_CHARS), target = target.trim().take(MAX_CHARS))
+    fun capped(): GlossaryEntry = copy(
+        source = source.trim().take(MAX_CHARS),
+        target = target.trim().take(MAX_CHARS),
+        suggestion = suggestion?.trim()?.take(MAX_CHARS)?.ifEmpty { null },
+    )
 
     companion object {
         /**
@@ -166,6 +181,37 @@ enum class Pronoun(val prompt: String) {
     SHE("female, she/her"),
     THEY("they/them, no gendered forms"),
 }
+
+/**
+ * One line of a finished chapter, kept for the series' automatic glossary.
+ *
+ * A saved chapter is written out and its working copy - pages and bubbles - is deleted, so the text the app translated
+ * would be gone before anything could read it back. Each finished chapter files its own pairs here first, under the
+ * series, and the build reads this instead of the live chapter: [chapterId] is what keeps one chapter from being filed
+ * twice, and what counts the chapters the series has translated.
+ */
+@Entity(tableName = "series_line", indices = [Index("seriesKey"), Index("chapterId")])
+data class SeriesLine(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val seriesKey: String,
+    val chapterId: Long,
+    val source: String,
+    val target: String,
+    val at: Long = 0,
+)
+
+/**
+ * When the app last built a series' automatic glossary, and how many of its chapters had translated pages then.
+ *
+ * The record is what keeps the build from running again for the same chapters: a series that has not gained a
+ * translated chapter since is not asked a second time, and the run log says when it last looked.
+ */
+@Entity(tableName = "series_glossary_build")
+data class SeriesGlossaryBuild(
+    @PrimaryKey val seriesKey: String,
+    val chapters: Int,
+    val at: Long,
+)
 
 /** The user's free-text notes for one series (who is who, tone), sent to the AI engines with the glossary. */
 @Entity(tableName = "series_notes")

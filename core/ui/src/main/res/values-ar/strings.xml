@@ -1558,4 +1558,6 @@
     <string name="set_context_lines_title">عدد أسطر السياق</string>
     <string name="set_context_lines_value">%1$d</string>
     <string name="set_context_lines_note">عدد الأسطر اللي قبل الصفحة اللي بتتبعت للنماذج عشان الاستمرارية. 0 معناه إن مفيش سياق بيتبعت.</string>
+    <string name="memory_term_auto">تلقائي</string>
+    <string name="memory_term_suggestion">اقتراح: %1$s</string>
 </resources>

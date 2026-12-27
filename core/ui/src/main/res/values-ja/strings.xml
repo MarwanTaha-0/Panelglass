@@ -1403,4 +1403,6 @@
     <string name="set_context_lines_title">コンテキスト行数</string>
     <string name="set_context_lines_value">%1$d</string>
     <string name="set_context_lines_note">ページの前に、文脈としてエンジンへ渡す行数です。0 なら送信しません。</string>
+    <string name="memory_term_auto">自動</string>
+    <string name="memory_term_suggestion">提案: %1$s</string>
 </resources>

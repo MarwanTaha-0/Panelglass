@@ -261,7 +261,41 @@ interface StudioDao {
 
     @Query("DELETE FROM studio_bubble WHERE pageId = :pageId")
     suspend fun deleteBubbles(pageId: Long)
+
+    // ---- the series' own translations, for the automatic glossary ----------------------------------
+
+    /**
+     * The bubbles of [mangaId] the app has translated: what the glossary build reads, in reading order.
+     *
+     * A bubble he left as it is ([Bubble.ignored]) and one with no translation are not material: the first was never
+     * translated, and the second has nothing to pair. [limit] bounds one call's worth of text.
+     */
+    @Query(
+        "SELECT b.sourceText AS source, b.translatedText AS target FROM studio_bubble b " +
+            "JOIN studio_page p ON b.pageId = p.id JOIN studio_chapter c ON p.chapterId = c.id " +
+            "WHERE c.mangaId = :mangaId AND b.ignored = 0 AND b.sourceText <> '' AND b.translatedText <> '' " +
+            "ORDER BY c.sortOrder, p.`index`, b.`order`, b.id LIMIT :limit",
+    )
+    suspend fun translatedPairs(mangaId: Long, limit: Int): List<GlossaryPair>
+
+    /** One chapter's translated bubbles, for the series' glossary: what [captureLines] files before the copy is dropped. */
+    @Query(
+        "SELECT b.sourceText AS source, b.translatedText AS target FROM studio_bubble b " +
+            "JOIN studio_page p ON b.pageId = p.id WHERE p.chapterId = :chapterId AND b.ignored = 0 " +
+            "AND b.sourceText <> '' AND b.translatedText <> '' ORDER BY p.`index`, b.`order`, b.id",
+    )
+    suspend fun chapterPairs(chapterId: Long): List<GlossaryPair>
+
+    /** How many of the series' chapters hold a translated page: the build runs once per chapter that adds one. */
+    @Query(
+        "SELECT COUNT(DISTINCT c.id) FROM studio_chapter c JOIN studio_page p ON p.chapterId = c.id " +
+            "JOIN studio_bubble b ON b.pageId = p.id WHERE c.mangaId = :mangaId AND b.translatedText <> ''",
+    )
+    suspend fun translatedChapters(mangaId: Long): Int
 }
+
+/** One bubble's original text and the translation the app made of it. */
+data class GlossaryPair(val source: String, val target: String)
 
 @Dao
 interface UserFontDao {

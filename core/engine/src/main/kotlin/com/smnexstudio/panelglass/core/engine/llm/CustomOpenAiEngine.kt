@@ -432,6 +432,22 @@ class CustomOpenAiEngine @Inject constructor(
     }
 
     /**
+     * One plain turn through his own server, with the entry's own key, model and header: the automatic glossary's call.
+     *
+     * The caller decides whether the entry can answer it at all: a PLaMo Translate entry is a translation engine behind a
+     * chat endpoint and refuses any system message, so that route is not asked this way.
+     */
+    override suspend fun askText(system: String, user: String, maxOutputTokens: Int): String =
+        CustomKeyRing(settings, keys).withKey(id) { entry, key ->
+            complete(
+                Credential(key, entry.baseUrl, modelOf(entry), entry.allowThinking, entry.id, entry.thinkingMode, entry.contract, entry.auth),
+                system,
+                listOf(Turn("user", user)),
+                maxOutputTokens,
+            )
+        }
+
+    /**
      * The request a PLaMo Translate model takes: one user turn, the pair in the template's own kwargs, and the page's
      * context and terms there too when there are any.
      *

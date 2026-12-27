@@ -1403,4 +1403,6 @@
     <string name="set_context_lines_title">จำนวนบรรทัดบริบท</string>
     <string name="set_context_lines_value">%1$d</string>
     <string name="set_context_lines_note">จำนวนบรรทัดก่อนหน้าก่อนหน้าหนึ่งหน้าที่ส่งให้เอนจินเพื่อความต่อเนื่อง 0 คือไม่ส่ง</string>
+    <string name="memory_term_auto">อัตโนมัติ</string>
+    <string name="memory_term_suggestion">ข้อเสนอ: %1$s</string>
 </resources>

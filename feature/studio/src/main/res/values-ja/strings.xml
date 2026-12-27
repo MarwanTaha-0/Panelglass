@@ -5,4 +5,9 @@
     <string name="studio_backend_fallback_title">モデルは別の場所で動きました</string>
     <string name="studio_backend_fallback_cpu">CPU で読み込めなかったため、GPU で動きました。設定 › モデル で選べます。</string>
     <string name="studio_backend_fallback_gpu">GPU で読み込めなかったため、CPU で動きました。設定 › モデル で選べます。</string>
+    <string name="studio_glossary_open">名前と用語</string>
+    <string name="studio_glossary_build">名前と用語を作成</string>
+    <string name="studio_glossary_built">%1$d 件追加、%2$d 件提案</string>
+    <string name="studio_glossary_skipped">翻訳済みの章が 3 つ必要です（現在 %1$d）</string>
+    <string name="studio_glossary_needs_ai">Studio のエンジンはチャットモデルではありません。設定で Gemini か Custom AI を選んでください</string>
 </resources>

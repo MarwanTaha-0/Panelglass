@@ -1403,4 +1403,6 @@
     <string name="set_context_lines_title">上下文行數</string>
     <string name="set_context_lines_value">%1$d</string>
     <string name="set_context_lines_note">每頁之前提供給引擎用於銜接的行數。0 表示不傳送。</string>
+    <string name="memory_term_auto">自動</string>
+    <string name="memory_term_suggestion">建議：%1$s</string>
 </resources>

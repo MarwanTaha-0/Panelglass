@@ -48,6 +48,7 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
 import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -82,12 +83,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
+import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.feature.studio.glossary.AutoGlossaryBuilder
+import com.smnexstudio.panelglass.feature.studio.glossary.GlossaryBuildResult
 import com.smnexstudio.panelglass.core.data.repo.StudioDeleteRefused
 import com.smnexstudio.panelglass.core.model.LegacyTranslations
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ComicInfo
+import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
@@ -99,6 +104,7 @@ import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.bidiIsolated
 import com.smnexstudio.panelglass.core.ui.StickerDialog
+import com.smnexstudio.panelglass.core.ui.SeriesMemorySheet
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PanelCard
@@ -168,6 +174,8 @@ class MangaViewModel @Inject constructor(
     private val seriesInfo: SeriesInfoFile,
     private val translator: StudioTranslator,
     private val settings: SettingsRepository,
+    private val glossary: GlossaryRepository,
+    private val glossaryBuild: AutoGlossaryBuilder,
     handle: SavedStateHandle,
 ) : ViewModel() {
     val mangaId: Long = handle.get<String>("id")?.toLongOrNull() ?: 0L
@@ -196,6 +204,43 @@ class MangaViewModel @Inject constructor(
 
     /** A page's image on disk, for the sheet's thumbnail. */
     fun pageFile(rel: String): File = repo.files.file(rel)
+
+    // ---- the series' names and terms -----------------------------------------------------------------
+
+    /** The series' glossary as the sheet lists it: the terms he wrote and the ones the app found, marked automatic. */
+    val terms: StateFlow<List<GlossaryEntry>> = glossary.observe(GlossaryEntry.studioKey(mangaId))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val seriesNotes: StateFlow<String> = glossary.observeNotes(GlossaryEntry.studioKey(mangaId)).map { it.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    /**
+     * Writes a term as his: an automatic term he edits becomes his own, so the app's next build leaves it alone.
+     */
+    fun saveTerm(entry: GlossaryEntry) = viewModelScope.launch {
+        glossary.upsert(entry.copy(seriesKey = GlossaryEntry.studioKey(mangaId), auto = false))
+    }
+
+    fun deleteTerm(entry: GlossaryEntry) = viewModelScope.launch { glossary.delete(entry) }
+
+    fun saveSeriesNotes(text: String) = viewModelScope.launch { glossary.setNotes(GlossaryEntry.studioKey(mangaId), text) }
+
+    /** What the last build answered, for the line under the button; null until he asks for one. */
+    val glossaryResult = MutableStateFlow<GlossaryBuildResult?>(null)
+
+    /** Whether a build is running, so the button says so instead of starting a second one. */
+    val glossaryBuilding = MutableStateFlow(false)
+
+    /** Asks the engine for the series' automatic glossary now, whatever the last build saw. */
+    fun buildGlossary() {
+        if (glossaryBuilding.value) return
+        viewModelScope.launch {
+            glossaryBuilding.value = true
+            glossaryResult.value = runCatching { glossaryBuild.build(mangaId) }
+                .getOrElse { GlossaryBuildResult.Failed(it.message.orEmpty()) }
+            glossaryBuilding.value = false
+        }
+    }
 
     /**
      * True once the library has answered and the series is not there. False before the first answer, so a screen that
@@ -567,6 +612,11 @@ fun MangaScreen(
     val sheetDrafts = remember { SheetDrafts<Manga>() }
     val chapterDrafts = remember { SheetDrafts<ChapterDraft>() }
     var changingCover by remember { mutableStateOf(false) }
+    var glossaryOpen by remember { mutableStateOf(false) }
+    val terms by vm.terms.collectAsStateWithLifecycle()
+    val seriesNotes by vm.seriesNotes.collectAsStateWithLifecycle()
+    val glossaryResult by vm.glossaryResult.collectAsStateWithLifecycle()
+    val buildingGlossary by vm.glossaryBuilding.collectAsStateWithLifecycle()
     var removingCover by remember { mutableStateOf(false) }
     var choosingSource by remember { mutableStateOf(false) }
     var deletingManga by remember { mutableStateOf(false) }
@@ -630,6 +680,22 @@ fun MangaScreen(
                 BigButton(stringResource(UiR.string.studio_import_chapter), Icons.Outlined.FileDownload, filled = true, modifier = Modifier.weight(1f)) { choosingSource = true }
                 BigButton(stringResource(UiR.string.studio_export), Icons.Outlined.FileUpload, filled = false, enabled = pages > 0, modifier = Modifier.weight(1f)) { onExport(m.id) }
             }
+            // The series' own wording: the terms the engines are told, and the build that reads them back out of the
+            // chapters it has already translated.
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                BigButton(stringResource(UiR.string.studio_glossary_open), Icons.Outlined.Translate, filled = false, modifier = Modifier.weight(1f)) { glossaryOpen = true }
+                BigButton(
+                    stringResource(UiR.string.studio_glossary_build), Icons.Outlined.Refresh, filled = false,
+                    enabled = !buildingGlossary, modifier = Modifier.weight(1f),
+                ) { vm.buildGlossary() }
+            }
+            val built = glossaryResult
+            if (built != null) Text(
+                glossaryResultLine(built),
+                style = MaterialTheme.typography.bodySmall,
+                color = if (built is GlossaryBuildResult.Failed) Tokens.ErrorText else Tokens.InkSoft,
+                modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+            )
         }
         val chapterList: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit = {
             // The series' failed pages, directly above the chapters they belong to: one count and the two things that can
@@ -675,6 +741,16 @@ fun MangaScreen(
             chapterList()
         }
     }
+
+    if (glossaryOpen) SeriesMemorySheet(
+        scope = GlossaryEntry.studioKey(m.id),
+        terms = terms,
+        notes = seriesNotes,
+        onSaveTerm = vm::saveTerm,
+        onDeleteTerm = vm::deleteTerm,
+        onNotes = vm::saveSeriesNotes,
+        onDismiss = { glossaryOpen = false },
+    )
 
     if (unfinishedOpen) UnfinishedPagesSheet(
         failures = failed,
@@ -1063,6 +1139,15 @@ internal fun SummaryCard(
 
 /** A wide button: yellow and filled, or outlined. */
 @Composable
+/** What a glossary build answered, in the screen's words rather than the failure's. */
+@Composable
+private fun glossaryResultLine(result: GlossaryBuildResult): String = when (result) {
+    is GlossaryBuildResult.Built -> numberedString(UiR.string.studio_glossary_built, result.added, result.suggested)
+    is GlossaryBuildResult.Skipped -> numberedString(UiR.string.studio_glossary_skipped, result.chapters)
+    is GlossaryBuildResult.Failed ->
+        if (result.reason == AutoGlossaryBuilder.NOT_A_CHAT_MODEL) stringResource(UiR.string.studio_glossary_needs_ai) else result.reason
+}
+
 private fun BigButton(text: String, icon: ImageVector, filled: Boolean, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     val fg = if (enabled) Tokens.Ink else Tokens.InkFaint

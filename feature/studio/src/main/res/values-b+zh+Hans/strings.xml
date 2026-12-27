@@ -5,4 +5,9 @@
     <string name="studio_backend_fallback_title">模型在别处运行了</string>
     <string name="studio_backend_fallback_cpu">它无法在 CPU 上加载，改用 GPU 运行。可在设置 › 模型 中更改。</string>
     <string name="studio_backend_fallback_gpu">它无法在 GPU 上加载，改用 CPU 运行。可在设置 › 模型 中更改。</string>
+    <string name="studio_glossary_open">名称与术语</string>
+    <string name="studio_glossary_build">生成名称与术语</string>
+    <string name="studio_glossary_built">已添加 %1$d，建议 %2$d</string>
+    <string name="studio_glossary_skipped">需要 3 个已翻译章节：目前 %1$d 个</string>
+    <string name="studio_glossary_needs_ai">Studio 引擎不是聊天模型。请在设置中选择 Gemini 或 Custom AI</string>
 </resources>

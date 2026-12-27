@@ -1430,4 +1430,6 @@
     <string name="set_context_lines_title">Kontextzeilen</string>
     <string name="set_context_lines_value">%1$d</string>
     <string name="set_context_lines_note">Wie viele Zeilen vor einer Seite die Engines für den Zusammenhang erhalten. 0 sendet keine.</string>
+    <string name="memory_term_auto">Auto</string>
+    <string name="memory_term_suggestion">Vorschlag: %1$s</string>
 </resources>

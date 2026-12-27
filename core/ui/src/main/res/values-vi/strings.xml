@@ -1406,4 +1406,6 @@
     <string name="set_context_lines_title">Số dòng ngữ cảnh</string>
     <string name="set_context_lines_value">%1$d</string>
     <string name="set_context_lines_note">Số dòng trước một trang được gửi cho engine để giữ mạch truyện. 0 là không gửi.</string>
+    <string name="memory_term_auto">Tự động</string>
+    <string name="memory_term_suggestion">Gợi ý: %1$s</string>
 </resources>

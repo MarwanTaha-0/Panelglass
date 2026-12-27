@@ -112,6 +112,15 @@ Characters:
 
 Entries without a pronoun are still substituted as terms (Google Translate uses only this part).
 
+### Automatic glossary (Studio)
+
+A Studio series that has three translated chapters can build its own glossary: the app asks the engine once, over the
+pairs it produced itself, for the names and terms that come back three times or more, with the rendering the
+translations settled on. They are added to the series' glossary marked **Auto**, and the app's next build never writes
+over a term you wrote - a different reading is shown as a suggestion on your row. The build runs again only when the
+series gains a translated chapter, and each finished chapter files its lines before its working copy is deleted, which
+is what a saved chapter leaves behind to read.
+
 ### 2. Series Context Notes
 Provide concise, factual context (up to 500 characters) about relationships and speech registers:
 

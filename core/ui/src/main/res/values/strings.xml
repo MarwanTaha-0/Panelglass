@@ -1466,4 +1466,6 @@
     <string name="set_context_lines_title">Context lines</string>
     <string name="set_context_lines_value">%1$d</string>
     <string name="set_context_lines_note">How many lines before a page the engines are given for continuity. 0 sends none.</string>
+    <string name="memory_term_auto">Auto</string>
+    <string name="memory_term_suggestion">Suggested: %1$s</string>
 </resources>

@@ -1,0 +1,112 @@
+package com.smnexstudio.panelglass.feature.studio.glossary
+
+import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
+import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.engine.EngineRegistry
+import com.smnexstudio.panelglass.core.engine.EngineResolution
+import com.smnexstudio.panelglass.core.engine.llm.LlmEngine
+import com.smnexstudio.panelglass.core.model.AutoGlossary
+import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.GlossaryEntry
+import com.smnexstudio.panelglass.core.model.RunLog
+import com.smnexstudio.panelglass.core.model.TranslationContract
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/** How a glossary build ended, in the words the screen needs rather than a sentence it would have to parse. */
+sealed interface GlossaryBuildResult {
+    /** [added] terms written as automatic, [suggested] renderings offered on terms he wrote, from [chapters] chapters. */
+    data class Built(val added: Int, val suggested: Int, val chapters: Int) : GlossaryBuildResult
+
+    /** Nothing to do: too few translated chapters, no translated text yet, or nothing new since the last build. */
+    data class Skipped(val chapters: Int) : GlossaryBuildResult
+
+    /** The build could not ask: no AI engine selected, the series is gone, or the engine refused the call. */
+    data class Failed(val reason: String) : GlossaryBuildResult
+}
+
+/**
+ * The series' automatic glossary: the names and terms its own finished translations keep repeating, found by asking the
+ * engine once over the pairs the app itself produced.
+ *
+ * It runs when he asks for it, and by itself once a series has three translated chapters and has gained one since the
+ * last build - the record of that build ([GlossaryRepository.lastBuild]) is what keeps a series from being asked again
+ * for the same chapters, so a library left alone costs nothing.
+ *
+ * What it may write is [AutoGlossary.plan]'s decision, not this class's: a term he wrote keeps his rendering, the other
+ * reading is offered on his row, and nothing is written twice.
+ */
+@Singleton
+class AutoGlossaryBuilder @Inject constructor(
+    private val repo: StudioRepository,
+    private val glossary: GlossaryRepository,
+    private val registry: EngineRegistry,
+    private val settings: SettingsRepository,
+) {
+    /**
+     * Whether a build would have anything new to read: the series has [MIN_CHAPTERS] translated chapters and more of
+     * them than the last build saw. The automatic run asks this first, so it never spends a call on a quiet library.
+     */
+    suspend fun worthBuilding(mangaId: Long): Boolean {
+        val chapters = repo.glossaryLineChapters(mangaId)
+        if (chapters < MIN_CHAPTERS) return false
+        val last = glossary.lastBuild(GlossaryEntry.studioKey(mangaId)) ?: return true
+        return chapters > last.chapters
+    }
+
+    /** Builds the series' automatic glossary. [automatic] is the run nobody asked for: it does not repeat a build. */
+    suspend fun build(mangaId: Long, automatic: Boolean = false): GlossaryBuildResult {
+        val manga = repo.getManga(mangaId) ?: return GlossaryBuildResult.Failed(GONE)
+        // The chapters that filed their lines, not the ones still holding pages: a saved chapter's working copy is
+        // deleted, and its lines are what the series has left to read.
+        val chapters = repo.glossaryLineChapters(mangaId)
+        if (chapters < MIN_CHAPTERS) {
+            if (!automatic) RunLog.add("glossary: skipped, $chapters chapter(s) translated of $MIN_CHAPTERS")
+            return GlossaryBuildResult.Skipped(chapters)
+        }
+        val seriesKey = GlossaryEntry.studioKey(mangaId)
+        val last = glossary.lastBuild(seriesKey)
+        if (automatic && last != null && chapters <= last.chapters) {
+            return GlossaryBuildResult.Skipped(chapters)
+        }
+        val pairs = repo.glossaryLines(mangaId, AutoGlossary.MAX_PAIRS).map { it.source to it.target }
+        if (pairs.isEmpty()) return GlossaryBuildResult.Skipped(chapters)
+
+        val engineId = settings.current().batchEngineId
+        // A PLaMo Translate entry is a translation engine behind a chat endpoint: it refuses a system message, so it is
+        // not asked to read a list of terms. The screen says which engine it needs rather than failing silently.
+        val entry = settings.current().customKeyInUse()
+        if (engineId == EngineId.CUSTOM && TranslationContract.known(entry?.model.orEmpty()) == TranslationContract.PLAMO_TRANSLATE) {
+            return GlossaryBuildResult.Failed(NOT_A_CHAT_MODEL)
+        }
+        val engine = when (val resolved = registry.resolve(engineId)) {
+            is EngineResolution.Ready -> resolved.engine as? LlmEngine
+            is EngineResolution.Failed -> null
+        } ?: return GlossaryBuildResult.Failed(NOT_A_CHAT_MODEL)
+
+        val reply = runCatching { engine.askText(AutoGlossary.system(manga.tgtLang), AutoGlossary.payload(pairs)) }
+            .getOrElse { e -> return GlossaryBuildResult.Failed(e.message ?: NOT_A_CHAT_MODEL) }
+        val found = AutoGlossary.parse(reply)
+        val plan = AutoGlossary.plan(seriesKey, glossary.entries(seriesKey), found)
+        if (!plan.isEmpty) glossary.applyPlan(seriesKey, plan)
+        // The record is written even when the build found nothing: what it read is what the next run compares against.
+        glossary.recordBuild(seriesKey, chapters, System.currentTimeMillis())
+        RunLog.add(
+            "glossary: ${plan.add.size} term(s) added, ${plan.suggest.size} suggested, " +
+                "from ${found.size} found in $chapters chapter(s)",
+        )
+        return GlossaryBuildResult.Built(plan.add.size, plan.suggest.size, chapters)
+    }
+
+    companion object {
+        /** How many translated chapters a series needs before its own wording is worth reading back. */
+        const val MIN_CHAPTERS = 3
+
+        /** The screen's word for a build that had nothing to ask: no chat model behind the Studio's engine. */
+        const val NOT_A_CHAT_MODEL = "needs-a-chat-model"
+
+        /** The series is gone (deleted between the press and the build). */
+        const val GONE = "series-gone"
+    }
+}

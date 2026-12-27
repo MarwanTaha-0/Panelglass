@@ -4,6 +4,7 @@ import androidx.annotation.VisibleForTesting
 import android.util.Log
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.feature.studio.glossary.AutoGlossaryBuilder
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.PageFailure
@@ -62,6 +63,11 @@ class StudioBatchRunner @Inject constructor(
     private val copier: ChapterCopier = ChapterCopier.None,
     /** What an export asks before it starts: the chapters this runner holds, live rather than from the record. */
     private val hold: BatchHold = BatchHold(),
+    /**
+     * The series' automatic glossary, run once a series has enough finished chapters; null where nothing asks for it (a
+     * test that only drives chapters), and never in the way of the batch itself.
+     */
+    private val glossaryBuild: AutoGlossaryBuilder? = null,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -996,6 +1002,21 @@ class StudioBatchRunner @Inject constructor(
             val chapterDone = if (end.phase == RunPhase.DONE) pages else end.done
             q = q.copy(pagesBefore = q.pagesBefore + chapterDone, pagesInCurrent = 0, updatedAt = now())
                 .withStatus(index, statusOf(end.phase))
+            // The series' own wording is filed here, while this chapter's bubbles still exist: a chapter that is saved
+            // is written out and its working copy deleted, and then the text the app translated is nowhere to read. The
+            // glossary itself is built off this thread once the series has enough chapters to be worth reading back, so
+            // a chapter boundary never waits on a network call.
+            if (end.phase == RunPhase.DONE) {
+                val mangaId = repo.getChapter(chapterId)?.mangaId
+                runCatching { repo.captureLines(chapterId) }
+                if (mangaId != null && glossaryBuild != null) {
+                    scope.launch {
+                        runCatching {
+                            if (glossaryBuild.worthBuilding(mangaId)) glossaryBuild.build(mangaId, automatic = true)
+                        }
+                    }
+                }
+            }
             // A run given a selection finishes when those pages are done, and that is not the same as the chapter being
             // finished: the pages he did not tick are still untranslated. Only a chapter with nothing left unfinished is
             // written out - the same rule a whole-chapter run meets by attempting every page - so a selection can never

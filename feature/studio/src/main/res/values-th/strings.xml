@@ -5,4 +5,9 @@
     <string name="studio_backend_fallback_title">โมเดลทำงานที่อื่น</string>
     <string name="studio_backend_fallback_cpu">โหลดบน CPU ไม่ได้ จึงทำงานบน GPU แทน เลือกได้ที่การตั้งค่า › โมเดล</string>
     <string name="studio_backend_fallback_gpu">โหลดบน GPU ไม่ได้ จึงทำงานบน CPU แทน เลือกได้ที่การตั้งค่า › โมเดล</string>
+    <string name="studio_glossary_open">ชื่อและคำศัพท์</string>
+    <string name="studio_glossary_build">สร้างชื่อและคำศัพท์</string>
+    <string name="studio_glossary_built">เพิ่ม %1$d เสนอ %2$d</string>
+    <string name="studio_glossary_skipped">ต้องมี 3 บทที่แปลแล้ว: ตอนนี้ %1$d</string>
+    <string name="studio_glossary_needs_ai">เอนจินของ Studio ไม่ใช่โมเดลแชท เลือก Gemini หรือ Custom AI ในการตั้งค่า</string>
 </resources>
