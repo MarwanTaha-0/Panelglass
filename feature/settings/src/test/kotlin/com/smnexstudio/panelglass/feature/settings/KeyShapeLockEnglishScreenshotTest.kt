@@ -68,7 +68,10 @@ class KeyShapeLockEnglishScreenshotTest {
             .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
 
         // The picture has to be in the language its name says: the words are the app's own, not a default fallback.
-        compose.onNodeWithText(compose.activity.getString(UiR.string.key_contract_auto)).assertExists()
+        // The state word is not the way to say it any more: "Auto" is drawn once per section, and there are two now. The
+        // note under the shape's title is one node, and the lock's own description is one node per section.
+        compose.onNodeWithText(compose.activity.getString(UiR.string.key_contract_note)).assertExists()
+        compose.onNodeWithContentDescription(compose.activity.getString(UiR.string.key_contract_lock)).assertExists()
         compose.onNodeWithText(compose.activity.getString(UiR.string.key_contract_locked_note)).assertDoesNotExist()
         // The header's lock is in the same picture, unlocked: the sheet opens with both switches open.
         compose.onNodeWithContentDescription(compose.activity.getString(UiR.string.key_auth_lock)).assertExists()
