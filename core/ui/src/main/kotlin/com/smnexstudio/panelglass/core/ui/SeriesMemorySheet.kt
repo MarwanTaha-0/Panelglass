@@ -165,10 +165,12 @@ private fun TermRow(
             }
             Text(t.source, fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
             // Another rendering the app found for a term he already wrote: offered beside his, never in place of it,
-            // and taken only when he presses it.
-            if (t.suggestion != null) Row(verticalAlignment = Alignment.CenterVertically) {
+            // and taken only when he presses it. Held in a local first: the property comes from another module, so the
+            // compiler will not smart-cast it.
+            val offered = t.suggestion
+            if (offered != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    numberedString(R.string.memory_term_suggestion, t.suggestion), fontFamily = Jakarta, fontSize = 12.sp,
+                    numberedString(R.string.memory_term_suggestion, offered), fontFamily = Jakarta, fontSize = 12.sp,
                     color = Tokens.InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
                 )
                 if (onUseSuggestion != null && !readOnly) Text(
