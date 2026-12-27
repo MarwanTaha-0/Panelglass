@@ -368,7 +368,7 @@ object LocalPrompt {
         }
         if (req.priorContext.isNotEmpty()) {
             append("Earlier lines, for continuity only, do not output them:\n")
-            append(PromptParts.context(req.priorContext))
+            append(PromptParts.context(req.priorContext, req.contextLines))
         }
     }
 
@@ -448,7 +448,7 @@ object LocalPrompt {
         // The lines just before this one, for the bubble the batch reply skipped: the same continuity the batch prompt
         // carries, kept to one line so a small model still answers with one.
         val context = if (req.priorContext.isEmpty()) "" else "\nLines just before this one, for continuity only, do not output them: " +
-            PromptParts.context(req.priorContext).trim().replace("\n", " ")
+            PromptParts.context(req.priorContext, req.contextLines).trim().replace("\n", " ")
         return chat(
             (if (req.sourceAgnostic) "You translate text into ${req.tgt.displayName}." else "You translate ${req.src.displayName} to ${req.tgt.displayName}.") +
                 " $kindHint Reply with only the translation, nothing else.$context$glossary$notes",

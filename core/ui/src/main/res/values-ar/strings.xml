@@ -1555,4 +1555,7 @@
     <string name="reason_contract_line_count">عدد السطور في الردّ مختلف عن عدد سطور الصفحة</string>
     <string name="reason_contract_no_shape_worked">مفيش صيغة من الصيغ اللي ينفع يتطلب بيها الموديل ترجمت الصفحة</string>
     <string name="reason_contract_locked">الشكل مقفول، فلم يُجرَّب غيره - افتح القفل ليجد التطبيق شكلاً آخر</string>
+    <string name="set_context_lines_title">عدد أسطر السياق</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">عدد الأسطر اللي قبل الصفحة اللي بتتبعت للنماذج عشان الاستمرارية. 0 معناه إن مفيش سياق بيتبعت.</string>
 </resources>

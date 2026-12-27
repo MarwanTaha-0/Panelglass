@@ -377,7 +377,7 @@ class CustomOpenAiEngine @Inject constructor(
                 val lines = req.items.map { it.text }
                 val reply = plamoCall(
                     lines, req.src, req.tgt, budget,
-                    context = PromptParts.context(req.priorContext).trim(),
+                    context = PromptParts.context(req.priorContext, req.contextLines).trim(),
                     glossary = PromptParts.glossaryTerms(req.glossary, lines),
                 )
                 // A trailing blank line is the model's own formatting, not an extra line of the page; a line missing in
@@ -484,7 +484,7 @@ class CustomOpenAiEngine @Inject constructor(
      * a shape that answers line by line.
      */
     private fun proseSystem(base: String, req: TranslateRequest, texts: List<String>): String {
-        val blocks = PromptParts.blocks(req.priorContext, req.glossary, texts, req.notes)
+        val blocks = PromptParts.blocks(req.priorContext, req.glossary, texts, req.notes, req.contextLines)
         return if (blocks.isBlank()) base else base + "\n" + blocks
     }
 

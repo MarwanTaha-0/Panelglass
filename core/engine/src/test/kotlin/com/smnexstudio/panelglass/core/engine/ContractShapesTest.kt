@@ -297,6 +297,25 @@ class ContractShapesTest {
         )
     }
 
+    /** The setting is what decides how much continuity the shape carries; zero is no block at all. */
+    @Test
+    fun theContextLinesSettingDecidesHowMuchContinuityTheNumberedShapeCarries() = runBlocking {
+        val prior = listOf(ContextPair("一", "One."), ContextPair("二", "Two."), ContextPair("三", "Three."))
+        server.enqueue(reply("أهلاً\nأراك"))
+        engine(TranslationContract.NUMBERED_LINES)
+            .translate(TranslateRequest(items, Lang.EN, Lang.AR, priorContext = prior, contextLines = 1))
+        val one = Json.parseToJsonElement(bodies()[0]).jsonObject["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue(one.contains("- 三 => Three."), one)
+        assertFalse(one.contains("Two."), "more lines than the setting asked for rode along: $one")
+
+        server.enqueue(reply("أهلاً\nأراك"))
+        engine(TranslationContract.NUMBERED_LINES)
+            .translate(TranslateRequest(items, Lang.EN, Lang.AR, priorContext = prior, contextLines = 0))
+        val none = Json.parseToJsonElement(bodies()[0]).jsonObject["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertFalse(none.contains("Lines just before"), none)
+        assertFalse(none.contains("Three."), "zero lines still carried a line: $none")
+    }
+
     /** Nothing to add means no block at all: no heading, and no dangling line where one would have been. */
     @Test
     fun aPageWithNothingToAddCarriesNoEmptyBlocks() = runBlocking {

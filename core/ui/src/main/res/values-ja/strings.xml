@@ -1400,4 +1400,7 @@
     <string name="reason_contract_line_count">応答の行数がページと一致しません</string>
     <string name="reason_contract_no_shape_worked">どの形式で尋ねてもページは翻訳されませんでした</string>
     <string name="reason_contract_locked">形式が固定されているため、別の形式は試していません。固定を解除するとアプリが別の形式を探します</string>
+    <string name="set_context_lines_title">コンテキスト行数</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">ページの前に、文脈としてエンジンへ渡す行数です。0 なら送信しません。</string>
 </resources>

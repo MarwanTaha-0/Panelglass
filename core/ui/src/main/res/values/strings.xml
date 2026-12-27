@@ -1463,4 +1463,7 @@
     <string name="reason_contract_line_count">the reply had a different number of lines than the page</string>
     <string name="reason_contract_no_shape_worked">none of the shapes the model can be asked in translated the page</string>
     <string name="reason_contract_locked">the shape is locked, so no other was tried - unlock it to let the app find one</string>
+    <string name="set_context_lines_title">Context lines</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">How many lines before a page the engines are given for continuity. 0 sends none.</string>
 </resources>

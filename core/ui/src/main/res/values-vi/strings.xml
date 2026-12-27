@@ -1403,4 +1403,7 @@
     <string name="reason_contract_line_count">số dòng trong câu trả lời khác với trang</string>
     <string name="reason_contract_no_shape_worked">không dạng hỏi nào dịch được trang này</string>
     <string name="reason_contract_locked">dạng gửi đang bị khóa nên không thử dạng khác - mở khóa để ứng dụng tìm một dạng khác</string>
+    <string name="set_context_lines_title">Số dòng ngữ cảnh</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">Số dòng trước một trang được gửi cho engine để giữ mạch truyện. 0 là không gửi.</string>
 </resources>

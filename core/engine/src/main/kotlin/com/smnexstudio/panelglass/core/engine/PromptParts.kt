@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.engine
 
 import com.smnexstudio.panelglass.core.model.ContextPair
+import com.smnexstudio.panelglass.core.model.Settings
 
 /**
  * The pieces every prompt renders the same way: glossary terms and the chapter's preceding lines as `source => target`.
@@ -8,9 +9,6 @@ import com.smnexstudio.panelglass.core.model.ContextPair
  * change to how a term or a line is shown reaches the cloud and the on-device prompts alike.
  */
 object PromptParts {
-    /** Preceding lines a prompt shows: enough to keep a conversation going, few enough to stay cheap. */
-    const val CONTEXT_LINES = 2
-
     /**
      * Most terms one prompt carries. A series can hold hundreds, and every one of them was written into every call, on
      * every page: past this the list costs more of the call than it earns.
@@ -41,11 +39,17 @@ object PromptParts {
      * A shape that answers line for line takes them in its system line, so the user turn it counts stays exactly the
      * lines it asked about.
      */
-    fun blocks(prior: List<ContextPair>, glossary: Map<String, String>, texts: List<String>, notes: String): String =
+    fun blocks(
+        prior: List<ContextPair>,
+        glossary: Map<String, String>,
+        texts: List<String>,
+        notes: String,
+        lines: Int = Settings.CONTEXT_LINES_DEFAULT,
+    ): String =
         buildString {
-            if (prior.isNotEmpty()) {
+            if (prior.isNotEmpty() && lines > 0) {
                 append("Lines just before this page, for continuity only - do not translate them or repeat them:\n")
-                append(context(prior))
+                append(context(prior, lines))
             }
             val terms = glossaryList(glossary, texts)
             if (terms.isNotBlank()) append("Glossary (always use these renderings):\n").append(terms)
@@ -68,8 +72,12 @@ object PromptParts {
         return glossary.entries.filter { page.contains(it.key) }.take(MAX_TERMS)
     }
 
-    /** `- source => translation` per preceding line (the last [CONTEXT_LINES]), one per line. */
-    fun context(prior: List<ContextPair>): String = prior.takeLast(CONTEXT_LINES).joinToString("") { "- " + pair(it.source, it.translation) + "\n" }
+    /**
+     * `- source => translation` per preceding line (the last [lines], which is Settings › Languages & notes › Context
+     * lines), one per line. Zero is no context at all.
+     */
+    fun context(prior: List<ContextPair>, lines: Int = Settings.CONTEXT_LINES_DEFAULT): String =
+        prior.takeLast(lines.coerceAtLeast(0)).joinToString("") { "- " + pair(it.source, it.translation) + "\n" }
 
     private fun pair(source: String, target: String) = "$source => $target"
 }

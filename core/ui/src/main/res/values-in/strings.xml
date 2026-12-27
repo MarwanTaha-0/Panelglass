@@ -1401,4 +1401,7 @@
     <string name="reason_contract_line_count">jumlah baris jawabannya berbeda dari halaman</string>
     <string name="reason_contract_no_shape_worked">tidak ada bentuk pertanyaan yang berhasil menerjemahkan halaman ini</string>
     <string name="reason_contract_locked">bentuknya terkunci, jadi tidak ada yang lain dicoba - buka kuncinya agar aplikasi menemukan yang lain</string>
+    <string name="set_context_lines_title">Baris konteks</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">Berapa baris sebelum halaman yang dikirim ke mesin untuk kesinambungan. 0 berarti tidak ada.</string>
 </resources>

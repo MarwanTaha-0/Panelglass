@@ -1427,4 +1427,7 @@
     <string name="reason_contract_line_count">die Antwort hat eine andere Zeilenzahl als die Seite</string>
     <string name="reason_contract_no_shape_worked">keine der abfragbaren Formen hat die Seite übersetzt</string>
     <string name="reason_contract_locked">die Form ist gesperrt, deshalb wurde keine andere versucht - hebe die Sperre auf, damit die App eine findet</string>
+    <string name="set_context_lines_title">Kontextzeilen</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">Wie viele Zeilen vor einer Seite die Engines für den Zusammenhang erhalten. 0 sendet keine.</string>
 </resources>

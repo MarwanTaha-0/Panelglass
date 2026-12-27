@@ -176,6 +176,7 @@ class BackupRoundTripTest {
             "readerPrefetch" to 7,
             "studioTrashDays" to 30,
             "studioTrashCapMb" to 900,
+            "contextLines" to 7,
         )
         val BOOLS = mapOf(
             "adBlockDefault" to false,

@@ -305,6 +305,7 @@ class StudioTranslator @Inject constructor(
         val cfg = TranslateConfig(
             src = manga.srcLang, tgt = chapter.language ?: manga.tgtLang, engineId = s.batchEngineId,
             sfxMode = s.sfxMode, freeTextMode = s.freeTextMode, fontId = s.readerFontId, contextMode = s.contextMode,
+            contextLines = s.contextLines,
             // The stored quality, which the Studio used to drop and always render at the default 100.
             patchQuality = s.patchQuality,
             pagePixelBudget = s.pagePixelBudget,

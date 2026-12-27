@@ -59,8 +59,9 @@ Each engine has distinct trade-offs between speed, offline capability, OCR robus
 
 ### What each route is told
 
-The same three things - the two lines before the page, the glossary terms this page actually says, and your notes -
-reach every model that can hold a prompt, each in the way that model takes them:
+The same three things - the lines before the page, the glossary terms this page actually says, and your notes - reach
+every model that can hold a prompt, each in the way that model takes them. How many lines that is, is yours: Settings ›
+Languages & notes › Context lines, 0 to 10, five unless you change it, and 0 sends no context block at all.
 
 | Route | Preceding lines | Glossary | Notes |
 |---|---|---|---|

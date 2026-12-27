@@ -1400,4 +1400,7 @@
     <string name="reason_contract_line_count">จำนวนบรรทัดในคำตอบไม่ตรงกับหน้า</string>
     <string name="reason_contract_no_shape_worked">ไม่มีรูปแบบการถามใดที่แปลหน้านี้ได้</string>
     <string name="reason_contract_locked">รูปแบบถูกล็อก จึงไม่ได้ลองรูปแบบอื่น - ปลดล็อกเพื่อให้แอปหารูปแบบอื่น</string>
+    <string name="set_context_lines_title">จำนวนบรรทัดบริบท</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">จำนวนบรรทัดก่อนหน้าก่อนหน้าหนึ่งหน้าที่ส่งให้เอนจินเพื่อความต่อเนื่อง 0 คือไม่ส่ง</string>
 </resources>

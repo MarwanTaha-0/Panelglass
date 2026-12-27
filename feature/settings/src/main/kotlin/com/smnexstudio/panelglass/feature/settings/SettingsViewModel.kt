@@ -577,6 +577,9 @@ class SettingsViewModel @Inject constructor(
 
     fun setSfxMode(v: SfxMode) = viewModelScope.launch { repo.setSfxMode(v) }
 
+    /** How many lines before a page the engines are given ([Settings.CONTEXT_LINES]); 0 is none. */
+    fun setContextLines(v: Int) = viewModelScope.launch { repo.setContextLines(v) }
+
     /**
      * How a finished chapter is written back into the library (Settings › Studio). Read at the moment each chapter is
      * saved, so a batch already running picks the new shape up with its next chapter.

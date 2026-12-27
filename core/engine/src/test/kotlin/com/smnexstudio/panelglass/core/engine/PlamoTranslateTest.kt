@@ -234,6 +234,24 @@ class PlamoTranslateTest {
         assertEquals("Mina", glossary[0].jsonObject["target"]!!.jsonPrimitive.content)
     }
 
+    /** The setting decides the context string's length, and zero sends no `context` key at all. */
+    @Test
+    fun theContextLinesSettingDecidesWhatTheContextFieldHolds() = runBlocking {
+        saved()
+        val prior = listOf(
+            ContextPair("おはよう", "Good morning"), ContextPair("行こう", "Let's go"), ContextPair("またね", "See you"),
+        )
+        server.enqueue(MockResponse().setBody(reply("مرحبا")))
+        engine().translate(TranslateRequest(items("one"), Lang.JA, Lang.AR, priorContext = prior, contextLines = 1))
+        val one = bodyOf(server.takeRequest())["chat_template_kwargs"]!!.jsonObject
+        assertEquals("- またね => See you", one["context"]!!.jsonPrimitive.content, "one line is the one just before the page")
+
+        server.enqueue(MockResponse().setBody(reply("مرحبا")))
+        engine().translate(TranslateRequest(items("one"), Lang.JA, Lang.AR, priorContext = prior, contextLines = 0))
+        val none = bodyOf(server.takeRequest())["chat_template_kwargs"]!!.jsonObject
+        assertNull(none["context"], "zero lines sent a context the model would read as one")
+    }
+
     /** Nothing to say means no key at all: an empty string or an empty array is a value the model reads as one. */
     @Test
     fun anEmptyContextAndAnEmptyGlossaryAreNotSent() = runBlocking {

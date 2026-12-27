@@ -1487,4 +1487,7 @@
     <string name="reason_contract_line_count">в ответе другое число строк, чем на странице</string>
     <string name="reason_contract_no_shape_worked">ни одна из форм запроса не перевела страницу</string>
     <string name="reason_contract_locked">форма заблокирована, поэтому другие не пробовались - разблокируйте, чтобы приложение нашло другую</string>
+    <string name="set_context_lines_title">Строк контекста</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">Сколько строк перед страницей передаётся движкам для связности. 0 — не передавать.</string>
 </resources>

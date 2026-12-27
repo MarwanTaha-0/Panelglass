@@ -1400,4 +1400,7 @@
     <string name="reason_contract_line_count">回复的行数与页面不同</string>
     <string name="reason_contract_no_shape_worked">所有可用的提问格式都没能翻译此页面</string>
     <string name="reason_contract_locked">格式已锁定，因此没有尝试其他格式 - 解锁后应用会另找一种</string>
+    <string name="set_context_lines_title">上下文行数</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">每页之前提供给引擎用于衔接的行数。0 表示不发送。</string>
 </resources>

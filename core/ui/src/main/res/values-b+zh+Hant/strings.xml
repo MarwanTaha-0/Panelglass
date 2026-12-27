@@ -1400,4 +1400,7 @@
     <string name="reason_contract_line_count">回覆的行數與頁面不同</string>
     <string name="reason_contract_no_shape_worked">所有可用的提問格式都沒能翻譯此頁面</string>
     <string name="reason_contract_locked">格式已鎖定，因此沒有嘗試其他格式 - 解鎖後應用程式會另找一種</string>
+    <string name="set_context_lines_title">上下文行數</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">每頁之前提供給引擎用於銜接的行數。0 表示不傳送。</string>
 </resources>

@@ -1427,4 +1427,7 @@
     <string name="reason_contract_line_count">la respuesta tiene un número de líneas distinto del de la página</string>
     <string name="reason_contract_no_shape_worked">ninguna de las formas en que se puede preguntar al modelo tradujo la página</string>
     <string name="reason_contract_locked">la forma está bloqueada, así que no se probó otra: desbloquéala para que la app encuentre una</string>
+    <string name="set_context_lines_title">Líneas de contexto</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">Cuántas líneas anteriores a una página reciben los motores para dar continuidad. 0 no envía ninguna.</string>
 </resources>

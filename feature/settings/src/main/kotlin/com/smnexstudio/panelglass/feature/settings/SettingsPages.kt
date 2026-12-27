@@ -485,6 +485,28 @@ private fun LanguagesPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack:
                 } else null,
             )
         }
+        Spacer(Modifier.height(10.dp))
+        TokenCard(Modifier.padding(horizontal = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    stringResource(UiR.string.set_context_lines_title),
+                    style = MaterialTheme.typography.bodyLarge, color = Tokens.Ink, modifier = Modifier.weight(1f),
+                )
+                CapButton("-", s.contextLines > Settings.CONTEXT_LINES.first) { vm.setContextLines(s.contextLines - 1) }
+                Text(
+                    numberedString(UiR.string.set_context_lines_value, s.contextLines.toString()),
+                    fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
+                    textAlign = TextAlign.Center, modifier = Modifier.widthIn(min = 44.dp),
+                )
+                CapButton("+", s.contextLines < Settings.CONTEXT_LINES.last) { vm.setContextLines(s.contextLines + 1) }
+            }
+            // What the number costs: the lines ride on every call of every page, and 0 is a real choice (no continuity).
+            Text(
+                stringResource(UiR.string.set_context_lines_note),
+                style = MaterialTheme.typography.bodySmall, color = Tokens.InkSoft,
+                modifier = Modifier.padding(start = 14.dp, end = 14.dp, top = 2.dp, bottom = 12.dp),
+            )
+        }
         PageNote(stringResource(UiR.string.settings_notes_note))
 
         SectionLabel(stringResource(UiR.string.studio_role_sfx))

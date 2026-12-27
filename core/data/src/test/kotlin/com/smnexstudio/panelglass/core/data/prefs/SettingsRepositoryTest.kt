@@ -372,6 +372,20 @@ class SettingsRepositoryTest {
     }
 
     /** The pause between two pages of a batch: off until he sets one, and kept inside what Settings offers. */
+    /**
+     * How many lines before a page the engines are given: five until he says otherwise, and kept inside what the row
+     * offers. Zero is a real choice - no context block at all - not a broken one.
+     */
+    @Test fun theContextLinesStartAtFiveAndStayInRange() = runBlocking {
+        assertEquals(Settings.CONTEXT_LINES_DEFAULT, repo.current().contextLines)
+        repo.setContextLines(8)
+        assertEquals(8, repo.current().contextLines)
+        repo.setContextLines(40)
+        assertEquals(Settings.CONTEXT_LINES.last, repo.current().contextLines, "past the last choice the row offers, it reads as that one")
+        repo.setContextLines(-3)
+        assertEquals(Settings.CONTEXT_LINES.first, repo.current().contextLines, "below the first, it is none rather than a negative count")
+    }
+
     @Test fun thePageGapIsOffUntilSetAndKeptInRange() = runBlocking {
         assertEquals(0, repo.current().studioPageGapSeconds)
         repo.setStudioPageGapSeconds(2)

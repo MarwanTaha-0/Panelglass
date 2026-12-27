@@ -94,6 +94,7 @@ abstract class LlmEngine(
         val crops = if (acceptsImages) req.readImages.entries.sortedBy { it.key }.map { "Item ${it.key}" to it.value } else emptyList()
         val payload = LlmContract.userPayload(
             req.items, req.readImages.keys, req.priorContext, req.glossary, req.sfxMontageIndices,
+            contextLines = req.contextLines,
         )
         val turns = mutableListOf(Turn("user", payload, montage, crops))
         val budget = LlmContract.outputBudget(req.items.map { it.text })
@@ -118,7 +119,7 @@ abstract class LlmEngine(
                 LlmContract.retryUserMessage(
                     LlmContract.userPayload(
                         missing, read, req.priorContext, req.glossary,
-                        req.sfxMontageIndices.filter { it in missingIds },
+                        req.sfxMontageIndices.filter { it in missingIds }, contextLines = req.contextLines,
                     ),
                     read.isNotEmpty(),
                 ),

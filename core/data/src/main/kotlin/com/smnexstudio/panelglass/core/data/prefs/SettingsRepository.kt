@@ -177,6 +177,8 @@ class SettingsRepository @Inject constructor(
         val sendImages = reg(booleanPreferencesKey("sendImagesToEngine"))
         val blockListUpdatedAt = reg(longPreferencesKey("blockListUpdatedAt"))
         val contextMode = reg(stringPreferencesKey("contextMode"))
+        /** How many lines before a page a prompt carries; [Settings.CONTEXT_LINES]. */
+        val contextLines = reg(intPreferencesKey("contextLines"))
         val theme = reg(stringPreferencesKey("appTheme"))
         val themeChosen = reg(booleanPreferencesKey("themeChosen"))
         val privateTint = reg(stringPreferencesKey("privateWindowTint"))
@@ -269,6 +271,7 @@ class SettingsRepository @Inject constructor(
                 ?: p[K.legacyEngine]?.let { enumOrNull<EngineId>(it) } ?: d.batchEngineId,
             models = EngineId.entries.mapNotNull { id -> p[K.model(id)]?.let { id to it } }.toMap(),
             contextMode = p[K.contextMode]?.let { enumOrNull<ContextMode>(it) } ?: d.contextMode,
+            contextLines = (p[K.contextLines] ?: d.contextLines).coerceIn(Settings.CONTEXT_LINES),
             adBlockDefault = p[K.adBlock] ?: d.adBlockDefault,
             hideAdBoxesDefault = p[K.hideAdBoxes] ?: d.hideAdBoxesDefault,
             pageCacheMb = p[K.pageCacheMb] ?: d.pageCacheMb,
@@ -507,6 +510,9 @@ class SettingsRepository @Inject constructor(
 
     /** How the reader treats sound effects; read since the start, but nothing could set it before. */
     suspend fun setSfxMode(v: SfxMode) { dataStore.edit { it[K.sfx] = v.name } }
+
+    /** How many lines before a page the engines are given, kept inside what Settings offers (0 is none). */
+    suspend fun setContextLines(lines: Int) { dataStore.edit { it[K.contextLines] = lines.coerceIn(Settings.CONTEXT_LINES) } }
 
     /** The Studio's font for one text type; null or blank is Auto, which the key stores as "". */
     suspend fun setFontFor(role: FontRole, id: String?) {
@@ -1477,7 +1483,7 @@ class SettingsRepository @Inject constructor(
 
         /**
          * What a backup carries, by type, because a value has to be written back as the type its setting is stored as.
-         * The four settings with a range of their own are handled apart from [BACKUP_INTS] so restore can clamp them.
+         * The settings with a range of their own are handled apart from [BACKUP_INTS] so restore can clamp them.
          */
         private val BACKUP_STRINGS: List<Preferences.Key<String>> = listOf(
             K.src, K.tgt, K.readerEngine, K.batchEngine,
@@ -1492,9 +1498,9 @@ class SettingsRepository @Inject constructor(
             K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.sendImages, K.autoUpdateCheck,
             K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause, K.rateLimitPerMinuteOn, K.autoSwitchCustom,
         )
-        /** The four with a range of their own: written back through the same clamp each setting's own setter applies. */
+        /** The ones with a range of their own: written back through the same clamp each setting's own setter applies. */
         internal val BACKUP_CLAMPED: List<Preferences.Key<Int>> =
-            listOf(K.pageCacheMb, K.readerPrefetch, K.studioTrashDays, K.studioTrashCapMb)
+            listOf(K.pageCacheMb, K.readerPrefetch, K.studioTrashDays, K.studioTrashCapMb, K.contextLines)
 
         /**
          * The range each number setting allows, taken from the same constants its setter clamps to. Every key in the two
@@ -1512,6 +1518,7 @@ class SettingsRepository @Inject constructor(
             K.readerPrefetch to 0..READER_PREFETCH_MAX,
             K.studioTrashDays to TRASH_DAYS,
             K.studioTrashCapMb to TRASH_CAP_MB,
+            K.contextLines to Settings.CONTEXT_LINES,
         )
 
         /**

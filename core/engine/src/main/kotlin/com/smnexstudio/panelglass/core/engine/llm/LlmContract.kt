@@ -7,6 +7,7 @@ import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.RegionItem
+import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
 import kotlinx.serialization.json.Json
@@ -127,6 +128,7 @@ object LlmContract {
         priorContext: List<ContextPair> = emptyList(),
         glossary: Map<String, String> = emptyMap(),
         montageIndices: List<Int> = emptyList(),
+        contextLines: Int = Settings.CONTEXT_LINES_DEFAULT,
     ): String {
         val array = Json.encodeToString(JsonArray.serializer(), buildJsonArray {
             for (it in items) add(buildJsonObject {
@@ -137,7 +139,7 @@ object LlmContract {
         })
         val head = buildString {
             if (priorContext.isNotEmpty()) {
-                append("Context:\n").append(PromptParts.context(priorContext)).append('\n')
+                append("Context:\n").append(PromptParts.context(priorContext, contextLines)).append('\n')
             }
             // Only the terms this page uses: the whole glossary used to ride on every call, most of it naming something
             // the page never says.

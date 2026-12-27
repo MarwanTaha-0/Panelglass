@@ -1427,4 +1427,7 @@
     <string name="reason_contract_line_count">la réponse ne compte pas le même nombre de lignes que la page</string>
     <string name="reason_contract_no_shape_worked">aucune des formes proposées au modèle ne traduit la page</string>
     <string name="reason_contract_locked">la forme est verrouillée, donc aucune autre n\'a été essayée - déverrouillez-la pour que l\'app en trouve une</string>
+    <string name="set_context_lines_title">Lignes de contexte</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">Combien de lignes avant une page les moteurs reçoivent pour la continuité. 0 : aucune.</string>
 </resources>

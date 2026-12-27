@@ -1400,4 +1400,7 @@
     <string name="reason_contract_line_count">응답의 줄 수가 페이지와 다릅니다</string>
     <string name="reason_contract_no_shape_worked">어떤 형식으로 물어도 페이지가 번역되지 않았습니다</string>
     <string name="reason_contract_locked">형식이 잠겨 있어 다른 형식을 시도하지 않았습니다. 잠금을 풀면 앱이 다른 형식을 찾습니다</string>
+    <string name="set_context_lines_title">컨텍스트 줄 수</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">페이지 앞의 몇 줄을 문맥으로 엔진에 보낼지 정합니다. 0이면 보내지 않습니다.</string>
 </resources>

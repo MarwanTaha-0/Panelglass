@@ -44,6 +44,17 @@ class PromptPartsTest {
         assertEquals(PromptParts.MAX_TERMS, all.lines().count { it.isNotBlank() })
     }
 
+    /** How many lines ride is his setting (Settings › Languages & notes); zero is no context block at all. */
+    @Test
+    fun theContextLinesSettingDecidesHowManyLinesRide() {
+        assertEquals("- 三 => Three.\n", PromptParts.context(prior, 1), "one line is the one just before the page")
+        assertEquals("", PromptParts.context(prior, 0), "zero is no context at all")
+        assertEquals("", PromptParts.blocks(prior, emptyMap(), emptyList(), "", lines = 0), "a block with nothing is left out whole")
+        // A number wider than the chapter's own history carries every line there is, and the default carries them all here.
+        assertEquals(3, PromptParts.context(prior, 10).lines().count { it.isNotBlank() })
+        assertEquals(3, PromptParts.context(prior).lines().count { it.isNotBlank() })
+    }
+
     @Test
     fun cloudAndOnDevicePromptsShowTheSameRenderings() {
         val req = TranslateRequest(listOf(RegionItem(0, "p", RegionKind.ENCLOSED, "ミナと先輩")), Lang.JA, Lang.EN, glossary, prior)
