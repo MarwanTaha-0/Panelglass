@@ -45,6 +45,8 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -154,6 +156,7 @@ data class MangaCover(val file: File?, val custom: Boolean)
 @HiltViewModel
 class MangaViewModel @Inject constructor(
     private val repo: StudioRepository,
+    private val failures: SeriesFailureActions,
     val covers: Covers,
     private val anilist: AniListCovers,
     private val online: OnlineCovers,
@@ -172,6 +175,22 @@ class MangaViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Settings().trashDays)
 
     val manga: StateFlow<Manga?> = repo.manga(mangaId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * The series' failed pages, chapter by chapter: what the bar above the chapter list counts and acts on. A page he
+     * accepted is not in here, and a page that translated on a later run has left it.
+     */
+    val seriesFailures: StateFlow<SeriesFailures> = failures.failures(mangaId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SeriesFailures())
+
+    /**
+     * Tries the series' failed pages again, and only them: the batch is given the chapters that still hold one, and the
+     * pages already translated or accepted are skipped by the run itself.
+     */
+    fun retryFailed() = viewModelScope.launch { failures.retry(seriesFailures.value) }
+
+    /** Accepts the series' failed pages as they are, then runs their chapters so they finish and are written. */
+    fun ignoreFailed() = viewModelScope.launch { failures.ignore(seriesFailures.value) }
 
     /**
      * True once the library has answered and the series is not there. False before the first answer, so a screen that
@@ -523,6 +542,7 @@ fun MangaScreen(
     val manga by vm.manga.collectAsStateWithLifecycle()
     val chapters by vm.chapters.collectAsStateWithLifecycle()
     val stopped by vm.stoppedChapters.collectAsStateWithLifecycle()
+    val failed by vm.seriesFailures.collectAsStateWithLifecycle()
     val cover by vm.cover.collectAsStateWithLifecycle()
     val coverFailed by vm.coverFailed.collectAsStateWithLifecycle()
     val gone by vm.gone.collectAsStateWithLifecycle()
@@ -603,6 +623,12 @@ fun MangaScreen(
             }
         }
         val chapterList: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit = {
+            // The series' failed pages, directly above the chapters they belong to: one count and the two things that can
+            // be done with them across the whole series. Above the list rather than beside Import and Export, because
+            // those two are about getting chapters in and out and these are about the work already in it.
+            item(key = "failed") {
+                SeriesFailuresBar(count = failed.pages, onRetry = vm::retryFailed, onIgnore = vm::ignoreFailed)
+            }
             item(key = "label") {
                 Row(verticalAlignment = Alignment.Bottom) {
                     SectionLabel(stringResource(UiR.string.studio_chapters_section), Modifier.weight(1f))
@@ -1018,6 +1044,39 @@ private fun BigButton(text: String, icon: ImageVector, filled: Boolean, modifier
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 14.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * The series' failed pages: how many there are, and the two answers the whole series can give them at once.
+ *
+ * Both buttons are drawn disabled at zero, so the bar says what the series' state is instead of hiding when there is
+ * nothing to do: a screen that grew a row only on a bad day would move the chapter list under his thumb.
+ */
+@Composable
+internal fun SeriesFailuresBar(count: Int, onRetry: () -> Unit, onIgnore: () -> Unit) {
+    val any = count > 0
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Text(
+            if (any) {
+                numberedString(UiR.string.studio_series_failed, count)
+            } else {
+                stringResource(UiR.string.studio_series_failed_none)
+            },
+            fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp,
+            color = if (any) Tokens.ErrorText else Tokens.MutedText,
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigButton(
+                stringResource(UiR.string.studio_series_retry_failed), Icons.Outlined.Refresh, filled = true,
+                enabled = any, modifier = Modifier.weight(1f), onClick = onRetry,
+            )
+            BigButton(
+                stringResource(UiR.string.studio_series_ignore_failed), Icons.Outlined.VisibilityOff, filled = false,
+                enabled = any, modifier = Modifier.weight(1f), onClick = onIgnore,
+            )
+        }
     }
 }
 

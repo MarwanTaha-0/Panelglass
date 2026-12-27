@@ -381,6 +381,10 @@
     <string name="studio_waiting">Đang chờ chương khác xong…</string>
     <string name="studio_translated_count">Đã dịch %1$d/%2$d</string>
     <string name="studio_pages_failed">Số trang chưa dịch: %1$d. Chạm Tiếp tục để thử lại.</string>
+    <string name="studio_series_failed">Trang bị lỗi trong bộ truyện này: %1$d</string>
+    <string name="studio_series_failed_none">Không có trang bị lỗi trong bộ truyện này</string>
+    <string name="studio_series_retry_failed">Thử lại các trang lỗi</string>
+    <string name="studio_series_ignore_failed">Bỏ qua các trang lỗi</string>
     <string name="studio_cancelled">Đã dừng. Chạm Tiếp tục để làm tiếp từ chỗ đã dừng.</string>
     <string name="studio_translation_done">Mọi trang đã được dịch.</string>
     <string name="studio_change">Đổi</string>

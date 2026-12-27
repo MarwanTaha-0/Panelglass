@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.smnexstudio.panelglass.core.model.StageRules
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.data.db.ChapterProgress
+import com.smnexstudio.panelglass.core.data.db.FailedPageRow
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
 import com.smnexstudio.panelglass.core.data.db.MangaSummary
 import com.smnexstudio.panelglass.core.data.db.DatabaseGate
@@ -584,6 +585,9 @@ class StudioRepository @Inject constructor(
     }
 
     suspend fun pageList(chapterId: Long): List<StudioPage> = dao.pages(chapterId)
+
+    /** Every failed page of a series, in the series' own order: what its screen counts and acts on. */
+    fun failedPages(mangaId: Long): Flow<List<FailedPageRow>> = dao.observeFailedPages(mangaId)
     suspend fun getPage(id: Long): StudioPage? = dao.page(id)
     fun bubbles(pageId: Long): Flow<List<Bubble>> = dao.observeBubbles(pageId)
     suspend fun bubbleList(pageId: Long): List<Bubble> = dao.bubbles(pageId)

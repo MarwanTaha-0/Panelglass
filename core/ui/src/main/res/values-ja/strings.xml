@@ -381,6 +381,10 @@
     <string name="studio_waiting">ほかの章が終わるのを待っています…</string>
     <string name="studio_translated_count">%1$d/%2$d 翻訳済み</string>
     <string name="studio_pages_failed">翻訳できなかったページ: %1$d。「続ける」をタップすると再試行します。</string>
+    <string name="studio_series_failed">このシリーズで失敗したページ: %1$d</string>
+    <string name="studio_series_failed_none">このシリーズに失敗したページはありません</string>
+    <string name="studio_series_retry_failed">失敗したページを再試行</string>
+    <string name="studio_series_ignore_failed">失敗したページを無視</string>
     <string name="studio_cancelled">停止しました。「続ける」をタップすると途中から再開します。</string>
     <string name="studio_translation_done">すべてのページを翻訳しました。</string>
     <string name="studio_change">変更</string>

@@ -456,6 +456,10 @@
     <string name="studio_waiting">Waiting for another chapter to finish…</string>
     <string name="studio_translated_count">%1$d/%2$d translated</string>
     <string name="studio_pages_failed">Pages not translated: %1$d. Tap Continue to try them again.</string>
+    <string name="studio_series_failed">Failed pages in this series: %1$d</string>
+    <string name="studio_series_failed_none">No failed pages in this series</string>
+    <string name="studio_series_retry_failed">Retry failed</string>
+    <string name="studio_series_ignore_failed">Ignore failed</string>
     <string name="studio_cancelled">Stopped. Tap Continue to pick up where it left off.</string>
     <string name="studio_translation_done">Every page is translated.</string>
     <string name="studio_change">Change</string>

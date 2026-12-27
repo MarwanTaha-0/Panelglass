@@ -388,6 +388,10 @@
     <string name="studio_waiting">Aguardando outro capítulo terminar…</string>
     <string name="studio_translated_count">%1$d/%2$d traduzidas</string>
     <string name="studio_pages_failed">Páginas não traduzidas: %1$d. Toque em Continuar para tentar de novo.</string>
+    <string name="studio_series_failed">Páginas falhadas nesta série: %1$d</string>
+    <string name="studio_series_failed_none">Sem páginas falhadas nesta série</string>
+    <string name="studio_series_retry_failed">Tentar novamente as falhadas</string>
+    <string name="studio_series_ignore_failed">Ignorar as falhadas</string>
     <string name="studio_cancelled">Parado. Toque em Continuar para retomar de onde parou.</string>
     <string name="studio_translation_done">Todas as páginas estão traduzidas.</string>
     <string name="studio_change">Alterar</string>

@@ -40,6 +40,17 @@ data class ChapterProgress(
     val translatedCount: Int,
 )
 
+/**
+ * One page a run left failed, with the chapter it belongs to.
+ *
+ * The series screen counts these across every chapter and acts on them, so it needs the page's id and not only a count:
+ * accepting a page is a write about that page, and trying one again is a batch about its chapter.
+ */
+data class FailedPageRow(
+    val chapterId: Long,
+    val pageId: Long,
+)
+
 /** A chapter with its progress (`12/20 reviewed`) and first page. */
 data class ChapterSummary(
     @Embedded val chapter: Chapter,
@@ -128,6 +139,23 @@ interface StudioDao {
         """,
     )
     suspend fun chapterProgress(): List<ChapterProgress>
+
+    /**
+     * Every page of a series that a run left failed, chapter by chapter in the series' own order.
+     *
+     * The pages the user accepted as they are are not taken out here: that list lives in the settings, not in the
+     * database, and the screen subtracts it. A page that translated on a later run has its failure cleared where the
+     * stage is saved, so a page in this list is a page that is still failed.
+     */
+    @Query(
+        """
+        SELECT p.chapterId AS chapterId, p.id AS pageId
+        FROM studio_page p JOIN studio_chapter c ON p.chapterId = c.id
+        WHERE c.mangaId = :mangaId AND p.failed IS NOT NULL
+        ORDER BY c.sortOrder, c.id, p.`index`
+        """,
+    )
+    fun observeFailedPages(mangaId: Long): Flow<List<FailedPageRow>>
 
     @Query("SELECT * FROM studio_chapter WHERE id = :id")
     fun observeChapter(id: Long): Flow<Chapter?>

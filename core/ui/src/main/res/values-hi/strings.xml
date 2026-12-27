@@ -388,6 +388,10 @@
     <string name="studio_waiting">किसी दूसरे अध्याय के पूरा होने का इंतज़ार…</string>
     <string name="studio_translated_count">%1$d/%2$d अनुवादित</string>
     <string name="studio_pages_failed">जिन पेजों का अनुवाद नहीं हुआ: %1$d। फिर से कोशिश करने के लिए जारी रखें दबाएँ।</string>
+    <string name="studio_series_failed">इस सीरीज़ में विफल पेज: %1$d</string>
+    <string name="studio_series_failed_none">इस सीरीज़ में कोई विफल पेज नहीं</string>
+    <string name="studio_series_retry_failed">विफल पेज फिर आज़माएँ</string>
+    <string name="studio_series_ignore_failed">विफल पेज छोड़ दें</string>
     <string name="studio_cancelled">रुक गया। जहाँ रुका था वहीं से शुरू करने के लिए जारी रखें दबाएँ।</string>
     <string name="studio_translation_done">हर पेज का अनुवाद हो गया है।</string>
     <string name="studio_change">बदलें</string>

@@ -381,6 +381,10 @@
     <string name="studio_waiting">正在等待其他章节完成…</string>
     <string name="studio_translated_count">已翻译 %1$d/%2$d</string>
     <string name="studio_pages_failed">未翻译的页面：%1$d。点“继续”重试。</string>
+    <string name="studio_series_failed">本系列中失败的页面：%1$d</string>
+    <string name="studio_series_failed_none">本系列没有失败的页面</string>
+    <string name="studio_series_retry_failed">重试失败的页面</string>
+    <string name="studio_series_ignore_failed">忽略失败的页面</string>
     <string name="studio_cancelled">已停止。点“继续”从中断处接着做。</string>
     <string name="studio_translation_done">所有页面都已翻译。</string>
     <string name="studio_change">更改</string>

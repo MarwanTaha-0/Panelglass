@@ -1,0 +1,201 @@
+package com.smnexstudio.panelglass.feature.studio
+
+import android.content.Context
+import android.graphics.Bitmap
+import androidx.room.Room
+import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.db.PanelglassDb
+import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.repo.ImportTarget
+import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.studio.StudioFiles
+import com.smnexstudio.panelglass.core.engine.EngineResolution
+import com.smnexstudio.panelglass.core.engine.EngineResolver
+import com.smnexstudio.panelglass.core.model.Bubble
+import com.smnexstudio.panelglass.core.model.BrushStroke
+import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.ContextPair
+import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.RunLog
+import com.smnexstudio.panelglass.core.model.StudioPage
+import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.model.TextRegion
+import com.smnexstudio.panelglass.core.model.TranslateConfig
+import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
+import com.smnexstudio.panelglass.core.render.CleanTiming
+import com.smnexstudio.panelglass.feature.studio.source.ChapterCopier
+import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
+import com.smnexstudio.panelglass.feature.studio.translate.PageLoader
+import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
+import com.smnexstudio.panelglass.feature.studio.translate.StudioStages
+import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
+import java.io.File
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+
+/**
+ * The series' failed pages and the two answers the series screen gives them.
+ *
+ * What a press has to get right: only the pages that failed are tried again - never a page that worked, never a whole
+ * chapter that had nothing wrong - and a page he accepted is not a failed page, so it is neither counted nor retried.
+ */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
+class SeriesFailuresTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private lateinit var db: PanelglassDb
+    private lateinit var repo: StudioRepository
+    private lateinit var root: File
+    private val settings = SettingsRepository(MemoryDataStore())
+    private lateinit var runner: StudioBatchRunner
+    private lateinit var actions: SeriesFailureActions
+
+    /** What a press asked the batch for, in order: the batch itself is not run here. */
+    private val asked = mutableListOf<List<Long>>()
+
+    @Before fun setUp() {
+        RunLog.clear()
+        db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
+        root = File(context.filesDir, "series-failures-test").apply { deleteRecursively(); mkdirs() }
+        repo = StudioRepository(db, StudioFiles(File(root, "studio")))
+        runner = StudioBatchRunner(StudioTranslator(repo, NoStages, NoLoader, NoResolver, settings), repo, settings, ChapterWriter.None, ChapterCopier.None)
+        actions = SeriesFailureActions(repo, settings, runner).apply { startBatch = { asked += it } }
+    }
+
+    @After fun tearDown() {
+        runBlocking { runner.shutdown() }
+        db.close()
+        root.deleteRecursively()
+        RunLog.clear()
+    }
+
+    /** A series of [chapters] chapters, each with [pages] pages, every page failed except the ones in [ok]. */
+    private suspend fun series(chapters: Int = 3, pages: Int = 2, ok: Set<Pair<Int, Int>> = emptySet()): Pair<Long, List<Long>> {
+        var mangaId = 0L
+        val ids = (0 until chapters).map { c ->
+            val chapterPages = (0 until pages).map { n ->
+                val (rel, dir) = repo.files.newPageDir()
+                File(dir, "original.png").writeText("c$c-p$n")
+                StudioPage(chapterId = 0, index = n, file = "$rel/original.png", width = 100, height = 150)
+            }
+            val chapter = Chapter(mangaId = 0, number = (c + 1).toFloat())
+            val id = if (c == 0) {
+                repo.import(ImportTarget.NewManga(Manga(title = "Stardust", srcLang = Lang.JA, tgtLang = Lang.EN), chapter), chapterPages)
+                    .also { mangaId = repo.getChapter(it)!!.mangaId }
+            } else {
+                repo.import(ImportTarget.NewChapter(mangaId, chapter), chapterPages)
+            }
+            repo.pageList(id).forEachIndexed { n, page ->
+                // A page that worked carries a translation and no failure; every other page is a page a run left failed.
+                if ((c to n) in ok) repo.updatePage(page.copy(stages = setOf(StudioStage.TRANSLATED)))
+                else repo.updatePage(page.copy(failed = "{}"))
+            }
+            id
+        }
+        return mangaId to ids
+    }
+
+    /** Every failed page of the series is counted, chapter by chapter, in the series' order. */
+    @Test fun theSeriesCountsItsFailedPagesChapterByChapter() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 3, pages = 2, ok = setOf(0 to 0))
+
+        val failures = actions.failures(mangaId).first()
+
+        assertEquals("one page of the first chapter worked and is not a failed page", 5, failures.pages)
+        assertEquals(chapters, failures.chapters)
+        assertEquals(1, failures.byChapter.getValue(chapters[0]).size)
+    }
+
+    /** A page he accepted is not a failed page: it is neither counted nor tried again. */
+    @Test fun anAcceptedPageIsNotAFailedPage() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 2, pages = 2)
+        val firstPage = repo.pageList(chapters[0]).first().id
+        settings.ignoreStudioPages(chapters[0], listOf(firstPage))
+
+        val failures = actions.failures(mangaId).first()
+
+        assertEquals(3, failures.pages)
+        assertFalse("the accepted page is still in the list", firstPage in failures.byChapter.getValue(chapters[0]))
+    }
+
+    /**
+     * Retry asks the batch for the chapters that hold a failed page and nothing else: a chapter whose pages all worked
+     * is not queued, so the run cannot touch a page that was already paid for.
+     */
+    @Test fun retryAsksForTheChaptersThatHoldAFailedPageOnly() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 3, pages = 2, ok = setOf(0 to 0, 0 to 1))
+        val failures = actions.failures(mangaId).first()
+
+        val pages = actions.retry(failures)
+
+        assertEquals(4, pages)
+        assertEquals("the chapter with nothing wrong is not queued", listOf(chapters[1], chapters[2]), asked.single())
+        assertTrue("the press is in the run log with its counts", RunLog.snapshot().any { it.contains("series retry: 4") })
+    }
+
+    /** A series with nothing failed asks for nothing at all, so a press that cannot happen costs nothing. */
+    @Test fun aSeriesWithNothingFailedAsksForNoBatch() = runBlocking {
+        val (mangaId, _) = series(chapters = 1, pages = 2, ok = setOf(0 to 0, 0 to 1))
+
+        val failures = actions.failures(mangaId).first()
+        val pages = actions.retry(failures)
+
+        assertTrue(failures.isEmpty)
+        assertEquals(0, pages)
+        assertEquals(emptyList<List<Long>>(), asked)
+    }
+
+    /**
+     * Ignore accepts exactly the failed pages of every chapter, and then runs those chapters so they finish and are
+     * written with those pages left alone - the same pair of steps the chapter screen's own ignore makes.
+     */
+    @Test fun ignoreAcceptsEveryFailedPageAndRunsItsChapters() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 2, pages = 2, ok = setOf(1 to 0))
+        val failures = actions.failures(mangaId).first()
+
+        val pages = actions.ignore(failures)
+
+        assertEquals(3, pages)
+        val ignored = settings.studioIgnoredPages()
+        assertEquals(2, ignored.of(chapters[0]).size)
+        assertEquals(1, ignored.of(chapters[1]).size)
+        assertEquals("both chapters are run so they can be written", chapters, asked.single())
+        assertTrue(RunLog.snapshot().any { it.contains("series ignore: 3") })
+        assertTrue("and the bar is empty afterwards", actions.failures(mangaId).first().isEmpty)
+    }
+
+    private companion object {
+        /** The batch is never run in this class: what a press asks for is what is under test. */
+        object NoStages : StudioStages {
+            override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> = error("not run")
+            override suspend fun translate(
+                bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>, chapterId: Long?,
+            ): TranslationPipeline.StudioTranslation = error("not run")
+            override suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind): TextRegion = error("not run")
+            override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>): Bitmap = error("not run")
+            override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>, timing: CleanTiming): Bitmap = error("not run")
+        }
+
+        object NoLoader : PageLoader {
+            override fun load(file: File, budgetPixels: Int): com.smnexstudio.panelglass.feature.studio.translate.LoadedPage? = error("not run")
+        }
+
+        object NoResolver : EngineResolver {
+            override suspend fun resolveSelected(): EngineResolution = error("not run")
+            override suspend fun resolve(id: EngineId): EngineResolution = error("not run")
+        }
+    }
+}
