@@ -7,6 +7,11 @@ workflow publishes the version's section as the GitHub Release notes.
 
 ## [Unreleased]
 
+### Added
+
+- **The shape a page is asked in can be locked** (Settings › Custom AI): the switch beside the shape pins the one the sheet shows, so the app stops choosing for the entry - no shape picked from the model's name, and no move to another shape when one comes back refused. A page the locked shape could not carry says the shape is locked and can be opened, instead of being asked another way behind your back. Unlocking gives the question back to the app.
+- **The header a key travels in can be locked** (Settings › Custom AI): the switch beside the key header pins the header the sheet shows, so the key is sent in it and no other - the server is not asked which header it takes, and a refusal is reported with the lock named rather than the key being quietly moved to another header. A locked header stays through a new key, a new model and a new address; unlocking hands the question back to the server.
+
 ## [0.9.2] - 2026-12-26
 
 ### Added
