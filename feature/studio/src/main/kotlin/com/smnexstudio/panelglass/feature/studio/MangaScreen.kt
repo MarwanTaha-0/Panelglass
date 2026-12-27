@@ -1144,17 +1144,19 @@ internal fun SummaryCard(
 @Composable
 internal fun GlossaryActionsRow(building: Boolean, result: GlossaryBuildResult?, onOpen: () -> Unit, onBuild: () -> Unit) {
     Column(Modifier.fillMaxWidth()) {
-        Row(
+        // One above the other rather than side by side: "Build names & terms" was cut to "Build names & ter..." at half
+        // the width, and English is not the longest of the sixteen.
+        Column(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             BigButton(
                 stringResource(UiR.string.studio_glossary_open), Icons.Outlined.Translate, filled = false,
-                modifier = Modifier.weight(1f), onClick = onOpen,
+                modifier = Modifier.fillMaxWidth(), onClick = onOpen,
             )
             BigButton(
                 stringResource(UiR.string.studio_glossary_build), Icons.Outlined.Refresh, filled = false,
-                enabled = !building, modifier = Modifier.weight(1f), onClick = onBuild,
+                enabled = !building, modifier = Modifier.fillMaxWidth(), onClick = onBuild,
             )
         }
         if (result != null) Text(
