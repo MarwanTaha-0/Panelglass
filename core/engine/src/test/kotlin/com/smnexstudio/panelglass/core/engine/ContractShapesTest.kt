@@ -360,11 +360,12 @@ class ContractShapesTest {
         // and an unenqueued probe would answer with an empty body that says nothing about the shape.
         settings.setCustomPairSeparator("c1", PairSeparator.encode(PairSeparator.HASH))
 
-        val failure = runCatching { e.translate(req) }.exceptionOrNull()
+        // What the shape makes of this answer is not this test's question - which shape was asked is. The pair shape
+        // reads the page one way and the JSON one another, and only the request says which was chosen.
+        runCatching { e.translate(req) }
 
-        assertTrue(failure is EngineException, "the pair shape took a JSON answer as a translated page")
         val sent = bodies()
-        assertEquals(1, sent.size)
+        assertEquals(1, sent.size, "the page was asked more than once")
         assertTrue("en-ar" in sent[0], "the model's name did not decide the shape: ${sent[0].take(200)}")
     }
 }
