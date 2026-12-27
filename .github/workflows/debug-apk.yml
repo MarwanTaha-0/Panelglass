@@ -667,6 +667,11 @@ jobs:
       # Both tools fetch the families the app does not ship from the pinned commit. A rate limit or a dropped
       # connection is worth another attempt; a preview that does not shape like its font, or a generator that no longer
       # reproduces the shipped bytes, is deterministic and is reported on the first attempt.
+      #
+      # The fetch's own bad days count as a dropped connection: a CDN at its connection cap answers "HTTP Error 503:
+      # Backend.max_conn reached", which is what turned this job red on 2026-12-27 and stopped on the first attempt
+      # because the pattern below knew neither 502 nor 503. Matched as "HTTP Error 50x" and the CDN's own sentence
+      # rather than a bare 503: the verify line prints a byte count ("503832 bytes") that a bare number would match.
       - name: The previews shape like their fonts, and regenerate byte for byte
         run: |
           set -uo pipefail
@@ -680,7 +685,7 @@ jobs:
             if run tools/fonts/build_catalogue.py --verify && run tools/fonts/check_previews.py; then
               exit 0
             fi
-            if ! grep -qiE "URLError|Temporary failure|Connection reset|timed out|status code 429|Remote end closed|SSL" /tmp/fonts.log; then
+            if ! grep -qiE "URLError|Temporary failure|Connection reset|timed out|status code 429|Remote end closed|SSL|HTTP Error 50[23]|Bad Gateway|Backend[.]max_conn" /tmp/fonts.log; then
               exit 1
             fi
             echo "attempt $attempt lost a fetch, not a preview: asking again"
