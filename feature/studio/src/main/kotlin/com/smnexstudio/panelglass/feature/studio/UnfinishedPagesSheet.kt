@@ -139,30 +139,30 @@ internal fun UnfinishedPagesSheetBody(
             }
         }
         // The two actions, and the one press that answers the list whole: a sheet with nothing ticked offers neither
-        // action as if it could do something.
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        // action as if it could do something. The two sit one above the other rather than side by side, because the
+        // words for them are long in some languages and a pill that wraps reads as a different button.
+        Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
             TextAction(stringResource(UiR.string.studio_unfinished_select_all), Tokens.InkSoft, onPickAll)
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.height(6.dp))
             PrimaryPill(
                 stringResource(UiR.string.studio_unfinished_retry_selected), onClick = onRetry,
-                enabled = picked.isNotEmpty(), letterSpaced = true,
+                enabled = picked.isNotEmpty(), letterSpaced = true, modifier = Modifier.fillMaxWidth(),
             )
-            Spacer(Modifier.width(8.dp))
+            Spacer(Modifier.height(8.dp))
             Box(
-                Modifier.clip(RoundedCornerShape(Radii.pill)).border(1.5.dp, if (picked.isEmpty()) Tokens.Border else Tokens.Ink, RoundedCornerShape(Radii.pill))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.pill))
+                    .border(1.5.dp, if (picked.isEmpty()) Tokens.Border else Tokens.Ink, RoundedCornerShape(Radii.pill))
                     .clickable(enabled = picked.isNotEmpty(), onClick = onIgnore)
-                    .padding(horizontal = 18.dp, vertical = 12.dp),
+                    .padding(vertical = 13.dp),
+                contentAlignment = Alignment.Center,
             ) {
                 Text(
                     stringResource(UiR.string.studio_unfinished_ignore_selected),
-                    fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 14.sp,
-                    color = if (picked.isEmpty()) Tokens.InkFaint else Tokens.Ink,
+                    fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 14.sp, maxLines = 1,
+                    overflow = TextOverflow.Ellipsis, color = if (picked.isEmpty()) Tokens.InkFaint else Tokens.Ink,
                 )
             }
         }
-        Spacer(Modifier.height(8.dp))
+        Spacer(Modifier.height(6.dp))
     }
 }

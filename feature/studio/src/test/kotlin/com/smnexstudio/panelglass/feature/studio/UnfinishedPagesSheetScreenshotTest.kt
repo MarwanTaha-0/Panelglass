@@ -51,7 +51,27 @@ class UnfinishedPagesSheetScreenshotTest {
         ),
     )
 
+    /**
+     * Real page images for the thumbnails: a picture of grey boxes would say nothing about what the row looks like, and
+     * a page whose image is gone already has its own state.
+     */
+    private fun pagesOnDisk(): File {
+        val root = File(compose.activity.cacheDir, "unfinished-pages").apply { deleteRecursively(); mkdirs() }
+        failures().pages.forEachIndexed { i, page ->
+            val f = File(root, page.file).apply { parentFile?.mkdirs() }
+            val bmp = Bitmap.createBitmap(60, 84, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            canvas.drawColor(0xFFEFE7D6.toInt())
+            val paint = android.graphics.Paint().apply { color = 0xFF20242B.toInt() }
+            canvas.drawRect(6f, 10f + i * 4f, 54f, 30f + i * 4f, paint)
+            canvas.drawRect(6f, 40f + i * 4f, 44f, 58f + i * 4f, paint)
+            f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        return root
+    }
+
     private fun body(picked: Set<Long>, onRetry: () -> Unit = {}, onIgnore: () -> Unit = {}, onPickAll: () -> Unit = {}) {
+        val root = pagesOnDisk()
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 PanelglassTheme(AppTheme.DEFAULT) {
@@ -59,9 +79,7 @@ class UnfinishedPagesSheetScreenshotTest {
                         UnfinishedPagesSheetBody(
                             failures = failures(),
                             picked = picked,
-                            // The thumbnails are files that are not on this machine: the rows still draw, without a
-                            // picture, which is what a page whose image is gone looks like too.
-                            pageFile = { File(it) },
+                            pageFile = { rel -> File(root, rel) },
                             onToggle = {},
                             onPickAll = onPickAll,
                             onRetry = onRetry,

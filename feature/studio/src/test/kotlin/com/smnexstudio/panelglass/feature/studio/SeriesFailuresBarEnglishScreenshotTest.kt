@@ -64,6 +64,21 @@ class SeriesFailuresBarEnglishScreenshotTest {
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_series_ignore_failed)).assertExists()
     }
 
+    /** Real page images for the thumbnails, so the picture shows the row and not an empty frame. */
+    private fun pagesOnDisk(failures: SeriesFailures): File {
+        val root = File(compose.activity.cacheDir, "unfinished-pages-en").apply { deleteRecursively(); mkdirs() }
+        failures.pages.forEachIndexed { i, page ->
+            val f = File(root, page.file).apply { parentFile?.mkdirs() }
+            val bmp = Bitmap.createBitmap(60, 84, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            canvas.drawColor(0xFFEFE7D6.toInt())
+            val paint = android.graphics.Paint().apply { color = 0xFF20242B.toInt() }
+            canvas.drawRect(6f, 12f + i * 6f, 54f, 34f + i * 6f, paint)
+            f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        return root
+    }
+
     /** The list the count opens, in English: the words that are longest for these two actions. */
     @Test
     fun theSheetIsDrawnInEnglish() {
@@ -74,6 +89,7 @@ class SeriesFailuresBarEnglishScreenshotTest {
                 UnfinishedPage(12L, 201L, 13f, "", 1, "pages/c/original.png"),
             ),
         )
+        val root = pagesOnDisk(failures)
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 PanelglassTheme(AppTheme.DEFAULT) {
@@ -81,7 +97,7 @@ class SeriesFailuresBarEnglishScreenshotTest {
                         UnfinishedPagesSheetBody(
                             failures = failures,
                             picked = setOf(101L, 201L),
-                            pageFile = { File(it) },
+                            pageFile = { rel -> File(root, rel) },
                             onToggle = {}, onPickAll = {}, onRetry = {}, onIgnore = {}, onDismiss = {},
                         )
                     }
