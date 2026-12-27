@@ -183,6 +183,18 @@ class GlossaryRepository @Inject constructor(private val db: PanelglassDb) {
         }
     }
 
+    /**
+     * Takes the rendering the app proposed for a term he wrote: it becomes his, and the proposal goes.
+     *
+     * His row keeps its place and stays his own ([GlossaryEntry.auto] false), so the next build will not write over it;
+     * only the rendering changes, which is the one press the sheet offers.
+     */
+    suspend fun takeSuggestion(seriesKey: String, entry: GlossaryEntry, offered: String) {
+        val target = offered.trim().take(GlossaryEntry.MAX_CHARS)
+        if (target.isEmpty()) return
+        db.glossary().upsert(entry.copy(seriesKey = seriesKey, target = target, suggestion = null, auto = false).capped())
+    }
+
     /** When this series' automatic glossary was last built, and how many translated chapters it had read by then. */
     suspend fun lastBuild(seriesKey: String): com.smnexstudio.panelglass.core.model.SeriesGlossaryBuild? =
         db.glossaryBuilds().get(seriesKey)

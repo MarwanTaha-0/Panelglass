@@ -58,11 +58,11 @@ class GlossaryPlanTest {
         repo.applyPlan(series, plan)
 
         val terms = repo.entries(series).associateBy { it.source }
-        assertEquals("Meena", terms["ミナ"]?.target, "a term he wrote was changed by the build")
-        assertEquals(false, terms["ミナ"]?.auto, "his term came back marked automatic")
-        assertEquals("the royal capital", terms["王都"]?.target, "the app's own term did not follow the new rendering")
+        assertEquals("a term he wrote was changed by the build", "Meena", terms["ミナ"]?.target)
+        assertEquals("his term came back marked automatic", false, terms["ミナ"]?.auto)
+        assertEquals("the app's own term did not follow the new rendering", "the royal capital", terms["王都"]?.target)
         assertEquals("the guild", terms["ギルド"]?.target)
-        assertEquals(3, terms.size, "the build left a row behind: ${terms.keys}")
+        assertEquals("the build left a row behind: ${terms.keys}", 3, terms.size)
     }
 
     /**
@@ -73,15 +73,33 @@ class GlossaryPlanTest {
     fun aBuildClearsTheProposalsItMadeBeforeAndOffersTheOneItStillHolds() = runBlocking {
         repo.upsert(entry("ミナ", "Meena", suggestion = "Mina"))
         val plan = AutoGlossary.plan(series, repo.entries(series), listOf(AutoGlossary.Term("ミナ", "Mina", 5)))
-        assertEquals(1, plan.suggest.size, "the plan skipped a proposal the write was about to clear")
+        assertEquals("the plan skipped a proposal the write was about to clear", 1, plan.suggest.size)
 
         repo.applyPlan(series, plan)
         assertEquals(listOf("Mina"), repo.entries(series).mapNotNull { it.suggestion })
-        assertEquals("Meena", repo.entries(series).single().target, "the proposal replaced his rendering")
+        assertEquals("the proposal replaced his rendering", "Meena", repo.entries(series).single().target)
 
         // A build that now reads it his way takes the proposal away rather than leaving it standing.
         repo.applyPlan(series, AutoGlossary.plan(series, repo.entries(series), listOf(AutoGlossary.Term("ミナ", "Meena", 5))))
         assertNull(repo.entries(series).single().suggestion)
+    }
+
+    /** The press the sheet offers: the proposal becomes his rendering, the proposal goes, and the row stays his. */
+    @Test
+    fun takingASuggestionMakesTheRenderingHisAndDropsTheProposal() = runBlocking {
+        repo.upsert(entry("ミナ", "Meena", suggestion = "Mina"))
+        val his = repo.entries(series).single()
+
+        repo.takeSuggestion(series, his, "Mina")
+
+        val after = repo.entries(series).single()
+        assertEquals("Mina", after.target)
+        assertNull("the proposal outlived the press that took it", after.suggestion)
+        assertEquals("the row came back as the app's own", false, after.auto)
+        // And the next build leaves it alone, which is what keeping it his is for.
+        val plan = AutoGlossary.plan(series, repo.entries(series), listOf(AutoGlossary.Term("ミナ", "Meena", 5)))
+        assertTrue("the build proposed over the rendering he took", plan.add.isEmpty())
+        assertEquals(1, plan.suggest.size)
     }
 
     /** A build that finds nothing new still clears what the last one proposed: nothing is left offering a stale reading. */
@@ -92,7 +110,7 @@ class GlossaryPlanTest {
         repo.applyPlan(series, AutoGlossary.Plan(emptyList(), emptyList()))
 
         val only = repo.entries(series).single()
-        assertNull(only.suggestion, "the last build's proposal outlived a build that proposed nothing")
+        assertNull("the last build's proposal outlived a build that proposed nothing", only.suggestion)
         assertEquals("Meena", only.target)
     }
 
@@ -103,7 +121,7 @@ class GlossaryPlanTest {
         repeat(2) { repo.applyPlan(series, AutoGlossary.plan(series, repo.entries(series), found)) }
 
         val terms = repo.entries(series)
-        assertEquals(1, terms.size, "the second build wrote the same term again: ${terms.map { it.source }}")
-        assertTrue(terms.single().auto, "the term came back as one he wrote")
+        assertEquals("the second build wrote the same term again: ${terms.map { it.source }}", 1, terms.size)
+        assertTrue("the term came back as one he wrote", terms.single().auto)
     }
 }

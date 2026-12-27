@@ -223,6 +223,11 @@ class MangaViewModel @Inject constructor(
 
     fun deleteTerm(entry: GlossaryEntry) = viewModelScope.launch { glossary.delete(entry) }
 
+    /** Takes the rendering the app proposed for one of his terms: it becomes his, and the proposal goes. */
+    fun useSuggestion(entry: GlossaryEntry, offered: String) = viewModelScope.launch {
+        glossary.takeSuggestion(GlossaryEntry.studioKey(mangaId), entry, offered)
+    }
+
     fun saveSeriesNotes(text: String) = viewModelScope.launch { glossary.setNotes(GlossaryEntry.studioKey(mangaId), text) }
 
     /** What the last build answered, for the line under the button; null until he asks for one. */
@@ -741,7 +746,7 @@ fun MangaScreen(
         onNotes = vm::saveSeriesNotes,
         onDismiss = { glossaryOpen = false },
         // Taking the suggestion is his press: his term keeps its place, and the offered rendering becomes his own.
-        onUseSuggestion = { entry, offered -> vm.saveTerm(entry.copy(target = offered, suggestion = null)) },
+        onUseSuggestion = vm::useSuggestion,
     )
 
     if (unfinishedOpen) UnfinishedPagesSheet(
