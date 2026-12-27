@@ -874,6 +874,73 @@ class StudioBatchRunnerTest {
         assertEquals("the page he accepted was not paid for again", attempts, stages.log.count { it == "translate p2" })
     }
 
+    /**
+     * A page he retried, and the chapter it belongs to: the retry is the batch's, so the chapter is written out.
+     *
+     * The chapter screen ran a retry as a page run of its own, which the batch never sees, so the chapter that
+     * finished was never written into the folder - it stayed in the Studio while the same chapter accepted with
+     * Ignore was written. One bad page must not make the two answers end differently.
+     */
+    @Test fun aPageRetriedSuccessfullyEndsWithTheChapterInTheSaveFolder() = runBlocking<Unit> {
+        val ch = chapter(3)
+        val saver = KeepingSaver(own = setOf(ch))
+        val runner = runnerFor(translator(), saver)
+        stages.failOn += "p2"
+        runner.start(listOf(ch), folder = "M trans")
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertTrue("nothing was written while the page was failing", saver.folders.isEmpty())
+
+        // What Retry on the page now does: the engine answers, and the chapter is run through the batch that owns it.
+        stages.failOn.clear()
+        assertTrue("the stopped batch is the thing that writes this chapter", runner.writesFor(ch))
+        runner.retry(listOf(ch))
+
+        withTimeout(60_000) {
+            runner.queue.first { q -> q != null && !q.active && q.items.all { item -> item.status == BatchStatus.DONE } }
+        }
+        assertEquals("the chapter was written into the batch's own folder", listOf("M trans"), saver.folders.toList())
+    }
+
+    /** The same chapter accepted instead of retried: Ignore writes it out too, which is what he saw working. */
+    @Test fun aPageIgnoredEndsWithTheChapterInTheSaveFolder() = runBlocking<Unit> {
+        val ch = chapter(3)
+        val saver = KeepingSaver(own = setOf(ch))
+        val runner = runnerFor(translator(), saver)
+        stages.failOn += "p2"
+        runner.start(listOf(ch), folder = "M trans")
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertTrue("nothing was written while the page was failing", saver.folders.isEmpty())
+
+        val p2 = repo.pageList(ch).first { repo.files.file(it.file).readText() == "p2" }
+        settings.ignoreStudioPages(ch, listOf(p2.id))
+        runner.retry(listOf(ch))
+
+        withTimeout(60_000) {
+            runner.queue.first { q -> q != null && !q.active && q.items.all { item -> item.status == BatchStatus.DONE } }
+        }
+        assertEquals("the chapter was written into the batch's own folder", listOf("M trans"), saver.folders.toList())
+    }
+
+    /** A chapter no batch holds is not the batch's to write: there is no folder for it to be written into. */
+    @Test fun aChapterNoBatchHoldsIsNotTheBatchesToWrite() = runBlocking<Unit> {
+        val runner = runnerFor(translator())
+        assertFalse("a chapter outside every batch", runner.writesFor(chapter(1)))
+    }
+
+    /** A batch that is still going finishes its chapter itself; the chapter screen must not start it again behind it. */
+    @Test fun aRunningBatchIsLeftToFinishTheChapterItself() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val runner = runnerFor(translator())
+        val gate = CompletableDeferred<Unit>()
+        stages.hold = gate
+        runner.start(listOf(ch), folder = "M trans")
+        withTimeout(20_000) { stages.held.first { it } }
+        assertFalse("a running batch owns its chapter", runner.writesFor(ch))
+        stages.hold = null
+        gate.complete(Unit)
+        withTimeout(60_000) { runner.queue.first { it != null && !it.active } }
+    }
+
     @Test fun aCancelThatRemovesTakesBackOnlyWhatThisBatchWrote() = runBlocking<Unit> {
         val first = chapter(1)
         val alreadyThere = chapter(1)

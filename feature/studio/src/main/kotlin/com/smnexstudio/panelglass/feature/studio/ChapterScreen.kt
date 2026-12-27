@@ -213,10 +213,16 @@ class ChapterViewModel @Inject constructor(
     val userPaused: StateFlow<Boolean> = translator.ownPaused
     fun translate() = translator.start(chapterId)
     fun translateRemaining(pageIds: Set<Long>) {
-        // A page he asks for again is a page he wants tried, not one he has accepted: the ignore goes before the run, so
-        // a page that fails again is counted as failed again rather than quietly passed over.
-        viewModelScope.launch { settings.clearStudioIgnoredPages(chapterId, pageIds) }
-        translator.startRemainingPages(chapterId, pageIds)
+        viewModelScope.launch {
+            // A page he asks for again is a page he wants tried, not one he has accepted: the ignore goes before the
+            // run, so a page that fails again is counted as failed again rather than quietly passed over.
+            settings.clearStudioIgnoredPages(chapterId, pageIds)
+            // A chapter a stopped batch is holding is run by the batch: the batch is what writes a finished chapter
+            // into the folder he chose. Run here on its own, the chapter finished and stayed in the Studio - the
+            // chapter whose page he retried, that never appeared in the save folder.
+            if (runner.writesFor(chapterId)) runner.retry(listOf(chapterId))
+            else translator.startRemainingPages(chapterId, pageIds)
+        }
     }
     fun pause() = translator.pause()
     fun resume() = translator.resume()

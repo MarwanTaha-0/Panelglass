@@ -583,6 +583,20 @@ class StudioBatchRunner @Inject constructor(
     }
 
     /**
+     * Whether a batch holds [chapterId] and is not running: the state in which the chapter has to be run by the batch.
+     *
+     * A chapter is written into the save folder by the batch that owns it and by nothing else ([drive] saves on a
+     * finished run), so a chapter a stopped batch is holding and that he finishes on its own - a page retried, the
+     * remaining pages run - ends finished and stays in the Studio, with the batch's record still saying it was never
+     * written. Run through the batch, the same pages are not paid for twice and the chapter is written.
+     */
+    suspend fun writesFor(chapterId: Long): Boolean {
+        val live = _queue.value
+        if (live != null) return !live.active && live.items.any { item -> item.chapterId == chapterId }
+        return settings.studioBatch()?.items?.any { item -> item.chapterId == chapterId } == true
+    }
+
+    /**
      * Carries [current] on, putting back the cancelled chapters and the [retry] ones.
      *
      * [retry] names the chapters the problem row that asked for this is about. The chapter a batch *stopped on* is
