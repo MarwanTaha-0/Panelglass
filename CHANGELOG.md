@@ -11,6 +11,11 @@ workflow publishes the version's section as the GitHub Release notes.
 
 - **The shape a page is asked in can be locked** (Settings › Custom AI): the switch beside the shape pins the one the sheet shows, so the app stops choosing for the entry - no shape picked from the model's name, and no move to another shape when one comes back refused. A page the locked shape could not carry says the shape is locked and can be opened, instead of being asked another way behind your back. Unlocking gives the question back to the app.
 - **The header a key travels in can be locked** (Settings › Custom AI): the switch beside the key header pins the header the sheet shows, so the key is sent in it and no other - the server is not asked which header it takes, and a refusal is reported with the lock named rather than the key being quietly moved to another header. A locked header stays through a new key, a new model and a new address; unlocking hands the question back to the server.
+- **A route for PreferredAI's PLaMo Translate models** (Settings › Custom AI): `plamo-3.0-translate` and `plamo-3.0-translate-trial` are translation engines behind a chat endpoint - they refuse any system message and refuse a request without a target language - so they are asked in their own shape: one user turn holding the page's lines separated by newlines, the language pair in the request's `chat_template_kwargs` with the plain codes (`ar`, not `ar-EG`), and no system message and no tools. The reply's lines go back to their bubbles in order, a reply with a different number of lines fails the page rather than shifting a line into the wrong bubble, and the shape is read from the model's own id, so nothing has to be set. The sheet's Test asks these models the way a page does, instead of reporting a working key as refused for answering the wrong question.
+
+### Fixed
+
+- **A refusal says what the server said**: a request the provider turned down shows the sentence it sent with it - "HTTP 400: target_lang is required" - instead of the bare status code, and a refusal that names its reason only as `detail` keeps that sentence too. The code alone named nothing to fix.
 
 ## [0.9.2] - 2026-12-26
 

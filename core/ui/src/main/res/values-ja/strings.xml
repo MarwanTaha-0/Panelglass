@@ -157,6 +157,7 @@
     <string name="key_contract_pair">翻訳モデル（言語ペア）</string>
     <string name="key_contract_lines">番号付きの行</string>
     <string name="key_contract_plain">直接の指示</string>
+    <string name="key_contract_plamo">PLaMo translate</string>
     <string name="key_contract_pair_cost">1ページに1リクエスト。各行はまとめて送られ、あとで分割されます。</string>
     <string name="key_contract_lock">形式を固定</string>
     <string name="key_contract_unlock">固定を解除</string>
@@ -1347,6 +1348,7 @@
     <string name="reason_page_request_cap">このページは1ページに許された回数を超えて試行しました。もう一度実行してください。</string>
     <string name="reason_model_load_failed">端末上のモデルを読み込めませんでした</string>
     <string name="reason_http">プロバイダーは HTTP %1$d を返しました</string>
+    <string name="reason_http_text">HTTP %1$d: %2$s</string>
     <string name="set_prefetch_wifi_only">Wi-Fi のみ</string>
     <string name="set_prefetch_wifi_only_note">下のページは Wi-Fi のときだけ先に準備します。モバイルデータでも、いま読んでいるページは翻訳され、待つのは先のページだけです。どの回線か分からない端末は Wi-Fi として扱います。</string>
     <string name="set_save_format_cbz">CBZ アーカイブ</string>

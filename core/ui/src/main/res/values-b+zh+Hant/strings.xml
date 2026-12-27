@@ -157,6 +157,7 @@
     <string name="key_contract_pair">翻譯模型（語言對）</string>
     <string name="key_contract_lines">編號行</string>
     <string name="key_contract_plain">直接指令</string>
+    <string name="key_contract_plamo">PLaMo translate</string>
     <string name="key_contract_pair_cost">每頁一次請求：各行一起送出，以可再拆分的方式分隔。</string>
     <string name="key_contract_lock">鎖定格式</string>
     <string name="key_contract_unlock">解鎖格式</string>
@@ -1347,6 +1348,7 @@
     <string name="reason_page_request_cap">此頁請求的次數超過了一頁允許的次數。請重新執行它。</string>
     <string name="reason_model_load_failed">裝置上的模型沒能載入</string>
     <string name="reason_http">服務商回傳了 HTTP %1$d</string>
+    <string name="reason_http_text">HTTP %1$d: %2$s</string>
     <string name="set_prefetch_wifi_only">僅限 Wi-Fi</string>
     <string name="set_prefetch_wifi_only_note">只在 Wi-Fi 下預取下面的頁面。用行動數據時，正在讀的這一頁仍會翻譯，只有後面的頁面等待。無法判斷目前網路的手機會當作 Wi-Fi。</string>
     <string name="set_save_format_cbz">CBZ 壓縮檔</string>

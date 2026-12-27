@@ -157,6 +157,7 @@
     <string name="key_contract_pair">โมเดลแปลภาษา (คู่ภาษา)</string>
     <string name="key_contract_lines">บรรทัดมีหมายเลข</string>
     <string name="key_contract_plain">คำสั่งตรง</string>
+    <string name="key_contract_plamo">PLaMo translate</string>
     <string name="key_contract_pair_cost">หนึ่งคำขอต่อหน้า บรรทัดไปด้วยกันแล้วแยกกลับ</string>
     <string name="key_contract_lock">ล็อกรูปแบบ</string>
     <string name="key_contract_unlock">ปลดล็อกรูปแบบ</string>
@@ -1347,6 +1348,7 @@
     <string name="reason_page_request_cap">หน้านี้ขอลองมากกว่าที่หนึ่งหน้าจะมีได้ เรียกใช้อีกครั้ง</string>
     <string name="reason_model_load_failed">โหลดโมเดลบนเครื่องไม่ได้</string>
     <string name="reason_http">ผู้ให้บริการตอบกลับด้วย HTTP %1$d</string>
+    <string name="reason_http_text">HTTP %1$d: %2$s</string>
     <string name="set_prefetch_wifi_only">เฉพาะ Wi-Fi</string>
     <string name="set_prefetch_wifi_only_note">เตรียมหน้าด้านล่างเฉพาะบน Wi-Fi บนข้อมูลมือถือ หน้าที่คุณอ่านอยู่ยังแปลตามปกติ มีแค่หน้าถัดไปที่รออยู่ เครื่องที่บอกไม่ได้ว่าต่อเน็ตแบบไหนจะถือว่าเป็น Wi-Fi</string>
     <string name="set_save_format_cbz">ไฟล์ CBZ</string>

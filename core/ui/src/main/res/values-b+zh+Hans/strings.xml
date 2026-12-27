@@ -157,6 +157,7 @@
     <string name="key_contract_pair">翻译模型（语言对）</string>
     <string name="key_contract_lines">编号行</string>
     <string name="key_contract_plain">直接指令</string>
+    <string name="key_contract_plamo">PLaMo translate</string>
     <string name="key_contract_pair_cost">每页一次请求：各行一起发送，用可再拆分的方式分隔。</string>
     <string name="key_contract_lock">锁定格式</string>
     <string name="key_contract_unlock">解锁格式</string>
@@ -1347,6 +1348,7 @@
     <string name="reason_page_request_cap">此页请求的次数超过了一页允许的次数。请重新运行它。</string>
     <string name="reason_model_load_failed">设备上的模型没能载入</string>
     <string name="reason_http">服务商返回了 HTTP %1$d</string>
+    <string name="reason_http_text">HTTP %1$d: %2$s</string>
     <string name="set_prefetch_wifi_only">仅限 Wi-Fi</string>
     <string name="set_prefetch_wifi_only_note">只在 Wi-Fi 下预取下面的页面。用移动数据时，正在读的这一页仍会翻译，只有后面的页面等待。无法判断当前网络的手机按 Wi-Fi 处理。</string>
     <string name="set_save_format_cbz">CBZ 压缩包</string>

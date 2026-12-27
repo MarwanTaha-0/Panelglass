@@ -161,6 +161,7 @@
     <string name="key_contract_pair">Modello di traduzione (coppia di lingue)</string>
     <string name="key_contract_lines">Righe numerate</string>
     <string name="key_contract_plain">Istruzione semplice</string>
+    <string name="key_contract_plamo">PLaMo translate</string>
     <string name="key_contract_pair_cost">Una richiesta per pagina: le righe partono insieme e si separano di nuovo.</string>
     <string name="key_contract_lock">Blocca la forma</string>
     <string name="key_contract_unlock">Sblocca la forma</string>
@@ -1374,6 +1375,7 @@
     <string name="reason_page_request_cap">Questa pagina ha chiesto più tentativi di quanti ne sono concessi a una pagina. Eseguila di nuovo.</string>
     <string name="reason_model_load_failed">Non è stato possibile caricare il modello sul dispositivo</string>
     <string name="reason_http">Il fornitore ha risposto HTTP %1$d</string>
+    <string name="reason_http_text">HTTP %1$d: %2$s</string>
     <string name="set_prefetch_wifi_only">Solo Wi-Fi</string>
     <string name="set_prefetch_wifi_only_note">Prepara le pagine qui sotto solo in Wi-Fi. Con i dati mobili la pagina che stai leggendo viene tradotta lo stesso, e aspettano solo le pagine successive. Un telefono che non sa dire su quale rete è viene trattato come Wi-Fi.</string>
     <string name="set_save_format_cbz">Archivio CBZ</string>

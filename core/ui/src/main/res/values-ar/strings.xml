@@ -183,6 +183,7 @@
     <string name="key_contract_pair">موديل ترجمة (رمز اللغة)</string>
     <string name="key_contract_lines">سطور مرقّمة</string>
     <string name="key_contract_plain">طلب مباشر</string>
+    <string name="key_contract_plamo">PLaMo translate</string>
     <string name="key_contract_pair_cost">طلب واحد لكل صفحة: السطور بتتبعت مع بعض، مفصولة بحاجة تفرّقها تاني.</string>
     <string name="key_contract_lock">اقفل الشكل</string>
     <string name="key_contract_unlock">افتح القفل</string>
@@ -1522,6 +1523,7 @@
     <string name="reason_page_request_cap">الصفحة دي طلبت محاولات أكتر من اللي صفحة واحدة مسموح لها. شغّلها تاني.</string>
     <string name="reason_model_load_failed">تعذّر تحميل النموذج على الجهاز</string>
     <string name="reason_http">ردّ المزوّد بـ HTTP %1$d</string>
+    <string name="reason_http_text">HTTP %1$d: %2$s</string>
     <string name="studio_export_format_cbz">CBZ</string>
     <string name="studio_export_format_zip">ZIP</string>
     <string name="studio_import_saving_slow">لسه بيحفظ. تقدر تخرج، بس الاستيراد ده ممكن يفضل ناقص.</string>

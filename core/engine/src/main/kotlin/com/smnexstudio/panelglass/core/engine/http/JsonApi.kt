@@ -220,9 +220,13 @@ class HttpEngineSupport(
          */
         fun errorMessage(body: String): String? {
             val text = runCatching {
-                val el = Json.parseToJsonElement(body)
-                val err = (el as? JsonObject)?.get("error") ?: return@runCatching null
-                (err as? JsonObject)?.get("message")?.let { (it as? JsonPrimitive)?.content } ?: (err as? JsonPrimitive)?.content
+                val root = Json.parseToJsonElement(body) as? JsonObject ?: return@runCatching null
+                val err = root["error"]
+                (err as? JsonObject)?.get("message")?.let { (it as? JsonPrimitive)?.content }
+                    ?: (err as? JsonPrimitive)?.content
+                    // FastAPI-shaped refusals, which is how PreferredAI's own models answer: {"detail": "target_lang is
+                    // required"}. The detail is the whole reason the server gives, so it is the reason kept.
+                    ?: (root["detail"] as? JsonPrimitive)?.takeIf { it.isString }?.content
             }.getOrNull()?.trim().orEmpty()
             if (text.isEmpty()) return null
             val clean = text.replace(SECRET_LIKE, "…").replace(Regex("\\s+"), " ")

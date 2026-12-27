@@ -903,4 +903,6 @@ internal fun TranslationContract.label(): Int = when (this) {
     TranslationContract.NMT_PAIR -> R.string.key_contract_pair
     TranslationContract.NUMBERED_LINES -> R.string.key_contract_lines
     TranslationContract.PLAIN_INSTRUCTION -> R.string.key_contract_plain
+    // A product's own name, so it reads the same in every language.
+    TranslationContract.PLAMO_TRANSLATE -> R.string.key_contract_plamo
 }

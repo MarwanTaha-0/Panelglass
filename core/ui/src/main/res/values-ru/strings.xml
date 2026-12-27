@@ -169,6 +169,7 @@
     <string name="key_contract_pair">Модель перевода (языковая пара)</string>
     <string name="key_contract_lines">Нумерованные строки</string>
     <string name="key_contract_plain">Простая инструкция</string>
+    <string name="key_contract_plamo">PLaMo translate</string>
     <string name="key_contract_pair_cost">Один запрос на страницу: строки идут вместе и снова разделяются.</string>
     <string name="key_contract_lock">Заблокировать форму</string>
     <string name="key_contract_unlock">Разблокировать форму</string>
@@ -1434,6 +1435,7 @@
     <string name="reason_page_request_cap">Эта страница запросила больше попыток, чем разрешено одной странице. Запустите её снова.</string>
     <string name="reason_model_load_failed">Не удалось загрузить модель на устройстве</string>
     <string name="reason_http">Провайдер ответил HTTP %1$d</string>
+    <string name="reason_http_text">HTTP %1$d: %2$s</string>
     <string name="set_prefetch_wifi_only">Только Wi-Fi</string>
     <string name="set_prefetch_wifi_only_note">Готовит страницы ниже только по Wi-Fi. На мобильных данных страница, которую вы читаете, всё равно переводится, ждут только следующие. Телефон, который не может сказать, в какой он сети, считается подключённым к Wi-Fi.</string>
     <string name="set_save_format_cbz">Архив CBZ</string>

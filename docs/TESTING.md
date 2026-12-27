@@ -15,7 +15,7 @@ For architectural components under test, see [ARCHITECTURE.md](ARCHITECTURE.md).
 - [Unit Test Catalog by Module](#unit-test-catalog-by-module)
   - [core:model (84 tests)](#coremodel-84-tests)
   - [core:data (101 tests)](#coredata-101-tests)
-  - [core:engine (153 tests)](#coreengine-153-tests)
+  - [core:engine (167 tests)](#coreengine-167-tests)
   - [core:ocr (45 tests)](#coreocr-45-tests)
   - [core:render (62 tests)](#corerender-62-tests)
   - [core:pipeline (27 tests)](#corepipeline-27-tests)
@@ -37,7 +37,7 @@ For architectural components under test, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│  TOTAL JVM UNIT TESTS: 903 tests across 120 test classes (all passing) │
+│  TOTAL JVM UNIT TESTS: 932 tests across 120 test classes (all passing) │
 │  INSTRUMENTED TESTS:   2 on-device hardware tests                      │
 │  CODE COVERAGE (from the last 690-test run, not yet re-measured):      │
 │  56.9% Line / 41.7% Branch; logic 66.9%, Compose UI 41.8%              │
@@ -111,7 +111,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `ModelSizeHintTest` | 3 | Parses small-model parameter hints (e.g. `1.5B`, `0.5B`) from model identifiers. |
 | `ChapterNumberTest` | 11 | Chapter numbers as Mihon writes them: `ComicInfo` `Number` first, the folder name as fallback, decimals and zero padding, the `_ab12f3` hash suffix dropped, a scanlator (`C1_`) not read as the number, and numeric order with unnumbered chapters last. |
 
-### core:data (100 tests)
+### core:data (101 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
 |---|---|---|
 | `AppBackupTest` | 9 | Full JSON backup and restore round-trip; safe merging (updates matches, inserts new, deletes nothing); schema validation and size bounds. |
@@ -128,7 +128,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `SystemDownloadsIntegrityTest`| 5 | SHA-256 verification of downloaded models before moving to production directories. |
 | `HttpsOnlyTest` | 1 | Interceptor gating preventing cleartext network transmissions. |
 
-### core:engine (151 tests)
+### core:engine (167 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
 |---|---|---|
 | `RegistryAndQwenTest` | 28 | Engine resolution; missing key errors; on-device prompt formatting; model switching; 5 s grace period background release. |
@@ -147,6 +147,8 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `HttpFailureWireTest` | 8 | HTTP status code mapping (429 → `QuotaExceeded`, 503 → `Overloaded`, network drops → `Network`). |
 | `OfflineEnginesTest` | 4 | Airplane mode verification: ensures ML Kit and local models never attempt network calls. |
 | `ModelPinningTest` | 3 | Verifies hardcoded Hugging Face commit hashes and SHA-256 fingerprints for models. |
+| `CustomAuthDetectionTest` | 9 | Which header a Custom AI server takes the key in: learned from its own 401/403 answers, and the lock that stops the probing. |
+| `PlamoTranslateTest` | 7 | PreferredAI's PLaMo Translate route: one user turn of newline-separated lines, the pair in `chat_template_kwargs`, the reply split back line for line, a wrong count failed, and the server's own refusal reason kept. |
 
 ### core:ocr (45 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |

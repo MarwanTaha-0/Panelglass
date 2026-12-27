@@ -1,7 +1,7 @@
 package com.smnexstudio.panelglass.core.model
 
 /**
- * How a model is asked to translate. Four shapes, because "follow my JSON schema" is a request only a chat model can
+ * How a model is asked to translate. Five shapes, because "follow my JSON schema" is a request only a chat model can
  * answer: a translation engine has its own format, and a small one cannot hold a schema at all.
  *
  * The table decides the first guess from the model id. A model the table does not know starts on [NORMAL], and the guard
@@ -21,6 +21,17 @@ enum class TranslationContract {
 
     /** "Translate to Arabic:" and the text, one text per call: a model that follows instructions but drops JSON. */
     PLAIN_INSTRUCTION,
+
+    /**
+     * PreferredAI's PLaMo Translate models: one user turn holding the page's lines separated by newlines, and the target
+     * language in the request's own `chat_template_kwargs` rather than in a system message.
+     *
+     * These models are translation engines wearing a chat endpoint: they refuse any system message (HTTP 400, "Provide
+     * source/translation pairs followed by one user message") and refuse a request without `target_lang`, so not one of
+     * the four shapes above can reach them. The lines come back one per line in the order they were sent, which is why
+     * this shape is one request per page and needs no separator of its own.
+     */
+    PLAMO_TRANSLATE,
     ;
 
     companion object {
@@ -30,11 +41,34 @@ enum class TranslationContract {
             "madlad400", "indictrans",
         )
 
+        /**
+         * Whether this model id is one of PreferredAI's PLaMo Translate models.
+         *
+         * Both halves are needed: `plamo-3.0-translate` and `plamo-3.0-translate-trial` are translation engines, while
+         * the rest of the PLaMo family are ordinary chat models that would answer the JSON contract like any other.
+         */
+        fun plamoTranslate(modelId: String): Boolean {
+            val id = modelId.trim().lowercase()
+            return id.contains("plamo") && id.contains("translate")
+        }
+
+        /**
+         * The code a PLaMo Translate model names a language by: the plain ISO 639-1 one the template takes.
+         *
+         * `ar` and not `ar-EG`, `zh` and not `zh-TW`: the template maps a region-qualified code to nothing it knows, and
+         * answers HTTP 400 for a request that carries one.
+         */
+        fun plamoCode(lang: Lang): String = lang.code.substringBefore('-').lowercase()
+
         /** The contract a model id is known to take, or null when the table does not know it. */
         fun known(modelId: String): TranslationContract? {
             val id = modelId.trim().lowercase()
             if (id.isEmpty()) return null
-            return if (PAIR_FAMILIES.any { id.contains(it) }) NMT_PAIR else null
+            return when {
+                plamoTranslate(id) -> PLAMO_TRANSLATE
+                PAIR_FAMILIES.any { id.contains(it) } -> NMT_PAIR
+                else -> null
+            }
         }
 
         /** What an entry starts on: the table's answer, or [NORMAL]. */
@@ -49,7 +83,10 @@ enum class TranslationContract {
             NORMAL -> NUMBERED_LINES
             NUMBERED_LINES -> PLAIN_INSTRUCTION
             PLAIN_INSTRUCTION -> NMT_PAIR
+            // PLaMo's shape is the only one its models accept: another shape is a guaranteed refusal that would spend
+            // the key to learn nothing, so the ladder ends rather than guessing at a chat format for an engine.
             NMT_PAIR -> null
+            PLAMO_TRANSLATE -> null
         }
     }
 }

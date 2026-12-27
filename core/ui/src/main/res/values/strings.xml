@@ -141,6 +141,7 @@
     <string name="reason_page_request_cap">this page asked for more tries than one page may have. Run it again.</string>
     <string name="reason_model_load_failed">The on-device model could not be loaded</string>
     <string name="reason_http">The provider answered with HTTP %1$d</string>
+    <string name="reason_http_text">HTTP %1$d: %2$s</string>
 
     <!-- Engines -->
     <!-- An on-device model name, e.g. "Qwen 2.5 1.5B (on-device)" -->
@@ -210,6 +211,7 @@
     <string name="key_contract_pair">Translation model (language pair)</string>
     <string name="key_contract_lines">Numbered lines</string>
     <string name="key_contract_plain">Plain instruction</string>
+    <string name="key_contract_plamo">PLaMo translate</string>
     <string name="key_contract_pair_cost">One request per page: the lines go together, separated so they can be split apart again.</string>
     <string name="key_contract_lock">Lock the shape</string>
     <string name="key_contract_unlock">Unlock the shape</string>

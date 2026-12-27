@@ -161,6 +161,7 @@
     <string name="key_contract_pair">अनुवाद मॉडल (भाषा जोड़ी)</string>
     <string name="key_contract_lines">क्रमांकित पंक्तियाँ</string>
     <string name="key_contract_plain">सीधा निर्देश</string>
+    <string name="key_contract_plamo">PLaMo translate</string>
     <string name="key_contract_pair_cost">हर पेज पर एक अनुरोध: पंक्तियाँ साथ जाती हैं और फिर अलग होती हैं।</string>
     <string name="key_contract_lock">आकार लॉक करें</string>
     <string name="key_contract_unlock">आकार अनलॉक करें</string>
@@ -1374,6 +1375,7 @@
     <string name="reason_page_request_cap">इस पेज ने एक पेज के लिए अनुमत संख्या से ज़्यादा प्रयास मांगे। इसे फिर चलाएँ।</string>
     <string name="reason_model_load_failed">डिवाइस पर मौजूद मॉडल लोड नहीं हो सका</string>
     <string name="reason_http">प्रदाता ने HTTP %1$d के साथ जवाब दिया</string>
+    <string name="reason_http_text">HTTP %1$d: %2$s</string>
     <string name="set_prefetch_wifi_only">सिर्फ़ Wi-Fi पर</string>
     <string name="set_prefetch_wifi_only_note">नीचे के पेज सिर्फ़ Wi-Fi पर पहले से तैयार होते हैं। मोबाइल डेटा पर भी जो पेज आप पढ़ रहे हैं वह अनुवाद होता रहता है, सिर्फ़ आगे के पेज रुकते हैं। जो फ़ोन यह नहीं बता सकता कि वह किस नेटवर्क पर है, उसे Wi-Fi माना जाता है।</string>
     <string name="set_save_format_cbz">CBZ आर्काइव</string>

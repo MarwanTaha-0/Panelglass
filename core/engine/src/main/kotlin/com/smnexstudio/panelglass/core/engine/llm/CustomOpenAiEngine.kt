@@ -353,10 +353,67 @@ class CustomOpenAiEngine @Inject constructor(
                 }
                 if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
+            TranslationContract.PLAMO_TRANSLATE -> {
+                // PreferredAI's PLaMo Translate: one user turn holding the page's lines, and the pair in the request's own
+                // chat template kwargs. No system message, no tools, no separator of our own - the newline is the one the
+                // model was measured to keep, twenty lines out for twenty in.
+                val reply = plamoCall(req.items.map { it.text }, req.src, req.tgt, budget)
+                // A trailing blank line is the model's own formatting, not an extra line of the page; a line missing in
+                // the middle is the count, and the page fails as it does in the numbered shape.
+                val answered = reply.lines().map { it.trim() }.dropLastWhile { it.isEmpty() }
+                if (answered.size != req.items.size) {
+                    throw GuardRefusal(REASON_LINE_COUNT, "the model answered ${answered.size} line(s) for ${req.items.size}")
+                }
+                for ((index, item) in req.items.withIndex()) {
+                    if (TranslationGuard.refusal(answered[index], item.text, req.tgt) != null) continue
+                    out += TranslatedItem(item.i, answered[index])
+                }
+                if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
+            }
             TranslationContract.NORMAL -> Unit
         }
         return out
     }
+
+    /**
+     * One PLaMo Translate call: the page's lines in a single user turn, separated by newlines, and the language pair in
+     * `chat_template_kwargs`.
+     *
+     * Nothing else goes in the request, and no reply ceiling: the server's own default is a token and a half of answer
+     * per token of input plus 256, which is the headroom a page needs - a ceiling of our own arithmetic would cut the
+     * last line off a page that translates a little long, and a cut line is a count that does not match.
+     *
+     * These models are translation engines behind a chat endpoint: they refuse any system message outright ("Provide
+     * source/translation pairs followed by one user message") and refuse a request without `target_lang`, so the pair
+     * travels in the template's own fields and the codes are the plain ones - `ar`, not `ar-EG`. The lines are sent
+     * exactly as they were read.
+     */
+    private suspend fun plamoCall(lines: List<String>, src: Lang, tgt: Lang, budget: PageBudget): String {
+        budget.spend()
+        val entry = settings.current().customKeyInUse()
+        val base = CustomEndpoint.normalize(entry?.baseUrl ?: settings.current().customBaseUrl, allowHttpForTests)
+            ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
+        val key = keys.getCustom(entry?.id.orEmpty()) ?: throw EngineException(EngineFailure.Unavailable(id, "No key"))
+        val reply = support.post(
+            id, base.trimEnd('/') + "/chat/completions",
+            authHeader(entry?.auth ?: CustomAuth.BEARER, key) + ("Content-Type" to "application/json"),
+            plamoBody(modelOf(entry), lines, src, tgt),
+        )
+        return contentOf(reply) ?: throw EngineException(EngineFailure.Malformed(id))
+    }
+
+    /** The request a PLaMo Translate model takes: one user turn, the pair in the template's own kwargs, nothing else. */
+    internal fun plamoBody(model: String, lines: List<String>, src: Lang, tgt: Lang): JsonObject =
+        buildJsonObject {
+            put("model", s(model))
+            put("messages", buildJsonArray {
+                add(obj("role" to s("user"), "content" to s(lines.joinToString("\n"))))
+            })
+            put("chat_template_kwargs", buildJsonObject {
+                put("target_lang", s(TranslationContract.plamoCode(tgt)))
+                put("source_lang", s(TranslationContract.plamoCode(src)))
+            })
+        }
 
     /**
      * The reply budget for a page of numbered lines: the room the answer needs, not the room the JSON contract's ceiling
@@ -452,10 +509,18 @@ class CustomOpenAiEngine @Inject constructor(
         val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests)
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
         if (model.isBlank()) throw EngineException(EngineFailure.Unavailable(id, "No model configured"))
-        val body = buildJsonObject {
-            put("model", s(model))
-            put("max_tokens", n(TEST_TOKENS))
-            put("messages", buildJsonArray { add(obj("role" to s("user"), "content" to s("Reply with the single word OK."))) })
+        // A PLaMo Translate model refuses a chat prompt outright, so the test asks it the way a page asks it: one short
+        // line to translate. A key that answers here is a key that answers on the page, instead of a working key being
+        // reported as refused for answering the wrong question.
+        val current = settings.current()
+        val body = if (TranslationContract.plamoTranslate(model)) {
+            plamoBody(model, listOf(PROBE_TEXT), current.defaultSourceLang, current.defaultTargetLang)
+        } else {
+            buildJsonObject {
+                put("model", s(model))
+                put("max_tokens", n(TEST_TOKENS))
+                put("messages", buildJsonArray { add(obj("role" to s("user"), "content" to s("Reply with the single word OK."))) })
+            }
         }
         val started = System.currentTimeMillis()
         support.post(
