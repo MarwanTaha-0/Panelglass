@@ -61,6 +61,9 @@ class KeyShapeLockScreenshotTest {
                         onDismiss = {},
                         // The list is not what this picture is about, and asking for it would put a request behind it.
                         autoLoadModels = false,
+                        // The sheet draws its test line - and with it the sentence a failed test left - only when there
+                        // is a test to run, so the state it is drawn in has to have one.
+                        onTest = { _, _, _ -> },
                         contract = TranslationContract.PLAIN_INSTRUCTION,
                         onContract = {},
                         contractLocked = locked,
