@@ -243,7 +243,8 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `MarkdownLiteTest` | 6 | In-app Markdown renderer: parses headings, links, bullets, and privacy documents. |
 | `SettingsSearchTest` | 4 | In-app settings search indexing and fuzzy query matching. |
 | `EnginePickerTest` | 5 | UI test for the engine selection dialog and API key entry prompts. |
-| `KeyShapeLockScreenshotTest` | 4 | The lock on the shape a Custom AI entry is asked in: locked and unlocked drawn in Arabic and English, the switch itself, and the sentence a page gets when the locked shape could not carry it. |
+| `KeyShapeLockScreenshotTest` | 3 | The lock on the shape a Custom AI entry is asked in, drawn in Arabic: locked, the switch itself, and the sentence a page gets when the locked shape could not carry it. |
+| `KeyShapeLockEnglishScreenshotTest` | 1 | The same section in English and unlocked, which is the state the sheet opens in. |
 
 ### feature:library (16 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |

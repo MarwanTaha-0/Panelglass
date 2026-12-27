@@ -44,12 +44,11 @@ class KeyShapeLockScreenshotTest {
     /** The sheet's card, which is what a capture reaches: a dialog is a window of its own and comes out blank. */
     private fun sheet(
         locked: Boolean,
-        rtl: Boolean = true,
         onLock: (Boolean) -> Unit = {},
         testResult: String? = null,
     ) {
         compose.setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 PanelglassTheme(AppTheme.DEFAULT) {
                     ApiKeyCard(
                         engine = EngineId.CUSTOM,
@@ -94,16 +93,6 @@ class KeyShapeLockScreenshotTest {
         compose.onNodeWithText(text(UiR.string.key_contract)).assertExists()
         compose.onNodeWithText(text(UiR.string.key_contract_locked)).assertExists()
         compose.onNodeWithText(text(UiR.string.key_contract_locked_note)).assertExists()
-    }
-
-    @Test
-    fun theUnlockedShapeIsDrawnInEnglish() {
-        sheet(locked = false, rtl = false)
-        compose.waitForIdle()
-
-        capture("settings-key-shape-auto-en", compose.activity.window.decorView)
-        compose.onNodeWithText(text(UiR.string.key_contract_auto)).assertExists()
-        compose.onNodeWithText(text(UiR.string.key_contract_locked_note)).assertDoesNotExist()
     }
 
     /** The switch itself: pressing it asks for the other state, and the sheet reads it back from where it is saved. */
