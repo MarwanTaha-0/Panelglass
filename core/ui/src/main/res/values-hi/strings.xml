@@ -1433,4 +1433,9 @@
     <string name="memory_term_auto">स्वतः</string>
     <string name="memory_term_suggestion">सुझाव: %1$s</string>
     <string name="memory_term_use_suggestion">इसे लें</string>
+    <string name="studio_glossary_open">नाम और शब्द</string>
+    <string name="studio_glossary_build">नाम और शब्द बनाएँ</string>
+    <string name="studio_glossary_built">%1$d जोड़े, %2$d सुझाए</string>
+    <string name="studio_glossary_skipped">3 अनुवादित अध्याय चाहिए: अभी %1$d</string>
+    <string name="studio_glossary_needs_ai">Studio इंजन चैट मॉडल नहीं है। सेटिंग में Gemini या Custom AI चुनें</string>
 </resources>

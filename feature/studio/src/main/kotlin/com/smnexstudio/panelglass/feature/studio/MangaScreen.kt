@@ -1134,8 +1134,6 @@ internal fun SummaryCard(
     }
 }
 
-/** A wide button: yellow and filled, or outlined. */
-@Composable
 /**
  * The series' own wording: the terms the engines are told, and the build that reads them back out of the chapters it has
  * already translated.
@@ -1177,6 +1175,8 @@ private fun glossaryResultLine(result: GlossaryBuildResult): String = when (resu
         if (result.reason == AutoGlossaryBuilder.NOT_A_CHAT_MODEL) stringResource(UiR.string.studio_glossary_needs_ai) else result.reason
 }
 
+/** A wide button: yellow and filled, or outlined. */
+@Composable
 private fun BigButton(text: String, icon: ImageVector, filled: Boolean, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
     val shape = RoundedCornerShape(50)
     val fg = if (enabled) Tokens.Ink else Tokens.InkFaint

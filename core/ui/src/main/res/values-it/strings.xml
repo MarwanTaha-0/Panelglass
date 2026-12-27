@@ -1433,4 +1433,9 @@
     <string name="memory_term_auto">Auto</string>
     <string name="memory_term_suggestion">Suggerimento: %1$s</string>
     <string name="memory_term_use_suggestion">Usa</string>
+    <string name="studio_glossary_open">Nomi e termini</string>
+    <string name="studio_glossary_build">Crea nomi e termini</string>
+    <string name="studio_glossary_built">Aggiunti %1$d, suggeriti %2$d</string>
+    <string name="studio_glossary_skipped">Servono 3 capitoli tradotti: finora %1$d</string>
+    <string name="studio_glossary_needs_ai">Il motore dello Studio non è un modello di chat. Scegli Gemini o Custom AI nelle Impostazioni</string>
 </resources>

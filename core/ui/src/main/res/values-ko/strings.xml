@@ -1406,4 +1406,9 @@
     <string name="memory_term_auto">자동</string>
     <string name="memory_term_suggestion">제안: %1$s</string>
     <string name="memory_term_use_suggestion">사용</string>
+    <string name="studio_glossary_open">이름과 용어</string>
+    <string name="studio_glossary_build">이름과 용어 만들기</string>
+    <string name="studio_glossary_built">%1$d개 추가, %2$d개 제안</string>
+    <string name="studio_glossary_skipped">번역된 장이 3개 필요합니다(현재 %1$d)</string>
+    <string name="studio_glossary_needs_ai">Studio 엔진은 채팅 모델이 아닙니다. 설정에서 Gemini 또는 Custom AI를 고르세요</string>
 </resources>

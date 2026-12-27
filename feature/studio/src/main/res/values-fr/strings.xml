@@ -5,9 +5,4 @@
     <string name="studio_backend_fallback_title">Le modèle a tourné ailleurs</string>
     <string name="studio_backend_fallback_cpu">Il n\'a pas pu se charger sur le CPU et a tourné sur le GPU à la place. Le choix est dans Réglages › Modèles.</string>
     <string name="studio_backend_fallback_gpu">Il n\'a pas pu se charger sur le GPU et a tourné sur le CPU à la place. Le choix est dans Réglages › Modèles.</string>
-    <string name="studio_glossary_open">Noms et termes</string>
-    <string name="studio_glossary_build">Créer noms et termes</string>
-    <string name="studio_glossary_built">Ajoutés : %1$d, suggérés : %2$d</string>
-    <string name="studio_glossary_skipped">Il faut 3 chapitres traduits : %1$d pour le moment</string>
-    <string name="studio_glossary_needs_ai">Le moteur du Studio ne lit pas les conversations. Choisis Gemini ou Custom AI dans les réglages</string>
 </resources>

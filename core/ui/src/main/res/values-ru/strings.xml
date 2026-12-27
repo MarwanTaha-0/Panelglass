@@ -1493,4 +1493,9 @@
     <string name="memory_term_auto">Авто</string>
     <string name="memory_term_suggestion">Предложение: %1$s</string>
     <string name="memory_term_use_suggestion">Взять</string>
+    <string name="studio_glossary_open">Имена и термины</string>
+    <string name="studio_glossary_build">Собрать имена и термины</string>
+    <string name="studio_glossary_built">Добавлено %1$d, предложено %2$d</string>
+    <string name="studio_glossary_skipped">Нужно 3 переведённые главы: сейчас %1$d</string>
+    <string name="studio_glossary_needs_ai">Движок Studio не чат-модель. Выберите Gemini или Custom AI в настройках</string>
 </resources>

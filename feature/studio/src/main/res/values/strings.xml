@@ -6,9 +6,4 @@
     <string name="studio_backend_fallback_title">The on-device model ran somewhere else</string>
     <string name="studio_backend_fallback_cpu">It couldn\'t load on the CPU, so it ran on the GPU instead. Settings › Models has the choice.</string>
     <string name="studio_backend_fallback_gpu">It couldn\'t load on the GPU, so it ran on the CPU instead. Settings › Models has the choice.</string>
-    <string name="studio_glossary_open">Names &amp; terms</string>
-    <string name="studio_glossary_build">Build names &amp; terms</string>
-    <string name="studio_glossary_built">Added %1$d, suggested %2$d</string>
-    <string name="studio_glossary_skipped">Needs 3 translated chapters: %1$d so far</string>
-    <string name="studio_glossary_needs_ai">The Studio engine is not a chat model. Pick Gemini or Custom AI in Settings</string>
 </resources>

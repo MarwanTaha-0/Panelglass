@@ -5,9 +5,4 @@
     <string name="studio_backend_fallback_title">O modelo correu noutro sítio</string>
     <string name="studio_backend_fallback_cpu">Não conseguiu carregar na CPU, por isso correu na GPU. A escolha está em Definições › Modelos.</string>
     <string name="studio_backend_fallback_gpu">Não conseguiu carregar na GPU, por isso correu na CPU. A escolha está em Definições › Modelos.</string>
-    <string name="studio_glossary_open">Nomes e termos</string>
-    <string name="studio_glossary_build">Criar nomes e termos</string>
-    <string name="studio_glossary_built">Adicionados %1$d, sugeridos %2$d</string>
-    <string name="studio_glossary_skipped">Precisa de 3 capítulos traduzidos: há %1$d</string>
-    <string name="studio_glossary_needs_ai">O motor do Studio não é um modelo de conversa. Escolhe Gemini ou Custom AI nas Definições</string>
 </resources>

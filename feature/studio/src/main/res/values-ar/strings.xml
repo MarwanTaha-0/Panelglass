@@ -5,9 +5,4 @@
     <string name="studio_backend_fallback_title">عمل النموذج على الجهاز في مكان آخر</string>
     <string name="studio_backend_fallback_cpu">لم يُحمَّل على المعالج (CPU)، فعمل على وحدة الرسومات (GPU) بدلًا منه. الاختيار في الإعدادات › النماذج.</string>
     <string name="studio_backend_fallback_gpu">لم يُحمَّل على وحدة الرسومات (GPU)، فعمل على المعالج (CPU) بدلًا منها. الاختيار في الإعدادات › النماذج.</string>
-    <string name="studio_glossary_open">الأسماء والمصطلحات</string>
-    <string name="studio_glossary_build">بناء الأسماء والمصطلحات</string>
-    <string name="studio_glossary_built">اتضاف %1$d واتقترح %2$d</string>
-    <string name="studio_glossary_skipped">محتاج 3 فصول مترجمة: فيه %1$d لحد دلوقتي</string>
-    <string name="studio_glossary_needs_ai">محرك الستوديو مش موديل محادثة. اختار Gemini أو Custom AI من الإعدادات</string>
 </resources>

@@ -5,9 +5,4 @@
     <string name="studio_backend_fallback_title">모델이 다른 곳에서 실행되었습니다</string>
     <string name="studio_backend_fallback_cpu">CPU에서 불러오지 못해 GPU에서 실행되었습니다. 설정 › 모델에서 선택할 수 있습니다.</string>
     <string name="studio_backend_fallback_gpu">GPU에서 불러오지 못해 CPU에서 실행되었습니다. 설정 › 모델에서 선택할 수 있습니다.</string>
-    <string name="studio_glossary_open">이름과 용어</string>
-    <string name="studio_glossary_build">이름과 용어 만들기</string>
-    <string name="studio_glossary_built">%1$d개 추가, %2$d개 제안</string>
-    <string name="studio_glossary_skipped">번역된 장이 3개 필요합니다(현재 %1$d)</string>
-    <string name="studio_glossary_needs_ai">Studio 엔진은 채팅 모델이 아닙니다. 설정에서 Gemini 또는 Custom AI를 고르세요</string>
 </resources>

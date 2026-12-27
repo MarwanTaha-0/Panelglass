@@ -1561,4 +1561,9 @@
     <string name="memory_term_auto">تلقائي</string>
     <string name="memory_term_suggestion">اقتراح: %1$s</string>
     <string name="memory_term_use_suggestion">استخدمه</string>
+    <string name="studio_glossary_open">الأسماء والمصطلحات</string>
+    <string name="studio_glossary_build">بناء الأسماء والمصطلحات</string>
+    <string name="studio_glossary_built">اتضاف %1$d واتقترح %2$d</string>
+    <string name="studio_glossary_skipped">محتاج 3 فصول مترجمة: فيه %1$d لحد دلوقتي</string>
+    <string name="studio_glossary_needs_ai">محرك الستوديو مش موديل محادثة. اختار Gemini أو Custom AI من الإعدادات</string>
 </resources>

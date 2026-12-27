@@ -1409,4 +1409,9 @@
     <string name="memory_term_auto">Tự động</string>
     <string name="memory_term_suggestion">Gợi ý: %1$s</string>
     <string name="memory_term_use_suggestion">Dùng</string>
+    <string name="studio_glossary_open">Tên và thuật ngữ</string>
+    <string name="studio_glossary_build">Tạo tên và thuật ngữ</string>
+    <string name="studio_glossary_built">Đã thêm %1$d, gợi ý %2$d</string>
+    <string name="studio_glossary_skipped">Cần 3 chương đã dịch: hiện có %1$d</string>
+    <string name="studio_glossary_needs_ai">Engine của Studio không phải mô hình trò chuyện. Chọn Gemini hoặc Custom AI trong Cài đặt</string>
 </resources>

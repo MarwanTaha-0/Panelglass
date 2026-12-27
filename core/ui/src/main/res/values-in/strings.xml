@@ -1407,4 +1407,9 @@
     <string name="memory_term_auto">Otomatis</string>
     <string name="memory_term_suggestion">Saran: %1$s</string>
     <string name="memory_term_use_suggestion">Pakai</string>
+    <string name="studio_glossary_open">Nama &amp; istilah</string>
+    <string name="studio_glossary_build">Buat nama &amp; istilah</string>
+    <string name="studio_glossary_built">%1$d ditambahkan, %2$d disarankan</string>
+    <string name="studio_glossary_skipped">Butuh 3 bab terjemahan: baru %1$d</string>
+    <string name="studio_glossary_needs_ai">Mesin Studio bukan model obrolan. Pilih Gemini atau Custom AI di Pengaturan</string>
 </resources>
