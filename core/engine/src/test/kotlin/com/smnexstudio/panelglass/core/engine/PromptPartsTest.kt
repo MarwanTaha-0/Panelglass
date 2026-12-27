@@ -22,7 +22,9 @@ class PromptPartsTest {
         assertEquals("- ミナ => Mina\n- 先輩 => senpai\n", PromptParts.glossaryList(glossary, listOf("ミナと先輩")))
         assertEquals("ミナ => Mina; 先輩 => senpai", PromptParts.glossaryInline(glossary, listOf("ミナと先輩")))
         assertEquals("", PromptParts.glossaryList(glossary))
-        assertEquals("- 二 => Two.\n- 三 => Three.\n", PromptParts.context(prior))
+        assertEquals("- 二 => Two.\n- 三 => Three.\n", PromptParts.context(prior, 2))
+        // The default is his setting's default, not the two it used to be: every line of a short history rides.
+        assertEquals("- 一 => One.\n- 二 => Two.\n- 三 => Three.\n", PromptParts.context(prior))
         assertEquals("", PromptParts.glossaryList(emptyMap()))
     }
 
@@ -57,10 +59,14 @@ class PromptPartsTest {
 
     @Test
     fun cloudAndOnDevicePromptsShowTheSameRenderings() {
-        val req = TranslateRequest(listOf(RegionItem(0, "p", RegionKind.ENCLOSED, "ミナと先輩")), Lang.JA, Lang.EN, glossary, prior)
+        // Two lines asked for, which is the narrowest setting the app offers above none: this test is about where the
+        // lines are shown, not about how many of them there are.
+        val req = TranslateRequest(
+            listOf(RegionItem(0, "p", RegionKind.ENCLOSED, "ミナと先輩")), Lang.JA, Lang.EN, glossary, prior, contextLines = 2,
+        )
         val cloud = LlmContract.systemPrompt(req)
         val local = LocalPrompt.system(req)
-        val payload = LlmContract.userPayload(req.items, emptySet(), req.priorContext, req.glossary)
+        val payload = LlmContract.userPayload(req.items, emptySet(), req.priorContext, req.glossary, contextLines = req.contextLines)
         // The on-device prompt carries the terms and the continuity lines itself. The cloud engine's system prompt carries
         // neither: it is the prefix a provider caches, so both ride in its user turn.
         assertTrue(local.contains("Glossary: ミナ => Mina; 先輩 => senpai\n"))
