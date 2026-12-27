@@ -114,6 +114,20 @@ class GlossaryPlanTest {
         assertEquals("Meena", only.target)
     }
 
+    /** A term the build no longer finds leaves with it: an automatic glossary is what the series says now, not a pile. */
+    @Test
+    fun aTermTheBuildNoLongerFindsIsDeleted() = runBlocking {
+        repo.applyPlan(series, AutoGlossary.plan(series, emptyList(), listOf(AutoGlossary.Term("王都", "the capital", 5), AutoGlossary.Term("ギルド", "the guild", 4))))
+        repo.upsert(entry("ミナ", "Meena"))
+        assertEquals(3, repo.entries(series).size)
+
+        repo.applyPlan(series, AutoGlossary.plan(series, repo.entries(series), listOf(AutoGlossary.Term("王都", "the capital", 5))))
+
+        val terms = repo.entries(series).map { it.source }
+        assertEquals(setOf("ミナ", "王都"), terms.toSet())
+        assertTrue("his term was deleted with the app's own", terms.contains("ミナ"))
+    }
+
     /** The same term with the same rendering, built twice, is one row and not two. */
     @Test
     fun theSameBuildTwiceWritesTheTermOnce() = runBlocking {

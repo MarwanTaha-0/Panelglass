@@ -40,8 +40,19 @@ object AutoGlossary {
      * A term he wrote is never in [add] and never replaced: when the engine's rendering differs, it becomes a
      * [suggestion] on his row instead, so the two are side by side and his is the one in force.
      */
-    data class Plan(val add: List<GlossaryEntry>, val suggest: List<Suggestion>) {
-        val isEmpty: Boolean get() = add.isEmpty() && suggest.isEmpty()
+    data class Plan(
+        val add: List<GlossaryEntry>,
+        val suggest: List<Suggestion>,
+        /**
+         * Every term this build stands behind: the app's own rows it keeps as they are, and the ones it writes again.
+         *
+         * The write deletes the app's rows this build no longer finds, so it has to be told which ones it still holds -
+         * not only which ones changed. Without this a build over the same chapters deleted a term and wrote nothing.
+         */
+        val keep: List<String> = emptyList(),
+    ) {
+        /** Nothing at all to write: no term kept, none added, none proposed. */
+        val isEmpty: Boolean get() = add.isEmpty() && suggest.isEmpty() && keep.isEmpty()
     }
 
     /** A rendering to offer on an existing row of his, by the row's own id. */
@@ -108,6 +119,7 @@ object AutoGlossary {
         val mine = existing.filter { it.auto }.associateBy { key(it.source) }
         val add = ArrayList<GlossaryEntry>()
         val suggest = ArrayList<Suggestion>()
+        val keep = ArrayList<String>()
         val written = HashSet<String>()
         for (term in found) {
             val source = term.source.trim()
@@ -124,11 +136,16 @@ object AutoGlossary {
                 if (key(hisOwn.target) != key(target)) suggest += Suggestion(hisOwn.id, target)
                 continue
             }
-            if (mine[k]?.let { key(it.target) == key(target) } == true) continue
+            val mineOwn = mine[k]
+            if (mineOwn != null && key(mineOwn.target) == key(target)) {
+                // The app's own row, unchanged: it is not written again, but the write has to know it still stands.
+                keep += mineOwn.source
+                continue
+            }
             add += GlossaryEntry(seriesKey = seriesKey, source = source, target = target, auto = true)
             if (add.size >= MAX_TERMS) break
         }
-        return Plan(add, suggest)
+        return Plan(add, suggest, keep + add.map { it.source })
     }
 
     /** How two terms are compared: a name is the same name whatever its case or spacing. */

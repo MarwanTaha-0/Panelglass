@@ -170,13 +170,14 @@ class GlossaryRepository @Inject constructor(private val db: PanelglassDb) {
     /**
      * Writes what a glossary build decided ([com.smnexstudio.panelglass.core.model.AutoGlossary.plan]).
      *
-     * The app's own terms from the last build go first, so a build is one series' automatic glossary and not a pile of
-     * every build's: a term he edited keeps its row (it is his now, and his rows are never deleted here), and the
-     * proposals on his rows are cleared before the new ones are offered. A term he wrote is never written by this.
+     * The app's own terms this build no longer finds go, and the ones it still holds stay where they are: a build over
+     * the same chapters writes nothing and deletes nothing, and a term the series has stopped using leaves with the build
+     * that stopped finding it. A term he wrote is never deleted or written by this, and the proposals on his rows are
+     * cleared before the new ones are offered.
      */
     suspend fun applyPlan(seriesKey: String, plan: com.smnexstudio.panelglass.core.model.AutoGlossary.Plan) {
         db.withTransaction {
-            db.glossary().deleteAuto(seriesKey)
+            if (plan.keep.isEmpty()) db.glossary().deleteAuto(seriesKey) else db.glossary().deleteAutoExcept(seriesKey, plan.keep)
             db.glossary().clearSuggestions(seriesKey)
             for (entry in plan.add) db.glossary().upsert(entry.capped())
             for (suggestion in plan.suggest) db.glossary().setSuggestion(suggestion.id, suggestion.target.take(GlossaryEntry.MAX_CHARS))

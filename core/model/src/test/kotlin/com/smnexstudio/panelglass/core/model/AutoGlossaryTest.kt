@@ -80,7 +80,7 @@ class AutoGlossaryTest {
         assertTrue(plan.isEmpty, "a term he already has the same way was written or proposed again")
     }
 
-    /** A build twice over the same chapters writes nothing new: the same term with the same rendering is not a row. */
+    /** A build twice over the same chapters writes nothing new, and still says it holds the term it read again. */
     @Test
     fun theSameTermWithTheSameRenderingIsNotAddedTwice() {
         val already = listOf(entry(21, "王都", "the capital", auto = true))
@@ -88,7 +88,20 @@ class AutoGlossaryTest {
 
         val plan = AutoGlossary.plan(series, already, found)
 
-        assertTrue(plan.isEmpty, "the same automatic term was written again")
+        assertTrue(plan.add.isEmpty(), "the same automatic term was written again")
+        // Kept, not written again: the write deletes the app's rows the build no longer finds, and this one it found.
+        assertEquals(listOf("王都"), plan.keep)
+    }
+
+    /** A term the series stopped saying is not held by the next build, which is how the write learns to delete it. */
+    @Test
+    fun aTermTheBuildNoLongerFindsIsNotKept() {
+        val already = listOf(entry(21, "王都", "the capital", auto = true), entry(22, "ギルド", "the guild", auto = true))
+
+        val plan = AutoGlossary.plan(series, already, listOf(AutoGlossary.Term("王都", "the capital", 5)))
+
+        assertEquals(listOf("王都"), plan.keep)
+        assertTrue(plan.add.isEmpty())
     }
 
     /** The app's own row follows the series: a rendering that changed is written again, not left as it was. */
