@@ -155,6 +155,11 @@
     <string name="key_contract_lines">Baris bernomor</string>
     <string name="key_contract_plain">Instruksi langsung</string>
     <string name="key_contract_pair_cost">Satu permintaan per halaman: baris-baris dikirim bersama dan dipisah lagi.</string>
+    <string name="key_contract_lock">Kunci bentuk</string>
+    <string name="key_contract_unlock">Buka kunci bentuk</string>
+    <string name="key_contract_locked">Terkunci</string>
+    <string name="key_contract_auto">Otomatis</string>
+    <string name="key_contract_locked_note">Terkunci: model ini hanya ditanya dalam bentuk ini. Tidak ada yang dipilih dari namanya dan tidak ada bentuk lain yang dicoba.</string>
     <string name="key_gemini_compat_note">Gemini lewat endpoint yang kompatibel dengan OpenAI.</string>
     <string name="key_model_needed">Tulis id model dulu</string>
     <string name="key_test_note">Uji mengirim satu permintaan kecil dan memakai sedikit token.</string>
@@ -1380,4 +1385,5 @@
     <string name="reason_contract_shape_not_kept">jawabannya tidak mengikuti bentuk yang diminta</string>
     <string name="reason_contract_line_count">jumlah baris jawabannya berbeda dari halaman</string>
     <string name="reason_contract_no_shape_worked">tidak ada bentuk pertanyaan yang berhasil menerjemahkan halaman ini</string>
+    <string name="reason_contract_locked">bentuknya terkunci, jadi tidak ada yang lain dicoba - buka kuncinya agar aplikasi menemukan yang lain</string>
 </resources>

@@ -78,6 +78,15 @@ data class CustomAiEntry(
      */
     val contractManual: Boolean = false,
     /**
+     * Whether the shape in [contract] is locked: the page is asked in that shape and in no other.
+     *
+     * Unlocked, the app decides for itself - the family table answers for the model, and a shape the guard refuses is
+     * moved on to the next one. Locked, the sheet's choice is final: nothing is detected from the model's name, nothing
+     * is swapped, no alternative is tried, and a page the shape cannot carry is reported as the shape's failure rather
+     * than answered by another one. His answer about his own server, kept with the entry like the header it takes.
+     */
+    val contractLocked: Boolean = false,
+    /**
      * The marker the pair contract puts between a page's lines, once the probe has found one that survives a round trip
      * on this entry's model: see [PairSeparator]. Null means not decided yet - the next page tries the candidates in
      * their order. Set, the page is one call with this marker and nothing is probed.

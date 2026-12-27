@@ -1197,6 +1197,15 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repo.setCustomContract(entryId, contract) }
 
     /**
+     * The lock on the shape, as he set it in the sheet: [shape] is what the sheet shows, and locking pins exactly that.
+     *
+     * Locked, the entry is asked in that shape and nothing else - no detection from the model's name, no move to another
+     * shape when it comes back refused - and a page it cannot carry says so and says the lock can be opened.
+     */
+    fun setCustomContractLocked(entryId: String, locked: Boolean, shape: String?) =
+        viewModelScope.launch { repo.setCustomContractLocked(entryId, locked, shape) }
+
+    /**
      * The header this entry's key travels in, as he picked it in the sheet.
      *
      * His pick is what the entry uses from then on, and the test call stops asking the server which one it takes: only a

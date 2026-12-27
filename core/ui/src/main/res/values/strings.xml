@@ -208,6 +208,11 @@
     <string name="key_contract_lines">Numbered lines</string>
     <string name="key_contract_plain">Plain instruction</string>
     <string name="key_contract_pair_cost">One request per page: the lines go together, separated so they can be split apart again.</string>
+    <string name="key_contract_lock">Lock the shape</string>
+    <string name="key_contract_unlock">Unlock the shape</string>
+    <string name="key_contract_locked">Locked</string>
+    <string name="key_contract_auto">Auto</string>
+    <string name="key_contract_locked_note">Locked: this model is asked in this shape and no other. Nothing is picked from its name and no other shape is tried.</string>
     <string name="key_gemini_compat_note">Gemini through its OpenAI-compatible endpoint.</string>
     <string name="key_model_needed">Type a model id first</string>
     <string name="key_test_note">Test sends one small request and uses a few tokens.</string>
@@ -1442,4 +1447,5 @@
     <string name="reason_contract_shape_not_kept">the reply did not keep the shape it was asked for</string>
     <string name="reason_contract_line_count">the reply had a different number of lines than the page</string>
     <string name="reason_contract_no_shape_worked">none of the shapes the model can be asked in translated the page</string>
+    <string name="reason_contract_locked">the shape is locked, so no other was tried - unlock it to let the app find one</string>
 </resources>

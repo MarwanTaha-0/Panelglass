@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
@@ -263,6 +264,10 @@ fun ApiKeyCard(
     contract: TranslationContract = TranslationContract.NORMAL,
     /** Called when he picks another shape. Null draws the row as a statement rather than a choice. */
     onContract: ((TranslationContract) -> Unit)? = null,
+    /** Whether the shape is locked: the sheet's choice is final, and nothing is detected or tried in its place. */
+    contractLocked: Boolean = false,
+    /** Called when he locks or unlocks the shape. Null draws no lock at all. */
+    onLockContract: ((Boolean) -> Unit)? = null,
     /** The header this entry's key travels in: what its server's answer taught, or what he picked here. */
     auth: CustomAuth = CustomAuth.BEARER,
     /** Called when he picks another header. Null draws the row as a statement rather than a choice. */
@@ -433,13 +438,17 @@ fun ApiKeyCard(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Tokens.Border, RoundedCornerShape(12.dp))
                         .padding(14.dp),
                 ) {
-                    Text(
-                        stringResource(R.string.key_contract),
-                        fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.Ink,
-                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.key_contract),
+                            fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.Ink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (onLockContract != null) ContractLock(locked = contractLocked, onToggle = onLockContract)
+                    }
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        stringResource(R.string.key_contract_note),
+                        stringResource(if (contractLocked) R.string.key_contract_locked_note else R.string.key_contract_note),
                         fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -731,6 +740,10 @@ fun ApiKeyDialog(
     thinkingEvidence: String? = null,
     contract: TranslationContract = TranslationContract.NORMAL,
     onContract: ((TranslationContract) -> Unit)? = null,
+    /** Whether the shape is locked: the sheet's choice is final, and nothing is detected or tried in its place. */
+    contractLocked: Boolean = false,
+    /** Called when he locks or unlocks the shape. Null draws no lock at all. */
+    onLockContract: ((Boolean) -> Unit)? = null,
     auth: CustomAuth = CustomAuth.BEARER,
     onAuth: ((CustomAuth) -> Unit)? = null,
     routePrefix: String? = null,
@@ -745,7 +758,8 @@ fun ApiKeyDialog(
             autoLoadModels = autoLoadModels, testing = testing, testResult = testResult, testFailed = testFailed,
             testDetail = testDetail,
             onTest = onTest, allowThinking = allowThinking, thinkingEvidence = thinkingEvidence, thinkingControl = thinkingControl,
-            contract = contract, onContract = onContract, auth = auth, onAuth = onAuth,
+            contract = contract, onContract = onContract, contractLocked = contractLocked, onLockContract = onLockContract,
+            auth = auth, onAuth = onAuth,
             routePrefix = routePrefix, shapeUnknown = shapeUnknown,
         )
     }
@@ -826,6 +840,34 @@ fun CustomAuth.headerLabel(): String = when (this) {
     CustomAuth.BEARER -> "Bearer"
     CustomAuth.X_API_KEY -> "x-api-key"
     CustomAuth.API_KEY -> "api-key"
+}
+
+/**
+ * The lock on the shape, beside the section's title.
+ *
+ * One small button, and its state is read twice: the padlock itself, and the word beside it. Locked, the app sends the
+ * shape this sheet shows and nothing else - no answer picked from the model's name, no move to another shape when this
+ * one comes back refused. Unlocked, the question is the app's again, and the note under the title says which of the two
+ * the sheet is in.
+ */
+@Composable
+private fun ContractLock(locked: Boolean, onToggle: (Boolean) -> Unit) {
+    val tint = if (locked) Tokens.Ink else Tokens.MutedText
+    Row(
+        Modifier.clip(RoundedCornerShape(10.dp)).clickable { onToggle(!locked) }.padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
+            contentDescription = stringResource(if (locked) R.string.key_contract_unlock else R.string.key_contract_lock),
+            tint = tint, modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            stringResource(if (locked) R.string.key_contract_locked else R.string.key_contract_auto),
+            fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 11.5.sp, color = tint,
+        )
+    }
 }
 
 /** The name of a contract as the sheet offers it. */

@@ -171,6 +171,7 @@ private fun knownReason(context: Context, reason: String): String? {
         reason == "contract:shape-not-kept" -> context.getString(R.string.reason_contract_shape_not_kept)
         reason == "contract:line-count" -> context.getString(R.string.reason_contract_line_count)
         reason == "contract:no-shape-worked" -> context.getString(R.string.reason_contract_no_shape_worked)
+        reason == "contract:locked" -> context.getString(R.string.reason_contract_locked)
         // A page that spent its request ceiling is that page's failure, and the batch carries on to the next page: the
         // row has to say what happened to it rather than that the engine is unavailable, which names nothing to do.
         reason == PAGE_REQUEST_CAP -> context.getString(R.string.reason_page_request_cap)

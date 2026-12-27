@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -110,6 +111,31 @@ class BackupRoundTripTest {
         assertEquals("Mihon", summary.mihonFolder)
         assertEquals("Downloads", summary.saveFolder)
         assertTrue("no folder permission is restored", SettingsRepository(after).current().mihonTreeUri == null)
+    }
+
+    /** The lock on a shape rides in the entry it was set on: the other phone gets it back with the entry. */
+    @Test fun aLockedShapeComesBackWithItsEntry() = runBlocking {
+        val before = MemoryDataStore()
+        SettingsRepository(before).setCustomKeys(
+            listOf(
+                CustomAiEntry(
+                    "c1", "https://api.example.com/v1", "some/model", 1,
+                    contract = "PLAIN_INSTRUCTION", contractLocked = true,
+                ),
+            ),
+        )
+        val phoneA = AppBackup(db(), SettingsRepository(before), Extras("ar", emptySet()), fonts = Bundled())
+        val bytes = ByteArrayOutputStream()
+            .also { phoneA.write(phoneA.create("0.9.2", mihonFolder = null, saveFolder = null), it) }
+            .toByteArray()
+
+        val after = MemoryDataStore()
+        val phoneB = AppBackup(db(), SettingsRepository(after), Extras("en", emptySet()), fonts = Bundled())
+        phoneB.restore(phoneB.read(ByteArrayInputStream(bytes)))
+
+        val restored = SettingsRepository(after).current().customKeys.single()
+        assertEquals("PLAIN_INSTRUCTION", restored.contract)
+        assertTrue("the lock did not come back with its entry", restored.contractLocked)
     }
 
     private companion object {

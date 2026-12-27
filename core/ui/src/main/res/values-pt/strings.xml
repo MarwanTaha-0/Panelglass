@@ -159,6 +159,11 @@
     <string name="key_contract_lines">Linhas numeradas</string>
     <string name="key_contract_plain">Instrução simples</string>
     <string name="key_contract_pair_cost">Um pedido por página: as linhas vão juntas e voltam a separar-se.</string>
+    <string name="key_contract_lock">Bloquear a forma</string>
+    <string name="key_contract_unlock">Desbloquear a forma</string>
+    <string name="key_contract_locked">Bloqueada</string>
+    <string name="key_contract_auto">Automático</string>
+    <string name="key_contract_locked_note">Bloqueada: este modelo é pedido apenas nesta forma. Nada é escolhido pelo nome e nenhuma outra forma é tentada.</string>
     <string name="key_gemini_compat_note">Gemini através do seu endpoint compatível com OpenAI.</string>
     <string name="key_model_needed">Escreva primeiro um id de modelo</string>
     <string name="key_test_note">O teste envia um pedido pequeno e gasta alguns tokens.</string>
@@ -1406,4 +1411,5 @@
     <string name="reason_contract_shape_not_kept">a resposta não manteve a forma pedida</string>
     <string name="reason_contract_line_count">a resposta tem um número de linhas diferente do da página</string>
     <string name="reason_contract_no_shape_worked">nenhuma das formas de perguntar ao modelo traduziu a página</string>
+    <string name="reason_contract_locked">a forma está bloqueada, por isso nenhuma outra foi tentada - desbloqueie para a app encontrar uma</string>
 </resources>

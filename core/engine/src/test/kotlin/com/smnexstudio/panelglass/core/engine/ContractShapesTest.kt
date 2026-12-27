@@ -1,7 +1,10 @@
 package com.smnexstudio.panelglass.core.engine
 
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
+import com.smnexstudio.panelglass.core.engine.llm.REASON_SHAPE_LOCKED
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.PairSeparator
@@ -44,8 +47,9 @@ class ContractShapesTest {
         MockResponse().setBody("""{"choices":[{"message":{"content":"${text.replace("\n", "\\n")}"},"finish_reason":"stop"}]}""")
 
     private suspend fun engine(
-        contract: TranslationContract,
+        contract: TranslationContract?,
         model: String = "nvidia/riva-translate-4b-instruct-v2",
+        locked: Boolean = false,
     ): CustomOpenAiEngine {
         val base = server.url("/v1").toString()
         settings.setCustomBaseUrl(base)
@@ -56,7 +60,11 @@ class ContractShapesTest {
                 // has its own tests in CustomOpenAiEngineTest, and these are about one shape's mechanics.
                 CustomAiEntry(
                     "c1", base, model, 1,
-                    contract = contract.name, contractManual = true,
+                    contract = contract?.name,
+                    // A pick is a pick only when he made one: a locked shape is the same promise made with the switch,
+                    // and the ladder's own tests are what keep the two apart.
+                    contractManual = contract != null && !locked,
+                    contractLocked = locked,
                 ),
             ),
         )
@@ -292,5 +300,56 @@ class ContractShapesTest {
             settings.current().customKeys.first { it.id == "c1" }.contract,
             "the shape that worked was not remembered on the entry",
         )
+    }
+
+    /**
+     * The lock: the shape on the sheet is the shape the page is asked in, and nothing else is tried.
+     *
+     * Unlocked, a page that translated nothing walks the ladder to the next shape. Locked, the same page is one request,
+     * and the failure names the lock so it can be opened - the app does not answer over his decision.
+     */
+    @Test
+    fun aLockedShapeIsTheOnlyOneAskedAndItsFailureSaysSo() = runBlocking {
+        val echoed = """[{"i":0,"text":"Hello there"},{"i":1,"text":"See you"}]"""
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse = reply(echoed)
+        }
+
+        val failure = runCatching { engine(TranslationContract.NORMAL, locked = true).translate(req) }.exceptionOrNull()
+
+        assertTrue(failure is EngineException, "a page that translated nothing was returned as translated")
+        assertEquals(1, bodies().size, "the ladder stepped past the locked shape")
+        val reason = (failure as EngineException).failure as EngineFailure.Unavailable
+        assertEquals(REASON_SHAPE_LOCKED, reason.reason, "the failure did not say the shape is locked")
+    }
+
+    /**
+     * A locked shape is asked even when the model's own name says another one: the table's answer is the app choosing,
+     * and the lock is his answer that it must not.
+     */
+    @Test
+    fun aLockedShapeIsAskedEvenWhenTheModelNameSaysAnother() = runBlocking {
+        // A pair family by name, so an entry the app decides for would be asked in the pair shape first.
+        server.enqueue(reply("""[{"i":0,"text":"إلى اللقاء"},{"i":1,"text":"أهلاً"}]"""))
+
+        val out = engine(TranslationContract.NORMAL, locked = true).translate(req)
+
+        assertEquals(listOf("إلى اللقاء", "أهلاً"), out.map { it.text })
+        val sent = bodies()
+        assertEquals(1, sent.size, "the page was asked more than once")
+        assertTrue("en-ar" !in sent[0], "the pair shape was asked although the sheet showed the JSON one: ${sent[0].take(200)}")
+    }
+
+    /** The same entry unlocked: the model's name decides, and the JSON answer is not what that shape takes. */
+    @Test
+    fun anUnlockedShapeStillFollowsTheModelName() = runBlocking {
+        server.enqueue(reply("""[{"i":0,"text":"إلى اللقاء"},{"i":1,"text":"أهلاً"}]"""))
+
+        val failure = runCatching { engine(null).translate(req) }.exceptionOrNull()
+
+        assertTrue(failure is EngineException, "the pair shape took a JSON answer as a translated page")
+        val sent = bodies()
+        assertEquals(1, sent.size)
+        assertTrue("en-ar" in sent[0], "the model's name did not decide the shape: ${sent[0].take(200)}")
     }
 }

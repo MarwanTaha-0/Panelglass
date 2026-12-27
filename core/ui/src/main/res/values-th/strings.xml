@@ -155,6 +155,11 @@
     <string name="key_contract_lines">บรรทัดมีหมายเลข</string>
     <string name="key_contract_plain">คำสั่งตรง</string>
     <string name="key_contract_pair_cost">หนึ่งคำขอต่อหน้า บรรทัดไปด้วยกันแล้วแยกกลับ</string>
+    <string name="key_contract_lock">ล็อกรูปแบบ</string>
+    <string name="key_contract_unlock">ปลดล็อกรูปแบบ</string>
+    <string name="key_contract_locked">ล็อกอยู่</string>
+    <string name="key_contract_auto">อัตโนมัติ</string>
+    <string name="key_contract_locked_note">ล็อกอยู่: โมเดลนี้ถูกถามในรูปแบบนี้เท่านั้น ไม่มีการเลือกจากชื่อและไม่ลองรูปแบบอื่น</string>
     <string name="key_gemini_compat_note">Gemini ผ่านปลายทางที่เข้ากันได้กับ OpenAI</string>
     <string name="key_model_needed">พิมพ์รหัสโมเดลก่อน</string>
     <string name="key_test_note">การทดสอบส่งคำขอเล็ก ๆ หนึ่งครั้งและใช้โทเคนเล็กน้อย</string>
@@ -1379,4 +1384,5 @@
     <string name="reason_contract_shape_not_kept">คำตอบไม่ได้อยู่ในรูปแบบที่ขอ</string>
     <string name="reason_contract_line_count">จำนวนบรรทัดในคำตอบไม่ตรงกับหน้า</string>
     <string name="reason_contract_no_shape_worked">ไม่มีรูปแบบการถามใดที่แปลหน้านี้ได้</string>
+    <string name="reason_contract_locked">รูปแบบถูกล็อก จึงไม่ได้ลองรูปแบบอื่น - ปลดล็อกเพื่อให้แอปหารูปแบบอื่น</string>
 </resources>

@@ -137,12 +137,20 @@ class CustomOpenAiEngine @Inject constructor(
             TranslationContract.named(entryNow.contract)
         }
         // A shape he picked in the sheet is the shape the page is asked in, and nothing else is tried: the picker is on
-        // that entry's screen, so stepping past his own answer would be the app deciding over him.
-        if (entryNow?.contractManual == true) {
+        // that entry's screen, so stepping past his own answer would be the app deciding over him. A locked shape is the
+        // same promise made with the switch, and it holds for the reply as well: a page the shape could not carry is
+        // reported as the shape's failure, naming the lock, rather than answered in another shape he did not choose.
+        val locked = entryNow?.contractLocked == true
+        if (entryNow?.contractManual == true || locked) {
             return try {
                 translateIn(req, first, budget)
             } catch (refused: GuardRefusal) {
-                throw EngineException(EngineFailure.Unavailable(id, refused.reason))
+                throw EngineException(EngineFailure.Unavailable(id, if (locked) REASON_SHAPE_LOCKED else refused.reason))
+            } catch (e: EngineException) {
+                if (locked && e.failure is EngineFailure.Malformed) {
+                    throw EngineException(EngineFailure.Unavailable(id, REASON_SHAPE_LOCKED))
+                }
+                throw e
             }
         }
         var contract = first
@@ -929,6 +937,12 @@ internal const val REASON_NOT_A_TRANSLATION = "contract:not-a-translation"
 internal const val REASON_SHAPE_NOT_KEPT = "contract:shape-not-kept"
 internal const val REASON_LINE_COUNT = "contract:line-count"
 internal const val REASON_NO_SHAPE_WORKED = "contract:no-shape-worked"
+
+/**
+ * The shape is locked, so this is as far as the page gets: no other shape was tried, because the lock is his answer that
+ * the app must not choose for him. The sentence says so, and says the lock can be opened.
+ */
+internal const val REASON_SHAPE_LOCKED = "contract:locked"
 
 /** The probe's own text: four words that name themselves, so no answer to it can be mistaken for a page's line. */
 internal const val PROBE_TEXT = "Panelglass shape probe: the lamp is on the table."

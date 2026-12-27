@@ -1084,7 +1084,11 @@ class SettingsRepository @Inject constructor(
                     // model that was never asked. A new entry keeps what it was created with, which is how a contract
                     // chosen for it survives its own creation.
                     was != null && was.model != entry.model -> entry.copy(
-                        contract = null, contractManual = false, pairSeparator = null, thinkingMode = null,
+                        // A locked shape is his own decision about this entry, so a new model is asked in it too: the
+                        // lock is what he pressed when he wanted the question to stop being answered for him.
+                        contract = if (was.contractLocked) was.contract else null,
+                        contractManual = if (was.contractLocked) was.contractManual else false,
+                        pairSeparator = null, thinkingMode = null,
                         thinkingEvidence = null, thinkingRefused = false,
                     )
                     // A changed address alone keeps his own choice about the contract, and drops the mechanism that was
@@ -1100,7 +1104,7 @@ class SettingsRepository @Inject constructor(
                         authManual = false,
                         // A shape the app settled on was found on the old address's model family, so it goes. A shape he
                         // picked is his own answer about how he wants the page asked, and it stays.
-                        contract = if (was.contractManual) was.contract else null,
+                        contract = if (was.contractManual || was.contractLocked) was.contract else null,
                         contractManual = was.contractManual,
                     )
                     else -> entry
@@ -1253,6 +1257,26 @@ class SettingsRepository @Inject constructor(
             if (current.contract == contract && current.contractManual == manual) return@edit
             p[K.customKeys] = customKeysJson.encodeToString(
                 list.map { if (it.id == entryId) it.copy(contract = contract, contractManual = manual) else it },
+            )
+        }
+    }
+
+    /**
+     * Locks the shape this entry is asked in, or gives the question back to the app.
+     *
+     * [shape] is what the sheet is showing, and locking pins exactly that: the entry is asked in it from then on, and
+     * nothing detects, swaps or tries another one. Unlocking leaves the shape where it is and hands the question back -
+     * the family table answers for the model again, and a shape that comes back refused may be moved on.
+     */
+    suspend fun setCustomContractLocked(entryId: String, locked: Boolean, shape: String? = null) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            val current = list.firstOrNull { it.id == entryId } ?: return@edit
+            val contract = if (locked) shape ?: current.contract else current.contract
+            if (current.contractLocked == locked && current.contract == contract) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(
+                list.map { if (it.id == entryId) it.copy(contract = contract, contractLocked = locked) else it },
             )
         }
     }

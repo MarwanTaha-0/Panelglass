@@ -155,6 +155,11 @@
     <string name="key_contract_lines">番号付きの行</string>
     <string name="key_contract_plain">直接の指示</string>
     <string name="key_contract_pair_cost">1ページに1リクエスト。各行はまとめて送られ、あとで分割されます。</string>
+    <string name="key_contract_lock">形式を固定</string>
+    <string name="key_contract_unlock">固定を解除</string>
+    <string name="key_contract_locked">固定中</string>
+    <string name="key_contract_auto">自動</string>
+    <string name="key_contract_locked_note">固定中: このモデルにはこの形式でのみ問い合わせます。名前から選ぶことも、別の形式を試すこともありません。</string>
     <string name="key_gemini_compat_note">OpenAI 互換エンドポイント経由の Gemini です。</string>
     <string name="key_model_needed">先にモデル ID を入力してください</string>
     <string name="key_test_note">テストは小さなリクエストを 1 回送り、少数のトークンを使います。</string>
@@ -1379,4 +1384,5 @@
     <string name="reason_contract_shape_not_kept">応答が求められた形式になっていません</string>
     <string name="reason_contract_line_count">応答の行数がページと一致しません</string>
     <string name="reason_contract_no_shape_worked">どの形式で尋ねてもページは翻訳されませんでした</string>
+    <string name="reason_contract_locked">形式が固定されているため、別の形式は試していません。固定を解除するとアプリが別の形式を探します</string>
 </resources>

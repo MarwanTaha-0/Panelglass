@@ -181,6 +181,11 @@
     <string name="key_contract_lines">سطور مرقّمة</string>
     <string name="key_contract_plain">طلب مباشر</string>
     <string name="key_contract_pair_cost">طلب واحد لكل صفحة: السطور بتتبعت مع بعض، مفصولة بحاجة تفرّقها تاني.</string>
+    <string name="key_contract_lock">اقفل الشكل</string>
+    <string name="key_contract_unlock">افتح القفل</string>
+    <string name="key_contract_locked">مقفول</string>
+    <string name="key_contract_auto">تلقائي</string>
+    <string name="key_contract_locked_note">مقفول: يُطلب من الموديل بهذا الشكل وحده، لا يُختار من اسمه ولا يُجرَّب شكل آخر.</string>
     <string name="key_gemini_compat_note">Gemini عبر نقطة النهاية المتوافقة مع OpenAI.</string>
     <string name="key_model_needed">اكتب معرّف طراز أولًا</string>
     <string name="key_test_note">يرسل الاختبار طلبًا صغيرًا واحدًا ويستهلك بضع وحدات.</string>
@@ -1534,4 +1539,5 @@
     <string name="reason_contract_shape_not_kept">الردّ مش على الشكل اللي اتطلب</string>
     <string name="reason_contract_line_count">عدد السطور في الردّ مختلف عن عدد سطور الصفحة</string>
     <string name="reason_contract_no_shape_worked">مفيش صيغة من الصيغ اللي ينفع يتطلب بيها الموديل ترجمت الصفحة</string>
+    <string name="reason_contract_locked">الشكل مقفول، فلم يُجرَّب غيره - افتح القفل ليجد التطبيق شكلاً آخر</string>
 </resources>

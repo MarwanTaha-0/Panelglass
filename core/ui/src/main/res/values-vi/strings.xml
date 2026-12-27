@@ -155,6 +155,11 @@
     <string name="key_contract_lines">Dòng đánh số</string>
     <string name="key_contract_plain">Chỉ dẫn trực tiếp</string>
     <string name="key_contract_pair_cost">Một yêu cầu cho mỗi trang: các dòng đi cùng nhau rồi tách lại.</string>
+    <string name="key_contract_lock">Khóa dạng gửi</string>
+    <string name="key_contract_unlock">Mở khóa dạng gửi</string>
+    <string name="key_contract_locked">Đã khóa</string>
+    <string name="key_contract_auto">Tự động</string>
+    <string name="key_contract_locked_note">Đã khóa: mô hình này chỉ được hỏi ở dạng này. Không chọn theo tên và không thử dạng khác.</string>
     <string name="key_gemini_compat_note">Gemini qua điểm cuối tương thích OpenAI.</string>
     <string name="key_model_needed">Nhập id mô hình trước</string>
     <string name="key_test_note">Kiểm tra gửi một yêu cầu nhỏ và dùng vài token.</string>
@@ -1382,4 +1387,5 @@
     <string name="reason_contract_shape_not_kept">câu trả lời không giữ đúng dạng được yêu cầu</string>
     <string name="reason_contract_line_count">số dòng trong câu trả lời khác với trang</string>
     <string name="reason_contract_no_shape_worked">không dạng hỏi nào dịch được trang này</string>
+    <string name="reason_contract_locked">dạng gửi đang bị khóa nên không thử dạng khác - mở khóa để ứng dụng tìm một dạng khác</string>
 </resources>

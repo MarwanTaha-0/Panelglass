@@ -21,7 +21,7 @@ For architectural components under test, see [ARCHITECTURE.md](ARCHITECTURE.md).
   - [core:pipeline (27 tests)](#corepipeline-27-tests)
   - [feature:browser (67 tests)](#featurebrowser-67-tests)
   - [feature:studio (259 tests)](#featurestudio-259-tests)
-  - [feature:settings (58 tests)](#featuresettings-58-tests)
+  - [feature:settings (62 tests)](#featuresettings-62-tests)
   - [feature:library (16 tests)](#featurelibrary-16-tests)
   - [app (21 tests)](#app-21-tests)
   - [core:ui (18 tests)](#coreui-18-tests)
@@ -234,7 +234,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `FontsViewModelTest` | 6 | Custom user font import, validation, and role assignment. |
 | `ReviewSavingTest` | 5 | Validates that bubble text edits auto-save 400 ms after typing pauses. |
 
-### feature:settings (58 tests)
+### feature:settings (62 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
 |---|---|---|
 | `SettingsViewModelTest` | 13 | Engine selection flows; API key sheets; language swapping; storage measurement. |
@@ -243,6 +243,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `MarkdownLiteTest` | 6 | In-app Markdown renderer: parses headings, links, bullets, and privacy documents. |
 | `SettingsSearchTest` | 4 | In-app settings search indexing and fuzzy query matching. |
 | `EnginePickerTest` | 5 | UI test for the engine selection dialog and API key entry prompts. |
+| `KeyShapeLockScreenshotTest` | 4 | The lock on the shape a Custom AI entry is asked in: locked and unlocked drawn in Arabic and English, the switch itself, and the sentence a page gets when the locked shape could not carry it. |
 
 ### feature:library (16 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |

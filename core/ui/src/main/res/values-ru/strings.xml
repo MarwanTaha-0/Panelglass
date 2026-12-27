@@ -167,6 +167,11 @@
     <string name="key_contract_lines">Нумерованные строки</string>
     <string name="key_contract_plain">Простая инструкция</string>
     <string name="key_contract_pair_cost">Один запрос на страницу: строки идут вместе и снова разделяются.</string>
+    <string name="key_contract_lock">Заблокировать форму</string>
+    <string name="key_contract_unlock">Разблокировать форму</string>
+    <string name="key_contract_locked">Заблокировано</string>
+    <string name="key_contract_auto">Авто</string>
+    <string name="key_contract_locked_note">Заблокировано: эта модель запрашивается только в этой форме. По имени ничего не выбирается и другие формы не пробуются.</string>
     <string name="key_gemini_compat_note">Gemini через совместимую с OpenAI конечную точку.</string>
     <string name="key_model_needed">Сначала укажите id модели</string>
     <string name="key_test_note">Проверка отправляет один небольшой запрос и тратит несколько токенов.</string>
@@ -1466,4 +1471,5 @@
     <string name="reason_contract_shape_not_kept">ответ не в той форме, которую просили</string>
     <string name="reason_contract_line_count">в ответе другое число строк, чем на странице</string>
     <string name="reason_contract_no_shape_worked">ни одна из форм запроса не перевела страницу</string>
+    <string name="reason_contract_locked">форма заблокирована, поэтому другие не пробовались - разблокируйте, чтобы приложение нашло другую</string>
 </resources>

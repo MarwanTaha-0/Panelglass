@@ -155,6 +155,11 @@
     <string name="key_contract_lines">編號行</string>
     <string name="key_contract_plain">直接指令</string>
     <string name="key_contract_pair_cost">每頁一次請求：各行一起送出，以可再拆分的方式分隔。</string>
+    <string name="key_contract_lock">鎖定格式</string>
+    <string name="key_contract_unlock">解鎖格式</string>
+    <string name="key_contract_locked">已鎖定</string>
+    <string name="key_contract_auto">自動</string>
+    <string name="key_contract_locked_note">已鎖定：只以這一格式請求此模型。不會依名稱選擇，也不會嘗試其他格式。</string>
     <string name="key_gemini_compat_note">透過相容 OpenAI 的端點使用 Gemini。</string>
     <string name="key_model_needed">請先填寫模型 ID</string>
     <string name="key_test_note">測試會送出一個小請求並消耗少量 token。</string>
@@ -1379,4 +1384,5 @@
     <string name="reason_contract_shape_not_kept">回覆沒有保持要求的格式</string>
     <string name="reason_contract_line_count">回覆的行數與頁面不同</string>
     <string name="reason_contract_no_shape_worked">所有可用的提問格式都沒能翻譯此頁面</string>
+    <string name="reason_contract_locked">格式已鎖定，因此沒有嘗試其他格式 - 解鎖後應用程式會另找一種</string>
 </resources>

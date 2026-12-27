@@ -159,6 +159,11 @@
     <string name="key_contract_lines">Nummerierte Zeilen</string>
     <string name="key_contract_plain">Einfache Anweisung</string>
     <string name="key_contract_pair_cost">Eine Anfrage pro Seite: die Zeilen gehen zusammen und getrennt wieder auseinander.</string>
+    <string name="key_contract_lock">Form sperren</string>
+    <string name="key_contract_unlock">Sperre aufheben</string>
+    <string name="key_contract_locked">Gesperrt</string>
+    <string name="key_contract_auto">Automatisch</string>
+    <string name="key_contract_locked_note">Gesperrt: Dieses Modell wird nur in dieser Form gefragt. Aus seinem Namen wird nichts gewählt und keine andere Form versucht.</string>
     <string name="key_gemini_compat_note">Gemini über seinen OpenAI-kompatiblen Endpunkt.</string>
     <string name="key_model_needed">Zuerst eine Modell-ID eingeben</string>
     <string name="key_test_note">Der Test sendet eine kleine Anfrage und verbraucht einige Token.</string>
@@ -1406,4 +1411,5 @@
     <string name="reason_contract_shape_not_kept">die Antwort hat nicht die geforderte Form</string>
     <string name="reason_contract_line_count">die Antwort hat eine andere Zeilenzahl als die Seite</string>
     <string name="reason_contract_no_shape_worked">keine der abfragbaren Formen hat die Seite übersetzt</string>
+    <string name="reason_contract_locked">die Form ist gesperrt, deshalb wurde keine andere versucht - hebe die Sperre auf, damit die App eine findet</string>
 </resources>

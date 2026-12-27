@@ -107,6 +107,38 @@ class SettingsRepositoryTest {
     }
 
     /**
+     * The lock on the shape: what the sheet shows is pinned when the switch is pressed, and it holds where a shape the
+     * app settled on would have been forgotten - a new model, and a new address.
+     */
+    @Test fun theLockedShapeIsPinnedAndOutlivesAModelOrAnAddressChange() = runBlocking {
+        repo.setCustomKeys(listOf(CustomAiEntry("c1", "https://api.example.com/v1", "some/model", 1)))
+
+        repo.setCustomContractLocked("c1", locked = true, shape = "PLAIN_INSTRUCTION")
+        val locked = repo.current().customKeys.single()
+        assertEquals("locking pins the shape the sheet was showing", "PLAIN_INSTRUCTION", locked.contract)
+        assertTrue(locked.contractLocked, "the lock was not stored")
+
+        // A new model: a shape the app settled on goes with it, and a locked one is his own decision about the entry.
+        repo.setCustomKeys(repo.current().customKeys.map { it.copy(model = "other/model") })
+        assertEquals("a locked shape survives a new model", "PLAIN_INSTRUCTION", repo.current().customKeys.single().contract)
+        assertTrue(repo.current().customKeys.single().contractLocked)
+
+        // And a new address.
+        repo.setCustomKeys(repo.current().customKeys.map { it.copy(baseUrl = "https://other.example.com/v1") })
+        assertEquals(
+            "a locked shape survives a new address",
+            "PLAIN_INSTRUCTION",
+            repo.current().customKeys.single().contract,
+        )
+
+        // Unlocking gives the question back and leaves the shape where it is.
+        repo.setCustomContractLocked("c1", locked = false)
+        val open = repo.current().customKeys.single()
+        assertFalse(open.contractLocked, "the lock was not cleared")
+        assertEquals("unlocking does not change the shape", "PLAIN_INSTRUCTION", open.contract)
+    }
+
+    /**
      * A list of models belongs to the entry it was fetched for: an entry that is deleted takes its list with it, so the
      * settings do not keep up to five hundred ids for every entry he has ever removed.
      */

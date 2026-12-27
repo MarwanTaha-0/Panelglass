@@ -155,6 +155,11 @@
     <string name="key_contract_lines">번호가 붙은 줄</string>
     <string name="key_contract_plain">직접 지시</string>
     <string name="key_contract_pair_cost">페이지마다 요청 1회: 줄들이 함께 전송되고 다시 나뉩니다.</string>
+    <string name="key_contract_lock">형식 잠금</string>
+    <string name="key_contract_unlock">형식 잠금 해제</string>
+    <string name="key_contract_locked">잠김</string>
+    <string name="key_contract_auto">자동</string>
+    <string name="key_contract_locked_note">잠김: 이 모델에는 이 형식으로만 요청합니다. 이름에서 고르지 않고 다른 형식도 시도하지 않습니다.</string>
     <string name="key_gemini_compat_note">OpenAI 호환 엔드포인트를 통한 Gemini입니다.</string>
     <string name="key_model_needed">먼저 모델 ID를 입력하세요</string>
     <string name="key_test_note">테스트는 작은 요청 하나를 보내고 토큰을 조금 사용합니다.</string>
@@ -1379,4 +1384,5 @@
     <string name="reason_contract_shape_not_kept">응답이 요청한 형식을 지키지 않았습니다</string>
     <string name="reason_contract_line_count">응답의 줄 수가 페이지와 다릅니다</string>
     <string name="reason_contract_no_shape_worked">어떤 형식으로 물어도 페이지가 번역되지 않았습니다</string>
+    <string name="reason_contract_locked">형식이 잠겨 있어 다른 형식을 시도하지 않았습니다. 잠금을 풀면 앱이 다른 형식을 찾습니다</string>
 </resources>
