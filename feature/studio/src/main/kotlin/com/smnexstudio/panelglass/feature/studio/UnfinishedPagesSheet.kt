@@ -134,6 +134,9 @@ internal fun UnfinishedPagesSheetBody(
                 }
                 items(pages, key = { it.pageId }) { page ->
                     val on = page.pageId in picked
+                    // Read here, in the item's own composable scope: the picture's label is a string resource, and a
+                    // semantics block is not a place a composable call may be made from.
+                    val label = numberedString(UiR.string.studio_unfinished_page, page.index + 1)
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp).clip(RoundedCornerShape(Radii.row))
                             .background(if (on) Tokens.YellowTint else Tokens.Card)
@@ -147,7 +150,7 @@ internal fun UnfinishedPagesSheetBody(
                         Box(
                             Modifier.size(48.dp).clip(RoundedCornerShape(Radii.row))
                                 .clickable { onOpenPage(page.chapterId, page.index) }
-                                .semantics { contentDescription = numberedString(UiR.string.studio_unfinished_page, page.index + 1) },
+                                .semantics { contentDescription = label },
                             contentAlignment = Alignment.Center,
                         ) {
                             PageThumb(pageFile(page.file), Modifier.size(width = 34.dp, height = 48.dp), targetDp = 48)
@@ -155,9 +158,8 @@ internal fun UnfinishedPagesSheetBody(
                         Spacer(Modifier.width(10.dp))
                         Column(Modifier.weight(1f)) {
                             Text(
-                                numberedString(UiR.string.studio_unfinished_page, page.index + 1),
-                                fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.Ink,
-                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                label, fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp,
+                                color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis,
                             )
                             // A page already tried again and failed again says so, in the colour the screen uses for what
                             // went wrong: one line under the name, no badge competing with the page's own number.
