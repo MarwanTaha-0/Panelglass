@@ -332,7 +332,7 @@ class ProviderEngineTest {
             listOf(
                 "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview",
                 "gemini-3.5-flash", "gemini-omni-flash-preview", "gemma-4-26b-a4b-it",
-            ),
+            ).sorted(),
             engine.listModels().map { it.id }.sorted(),
         )
     }
