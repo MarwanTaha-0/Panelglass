@@ -191,12 +191,16 @@ internal object ThinkingPolicy {
      */
     private val GENERIC_LADDER = listOf(
         ThinkingAsk(ThinkingState.DISABLE, listOf(off()), judged = true),
+        // Both switches promise the same thing the effort field does, so both are judged by the reply: a degree that
+        // came back with reasoning tokens did not turn the thinking off, and the walk goes on. Marked as a claim that
+        // says nothing, they were accepted on their first reply - a model that thought under them was recorded as
+        // settled, and every page after it thought.
         ThinkingAsk(
-            ThinkingState.UNKNOWN,
+            ThinkingState.DISABLE,
             listOf("chat_template_kwargs" to buildJsonObject { put("enable_thinking", false) }),
             judged = true,
         ),
-        ThinkingAsk(ThinkingState.UNKNOWN, listOf("enable_thinking" to JsonPrimitive(false)), judged = true),
+        ThinkingAsk(ThinkingState.DISABLE, listOf("enable_thinking" to JsonPrimitive(false)), judged = true),
     )
 
     /**

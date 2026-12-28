@@ -797,7 +797,13 @@ class CustomOpenAiEngine @Inject constructor(
         // The entry-wide field is the older, coarser memory: a mechanism it names is reused, but the entry-wide "every
         // mechanism was refused" is not - that was written when one answer covered a whole entry, and it would silence a
         // model this version has not tried yet. A refusal is remembered per model now.
-        val remembered = learnedHere ?: c.thinkingMode?.takeIf { !c.allowThinking && it != CustomAiEntry.THINKING_REFUSED }
+        // A control this route documents for this exact model is not replaced by a mechanism remembered on the entry:
+        // the provider's own answer for this model is the better evidence, and the remembered field was found on another
+        // one. A result learned for this exact model still wins, because it was found on it.
+        val documentedHere = ladder.size == 1 && !ladder.first().judged
+        val remembered = learnedHere ?: c.thinkingMode?.takeIf {
+            !c.allowThinking && !documentedHere && it != CustomAiEntry.THINKING_REFUSED
+        }
         val rungs: List<Rung> = when {
             c.allowThinking -> emptyList()
             remembered == CustomAiEntry.THINKING_REFUSED -> emptyList()
@@ -863,7 +869,7 @@ class CustomOpenAiEngine @Inject constructor(
                 // only addition is the thinking field: NVIDIA answers a control it does not take with "Invalid request"
                 // and nothing else, and a page is not worth failing over a field the app added for its own reasons.
                 val dropped = refusesField(refused.reason, field) ||
-                    (attempt.thinking != null && refused.reason.startsWith("HTTP 400"))
+                    (attempt.thinking != null && !saysTheCallIsWrong(refused.reason))
                 if (!dropped) throw e
                 refusal = e
             }
@@ -1136,6 +1142,19 @@ class CustomOpenAiEngine @Inject constructor(
     private fun stillThinking(attempt: Attempt): String? {
         val field = attempt.thinking ?: return null
         return "${CustomAiEntry.THINKING_STILL}|${attempt.state}|${field.first}=${field.second}"
+    }
+
+    /**
+     * Whether a 400 is about the call rather than about a field of ours: it names the model, the messages or the key.
+     *
+     * NVIDIA answers a control it does not take with "Invalid request" and no field named, so on a request whose only
+     * addition is the thinking field, the field is what it refused - and so is a 400 that names another field we added
+     * (temperature). A 400 that names the model or the messages is the call failing, and asking again without the field
+     * would spend a request learning nothing.
+     */
+    private fun saysTheCallIsWrong(reason: String): Boolean {
+        val said = reason.removePrefix("HTTP 400").lowercase()
+        return listOf("model", "message", "api key", "api_key", "unauthorized", "not found").any { it in said }
     }
 
     /**

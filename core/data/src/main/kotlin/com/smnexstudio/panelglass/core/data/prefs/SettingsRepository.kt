@@ -1628,6 +1628,7 @@ class SettingsRepository @Inject constructor(
             "customModelLists" to "the last model list each of his own Custom AI servers answered with: a cache the sheet opens on, fetched again on demand and never a source of truth",
             "customThinkingCaps" to "what those model lists said about turning thinking off, per model: read from the same reply as the list, expired after a week, and never a source of truth",
             "customThinkingCapsAt" to "when those facts were read, so they can expire; bookkeeping",
+            "customThinkingProfiles" to "what the app found about one entry's model's thinking-off field: a finding of its own, re-learned on the next page after a restore or a save",
             "blockListUpdatedAt" to "when the block lists were last fetched; bookkeeping",
             "automaticPacksDone" to "a one-time first-run flag for the language packs",
             "automaticModelsDone" to "a one-time first-run flag for the models",
