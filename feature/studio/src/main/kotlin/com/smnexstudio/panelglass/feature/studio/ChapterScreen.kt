@@ -220,7 +220,8 @@ class ChapterViewModel @Inject constructor(
             // A chapter a stopped batch is holding is run by the batch: the batch is what writes a finished chapter
             // into the folder he chose. Run here on its own, the chapter finished and stayed in the Studio - the
             // chapter whose page he retried, that never appeared in the save folder.
-            if (runner.writesFor(chapterId)) runner.retry(listOf(chapterId))
+            // now = true: the page he asked for runs as soon as the running batch reaches its next page boundary.
+            if (runner.writesFor(chapterId)) runner.retry(listOf(chapterId), now = true)
             else translator.startRemainingPages(chapterId, pageIds)
         }
     }
@@ -250,7 +251,7 @@ class ChapterViewModel @Inject constructor(
         viewModelScope.launch {
             settings.ignoreStudioPages(chapterId, ids)
             settings.dropProblem { it.chapterId == chapterId || chapterId in it.chapterIds }
-            runner.retry(listOf(chapterId))
+            runner.retry(listOf(chapterId), now = true)
         }
     }
 

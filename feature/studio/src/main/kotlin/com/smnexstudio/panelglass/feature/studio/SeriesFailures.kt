@@ -96,7 +96,9 @@ class SeriesFailureActions @Inject constructor(
      * [pageTargets] is empty for "the whole chapters", and names the pages per chapter for a selection.
      */
     internal var startBatch: (List<Long>, Map<Long, Set<Long>>) -> Unit = { chapters, pageTargets ->
-        if (pageTargets.isEmpty()) runner.retry(chapters) else runner.retryPages(pageTargets)
+        // now = true: a press on a page runs as soon as the running batch reaches its next page boundary, instead of
+        // waiting its turn behind a batch of sixty chapters.
+        if (pageTargets.isEmpty()) runner.retry(chapters, now = true) else runner.retryPages(pageTargets, now = true)
     }
 
     /** The series' unfinished pages as they change: a page that translates, or one he accepts, leaves this list. */

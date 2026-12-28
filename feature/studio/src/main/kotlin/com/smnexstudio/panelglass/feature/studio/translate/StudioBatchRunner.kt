@@ -38,6 +38,7 @@ import kotlinx.coroutines.flow.updateAndGet
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withTimeoutOrNull
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -215,6 +216,15 @@ class StudioBatchRunner @Inject constructor(
 
     /** The waits before a refused batch carries on by itself, so a test does not sit through sixty seconds. */
     internal var autoRetrySeconds: List<Int> = AUTO_RETRY_SECONDS
+
+    /**
+     * How long a page-level press waits for the running batch to reach a page boundary before it stops it anyway.
+     *
+     * A page is seconds, and the boundary is what makes the stop free: the page it was on is finished and saved rather
+     * than dropped in the middle of a request he paid for. A run that has not parked by the end of this is one that
+     * cannot, and the press is not worth the wait.
+     */
+    internal var yieldParkMs: Long = 30_000
 
     /** Told when a paused batch carries on, so the run service comes back with it. */
     private var host: RunHost = RunHost.NONE
@@ -599,6 +609,11 @@ class StudioBatchRunner @Inject constructor(
      * written. Run through the batch, the same pages are not paid for twice and the chapter is written.
      */
     suspend fun writesFor(chapterId: Long): Boolean {
+        // A batch that stood aside for a press is still the batch that writes its chapters, and it is not on [_queue]
+        // while the press runs: without this, a chapter it holds read as one no batch owns, and a press on it ran it
+        // outside the batch that would have written it out.
+        restoreWaiting()
+        if (_waiting.value.any { q -> q.items.any { it.chapterId == chapterId && it.status != BatchStatus.DONE } }) return true
         val live = _queue.value
         if (live != null) return !live.active && live.items.any { item -> item.chapterId == chapterId }
         return settings.studioBatch()?.items?.any { item -> item.chapterId == chapterId } == true
@@ -635,10 +650,14 @@ class StudioBatchRunner @Inject constructor(
      * that could not be written was then written into the series' own folder the second time, or refused a second time,
      * because the answer that let it write into a folder this tool did not make had been dropped with the queue.
      */
-    fun retry(chapterIds: List<Long>) {
+    fun retry(chapterIds: List<Long>, now: Boolean = false) {
         if (chapterIds.isEmpty()) return
         val from = _queue.value
         if (from != null) {
+            if (now && standsAside(from)) {
+                runAfterStoppingTheBatch(from, chapterIds, emptyMap())
+                return
+            }
             startRetry(chapterIds, from)
             return
         }
@@ -658,13 +677,17 @@ class StudioBatchRunner @Inject constructor(
      * given - with the selection carried on each chapter so that a page he did not tick is not attempted and a page that
      * worked is never paid for twice.
      */
-    fun retryPages(pageTargets: Map<Long, Set<Long>>) {
+    fun retryPages(pageTargets: Map<Long, Set<Long>>, now: Boolean = false) {
         val targets = pageTargets.filterValues { it.isNotEmpty() }
         if (targets.isEmpty()) return
         val chapterIds = targets.keys.toList()
         val asLists = targets.mapValues { (_, ids) -> ids.toList() }
         val from = _queue.value
         if (from != null) {
+            if (now && standsAside(from)) {
+                runAfterStoppingTheBatch(from, chapterIds, asLists)
+                return
+            }
             startRetry(chapterIds, from, asLists)
             return
         }
@@ -673,6 +696,80 @@ class StudioBatchRunner @Inject constructor(
             if (_queue.value != null || job?.isActive == true) return@launch
             if (saved == null) start(chapterIds, pageTargets = asLists) else startRetry(chapterIds, saved, asLists)
         }
+    }
+
+    /**
+     * Whether a press that runs now has a batch to stand aside first: one that still has work and is being driven.
+     *
+     * A batch that is not running - stopped, finished, or waiting its turn - needs no stopping: the press takes the room
+     * by the ordinary path and the batch behind it is where it already was.
+     */
+    private fun standsAside(from: BatchQueue): Boolean = from.active && job?.isActive == true
+
+    /**
+     * Runs a page-level press now instead of after the batch: the batch stops at its next page boundary, stands aside in
+     * the waiting list with the pause it already had, the press runs as its own batch with that batch's folder and
+     * answers, and the batch is carried on as soon as the press's drive ends - whatever ended it.
+     *
+     * The two never work at the same time. A page-level press used to wait its turn behind the whole batch, which for a
+     * series of sixty chapters is not what pressing Retry on one page asks for.
+     */
+    private fun runAfterStoppingTheBatch(from: BatchQueue, chapterIds: List<Long>, pageTargets: Map<Long, List<Long>>) {
+        // A second press landing while the first is still standing the batch aside queues behind it: two presses both
+        // stopping the same batch put it in the waiting list twice, and it would run twice for nothing.
+        if (yielding) {
+            startRetry(chapterIds, from, pageTargets)
+            return
+        }
+        yielding = true
+        val wasPaused = from.paused
+        val chapterId = from.items.getOrNull(from.current)?.chapterId
+        // A refusal the batch was being waited out for is about that batch's own run, and this press replaces it: the
+        // wait would otherwise fire behind the press and take the room from it, which is what cancelling the driver of a
+        // batch that is going looks like from the outside.
+        cancelAutoRetry()
+        scope.launch {
+            try {
+                // 1. The boundary. Paused first, so the page in flight is finished and saved rather than dropped.
+                pause()
+                if (chapterId != null) withTimeoutOrNull(yieldParkMs) { parkedOrDone(chapterId) }
+                // 2. The batch stands aside. Its driver is stopped and waited for here, so nothing behind this call can
+                //    claim the room in the window between the stop and the press.
+                val driver = job
+                if (chapterId != null) translator.cancel(chapterId)
+                driver?.cancel()
+                driver?.join()
+                val stood = from.copy(
+                    // His own pause travels with it, not the one this press just set: a batch he had paused is still paused
+                    // when it comes back, and one he had not is not left asking for a press he never made.
+                    paused = wasPaused,
+                    items = from.items.map { item ->
+                        if (item.status == BatchStatus.RUNNING) item.copy(status = BatchStatus.QUEUED) else item
+                    },
+                    updatedAt = now(),
+                )
+                _queue.value = null
+                // The chapters it is holding are still its own, so an export does not read them as free.
+                hold.feed(stood.items.filter { it.status != BatchStatus.DONE }.map { it.chapterId }.toSet())
+                // At the head, and in the waiting record with its own pause: a process killed during the press offers this
+                // batch back as what it was, and the press's own drive is what hands the room back to it when it ends.
+                _waiting.update { listOf(stood) + it }
+                writeWaiting()
+                // 3. The press takes the room and runs with that batch's folder and the answers the gate gave it.
+                startRetry(chapterIds, stood, pageTargets)
+            } finally {
+                // Cleared however the press ended, so a press that never took the room cannot block every press after it.
+                yielding = false
+            }
+        }
+    }
+
+    /** Set while a press is standing a batch aside, so a press landing in that window queues instead of yielding. */
+    private var yielding = false
+
+    /** Returns once the chapter's run is parked at a page boundary, or has stopped: nothing left to stop mid-page. */
+    private suspend fun parkedOrDone(chapterId: Long) {
+        translator.runs.map { it[chapterId] }.first { run -> run == null || !run.active || run.paused != null }
     }
 
     private fun startRetry(chapterIds: List<Long>, from: BatchQueue, pageTargets: Map<Long, List<Long>> = emptyMap()) {
