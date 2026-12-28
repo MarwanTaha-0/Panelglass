@@ -1133,8 +1133,9 @@ class SettingsViewModel @Inject constructor(
                 registry.setCustomKey(id, key)
                 // A new key can be a different account or a different gateway: what the old one took the key in says
                 // nothing about this one, so the entry starts at Bearer again, a header he picked included, and the next
-                // test call learns it.
-                repo.setCustomAuth(id, CustomAuth.BEARER, manual = false)
+                // test call learns it. His lock on that header was an answer about the old key, so it opens with it -
+                // Marwan's call: a new key gets its own detection - and nothing else on the entry moves.
+                repo.resetCustomAuth(id)
             }
             if (completesSelection) repo.setEngine(needsKeyTarget, EngineId.CUSTOM)
         }

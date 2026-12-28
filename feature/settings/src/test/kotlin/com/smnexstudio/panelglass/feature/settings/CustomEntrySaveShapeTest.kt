@@ -107,6 +107,35 @@ class CustomEntrySaveShapeTest {
         assertEquals("||", saved.pairSeparator)
     }
 
+    /**
+     * A new key opens the header lock and puts the header back to the default.
+     *
+     * Marwan's answer: the lock was his answer about that key, not about the entry. Everything else the sheet settled -
+     * the shape lock, the shape, the thinking mechanism - is untouched by a key change.
+     */
+    @Test
+    fun aNewKeyOpensTheHeaderLockAndGoesBackToBearer() {
+        val vm = rig.vm()
+        val base = CustomEndpoint.normalize(route)!!
+        runBlockingSet {
+            rig.settings.setCustomKeys(listOf(CustomAiEntry("c1", base, "alpha", 1)))
+            rig.settings.setCustomAuthLocked("c1", true, CustomAuth.X_API_KEY)
+            rig.settings.setCustomContractLocked("c1", true, "JSON_ONLY")
+            rig.settings.setCustomThinkingMode("c1", "DISABLE|reasoning_effort=none", CustomAiEntry.THINKING_CONFIRMED)
+        }
+
+        vm.saveCustomEntry("c1", "new-key", "alpha", route)
+        await("the key change to settle") { now().customKeys.singleOrNull()?.authLocked == false }
+
+        val saved = now().customKeys.single()
+        assertFalse("the header lock outlived the key it was made for", saved.authLocked)
+        assertEquals(CustomAuth.BEARER, saved.auth)
+        assertFalse("a header the app picked outlived the key it was picked for", saved.authManual)
+        assertTrue("a key change cleared the shape lock", saved.contractLocked)
+        assertEquals("JSON_ONLY", saved.contract)
+        assertEquals("DISABLE|reasoning_effort=none", saved.thinkingMode)
+    }
+
     /** The settings the repository holds right now. */
     private fun now() = kotlinx.coroutines.runBlocking { rig.settings.current() }
 

@@ -1285,6 +1285,27 @@ class SettingsRepository @Inject constructor(
     }
 
     /**
+     * Puts the header back to the default and opens its lock.
+     *
+     * A new key can be a different account or a different gateway, so what the old one took the key in says nothing
+     * about this one - and the lock was his answer about that key, not about the entry: it goes with it, and the next
+     * test call learns the header again from Bearer. Nothing else on the entry is touched.
+     */
+    suspend fun resetCustomAuth(entryId: String) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            val current = list.firstOrNull { it.id == entryId } ?: return@edit
+            if (!current.authLocked && current.auth == CustomAuth.BEARER && !current.authManual) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(
+                list.map {
+                    if (it.id == entryId) it.copy(auth = CustomAuth.BEARER, authManual = false, authLocked = false) else it
+                },
+            )
+        }
+    }
+
+    /**
      * Records which header this entry's server takes the key in.
      *
      * [manual] says where it came from: true when he picked it in the sheet, false when the server's own answer taught
