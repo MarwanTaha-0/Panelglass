@@ -353,6 +353,30 @@ class CustomThinkingOffTest {
         assertFalse(bodyOf(server.takeRequest()).containsKey("reasoning_effort"), "the second request carried it again")
     }
 
+    /**
+     * A 422 on a field the app added is that field being refused, not the page failing.
+     *
+     * NVIDIA answers a top-level `enable_thinking` with 422 and an effort value it does not take with 400: the same
+     * refusal in two statuses. Dropping the field and going on is what the walk is for; failing the page would make a
+     * server's spelling of "unknown parameter" look like a broken page.
+     */
+    @Test
+    fun aFieldRefusedWith422IsDroppedLikeA400() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(422)
+                .setBody("""{"error":{"message":"Unsupported parameter: enable_thinking"}}"""),
+        )
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = engine(model = "vendor/mystery-7b")
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello"), out.map { it.text }, "a refused field failed the page")
+        assertEquals(2, server.requestCount, "the walk did not go on after a 422")
+        assertTrue(bodyOf(server.takeRequest()).containsKey("reasoning_effort"))
+        assertFalse(bodyOf(server.takeRequest()).containsKey("reasoning_effort"), "the refused field was sent again")
+    }
+
     /** What one model refused is remembered for that model, and is not held against the next one on the entry. */
     @Test
     fun theRefusalIsRememberedForThatModelOnly() = runBlocking {

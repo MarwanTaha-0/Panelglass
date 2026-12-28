@@ -856,7 +856,13 @@ class CustomOpenAiEngine @Inject constructor(
                 break
             } catch (e: EngineException) {
                 val refused = e.failure as? EngineFailure.Unavailable
-                if (refused == null || !refused.reason.startsWith("HTTP 400")) throw e
+                // A 400 or a 422 on a request whose only addition is the thinking field is that field being refused:
+                // servers spell "I do not take this parameter" both ways - NVIDIA answers a control it does not know
+                // with a bare 400 and a top-level enable_thinking with a 422. Anything else is the call failing, and
+                // asking again without the field would spend a request learning nothing.
+                val refusedField = refused != null &&
+                    (refused.reason.startsWith("HTTP 400") || refused.reason.startsWith("HTTP 422"))
+                if (refused == null || !refusedField) throw e
                 // Only a 400 about a field of ours is that field being refused: the next mechanism is tried, and only
                 // when every one of them is refused is the entry marked as a model that keeps thinking. A 400 about
                 // anything else - the model, the key, the messages - is the call failing, and asking again without the
