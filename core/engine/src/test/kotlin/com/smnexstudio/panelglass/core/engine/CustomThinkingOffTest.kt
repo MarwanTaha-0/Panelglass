@@ -253,7 +253,7 @@ class CustomThinkingOffTest {
      */
     @Test
     fun aValidReplyThatThoughtIsKeptAsThePagesAnswer() = runBlocking {
-        repeat(3) { server.enqueue(MockResponse().setBody(thoughtOk)) }
+        repeat(4) { server.enqueue(MockResponse().setBody(thoughtOk)) }
         val engine = engine(model = "vendor/mystery-7b")
 
         val out = engine.translate(req)
@@ -301,7 +301,7 @@ class CustomThinkingOffTest {
      */
     @Test
     fun aModelThatNeverStopsThinkingCostsOneRequestOnLaterPages() = runBlocking {
-        repeat(3) { server.enqueue(MockResponse().setBody(thoughtOk)) }
+        repeat(4) { server.enqueue(MockResponse().setBody(thoughtOk)) }
         val engine = engine(model = "vendor/mystery-7b")
         engine.translate(req)
         assertEquals(4, server.requestCount)

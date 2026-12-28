@@ -296,6 +296,9 @@ internal object ThinkingPolicy {
                 off(),
                 "chat_template_kwargs" to buildJsonObject { put("enable_thinking", false) },
                 "enable_thinking" to JsonPrimitive(false),
+                // Marwan's call: the lowest effort value stays in the app, last, so a server that refuses it pays one
+                // dropped field and nothing else.
+                minimal(),
             ),
         )
         // A first-party route whose model nobody verified, and which documents no general route-level control: nothing

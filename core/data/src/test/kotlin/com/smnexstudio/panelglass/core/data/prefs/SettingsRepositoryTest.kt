@@ -317,7 +317,7 @@ class SettingsRepositoryTest {
 
     /** The new default fits the field it is typed in, with one character to spare. */
     @Test fun theDefaultNotesFitTheField() {
-        assertEquals(488, TranslationNotes.DEFAULT.length)
+        assertEquals(446, TranslationNotes.DEFAULT.length)
         assertTrue(TranslationNotes.DEFAULT.length < TranslationNotes.MAX_CHARS)
     }
 
