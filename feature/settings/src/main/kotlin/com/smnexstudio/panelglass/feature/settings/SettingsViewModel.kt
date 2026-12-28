@@ -1142,6 +1142,15 @@ class SettingsViewModel @Inject constructor(
     }
 
     /**
+     * The key saved for one entry, for the sheet's copy button.
+     *
+     * Read only when he presses copy, and never held in the sheet's state: the key is masked on screen, and this is the
+     * one way it leaves the entry without being shown. A keystore that cannot be read is no key to copy.
+     */
+    suspend fun savedCustomKey(entryId: String): String? =
+        runCatching { registry.customKey(entryId) }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    /**
      * Whether the last save could not learn the route's shape, so the id was kept exactly as he typed it. The field says
      * so instead of leaving him to wonder why one server's ids look different from another's.
      */

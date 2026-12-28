@@ -113,6 +113,9 @@
     <string name="key_title">%1$s のキー</string>
     <string name="key_hint">API キー</string>
     <string name="key_hint_saved">API キー（保存済み · 空欄のままで維持）</string>
+    <!-- Beside the key field: the key goes to the clipboard and is never shown. -->
+    <string name="key_copy">キーをコピー</string>
+    <string name="key_copied">コピーしました</string>
     <string name="key_model">モデル</string>
     <string name="key_model_shape_unknown">このサーバーはモデル ID の形式をまだ示していないため、一覧はそのまま表示します。ID 自体は入力したとおりに保存・送信します。</string>
     <string name="key_model_not_for_chat">翻訳には使えません</string>

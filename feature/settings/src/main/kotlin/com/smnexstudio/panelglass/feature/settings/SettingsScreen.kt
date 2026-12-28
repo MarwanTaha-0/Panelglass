@@ -282,6 +282,8 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             currentModel = entry?.model.orEmpty(),
             onSave = { key, model, baseUrl, think -> vm.saveCustomEntry(entry?.id, key, model, baseUrl, think) },
             onRemove = if (entry != null && entry.id in keyed) ({ vm.removeCustomEntryKey(entry.id) }) else null,
+            // His key can be copied out of the sheet without ever being shown: the saved one, or what he has typed.
+            onCopyKey = entry?.id?.let { id -> suspend { vm.savedCustomKey(id) } },
             onDismiss = { sheets.customKeyFor = null; vm.clearNeedsKey() },
             currentBaseUrl = entry?.baseUrl.orEmpty(),
             allowThinking = entry?.allowThinking == true,

@@ -113,6 +113,9 @@
     <string name="key_title">%1$s 密钥</string>
     <string name="key_hint">API 密钥</string>
     <string name="key_hint_saved">API 密钥（已保存 · 留空则保留）</string>
+    <!-- Beside the key field: the key goes to the clipboard and is never shown. -->
+    <string name="key_copy">复制密钥</string>
+    <string name="key_copied">已复制</string>
     <string name="key_model">模型</string>
     <string name="key_model_shape_unknown">此服务器尚未给出其模型 ID 的格式，因此列表按原样显示；ID 本身按你输入的原样保存并发送。</string>
     <string name="key_model_not_for_chat">不适用于翻译</string>
