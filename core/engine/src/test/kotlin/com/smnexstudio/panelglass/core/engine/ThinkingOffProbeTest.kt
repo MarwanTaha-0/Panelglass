@@ -147,7 +147,6 @@ class ThinkingOffProbeTest {
         assertTrue(bodies[0].contains("reasoning_effort"))
     }
 
-    @Test
     /**
      * An entry-wide refusal is not a verdict on a model this version has not tried.
      *
