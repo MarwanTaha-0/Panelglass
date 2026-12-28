@@ -1129,6 +1129,10 @@ class SettingsViewModel @Inject constructor(
                 s.customKeys.map { if (it.id == id) entry else it }
             }
             repo.setCustomKeys(list)
+            // A save is his "start over on think-off": what the app had learned about this entry's model - the degree
+            // that worked and the mark that every degree was refused - goes, so the next page walks the ladder again.
+            // Only the learning goes; the locks, the shape and the marker between a page's lines stay.
+            repo.clearCustomThinking(id)
             if (key != null) {
                 registry.setCustomKey(id, key)
                 // A new key can be a different account or a different gateway: what the old one took the key in says

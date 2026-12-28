@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -102,9 +103,11 @@ class CustomEntrySaveShapeTest {
         assertEquals(CustomAuth.X_API_KEY, saved.auth)
         assertTrue("the shape lock did not survive a save", saved.contractLocked)
         assertEquals("JSON_ONLY", saved.contract)
-        assertEquals("DISABLE|reasoning_effort=none", saved.thinkingMode)
-        assertEquals(CustomAiEntry.THINKING_CONFIRMED, saved.thinkingEvidence)
         assertEquals("||", saved.pairSeparator)
+        // What the app found about think-off is not his answer, and a save starts it over: see the test below.
+        assertNull("a save kept what the app had learned about think-off", saved.thinkingMode)
+        assertNull(saved.thinkingEvidence)
+        assertFalse(saved.thinkingRefused)
     }
 
     /**
@@ -135,6 +138,48 @@ class CustomEntrySaveShapeTest {
         assertEquals("JSON_ONLY", saved.contract)
         assertEquals("DISABLE|reasoning_effort=none", saved.thinkingMode)
     }
+
+    /**
+     * A save starts think-off over: what the app had learned is cleared, and the entry is back in the state that probes.
+     *
+     * Marwan's call - the extra first page is fine. The state it must never be left in is the one that sends no field,
+     * which is what a refused mark does: cleared, the entry has no result yet, and a call with no result walks the
+     * ladder (CustomThinkingOffTest.anUnknownModelIsAskedSomethingAndLearns is the request half of this).
+     */
+    @Test
+    fun aSaveStartsThinkOffOverAndLeavesNothingThatSendsNoField() {
+        val vm = rig.vm()
+        val base = CustomEndpoint.normalize(route)!!
+        runBlockingSet {
+            rig.settings.setCustomKeys(
+                listOf(
+                    CustomAiEntry(
+                        "c1", base, "alpha", 1,
+                        thinkingMode = CustomAiEntry.THINKING_REFUSED,
+                        thinkingEvidence = CustomAiEntry.THINKING_CONFIRMED,
+                        thinkingRefused = true,
+                    ),
+                ),
+            )
+            rig.settings.setCustomThinkingProfile("c1", "alpha", "DISABLE|reasoning_effort=none")
+            rig.settings.setCustomThinkingProfile("c1", "beta", "still|DISABLE|reasoning_effort=none")
+        }
+        assertTrue("the refused mark was not stored", now().customKeys.single().thinkingRefused)
+
+        vm.saveCustomEntry("c1", null, "alpha", route)
+        await("the save to finish") { !now().customKeys.single().thinkingRefused }
+
+        val saved = now().customKeys.single()
+        assertNull("a refused mark outlived the save that was meant to clear it", saved.thinkingMode)
+        assertNull(saved.thinkingEvidence)
+        assertFalse("the entry is left in the state that sends no field", saved.thinkingRefused)
+        assertNull("a learned degree outlived the save", profileOf("c1", "alpha"))
+        assertNull("a learned degree outlived the save", profileOf("c1", "beta"))
+    }
+
+    /** What the app learned about one entry's model's think-off field, as the request path reads it. */
+    private fun profileOf(entryId: String, model: String) =
+        kotlinx.coroutines.runBlocking { rig.settings.customThinkingProfile(entryId, model) }
 
     /** The settings the repository holds right now. */
     private fun now() = kotlinx.coroutines.runBlocking { rig.settings.current() }

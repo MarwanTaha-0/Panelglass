@@ -1285,6 +1285,45 @@ class SettingsRepository @Inject constructor(
     }
 
     /**
+     * Forgets what the app learned about turning this entry's model's thinking off.
+     *
+     * The degree that worked, the verdict that came with it, and the mark that every degree was refused all go, for the
+     * entry and for every model on it: Marwan's call is that saving an entry means "start over on think-off", and the
+     * extra first page that costs is fine. What it must never leave behind is the state that sends no field - a cleared
+     * entry is the "no result yet" state, which walks the ladder and learns from its own answer.
+     *
+     * Only what the app found goes: the locks, the shape and the marker between a page's lines are his answers, not the
+     * app's findings, and they stay.
+     */
+    suspend fun clearCustomThinking(entryId: String) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            val current = list.firstOrNull { it.id == entryId }
+            if (current != null &&
+                (current.thinkingMode != null || current.thinkingEvidence != null || current.thinkingRefused)
+            ) {
+                p[K.customKeys] = customKeysJson.encodeToString(
+                    list.map {
+                        if (it.id == entryId) {
+                            it.copy(thinkingMode = null, thinkingEvidence = null, thinkingRefused = false)
+                        } else {
+                            it
+                        }
+                    },
+                )
+            }
+            val all = stringMapOf(p[K.customThinkingProfiles]).toMutableMap()
+            val before = all.size
+            all.keys.removeAll { it.startsWith(entryId + "|") }
+            if (all.size != before) {
+                if (all.isEmpty()) p.remove(K.customThinkingProfiles)
+                else p[K.customThinkingProfiles] = customThinkingCapsJson.encodeToString(all)
+            }
+        }
+    }
+
+    /**
      * Puts the header back to the default and opens its lock.
      *
      * A new key can be a different account or a different gateway, so what the old one took the key in says nothing
