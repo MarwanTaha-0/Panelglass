@@ -231,9 +231,10 @@ class CustomThinkingOffTest {
                 """"usage":{"completion_tokens":1024,"completion_tokens_details":{"reasoning_tokens":1024}}}""",
         )
         repeat(6) { server.enqueue(empty) }
-        val engine = engine(model = "nvidia/nemotron-3.5-lightning-30b-a3b")
 
-        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+        val e = assertThrows(EngineException::class.java) {
+            runBlocking { engine(model = "nvidia/nemotron-3.5-lightning-30b-a3b").translate(req) }
+        }
 
         val failure = e.failure
         assertTrue(failure is EngineFailure.Unavailable, "an empty cut reply was not a failure: $failure")
