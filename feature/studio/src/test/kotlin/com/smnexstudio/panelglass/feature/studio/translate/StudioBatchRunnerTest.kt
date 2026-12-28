@@ -120,10 +120,6 @@ class StudioBatchRunnerTest {
     private val settings = SettingsRepository(MemoryDataStore())
 
     @Before fun setUp() {
-        // These tests script the engine's replies page by page, and a series' glossary is now built by itself from the
-        // first finished chapter - a call of its own, on a coroutine of its own, that would take the next scripted reply.
-        // The switch is off here for that reason; AutoGlossarySwitchTest is what covers the switch itself.
-        runBlocking { settings.setAutoGlossary(false) }
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         root = File(context.filesDir, "batch-test").apply { deleteRecursively(); mkdirs() }
         repo = StudioRepository(db, StudioFiles(File(root, "studio")))
