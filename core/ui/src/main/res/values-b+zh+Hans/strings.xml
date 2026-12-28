@@ -389,6 +389,7 @@
     <string name="studio_unfinished_select_all">全选</string>
     <string name="studio_unfinished_retry_selected">重试所选</string>
     <string name="studio_unfinished_ignore_selected">忽略所选</string>
+    <string name="studio_unfinished_failed_again">重试后仍然失败</string>
     <string name="studio_unfinished_retry_and_ignore_rest">重试所选，忽略其余</string>
     <string name="studio_unfinished_page">第 %1$d 页</string>
     <string name="studio_cancelled">已停止。点“继续”从中断处接着做。</string>

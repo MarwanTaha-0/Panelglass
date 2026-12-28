@@ -118,6 +118,15 @@ data class StudioPage(
     val stages: Set<StudioStage> = emptySet(),
     /** Why the last stage run failed on this page, shown on its tile; null when it did not. */
     val failed: String? = null,
+    /**
+     * How many runs have left this page failed, one per run and not per request inside it.
+     *
+     * Zero on every page that never failed and on every page that translated since: a run that saves a page's
+     * translation clears both this and [failed], so a page's count is only ever about the failures since it last worked.
+     * Two or more is a page that has failed again after being tried again, which is what the unfinished pages list says
+     * about it.
+     */
+    @ColumnInfo(defaultValue = "0") val attempts: Int = 0,
 ) {
     val reviewed: Boolean get() = StudioStage.REVIEWED in stages
     /** Directory of this page's files, relative to the Studio root. */

@@ -396,6 +396,7 @@
     <string name="studio_unfinished_select_all">Alle auswählen</string>
     <string name="studio_unfinished_retry_selected">Auswahl erneut versuchen</string>
     <string name="studio_unfinished_ignore_selected">Auswahl ignorieren</string>
+    <string name="studio_unfinished_failed_again">Nach dem erneuten Versuch gescheitert</string>
     <string name="studio_unfinished_retry_and_ignore_rest">Auswahl erneut, Rest ignorieren</string>
     <string name="studio_unfinished_page">Seite %1$d</string>
     <string name="studio_cancelled">Angehalten. Tippe auf Fortsetzen, um dort weiterzumachen.</string>

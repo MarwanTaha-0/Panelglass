@@ -88,7 +88,7 @@ class SeriesFailuresBarEnglishScreenshotTest {
             listOf(
                 UnfinishedPage(11L, 101L, 12f, "", 0, "pages/a/original.png"),
                 UnfinishedPage(11L, 102L, 12f, "", 3, "pages/b/original.png"),
-                UnfinishedPage(12L, 201L, 13f, "", 1, "pages/c/original.png"),
+                UnfinishedPage(12L, 201L, 13f, "", 1, "pages/c/original.png", attempts = 2),
             ),
         )
         val root = pagesOnDisk(failures)

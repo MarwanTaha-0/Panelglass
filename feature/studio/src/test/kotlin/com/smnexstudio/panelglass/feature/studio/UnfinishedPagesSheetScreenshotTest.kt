@@ -12,9 +12,11 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -48,7 +50,7 @@ class UnfinishedPagesSheetScreenshotTest {
             UnfinishedPage(11L, 101L, 12f, "", 0, "pages/a/original.png"),
             UnfinishedPage(11L, 102L, 12f, "", 1, "pages/b/original.png"),
             UnfinishedPage(11L, 103L, 12f, "", 4, "pages/c/original.png"),
-            UnfinishedPage(12L, 201L, 13f, "", 0, "pages/d/original.png"),
+            UnfinishedPage(12L, 201L, 13f, "", 0, "pages/d/original.png", attempts = 2),
             UnfinishedPage(12L, 202L, 13f, "", 2, "pages/e/original.png"),
         ),
     )
@@ -136,6 +138,8 @@ class UnfinishedPagesSheetScreenshotTest {
         compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_selected)).assertIsEnabled()
         compose.onNodeWithText(text(UiR.string.studio_unfinished_ignore_selected)).assertIsEnabled()
         compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_and_ignore_rest)).assertIsEnabled()
+        // The one page that failed again says so, once: a page that failed a first time is not marked.
+        compose.onAllNodesWithText(text(UiR.string.studio_unfinished_failed_again)).assertCountEquals(1)
     }
 
     /** Nothing ticked: both actions are drawn disabled, because neither would be about any page. */

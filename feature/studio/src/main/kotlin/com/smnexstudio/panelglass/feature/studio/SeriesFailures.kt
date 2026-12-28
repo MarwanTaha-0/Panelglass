@@ -25,6 +25,11 @@ data class UnfinishedPage(
     val index: Int = 0,
     /** The page's image, relative to the Studio root. */
     val file: String = "",
+    /**
+     * How many runs have left this page failed. Two or more is a page that failed again after being tried again, which
+     * the sheet says under its name.
+     */
+    val attempts: Int = 0,
 ) {
     /** The chapter as the sheet names it: its number when it has one, its title otherwise. */
     val chapterLabel: String get() = chapterNumber?.let { com.smnexstudio.panelglass.core.model.Chapter.formatNumber(it) } ?: chapterTitle
@@ -83,7 +88,7 @@ fun seriesFailures(rows: List<FailedPageRow>, ignored: StudioIgnoredPages): Seri
         if (row.pageId in ignored.of(row.chapterId)) return@mapNotNull null
         UnfinishedPage(
             chapterId = row.chapterId, pageId = row.pageId, chapterNumber = row.chapterNumber,
-            chapterTitle = row.chapterTitle, index = row.pageIndex, file = row.file,
+            chapterTitle = row.chapterTitle, index = row.pageIndex, file = row.file, attempts = row.attempts,
         )
     }
     return SeriesFailures(pages)

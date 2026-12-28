@@ -629,7 +629,7 @@ class StudioTranslator @Inject constructor(
                         ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages, cachedPages = cachedPages), at = place, gap = false)
                         continue
                     }
-                    repo.updatePage(page.copy(failed = encode(f)))
+                    repo.recordPageFailure(page.id, encode(f))
                     if (stopsTheRun(f)) {
                         publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, f, failedPages + 1))
                         return
@@ -676,7 +676,7 @@ class StudioTranslator @Inject constructor(
                 val reason = why
                 if (reason != null) {
                     val failure = EngineFailure.Unavailable(cfg.engineId, reason)
-                    repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(failure))) }
+                    repo.recordPageFailure(page.id, encode(failure))
                     if (stopsTheRun(failure)) {
                         publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, failure, failedPages + 1))
                         return
@@ -922,7 +922,7 @@ class StudioTranslator @Inject constructor(
     private suspend fun readPage(page: StudioPage, cfg: TranslateConfig, read: Boolean) {
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
         if (loaded == null) {
-            repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))) }
+            repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))
             return
         }
         val regions = try {
@@ -931,7 +931,7 @@ class StudioTranslator @Inject constructor(
             // A page whose text could not be read at all fails as a page, the same way one that cannot be decoded does,
             // and the run's own three-in-a-row rule decides whether that is this page or this engine. It used to come
             // back with no bubbles, be stamped done, and be exported with its source lettering still on it.
-            repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))) }
+            repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))
             return
         } finally {
             loaded.bitmap.recycle()
@@ -964,7 +964,7 @@ class StudioTranslator @Inject constructor(
         val refreshed = if (sources.isEmpty()) emptyList() else {
             val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
             if (loaded == null) {
-                repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))) }
+                repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))
                 return
             }
             try {

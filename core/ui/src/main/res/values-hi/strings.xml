@@ -396,6 +396,7 @@
     <string name="studio_unfinished_select_all">सभी चुनें</string>
     <string name="studio_unfinished_retry_selected">चुने हुए फिर आज़माएँ</string>
     <string name="studio_unfinished_ignore_selected">चुने हुए छोड़ दें</string>
+    <string name="studio_unfinished_failed_again">दोबारा कोशिश के बाद भी विफल</string>
     <string name="studio_unfinished_retry_and_ignore_rest">चयनित फिर से, बाकी अनदेखा</string>
     <string name="studio_unfinished_page">पेज %1$d</string>
     <string name="studio_cancelled">रुक गया। जहाँ रुका था वहीं से शुरू करने के लिए जारी रखें दबाएँ।</string>

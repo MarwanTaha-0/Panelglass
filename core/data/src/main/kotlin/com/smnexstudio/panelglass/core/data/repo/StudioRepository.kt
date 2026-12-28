@@ -646,6 +646,15 @@ class StudioRepository @Inject constructor(
     suspend fun updatePage(page: StudioPage) = dao.updatePage(page)
 
     /**
+     * Records that a run left [pageId] failed, and counts it.
+     *
+     * The count is the page's own history of failing, not of any one press: a page tried again and failed again has two.
+     * A page whose translation is saved clears both ([saveChapterTranslationStep]), so the count only ever describes the
+     * failures since the page last worked.
+     */
+    suspend fun recordPageFailure(pageId: Long, reason: String) = dao.markPageFailed(pageId, reason)
+
+    /**
      * Takes [stages] (and any failure) off every page of [chapterId] at once, in one transaction: a Translate again
      * marks the whole chapter to be done again before it starts, so a run cut short carries the redo on.
      */
@@ -748,7 +757,14 @@ class StudioRepository @Inject constructor(
                 }
             }
             val stages = if (stage == StudioStage.TRANSLATED) page.stages + StudioStage.TRANSLATED + StudioStage.READ else page.stages + stage
-            dao.updatePage(page.copy(stages = if (needsClean) StageRules.afterCleanInputChange(stages) else stages, failed = null))
+            // A page that worked has nothing failed about it and no failures behind it: both go with the stage.
+            dao.updatePage(
+                page.copy(
+                    stages = if (needsClean) StageRules.afterCleanInputChange(stages) else stages,
+                    failed = null,
+                    attempts = 0,
+                ),
+            )
             current.values.toList()
         }
 

@@ -153,11 +153,22 @@ internal fun UnfinishedPagesSheetBody(
                             PageThumb(pageFile(page.file), Modifier.size(width = 34.dp, height = 48.dp), targetDp = 48)
                         }
                         Spacer(Modifier.width(10.dp))
-                        Text(
-                            numberedString(UiR.string.studio_unfinished_page, page.index + 1),
-                            fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.Ink,
-                            maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f),
-                        )
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                numberedString(UiR.string.studio_unfinished_page, page.index + 1),
+                                fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.Ink,
+                                maxLines = 1, overflow = TextOverflow.Ellipsis,
+                            )
+                            // A page already tried again and failed again says so, in the colour the screen uses for what
+                            // went wrong: one line under the name, no badge competing with the page's own number.
+                            if (page.attempts >= 2) {
+                                Text(
+                                    stringResource(UiR.string.studio_unfinished_failed_again),
+                                    fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp,
+                                    color = Tokens.ErrorText, maxLines = 1, overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                        }
                     }
                 }
             }

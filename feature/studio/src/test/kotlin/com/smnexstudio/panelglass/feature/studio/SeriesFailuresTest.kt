@@ -39,6 +39,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -106,6 +107,30 @@ class SeriesFailuresTest {
             id
         }
         return mangaId to ids
+    }
+
+    /**
+     * A page that failed again carries how many runs left it failed, and a page that works clears both the reason and the
+     * count: the mark the sheet draws is only ever about the failures since the page last worked.
+     */
+    @Test fun aPageThatFailedAgainCarriesItsCount() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 1, pages = 2)
+        val page = repo.pageList(chapters[0]).first()
+        assertEquals("a page starts with no failures behind it", 0, repo.getPage(page.id)?.attempts ?: -1)
+
+        repo.recordPageFailure(page.id, "{}")
+        repo.recordPageFailure(page.id, "{}")
+
+        val failures = actions.failures(mangaId).first()
+        assertEquals("the run's count did not reach the sheet's row", 2, failures.pages.first { it.pageId == page.id }.attempts)
+        assertEquals(
+            "a page that failed once is not a page that failed again",
+            0, failures.pages.first { it.pageId != page.id }.attempts,
+        )
+
+        repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, emptyList())
+        assertEquals("a page that worked kept its failures behind it", 0, repo.getPage(page.id)?.attempts ?: -1)
+        assertNull("nor its reason", repo.getPage(page.id)?.failed)
     }
 
     /** Every failed page of the series is counted, chapter by chapter, in the series' order. */

@@ -57,6 +57,8 @@ data class FailedPageRow(
     val pageIndex: Int = 0,
     /** The page's image, relative to the Studio root, for the sheet's thumbnail. */
     val file: String = "",
+    /** How many runs have left this page failed: two or more is a page that failed again after a retry. */
+    val attempts: Int = 0,
 )
 
 /** A chapter with its progress (`12/20 reviewed`) and first page. */
@@ -158,13 +160,22 @@ interface StudioDao {
     @Query(
         """
         SELECT p.chapterId AS chapterId, p.id AS pageId, c.number AS chapterNumber, c.title AS chapterTitle,
-          p.`index` AS pageIndex, p.file AS file
+          p.`index` AS pageIndex, p.file AS file, p.attempts AS attempts
         FROM studio_page p JOIN studio_chapter c ON p.chapterId = c.id
         WHERE c.mangaId = :mangaId AND p.failed IS NOT NULL
         ORDER BY c.sortOrder, c.id, p.`index`
         """,
     )
     fun observeFailedPages(mangaId: Long): Flow<List<FailedPageRow>>
+
+    /**
+     * A run left this page failed: its reason is kept and the count of failures goes up by one.
+     *
+     * One write, so a page's reason and its count can never disagree about the same run, and so nothing that records a
+     * failure can forget the count.
+     */
+    @Query("UPDATE studio_page SET failed = :reason, attempts = attempts + 1 WHERE id = :id")
+    suspend fun markPageFailed(id: Long, reason: String)
 
     @Query("SELECT * FROM studio_chapter WHERE id = :id")
     fun observeChapter(id: Long): Flow<Chapter?>

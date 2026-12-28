@@ -389,6 +389,7 @@
     <string name="studio_unfinished_select_all">Chọn tất cả</string>
     <string name="studio_unfinished_retry_selected">Thử lại mục đã chọn</string>
     <string name="studio_unfinished_ignore_selected">Bỏ qua mục đã chọn</string>
+    <string name="studio_unfinished_failed_again">Vẫn lỗi sau khi thử lại</string>
     <string name="studio_unfinished_retry_and_ignore_rest">Thử lại mục đã chọn, bỏ qua phần còn lại</string>
     <string name="studio_unfinished_page">Trang %1$d</string>
     <string name="studio_cancelled">Đã dừng. Chạm Tiếp tục để làm tiếp từ chỗ đã dừng.</string>

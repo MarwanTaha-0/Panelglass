@@ -464,6 +464,7 @@
     <string name="studio_unfinished_select_all">Select all</string>
     <string name="studio_unfinished_retry_selected">Retry selected</string>
     <string name="studio_unfinished_ignore_selected">Ignore selected</string>
+    <string name="studio_unfinished_failed_again">Failed again after a retry</string>
     <string name="studio_unfinished_retry_and_ignore_rest">Retry selected, ignore the rest</string>
     <string name="studio_unfinished_page">Page %1$d</string>
     <string name="studio_cancelled">Stopped. Tap Continue to pick up where it left off.</string>

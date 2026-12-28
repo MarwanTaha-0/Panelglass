@@ -389,6 +389,7 @@
     <string name="studio_unfinished_select_all">เลือกทั้งหมด</string>
     <string name="studio_unfinished_retry_selected">ลองใหม่เฉพาะที่เลือก</string>
     <string name="studio_unfinished_ignore_selected">ไม่สนใจที่เลือก</string>
+    <string name="studio_unfinished_failed_again">ล้มเหลวอีกครั้งหลังลองใหม่</string>
     <string name="studio_unfinished_retry_and_ignore_rest">ลองใหม่เฉพาะที่เลือก ส่วนที่เหลือข้าม</string>
     <string name="studio_unfinished_page">หน้า %1$d</string>
     <string name="studio_cancelled">หยุดแล้ว แตะ ทำต่อ เพื่อทำต่อจากจุดที่ค้างไว้</string>
