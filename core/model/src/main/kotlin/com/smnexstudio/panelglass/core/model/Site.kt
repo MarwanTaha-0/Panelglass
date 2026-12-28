@@ -233,9 +233,10 @@ object TranslationNotes {
      * cleared stay empty: only a value never saved, or one this app itself wrote as a default, reads as this.
      */
     const val DEFAULT = "Translate each line into the target language as a native would say it. When the target is Arabic, use " +
-        "plain Modern Standard Arabic, never dialect or stiff classical. Add nothing; omit nothing. Keep names as " +
-        "written. Preserve formality, voice and profanity; never soften. Match the original line breaks; keep lines " +
-        "short for a bubble. Keep sound effects natural. Output only the translation, no notes or labels."
+        "plain Modern Standard Arabic, never dialect or stiff classical. Add nothing; omit nothing. Keep verbs and " +
+        "adjectives agreeing. Keep names as written. Preserve formality, voice and profanity; never soften. Match the " +
+        "original line breaks; keep lines short for a bubble. Keep sound effects natural. Output only the translation, " +
+        "no notes or labels."
 
     /**
      * The default that shipped before [DEFAULT]: the same text with the sentence that told the model to infer each
