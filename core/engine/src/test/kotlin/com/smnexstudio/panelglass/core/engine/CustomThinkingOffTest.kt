@@ -306,12 +306,13 @@ class CustomThinkingOffTest {
         engine.translate(req)
         assertEquals(4, server.requestCount)
         repeat(4) { server.takeRequest() }
+        val before = server.requestCount
 
         server.enqueue(MockResponse().setBody(thoughtOk))
         val second = engine.translate(req)
 
         assertEquals(listOf("Hello"), second.map { it.text })
-        assertEquals(1, server.requestCount, "a settled model was walked again")
+        assertEquals(before + 1, server.requestCount, "a settled model was walked again")
         assertEquals("none", bodyOf(server.takeRequest())["reasoning_effort"]?.jsonPrimitive?.content)
     }
 
