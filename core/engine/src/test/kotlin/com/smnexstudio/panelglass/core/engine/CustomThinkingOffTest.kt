@@ -218,6 +218,32 @@ class CustomThinkingOffTest {
     }
 
     /**
+     * An empty reply cut at the cap is a failure with a reason, never a blank page.
+     *
+     * Measured on Nemotron with no stop-thinking field: completion_tokens 1024, reasoning_tokens 1024, finish_reason
+     * "length", content empty. No degree may accept that as an answer - the cut is read before the content, so the walk
+     * goes on - and the last attempt ends in the sentence that says the model spent the ceiling thinking.
+     */
+    @Test
+    fun anEmptyReplyCutAfterThinkingFailsThePageAndIsNeverSaved() {
+        val empty = MockResponse().setBody(
+            """{"choices":[{"message":{"content":""},"finish_reason":"length"}],""" +
+                """"usage":{"completion_tokens":1024,"completion_tokens_details":{"reasoning_tokens":1024}}}""",
+        )
+        repeat(6) { server.enqueue(empty) }
+        val engine = engine(model = "nvidia/nemotron-3.5-lightning-30b-a3b")
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+
+        val failure = e.failure
+        assertTrue(failure is EngineFailure.Unavailable, "an empty cut reply was not a failure: $failure")
+        val reason = (failure as EngineFailure.Unavailable).reason
+        assertTrue("after using 1024 of them to think" in reason, "the empty cut does not name the thinking: $reason")
+        // The cut was read before the content, so no degree took the empty answer as its own.
+        assertTrue(server.requestCount >= 3, "a degree accepted an empty cut reply: ${server.requestCount} requests")
+    }
+
+    /**
      * A reply that thought is still a reply: the page is answered from it, not thrown away for the model's reasoning.
      *
      * Every degree this server takes comes back with reasoning tokens, so none of them stopped the thinking. The walk
