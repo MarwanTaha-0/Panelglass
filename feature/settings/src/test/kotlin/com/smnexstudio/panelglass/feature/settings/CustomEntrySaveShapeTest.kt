@@ -136,7 +136,8 @@ class CustomEntrySaveShapeTest {
         assertFalse("a header the app picked outlived the key it was picked for", saved.authManual)
         assertTrue("a key change cleared the shape lock", saved.contractLocked)
         assertEquals("JSON_ONLY", saved.contract)
-        assertEquals("DISABLE|reasoning_effort=none", saved.thinkingMode)
+        // A save starts think-off over, so what the app had learned is gone with it.
+        assertNull("a save kept what the app had learned about think-off", saved.thinkingMode)
     }
 
     /**

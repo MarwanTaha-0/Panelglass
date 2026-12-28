@@ -233,10 +233,21 @@ object TranslationNotes {
      * cleared stay empty: only a value never saved, or one this app itself wrote as a default, reads as this.
      */
     const val DEFAULT = "Translate each line into the target language as a native would say it. When the target is Arabic, use " +
-        "plain Modern Standard Arabic, never dialect or stiff classical. Add nothing; omit nothing. Infer each " +
-        "speaker's gender from the art; keep verbs and adjectives agreeing. Keep names as written. Preserve " +
-        "formality, voice and profanity; never soften. Match the original line breaks; keep lines short for a " +
-        "bubble. Keep sound effects natural. Output only the translation, no notes or labels."
+        "plain Modern Standard Arabic, never dialect or stiff classical. Add nothing; omit nothing. Keep names as " +
+        "written. Preserve formality, voice and profanity; never soften. Match the original line breaks; keep lines " +
+        "short for a bubble. Keep sound effects natural. Output only the translation, no notes or labels."
+
+    /**
+     * The default that shipped before [DEFAULT]: the same text with the sentence that told the model to infer each
+     * speaker's gender from the art, which Marwan asked to remove. Kept so a phone that stored it reads as the current
+     * default instead of keeping that sentence for good.
+     */
+    const val GENDER_FROM_ART_DEFAULT =
+        "Translate each line into the target language as a native would say it. When the target is Arabic, use " +
+            "plain Modern Standard Arabic, never dialect or stiff classical. Add nothing; omit nothing. Infer each " +
+            "speaker's gender from the art; keep verbs and adjectives agreeing. Keep names as written. Preserve " +
+            "formality, voice and profanity; never soften. Match the original line breaks; keep lines short for a " +
+            "bubble. Keep sound effects natural. Output only the translation, no notes or labels."
 
     /**
      * The default that shipped before [DEFAULT], kept only so a phone that stored it can be moved to the new one.
@@ -262,7 +273,7 @@ object TranslationNotes {
      * A set and not one value: a phone that never opened this setting still holds an older default, and matching only the
      * latest previous one would read that older text as his and keep it for good.
      */
-    val RETIRED_DEFAULTS = setOf(PREVIOUS_DEFAULT, EARLIER_DEFAULT)
+    val RETIRED_DEFAULTS = setOf(GENDER_FROM_ART_DEFAULT, PREVIOUS_DEFAULT, EARLIER_DEFAULT)
 
     /**
      * What [saved] should read as: [DEFAULT] when nothing was saved, [DEFAULT] when what was saved is one of the texts

@@ -57,6 +57,7 @@ class TranslationNotesTest {
     @Test
     fun aStoredRetiredDefaultReadsAsTheCurrentOne() {
         assertEquals(TranslationNotes.DEFAULT, TranslationNotes.current(null))
+        assertEquals(TranslationNotes.DEFAULT, TranslationNotes.current(TranslationNotes.GENDER_FROM_ART_DEFAULT))
         assertEquals(TranslationNotes.DEFAULT, TranslationNotes.current(TranslationNotes.PREVIOUS_DEFAULT))
         assertEquals(TranslationNotes.DEFAULT, TranslationNotes.current(TranslationNotes.EARLIER_DEFAULT))
     }
