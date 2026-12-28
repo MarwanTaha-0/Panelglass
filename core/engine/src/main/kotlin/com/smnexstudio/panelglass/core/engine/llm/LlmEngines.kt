@@ -7,6 +7,7 @@ import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.PlannedEngine
+import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.modelMayBeTheCause
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
@@ -86,6 +87,7 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
                     support.post(
                         id, "$baseUrl/${addressed(model)}:generateContent",
                         mapOf("x-goog-api-key" to c.key, "Content-Type" to "application/json"), body(model, level, system, turns, maxOutputTokens),
+                        model = model,
                     )
                 } finally {
                     // Durations and shapes only: no key, no URL, no page text.
@@ -160,6 +162,9 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
         val key = apiKey?.takeIf { it.isNotBlank() } ?: keys.get(id) ?: throw EngineException(EngineFailure.MissingKey(id))
         val sorted = fetchModels(key)
             .filter { (mid, _) -> (mid.startsWith("gemini") || mid.startsWith("gemma")) && NON_TEXT.none { it in mid } }
+            // A model the provider retired is still listed by a key that had it, and picking it would be replaced by the
+            // default without a word: better not offered than silently swapped. A stored value still falls back.
+            .filter { (mid, _) -> mid !in Settings.RETIRED_MODELS }
             .map { (mid, display) -> Model(mid, display) }
             .sortedWith(compareBy<Model>({ !it.id.startsWith("gemini") }, { it.id }))
         // The ones worth picking first (curated, and the key can call them), then the rest.
@@ -211,6 +216,12 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
         null, "STOP", "FINISH_REASON_UNSPECIFIED" -> null
         "MAX_TOKENS" -> EngineFailure.Unavailable(id, "$model stopped at the reply cap of $cap tokens ($reason): the page holds more text than one call may write")
         "SAFETY", "RECITATION", "PROHIBITED_CONTENT", "BLOCKLIST", "SPII" -> EngineFailure.Unavailable(id, "$model blocked this page ($reason)")
+        // The model stopped for a reason of its own that is not a translation: said plainly, because a reply cut this way
+        // would otherwise be read as an answer and repaired, spending a call on a page the model refused to write.
+        "LANGUAGE", "MALFORMED_FUNCTION_CALL", "IMAGE_SAFETY", "UNEXPECTED_TOOL_CALL", "TOO_MANY_TOOL_CALLS" ->
+            EngineFailure.Unavailable(id, "$model stopped before answering ($reason)")
+        // A reason this app has never seen is left alone: `OTHER` can arrive with a whole reply, and the contract is the
+        // judge of whether what came back is a translation.
         else -> null
     }
 
@@ -241,7 +252,13 @@ class GeminiEngine @Inject constructor(support: HttpEngineSupport, keys: SecureK
         private const val TAG = "GeminiEngine"
         private val MODEL_ID = Regex("^[a-z0-9][a-z0-9.\\-]*$")
         /** Id fragments of models that do not translate text: image, speech, embedding, live audio, agents. */
-        private val NON_TEXT = listOf("image", "tts", "embedding", "audio", "live", "robotics", "computer-use", "veo", "imagen")
+        private val NON_TEXT = listOf(
+            "image", "tts", "embedding", "audio", "live", "robotics", "computer-use", "veo", "imagen",
+            // Named families whose ids say nothing about what they make: an image model (`gemini-nano-banana-3`), a
+            // transcription model (`gemini-3.5-transcribe`) and a classifier (`gemini-decision-1`) all answer
+            // `generateContent`, so the method alone does not keep them out of a translation dropdown.
+            "nano-banana", "transcribe", "decision",
+        )
 
         private fun norm(s: String) = s.lowercase().filter { it.isLetterOrDigit() }
 

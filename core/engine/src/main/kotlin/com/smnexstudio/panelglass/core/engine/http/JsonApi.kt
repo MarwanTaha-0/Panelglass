@@ -101,7 +101,14 @@ class HttpEngineSupport(
      */
     @Volatile var onUsage: ((engine: EngineId, model: String, input: Int, output: Int, reasoning: Int) -> Unit)? = null
 
-    suspend fun post(engine: EngineId, url: String, headers: Map<String, String>, body: JsonObject): JsonElement {
+    suspend fun post(
+        engine: EngineId, url: String, headers: Map<String, String>, body: JsonObject,
+        /**
+         * The model this request addresses when its body does not carry one: Google's native route puts the id in the
+         * path, so its body has no `model` field, and a usage row would otherwise have no name to write.
+         */
+        model: String? = null,
+    ): JsonElement {
         // Before the call, not inside it: the wait is the app's own and the request has not started, so no request
         // timeout is running while it waits. A cancellation here (Stop) simply ends the call.
         beforeRequest()
@@ -118,7 +125,7 @@ class HttpEngineSupport(
         }
         if (resp.isSuccessful) {
             val reply = resp.body() ?: throw EngineException(EngineFailure.Malformed(engine))
-            reportUsage(engine, body, reply)
+            reportUsage(engine, body, reply, model)
             return reply
         }
         val errBody = runCatching { resp.errorBody()?.string() }.getOrNull().orEmpty()
@@ -126,22 +133,36 @@ class HttpEngineSupport(
     }
 
     /**
-     * What the reply says the call cost, in either provider's spelling: OpenAI-compatible usage is prompt/completion
-     * tokens (with the reasoning part beside them), Anthropic's is input/output tokens. The model is the one the request
-     * carried, so a row names the model the provider was asked for.
+     * What the reply says the call cost, in any provider's spelling: OpenAI-compatible usage is prompt/completion tokens
+     * (with the reasoning part beside them), Anthropic's is input/output tokens, and Google's native route counts the
+     * answer and its thoughts apart in `usageMetadata`. The model is the one the request named - in its body, or in its
+     * path for the native route - so a row names the model the provider was asked for.
      */
-    private fun reportUsage(engine: EngineId, body: JsonObject, reply: JsonElement) {
+    private fun reportUsage(engine: EngineId, body: JsonObject, reply: JsonElement, asked: String?) {
         val hook = onUsage ?: return
-        val usage = (reply as? JsonObject)?.get("usage") as? JsonObject ?: return
-        fun n(key: String): Int? = (usage[key] as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toIntOrNull()
-        val input = n("prompt_tokens") ?: n("input_tokens") ?: return
-        val output = n("completion_tokens") ?: n("output_tokens") ?: return
-        fun detail(outer: String, inner: String): Int? =
-            (((usage[outer] as? JsonObject)?.get(inner)) as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toIntOrNull()
-        val reasoning = detail("completion_tokens_details", "reasoning_tokens")
-            ?: detail("output_tokens_details", "thinking_tokens") ?: 0
-        val model = (body["model"] as? JsonPrimitive)?.contentOrNull.orEmpty()
-        runCatching { hook(engine, model, input, output, reasoning) }
+        val root = reply as? JsonObject ?: return
+        fun n(o: JsonObject?, key: String): Int? =
+            (o?.get(key) as? JsonPrimitive)?.takeIf { !it.isString }?.contentOrNull?.toIntOrNull()
+        val model = asked?.trim()?.takeIf { it.isNotEmpty() }
+            ?: (root["model"] as? JsonPrimitive)?.contentOrNull
+            ?: (body["model"] as? JsonPrimitive)?.contentOrNull
+        val usage = root["usage"] as? JsonObject
+        if (usage != null) {
+            val input = n(usage, "prompt_tokens") ?: n(usage, "input_tokens") ?: return
+            val output = n(usage, "completion_tokens") ?: n(usage, "output_tokens") ?: return
+            val reasoning = n(usage["completion_tokens_details"] as? JsonObject, "reasoning_tokens")
+                ?: n(usage["output_tokens_details"] as? JsonObject, "thinking_tokens") ?: 0
+            runCatching { hook(engine, model.orEmpty(), input, output, reasoning) }
+            return
+        }
+        // Google's native route: `totalTokenCount` is the prompt, the answer and the thoughts added together, and the
+        // tokens screen adds input and output alone - so the thoughts are counted inside the output and named beside it,
+        // and the total a row contributes is the one the provider billed.
+        val native = root["usageMetadata"] as? JsonObject ?: return
+        val input = n(native, "promptTokenCount") ?: return
+        val answer = n(native, "candidatesTokenCount") ?: return
+        val thoughts = n(native, "thoughtsTokenCount") ?: 0
+        runCatching { hook(engine, model.orEmpty(), input, answer + thoughts, thoughts) }
     }
 
     suspend fun get(engine: EngineId, url: String, headers: Map<String, String>): JsonElement {

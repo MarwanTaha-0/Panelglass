@@ -259,4 +259,125 @@ class ProviderEngineTest {
         assertEquals(2, server.requestCount)
     }
 
+
+    /** The row names the id the request was addressed at, even when a display name is what he typed. */
+    @Test
+    fun theModelReportedIsTheResolvedIdAndNotWhatHeTyped() = runBlocking {
+        keys.set(EngineId.GEMINI, "g-key")
+        settings.setModel(EngineId.GEMINI, "Gemma 4 26B")
+        server.enqueue(MockResponse().setBody("""{"models":[{"name":"models/gemma-4-26b-a4b-it","displayName":"Gemma 4 26B","supportedGenerationMethods":["generateContent"]}]}"""))
+        server.enqueue(MockResponse().setBody("""{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"[{\"i\":0,\"text\":\"Hello\"},{\"i\":1,\"text\":\"Thanks\"}]"}]}}],"usageMetadata":{"promptTokenCount":40,"candidatesTokenCount":12}}"""))
+        val support = testSupport()
+        var reported: String? = null
+        support.onUsage = { _, model, _, _, _ -> reported = model }
+        val engine = GeminiEngine(support, keys, settings).apply { baseUrl = server.url("/v1beta").toString() }
+
+        engine.translate(req)
+
+        assertEquals("gemma-4-26b-a4b-it", reported)
+    }
+
+    /** An image model whose id says nothing about images answers `generateContent`, so the method cannot keep it out. */
+    @Test
+    fun anImageModelWhoseNameSaysNothingAboutImagesIsNotOffered() = runBlocking {
+        keys.set(EngineId.GEMINI, "g-key")
+        server.enqueue(MockResponse().setBody("""{"models":[
+            {"name":"models/gemini-3.6-flash","displayName":"Gemini 3.6 Flash","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-nano-banana-3","displayName":"Nano Banana 3","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-nano-banana-2.1","displayName":"Nano Banana 2.1","supportedGenerationMethods":["generateContent"]}]}"""))
+        val engine = GeminiEngine(testSupport(), keys, settings).apply { baseUrl = server.url("/v1beta").toString() }
+
+        assertEquals(listOf("gemini-3.6-flash"), engine.listModels().map { it.id })
+    }
+
+    @Test
+    fun aTranscribeModelIsNotOffered() = runBlocking {
+        keys.set(EngineId.GEMINI, "g-key")
+        server.enqueue(MockResponse().setBody("""{"models":[
+            {"name":"models/gemini-3.6-flash","displayName":"Gemini 3.6 Flash","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-3.5-transcribe","displayName":"Gemini 3.5 Transcribe","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-transcribe-1","displayName":"Gemini Transcribe 1","supportedGenerationMethods":["generateContent"]}]}"""))
+        val engine = GeminiEngine(testSupport(), keys, settings).apply { baseUrl = server.url("/v1beta").toString() }
+
+        assertEquals(listOf("gemini-3.6-flash"), engine.listModels().map { it.id })
+    }
+
+    @Test
+    fun aDecisionModelIsNotOffered() = runBlocking {
+        keys.set(EngineId.GEMINI, "g-key")
+        server.enqueue(MockResponse().setBody("""{"models":[
+            {"name":"models/gemini-3.6-flash","displayName":"Gemini 3.6 Flash","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-decision-1","displayName":"Gemini Decision 1","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-decision-2","displayName":"Gemini Decision 2","supportedGenerationMethods":["generateContent"]}]}"""))
+        val engine = GeminiEngine(testSupport(), keys, settings).apply { baseUrl = server.url("/v1beta").toString() }
+
+        assertEquals(listOf("gemini-3.6-flash"), engine.listModels().map { it.id })
+    }
+
+    /** The guard on a word list: the models that do translate must all still be offered. */
+    @Test
+    fun theTextModelsTheKeyCanCallAreStillOffered() = runBlocking {
+        keys.set(EngineId.GEMINI, "g-key")
+        server.enqueue(MockResponse().setBody("""{"models":[
+            {"name":"models/gemini-3.1-flash-lite","displayName":"Gemini 3.1 Flash-Lite","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-3.5-flash-lite","displayName":"Gemini 3.5 Flash-Lite","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-flash-lite-latest","displayName":"Gemini Flash-Lite Latest","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-3-flash-preview","displayName":"Gemini 3 Flash Preview","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-3.5-flash","displayName":"Gemini 3.5 Flash","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-omni-flash-preview","displayName":"Gemini Omni Flash","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemma-4-26b-a4b-it","displayName":"Gemma 4 26B","supportedGenerationMethods":["generateContent"]}]}"""))
+        val engine = GeminiEngine(testSupport(), keys, settings).apply { baseUrl = server.url("/v1beta").toString() }
+
+        assertEquals(
+            listOf(
+                "gemini-3.1-flash-lite", "gemini-3.5-flash-lite", "gemini-flash-lite-latest", "gemini-3-flash-preview",
+                "gemini-3.5-flash", "gemini-omni-flash-preview", "gemma-4-26b-a4b-it",
+            ),
+            engine.listModels().map { it.id }.sorted(),
+        )
+    }
+
+    /** A retired model a key still lists is not offered: picking it would be swapped for the default without a word. */
+    @Test
+    fun aRetiredModelIsNotOfferedInTheDropdown() = runBlocking {
+        keys.set(EngineId.GEMINI, "g-key")
+        server.enqueue(MockResponse().setBody("""{"models":[
+            {"name":"models/gemini-3.6-flash","displayName":"Gemini 3.6 Flash","supportedGenerationMethods":["generateContent"]},
+            {"name":"models/gemini-2.5-flash","displayName":"Gemini 2.5 Flash","supportedGenerationMethods":["generateContent"]}]}"""))
+        val engine = GeminiEngine(testSupport(), keys, settings).apply { baseUrl = server.url("/v1beta").toString() }
+
+        assertEquals(listOf("gemini-3.6-flash"), engine.listModels().map { it.id })
+    }
+
+    /** The fallback stays for a value stored before the list hid it: a retired model must not read as "none configured". */
+    @Test
+    fun aStoredRetiredModelStillFallsBackToTheDefault() {
+        settings.setModel(EngineId.GEMINI, "gemini-2.5-flash")
+        assertEquals("gemini-flash-latest", settings.current().modelFor(EngineId.GEMINI))
+    }
+
+    /** A stop that means "no translation" is named instead of being repaired as if it were a bad answer. */
+    @Test
+    fun aLanguageStopIsNamedNotTreatedAsAReply() = runBlocking {
+        keys.set(EngineId.GEMINI, "g-key")
+        settings.setModel(EngineId.GEMINI, "gemini-3.6-flash")
+        server.enqueue(MockResponse().setBody("""{"candidates":[{"finishReason":"LANGUAGE","content":{"parts":[]}}]}"""))
+        val engine = GeminiEngine(testSupport(), keys, settings).apply { baseUrl = server.url("/v1beta").toString() }
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+
+        assertTrue((e.failure as EngineFailure.Unavailable).reason.contains("LANGUAGE"))
+        assertEquals(1, server.requestCount)
+    }
+
+    /** A reason nobody has seen yet is left to the contract, which is the judge of whether a reply is a translation. */
+    @Test
+    fun anUnknownStopReasonStillLetsTheContractDecide() = runBlocking {
+        keys.set(EngineId.GEMINI, "g-key")
+        settings.setModel(EngineId.GEMINI, "gemini-3.6-flash")
+        server.enqueue(MockResponse().setBody("""{"candidates":[{"finishReason":"SOMETHING_NEW","content":{"parts":[{"text":"[{\"i\":0,\"text\":\"Hello\"},{\"i\":1,\"text\":\"Thanks\"}]"}]}}]}"""))
+        val engine = GeminiEngine(testSupport(), keys, settings).apply { baseUrl = server.url("/v1beta").toString() }
+
+        assertEquals(listOf("Hello", "Thanks"), engine.translate(req).sortedBy { it.i }.map { it.text })
+    }
 }

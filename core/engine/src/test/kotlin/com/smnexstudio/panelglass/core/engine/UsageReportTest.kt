@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.engine
 
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
+import com.smnexstudio.panelglass.core.engine.llm.GeminiEngine
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
@@ -31,10 +32,11 @@ class UsageReportTest {
     private val req = TranslateRequest(items, Lang.JA, Lang.EN)
     private var seen: List<Int>? = null
     private var seenModel: String? = null
+    private var seenEngine: EngineId? = null
 
     @BeforeEach fun start() {
         server = MockWebServer(); server.start()
-        seen = null; seenModel = null
+        seen = null; seenModel = null; seenEngine = null
     }
 
     @AfterEach fun stop() { server.shutdown() }
@@ -84,5 +86,50 @@ class UsageReportTest {
         repeat(8) { server.enqueue(reply) }
         engine().translate(req)
         assertEquals(listOf(100, 500, 380), seen)
+    }
+
+    /**
+     * Google's native route answers with `usageMetadata`, and its request body carries no model at all - the id is in
+     * the path. Both halves have to hold for the tokens screen to show a Gemini row at all.
+     */
+    private fun gemini(model: String = "gemini-3.6-flash"): GeminiEngine {
+        keys.set(EngineId.GEMINI, "g-key")
+        settings.setModel(EngineId.GEMINI, model)
+        val support = testSupport()
+        support.onUsage = { engine, m, input, output, reasoning ->
+            seenEngine = engine
+            seenModel = m
+            seen = listOf(input, output, reasoning)
+        }
+        return GeminiEngine(support, keys, settings).apply { baseUrl = server.url("/v1beta").toString() }
+    }
+
+    private fun nativeReply(usage: String) = MockResponse().setBody(
+        """{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"[{\"i\":0,\"text\":\"Hello\"}]"}]}}],""" +
+            usage + "}",
+    )
+
+    @Test
+    fun aNativeGeminiReplyReportsItsUsageAndItsModel() = runBlocking {
+        server.enqueue(nativeReply(""""usageMetadata":{"promptTokenCount":812,"candidatesTokenCount":96,"thoughtsTokenCount":0,"totalTokenCount":908}"""))
+        gemini().translate(req)
+        assertEquals(listOf(812, 96, 0), seen)
+        assertEquals("gemini-3.6-flash", seenModel)
+        assertEquals(EngineId.GEMINI, seenEngine)
+    }
+
+    /** The screen adds input and output alone, so the thoughts are counted inside the output and named beside it. */
+    @Test
+    fun aNativeReplyCountsItsThoughtsInsideTheOutput() = runBlocking {
+        server.enqueue(nativeReply(""""usageMetadata":{"promptTokenCount":700,"candidatesTokenCount":96,"thoughtsTokenCount":340}"""))
+        gemini().translate(req)
+        assertEquals(listOf(700, 436, 340), seen)
+    }
+
+    @Test
+    fun aNativeReplyWithoutUsageMetadataWritesNothing() = runBlocking {
+        server.enqueue(MockResponse().setBody("""{"candidates":[{"finishReason":"STOP","content":{"parts":[{"text":"[{\"i\":0,\"text\":\"Hello\"}]"}]}}]}"""))
+        gemini().translate(req)
+        assertTrue(seen == null, "a reply with no usage reported numbers anyway: $seen")
     }
 }
