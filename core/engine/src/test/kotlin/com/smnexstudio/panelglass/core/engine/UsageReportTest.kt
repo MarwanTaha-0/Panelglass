@@ -92,7 +92,7 @@ class UsageReportTest {
      * Google's native route answers with `usageMetadata`, and its request body carries no model at all - the id is in
      * the path. Both halves have to hold for the tokens screen to show a Gemini row at all.
      */
-    private fun gemini(model: String = "gemini-3.6-flash"): GeminiEngine {
+    private suspend fun gemini(model: String = "gemini-3.6-flash"): GeminiEngine {
         keys.set(EngineId.GEMINI, "g-key")
         settings.setModel(EngineId.GEMINI, model)
         val support = testSupport()

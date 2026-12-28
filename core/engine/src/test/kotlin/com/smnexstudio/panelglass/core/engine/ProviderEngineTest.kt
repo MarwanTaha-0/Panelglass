@@ -351,7 +351,7 @@ class ProviderEngineTest {
 
     /** The fallback stays for a value stored before the list hid it: a retired model must not read as "none configured". */
     @Test
-    fun aStoredRetiredModelStillFallsBackToTheDefault() {
+    fun aStoredRetiredModelStillFallsBackToTheDefault() = runBlocking {
         settings.setModel(EngineId.GEMINI, "gemini-2.5-flash")
         assertEquals("gemini-flash-latest", settings.current().modelFor(EngineId.GEMINI))
     }
