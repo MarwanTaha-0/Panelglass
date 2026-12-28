@@ -1109,10 +1109,18 @@ class SettingsViewModel @Inject constructor(
             // ever rewrites a number. What the entry's server takes the key in travels with it, so saving a model or an
             // address again never costs the header the server taught, or the one he picked; a new address resets both in
             // the repository, which is where every other per-address fact is dropped.
-            val entry = CustomAiEntry(
-                id, address, stored, existing?.number ?: CustomAiEntry.nextNumber(s.customKeys),
-                auth = existing?.auth ?: CustomAuth.BEARER,
-                authManual = existing?.authManual == true,
+            // An edited entry keeps everything the sheet had already settled on it - the two locks and what they
+            // pin, the shape, the thinking mechanism and its verdict, the marker between a page's lines - and only the
+            // fields this save is about are replaced. A fresh entry dropped all of it, so pressing the padlock and then
+            // saving wrote the lock and immediately lost it. What a changed model or address invalidates is dropped by
+            // the repository, which is where every other per-address fact is dropped.
+            val entry = existing?.copy(
+                baseUrl = address,
+                model = stored,
+                allowThinking = allowThinking,
+            ) ?: CustomAiEntry(
+                id, address, stored, CustomAiEntry.nextNumber(s.customKeys),
+                auth = CustomAuth.BEARER,
                 allowThinking = allowThinking,
             )
             val list = if (entryId == null) {

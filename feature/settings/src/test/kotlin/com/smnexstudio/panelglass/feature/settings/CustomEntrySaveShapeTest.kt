@@ -2,6 +2,8 @@ package com.smnexstudio.panelglass.feature.settings
 
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.CustomAuth
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -70,6 +72,39 @@ class CustomEntrySaveShapeTest {
         await("the entry to be saved") { now().customKeys.isNotEmpty() }
 
         assertEquals("alpha", now().customKeys.single().model)
+    }
+
+    /**
+     * A save keeps what the sheet had already settled on the entry.
+     *
+     * Both padlocks are written the moment they are pressed, so a save that rebuilt the entry from scratch wrote them
+     * and lost them in the same breath: closing the sheet and opening it again showed them open. Everything the sheet
+     * had settled - the two locks and what they pin, the shape, the thinking mechanism and its verdict, the marker
+     * between a page's lines - survives a save now, and only what the save is about changes.
+     */
+    @Test
+    fun aSaveKeepsWhatTheSheetHadAlreadySettled() {
+        val vm = rig.vm()
+        val base = CustomEndpoint.normalize(route)!!
+        runBlockingSet {
+            rig.settings.setCustomKeys(listOf(CustomAiEntry("c1", base, "alpha", 1)))
+            rig.settings.setCustomAuthLocked("c1", true, CustomAuth.X_API_KEY)
+            rig.settings.setCustomContractLocked("c1", true, "JSON_ONLY")
+            rig.settings.setCustomThinkingMode("c1", "DISABLE|reasoning_effort=none", CustomAiEntry.THINKING_CONFIRMED)
+            rig.settings.setCustomPairSeparator("c1", "||")
+        }
+
+        vm.saveCustomEntry("c1", null, "alpha", route)
+        await("the save to finish") { now().customKeys.singleOrNull()?.model == "alpha" && now().customKeys.single().authLocked }
+
+        val saved = now().customKeys.single()
+        assertTrue("the header lock did not survive a save", saved.authLocked)
+        assertEquals(CustomAuth.X_API_KEY, saved.auth)
+        assertTrue("the shape lock did not survive a save", saved.contractLocked)
+        assertEquals("JSON_ONLY", saved.contract)
+        assertEquals("DISABLE|reasoning_effort=none", saved.thinkingMode)
+        assertEquals(CustomAiEntry.THINKING_CONFIRMED, saved.thinkingEvidence)
+        assertEquals("||", saved.pairSeparator)
     }
 
     /** The settings the repository holds right now. */
