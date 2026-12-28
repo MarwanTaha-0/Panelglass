@@ -88,7 +88,7 @@ class AutoGlossaryBuilder @Inject constructor(
         val reply = runCatching { engine.askText(AutoGlossary.system(manga.tgtLang), AutoGlossary.payload(pairs)) }
             .getOrElse { e -> return GlossaryBuildResult.Failed(e.message ?: NOT_A_CHAT_MODEL) }
         val found = AutoGlossary.parse(reply)
-        val plan = AutoGlossary.plan(seriesKey, glossary.entries(seriesKey), found)
+        val plan = AutoGlossary.plan(seriesKey, glossary.entries(seriesKey), found, pairs.size)
         if (!plan.isEmpty) glossary.applyPlan(seriesKey, plan)
         // The record is written even when the build found nothing: what it read is what the next run compares against.
         glossary.recordBuild(seriesKey, chapters, System.currentTimeMillis())

@@ -59,6 +59,68 @@ class AutoGlossaryTest {
         assertEquals("Meena", found.single().target)
     }
 
+    /** A function word the published list names is never stored, whatever the engine sends. */
+    @Test
+    fun aFunctionWordTheListNamesIsNeverStored() {
+        val found = listOf(AutoGlossary.Term("is", "يكون", 40), AutoGlossary.Term("he", "هو", 30))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found)
+
+        assertTrue(plan.add.isEmpty(), "a function word was stored: ${plan.add.map { it.source }}")
+    }
+
+    /** The rule needs no list: a word the series says in a large share of its lines is a word it uses everywhere. */
+    @Test
+    fun aWordInALargeShareOfTheLinesIsRefusedWithoutAnyList() {
+        val found = listOf(AutoGlossary.Term("Zephyrion", "زيفيريون", 90))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found, linesRead = 200)
+
+        assertTrue(plan.add.isEmpty(), "a word in 45% of the lines was stored")
+    }
+
+    /** A name said often is still a name: the rule is about the share, not about the count. */
+    @Test
+    fun aNameSaidOftenIsStillKept() {
+        val found = listOf(AutoGlossary.Term("Zephyrion", "زيفيريون", 12))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found, linesRead = 200)
+
+        assertEquals(listOf("Zephyrion"), plan.add.map { it.source }, "a real name was refused for being said often")
+    }
+
+    /** Two letters is "is" or "في", not a name. */
+    @Test
+    fun aTwoCharacterWordIsRefused() {
+        val found = listOf(AutoGlossary.Term("hk", "هك", 9))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found)
+
+        assertTrue(plan.add.isEmpty(), "a two-letter word was stored")
+    }
+
+    /** A name of two kana or two han is an ordinary name, and the length rule does not reach it. */
+    @Test
+    fun aTwoCharacterJapaneseNameIsKept() {
+        val found = listOf(AutoGlossary.Term("ミナ", "Mina", 9))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found)
+
+        assertEquals(listOf("ミナ"), plan.add.map { it.source }, "a two-character Japanese name was refused")
+    }
+
+    /** An entry he wrote is his: the guards run over what the engine found and never reach his rows. */
+    @Test
+    fun theGuardsNeverTouchAnEntryHeWrote() {
+        val his = listOf(GlossaryEntry(id = 31, seriesKey = series, source = "is", target = "هو"))
+        val found = listOf(AutoGlossary.Term("is", "يكون", 40))
+
+        val plan = AutoGlossary.plan(series, his, found, linesRead = 100)
+
+        assertTrue(plan.add.isEmpty(), "his entry was written over")
+        assertTrue(plan.suggest.isEmpty(), "his entry was touched by a guard")
+    }
+
     /** The gender the reply read from the original line is the entry's pronoun: male is HE. */
     @Test
     fun aNameTheModelReadsAsMaleIsStoredAsHe() {

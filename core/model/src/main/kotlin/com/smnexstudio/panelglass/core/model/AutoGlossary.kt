@@ -71,6 +71,9 @@ object AutoGlossary {
         append("Find the names and terms that keep coming back: people, places, organisations, titles and abilities.\n")
         append("- Only terms that appear at least ").append(MIN_COUNT).append(" times in the pairs you are given.\n")
         append("- A term is a name or a short noun phrase, never a whole sentence and never ordinary dialogue words.\n")
+        // The list and the share rule in [GlossaryFilter] catch the rest; this tells the engine not to send them at all.
+        append("- Never include a function word, a pronoun, a conjunction, an auxiliary verb or a particle, and never ")
+        append("anything that is not a name, a place, an organisation, a title, an ability or a short noun phrase.\n")
         append("- For the rendering, use the one the translations settled on most often, exactly as they wrote it.\n")
         append("- If a term is left as it is in the translation (a name written the same way), give it that same text.\n")
         // The gender of a person comes from the original line and from nothing else: the translation is the app's own
@@ -128,7 +131,7 @@ object AutoGlossary {
      * is written again only when its rendering changed - the caller clears its own rows first, so an unchanged one is
      * not a second row, it is the same row not written again.
      */
-    fun plan(seriesKey: String, existing: List<GlossaryEntry>, found: List<Term>): Plan {
+    fun plan(seriesKey: String, existing: List<GlossaryEntry>, found: List<Term>, linesRead: Int = 0): Plan {
         val his = existing.filter { !it.auto }.associateBy { key(it.source) }
         val mine = existing.filter { it.auto }.associateBy { key(it.source) }
         val add = ArrayList<GlossaryEntry>()
@@ -136,6 +139,10 @@ object AutoGlossary {
         val keep = ArrayList<String>()
         val written = HashSet<String>()
         for (term in found) {
+            // A function word is refused here, before a row exists: the list covers the languages it ships, and the
+            // share rule covers every language. Nothing here can reach an entry he wrote - his rows only ever receive a
+            // proposal, and a proposal is not a row.
+            if (GlossaryFilter.rejects(term.source, term.count, linesRead)) continue
             val source = term.source.trim()
             val target = term.target.trim()
             if (source.isEmpty() || target.isEmpty()) continue
