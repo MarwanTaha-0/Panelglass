@@ -123,6 +123,18 @@ class SeriesFailuresTest {
         assertTrue("and the page's image, for the thumbnail", row.file.isNotEmpty())
     }
 
+    /** A page that finished, or that he accepted, leaves the selection with the list: no action is about a page gone. */
+    @Test fun aSelectionDropsThePagesThatAreNoLongerUnfinished() {
+        val pages = listOf(
+            UnfinishedPage(11L, 101L, 12f, "", 0, "pages/a/original.png"),
+            UnfinishedPage(11L, 102L, 12f, "", 1, "pages/b/original.png"),
+        )
+        assertEquals(setOf(102L), pickedStillUnfinished(setOf(101L, 102L, 999L), pages))
+        assertEquals(emptySet<Long>(), pickedStillUnfinished(setOf(999L), pages))
+        assertEquals(setOf(101L, 102L), pickedStillUnfinished(setOf(101L, 102L), pages))
+        assertTrue("an empty selection stays empty", pickedStillUnfinished(emptySet(), pages).isEmpty())
+    }
+
     /** A page he accepted is not a failed page: it is neither counted nor tried again. */
     @Test fun anAcceptedPageIsNotAFailedPage() = runBlocking {
         val (mangaId, chapters) = series(chapters = 2, pages = 2)

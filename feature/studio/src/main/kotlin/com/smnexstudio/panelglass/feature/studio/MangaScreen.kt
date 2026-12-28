@@ -34,6 +34,7 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.smnexstudio.panelglass.core.model.MangaStatus
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -66,6 +67,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -593,12 +596,16 @@ private enum class ChapterAction { RETRANSLATE, EDIT, MOVE, DELETE }
 internal fun canMoveChapter(otherMangas: List<Manga>?): Boolean = !otherMangas.isNullOrEmpty()
 
 /** Prefixes that keep a picked candidate's key unambiguous between the catalogue and the manga's own pages. */
+/** The sheet's ticked pages as the entry's saved state: a set is not saveable, the ids are. */
+private val PickedPagesSaver = listSaver<Set<Long>, Long>(save = { it.toList() }, restore = { it.toSet() })
+
 @Composable
 fun MangaScreen(
     onBack: () -> Unit,
     onOpenChapter: (Long) -> Unit,
     onImport: (ImportSource, mangaId: Long) -> Unit,
     onExport: (mangaId: Long) -> Unit,
+    onReview: (chapterId: Long, page: Int) -> Unit,
     vm: MangaViewModel = hiltViewModel(),
 ) {
     val manga by vm.manga.collectAsStateWithLifecycle()
@@ -640,8 +647,17 @@ fun MangaScreen(
     var retranslatingChapter by remember { mutableStateOf<Chapter?>(null) }
     // The list of unfinished pages, and the pages ticked in it. The selection is page ids: an action from the sheet is
     // about those pages and no others, while the two buttons above it stay about all of them.
-    var unfinishedOpen by remember { mutableStateOf(false) }
-    var unfinishedPicked by remember { mutableStateOf<Set<Long>>(emptySet()) }
+    // Saved, not remembered: a page opened from the sheet is a different destination, and this composition goes away
+    // while it is up. Coming back, the sheet is open again with the pages he had ticked - and the list where he left it.
+    var unfinishedOpen by rememberSaveable { mutableStateOf(false) }
+    var unfinishedPicked by rememberSaveable(stateSaver = PickedPagesSaver) { mutableStateOf(emptySet<Long>()) }
+    val unfinishedList = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    // A page that translated, or that he accepted, is no longer an unfinished page: it leaves the list and the selection
+    // with it, so the actions are never about a page the sheet no longer shows.
+    LaunchedEffect(failed) {
+        val kept = pickedStillUnfinished(unfinishedPicked, failed.pages)
+        if (kept.size != unfinishedPicked.size) unfinishedPicked = kept
+    }
     val m = manga
     if (m == null) {
         // The series left the library while its screen was open: say so and leave the way back, rather than a blank
@@ -771,6 +787,8 @@ fun MangaScreen(
         onRetry = { vm.retryFailed(unfinishedPicked); unfinishedOpen = false },
         onIgnore = { vm.ignoreFailed(unfinishedPicked); unfinishedOpen = false },
         onRetryAndIgnoreRest = { vm.retryFailedAndIgnoreRest(unfinishedPicked); unfinishedOpen = false },
+        onOpenPage = { chapterId, page -> onReview(chapterId, page) },
+        listState = unfinishedList,
         onDismiss = { unfinishedOpen = false },
     )
 

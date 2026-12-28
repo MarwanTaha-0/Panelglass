@@ -6,6 +6,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -100,7 +101,8 @@ class SeriesFailuresBarEnglishScreenshotTest {
                             picked = setOf(101L, 201L),
                             pageFile = { rel -> File(root, rel) },
                             onToggle = {}, onPickAll = {}, onRetry = {}, onIgnore = {},
-                            onRetryAndIgnoreRest = {}, onDismiss = {},
+                            onRetryAndIgnoreRest = {}, onOpenPage = { _, _ -> },
+                            listState = rememberLazyListState(), onDismiss = {},
                         )
                     }
                 }

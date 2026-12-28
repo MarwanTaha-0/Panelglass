@@ -661,6 +661,8 @@ private fun PanelglassMain(
                             onOpenChapter = { nav.open(Routes.studioChapter(it)) },
                             onImport = { source, mangaId -> nav.open(Routes.studioImport(source, mangaId = mangaId)) },
                             onExport = { nav.open(Routes.studioExport(it)) },
+                            // The sheet's thumbnail opens the page the chapter screen's own page tap opens.
+                            onReview = { chapterId, page -> nav.open(Routes.studioReview(chapterId, page)) },
                         )
                     }
                 }

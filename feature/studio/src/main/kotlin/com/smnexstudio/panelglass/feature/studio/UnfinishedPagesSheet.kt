@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -39,6 +40,8 @@ import com.smnexstudio.panelglass.core.ui.Radii
 import com.smnexstudio.panelglass.core.ui.TextAction
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.numberedString
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import java.io.File
 import com.smnexstudio.panelglass.core.ui.R as UiR
@@ -62,11 +65,14 @@ internal fun UnfinishedPagesSheet(
     onRetry: () -> Unit,
     onIgnore: () -> Unit,
     onRetryAndIgnoreRest: () -> Unit,
+    onOpenPage: (Long, Int) -> Unit,
+    listState: LazyListState,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
         UnfinishedPagesSheetBody(
-            failures, picked, pageFile, onToggle, onPickAll, onRetry, onIgnore, onRetryAndIgnoreRest, onDismiss,
+            failures, picked, pageFile, onToggle, onPickAll, onRetry, onIgnore, onRetryAndIgnoreRest, onOpenPage,
+            listState, onDismiss,
         )
     }
 }
@@ -88,6 +94,8 @@ internal fun UnfinishedPagesSheetBody(
     onRetry: () -> Unit,
     onIgnore: () -> Unit,
     onRetryAndIgnoreRest: () -> Unit,
+    onOpenPage: (Long, Int) -> Unit,
+    listState: LazyListState,
     onDismiss: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -112,7 +120,10 @@ internal fun UnfinishedPagesSheetBody(
             )
         }
         // A long series has a long list: it scrolls inside a sheet that keeps its own two actions in reach.
-        LazyColumn(Modifier.fillMaxWidth().heightIn(max = 420.dp), contentPadding = PaddingValues(bottom = 8.dp)) {
+        LazyColumn(
+            Modifier.fillMaxWidth().heightIn(max = 420.dp), state = listState,
+            contentPadding = PaddingValues(bottom = 8.dp),
+        ) {
             failures.byChapter.forEach { (chapterId, pages) ->
                 item(key = "chapter-$chapterId") {
                     Text(
@@ -131,7 +142,16 @@ internal fun UnfinishedPagesSheetBody(
                     ) {
                         CheckDisc(on)
                         Spacer(Modifier.width(10.dp))
-                        PageThumb(pageFile(page.file), Modifier.size(width = 34.dp, height = 48.dp), targetDp = 48)
+                        // The page itself, as the chapter screen's own page tap opens it. The row still ticks: the tick
+                        // is what the three actions are about, and the picture is the way into the page.
+                        Box(
+                            Modifier.size(48.dp).clip(RoundedCornerShape(Radii.row))
+                                .clickable { onOpenPage(page.chapterId, page.index) }
+                                .semantics { contentDescription = numberedString(UiR.string.studio_unfinished_page, page.index + 1) },
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            PageThumb(pageFile(page.file), Modifier.size(width = 34.dp, height = 48.dp), targetDp = 48)
+                        }
                         Spacer(Modifier.width(10.dp))
                         Text(
                             numberedString(UiR.string.studio_unfinished_page, page.index + 1),

@@ -7,6 +7,7 @@ import androidx.activity.ComponentActivity
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -14,6 +15,7 @@ import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.unit.LayoutDirection
@@ -76,6 +78,8 @@ class UnfinishedPagesSheetScreenshotTest {
         onIgnore: () -> Unit = {},
         onPickAll: () -> Unit = {},
         onRetryAndIgnoreRest: () -> Unit = {},
+        onToggle: (Long) -> Unit = {},
+        onOpenPage: (Long, Int) -> Unit = { _, _ -> },
     ) {
         val root = pagesOnDisk()
         compose.setContent {
@@ -86,11 +90,13 @@ class UnfinishedPagesSheetScreenshotTest {
                             failures = failures(),
                             picked = picked,
                             pageFile = { rel -> File(root, rel) },
-                            onToggle = {},
+                            onToggle = onToggle,
                             onPickAll = onPickAll,
                             onRetry = onRetry,
                             onIgnore = onIgnore,
                             onRetryAndIgnoreRest = onRetryAndIgnoreRest,
+                            onOpenPage = onOpenPage,
+                            listState = rememberLazyListState(),
                             onDismiss = {},
                         )
                     }
@@ -166,6 +172,27 @@ class UnfinishedPagesSheetScreenshotTest {
             assertEquals("Ignore was not asked for once", 1, ignored)
             assertEquals("Retry and ignore the rest was not asked for once", 1, both)
             assertEquals("Select all was not asked for once", 1, pickedAll)
+        }
+    }
+
+    /**
+     * The picture is the way into the page, as the chapter screen's own page tap is: it opens the page it shows, and it
+     * does not tick the row it sits in - the tick is what the three actions are about.
+     */
+    @Test
+    fun theThumbnailOpensItsPageAndDoesNotTickTheRow() {
+        var opened: Pair<Long, Int>? = null
+        var toggled = 0
+        body(picked = setOf(103L), onToggle = { toggled++ }, onOpenPage = { chapterId, page -> opened = chapterId to page })
+        compose.waitForIdle()
+
+        // The third row is page 5 of chapter 11: the picture carries that page's own label.
+        compose.onNodeWithContentDescription(String.format(Locale.US, text(UiR.string.studio_unfinished_page), 5))
+            .performClick()
+
+        compose.runOnIdle {
+            assertEquals("the picture did not open the page it shows", 11L to 4, opened)
+            assertEquals("opening a page ticked its row", 0, toggled)
         }
     }
 }

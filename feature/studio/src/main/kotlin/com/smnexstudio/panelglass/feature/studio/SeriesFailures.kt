@@ -31,6 +31,19 @@ data class UnfinishedPage(
 }
 
 /**
+ * The ticked pages that are still unfinished.
+ *
+ * A page that translated on a later run, or that he accepted, is not a failed page any more: it leaves the sheet, and
+ * it leaves the selection with it, so no action is ever about a page the sheet no longer shows. Silent by design - the
+ * list he comes back to already says the page is done.
+ */
+fun pickedStillUnfinished(picked: Set<Long>, pages: List<UnfinishedPage>): Set<Long> {
+    if (picked.isEmpty()) return picked
+    val live = pages.mapTo(hashSetOf()) { it.pageId }
+    return if (picked.all { it in live }) picked else picked.filterTo(linkedSetOf()) { it in live }
+}
+
+/**
  * The pages a series left unfinished, chapter by chapter, in the series' own order.
  *
  * A page he has accepted as it is is not in here: accepting a page is his answer about it, so it is not a page that did
