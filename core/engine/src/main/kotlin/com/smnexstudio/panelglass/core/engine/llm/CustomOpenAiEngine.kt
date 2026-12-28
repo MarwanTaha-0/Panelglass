@@ -791,15 +791,16 @@ class CustomOpenAiEngine @Inject constructor(
         // The degrees this route and model can be asked for, cheapest first. All of it is data: one documented value where
         // the provider names one, the table's row where it documents a family, the default row for an id nothing claims.
         val ladder = if (c.allowThinking) emptyList() else ThinkingPolicy.ladder(provider, anthropic, c.model, cap)
-        // Whether anything other than a guess answers for this model: a row for its family, or an answer the route or
-        // its own model list gave about it. The default row is the guess, and a guess does not silence the memory.
-        val documented = ThinkingTable.documented(c.model) || ladder.firstOrNull()?.judged == false
+        // Whether the route or its own model list names a control for this model. Its answer is taken at its word and
+        // nothing is learned from the reply; a degree the app chose itself is judged by the reply.
+        val documented = ladder.firstOrNull()?.judged == false
         // What this entry learned about this exact model: the degree that worked, or the fact that all of them were
         // refused. Per model, because one entry holds a dozen models and a control that stops one is a 400 on the next.
         val learnedHere = if (c.entryId.isBlank() || c.model.isBlank()) null else settings.customThinkingProfile(c.entryId, c.model)
-        // The entry-wide answer is the older, coarser memory: it is read only where nothing documents this model, so a
-        // phone that recorded "refused" for a whole entry is not left without a field on a model that has one.
-        val remembered = learnedHere ?: c.thinkingMode?.takeIf { !c.allowThinking && !documented }
+        // The entry-wide field is the older, coarser memory: a mechanism it names is reused, but the entry-wide "every
+        // mechanism was refused" is not - that was written when one answer covered a whole entry, and it would silence a
+        // model this version has not tried yet. A refusal is remembered per model now.
+        val remembered = learnedHere ?: c.thinkingMode?.takeIf { !c.allowThinking && it != CustomAiEntry.THINKING_REFUSED }
         val rungs: List<Rung> = when {
             c.allowThinking -> emptyList()
             remembered == CustomAiEntry.THINKING_REFUSED -> emptyList()

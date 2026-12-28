@@ -185,6 +185,21 @@ internal object ThinkingPolicy {
     }
 
     /**
+     * The degrees any OpenAI-compatible server may take, in the order that costs least when refused, as the fields the
+     * protocol itself defines. Nothing here names a model: which of them a given server accepts is decided by its own
+     * answers, and the winner is remembered for the model the entry actually uses.
+     */
+    private val GENERIC_LADDER = listOf(
+        ThinkingAsk(ThinkingState.DISABLE, listOf(off()), judged = true),
+        ThinkingAsk(
+            ThinkingState.UNKNOWN,
+            listOf("chat_template_kwargs" to buildJsonObject { put("enable_thinking", false) }),
+            judged = true,
+        ),
+        ThinkingAsk(ThinkingState.UNKNOWN, listOf("enable_thinking" to JsonPrimitive(false)), judged = true),
+    )
+
+    /**
      * The degrees to try for one route and model, cheapest first.
      *
      * One list for every model, and the same walk for all of them: a route whose own page names a control for this model
@@ -194,10 +209,12 @@ internal object ThinkingPolicy {
      * remembers the winner, so a model this app has never heard of is asked something sensible on its first page.
      */
     fun ladder(provider: CustomProvider, anthropic: Boolean, model: String, cap: String? = null): List<ThinkingAsk> {
-        val documented = ask(provider, anthropic, model, cap)
+        val asked = ask(provider, anthropic, model, cap)
         // A route that documents one control for this model is not walked past it: its own page says what to send.
-        if (documented.state != ThinkingState.UNKNOWN) return listOf(documented)
-        return ThinkingTable.rowFor(model).asks
+        if (asked.state != ThinkingState.UNKNOWN) return listOf(asked)
+        // A route that documents no control at all is sent nothing: there is no degree to walk.
+        if (asked.fields.isEmpty()) return emptyList()
+        return GENERIC_LADDER
     }
 
     /**
@@ -244,10 +261,7 @@ internal object ThinkingPolicy {
             provider == CustomProvider.GPT && named(id, OPENAI_REDUCE) -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
             provider == CustomProvider.GROK && named(id, GROK_DISABLE) -> ThinkingAsk(ThinkingState.DISABLE, listOf(off()))
             provider == CustomProvider.GROK && named(id, GROK_REDUCE) -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
-            // OpenRouter has its own switch and is asked in that shape; every other route is answered from the table, so
-            // adding a family is a row there and never a branch here.
-            provider != CustomProvider.OPENROUTER && ThinkingTable.documented(model) ->
-                ThinkingTable.rowFor(model).asks.first()
+            // No provider names a control for this id: the route's own generic degrees answer, and the reply decides.
             else -> unknown(provider)
         }
     }
@@ -275,7 +289,6 @@ internal object ThinkingPolicy {
                 off(),
                 "chat_template_kwargs" to buildJsonObject { put("enable_thinking", false) },
                 "enable_thinking" to JsonPrimitive(false),
-                minimal(),
             ),
         )
         // A first-party route whose model nobody verified, and which documents no general route-level control: nothing

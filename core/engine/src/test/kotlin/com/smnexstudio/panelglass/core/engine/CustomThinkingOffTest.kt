@@ -208,14 +208,14 @@ class CustomThinkingOffTest {
     }
 
     /**
-     * The families whose servers take `reasoning_effort: "none"` and refuse the levels between it and `low`.
+     * The same degrees are tried whatever the model is called: the ladder is the protocol's, not a model's.
      *
-     * Measured on NVIDIA's qwen4: `none` stopped the thinking, `minimal` answered HTTP 400, and the same request with no
-     * field at all thought for 14-38 seconds. So these are sent the one value their server documents - never `minimal`,
-     * and never probed, because a probe pays the thinking twice before it reaches the field it should have sent first.
+     * Measured on NVIDIA's qwen4 through Custom AI: `reasoning_effort: "none"` stopped the thinking in 3.9 s with zero
+     * thinking tokens, `minimal` came back HTTP 400, and the same request with neither thought for 14-38 s. So the effort
+     * field is the first degree for every id, `minimal` is in no ladder, and what a server takes is decided by its answer.
      */
     @Test
-    fun aQwenModelIsAskedForNoneAndNeverForMinimal() = runBlocking {
+    fun theFirstDegreeIsTheEffortFieldAndMinimalIsInNoLadder() = runBlocking {
         server.enqueue(MockResponse().setBody(ok))
         val engine = engine(model = "qwen/qwen4-35b-a3b")
 
@@ -227,13 +227,30 @@ class CustomThinkingOffTest {
         assertEquals(1, server.requestCount, "the field is documented, so it is sent once and not probed")
     }
 
+    /**
+     * Every id takes the same path, including the ids NVIDIA's own catalogue serves, because nothing reads the name.
+     *
+     * The ids below are the ones the catalogue answered with when this was written, and the same assertions hold for an
+     * id nobody has ever seen: the walk is the protocol's order of fields, and the server's answer decides which of them
+     * works.
+     */
     @Test
-    fun nemotronAndGlmAreAskedTheSameWay() {
-        for (model in listOf("nvidia/nemotron-4-340b-instruct", "zai-org/glm-5", "Qwen/Qwen3-235B-A22B")) {
-            val ask = ThinkingPolicy.ask(CustomProvider.CUSTOM, anthropic = false, model = model)
-            assertEquals(1, ask.fields.size, "$model was given a ladder instead of one documented value")
-            assertEquals("reasoning_effort", ask.fields.first().first)
-            assertEquals("none", ask.fields.first().second.jsonPrimitive.content)
+    fun everyIdTakesTheSamePathWhateverItIsCalled() {
+        val ids = listOf(
+            "qwen/qwen4-35b-a3b",
+            "nvidia/nemotron-3-ultra-550b-a55b",
+            "z-ai/glm-5.3-flash",
+            "vendor/mystery-7b",
+            "Qwen/Qwen3-235B-A22B",
+        )
+        for (id in ids) {
+            val ladder = ThinkingPolicy.ladder(CustomProvider.CUSTOM, anthropic = false, model = id)
+            assertEquals("reasoning_effort", ladder.first().fields.first().first, id)
+            assertEquals("none", ladder.first().fields.first().second.jsonPrimitive.content, id)
+            assertTrue(
+                ladder.none { ask -> ask.fields.any { (_, v) -> v.toString().contains("minimal") } },
+                "$id was offered an effort value the ladder does not carry",
+            )
         }
         // OpenRouter keeps its own switch: its reasoning object is what it documents, not the effort field.
         val openRouter = ThinkingPolicy.ask(CustomProvider.OPENROUTER, anthropic = false, model = "qwen/qwen-2.5-72b-instruct")
@@ -285,7 +302,7 @@ class CustomThinkingOffTest {
      * table has no row, which is the only case it was ever evidence about.
      */
     @Test
-    fun aStaleEntryRefusalDoesNotSilenceACataloguedModel() = runBlocking {
+    fun aStaleEntryRefusalDoesNotSilenceAModel() = runBlocking {
         server.enqueue(MockResponse().setBody(ok))
         val base = server.url("/v1").toString()
         settings.setCustomBaseUrl(base)
