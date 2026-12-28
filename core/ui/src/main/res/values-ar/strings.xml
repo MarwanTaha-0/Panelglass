@@ -436,6 +436,7 @@
     <string name="studio_unfinished_select_all">تحديد الكل</string>
     <string name="studio_unfinished_retry_selected">أعد المختار</string>
     <string name="studio_unfinished_ignore_selected">تجاهل المختار</string>
+    <string name="studio_unfinished_retry_and_ignore_rest">إعادة الصفحات المحددة وتجاهل الباقي</string>
     <string name="studio_unfinished_page">صفحة %1$d</string>
     <string name="studio_cancelled">توقف. اضغط متابعة للاستكمال من حيث توقف.</string>
     <string name="studio_translation_done">تمت ترجمة كل الصفحات.</string>

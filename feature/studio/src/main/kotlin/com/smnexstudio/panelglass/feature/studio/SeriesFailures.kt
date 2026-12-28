@@ -143,4 +143,30 @@ class SeriesFailureActions @Inject constructor(
         startBatch(chapters.toList(), emptyMap())
         return pages
     }
+
+    /**
+     * Retries the pages in [selected] and accepts the rest of their chapters, in one press.
+     *
+     * "The rest" is the other unfinished pages of the chapters the selection touched, and never a chapter he did not
+     * point at: accepting pages in a chapter he is not looking at would write out a chapter he never asked for. Those
+     * pages are accepted before the batch starts, so the run attempts the ticked ones only and the chapter finishes with
+     * the others left as drawn - which is what makes it writable at all.
+     *
+     * The accept is a setting, not work: nothing is translated by it, so it lands before the batch and never beside it.
+     * Returns how many pages were retried.
+     */
+    suspend fun retryAndIgnoreRest(failures: SeriesFailures, selected: Set<Long>): Int {
+        val wanted = failures.selection(selected)
+        if (wanted.isEmpty()) return 0
+        val chapters = wanted.keys
+        val rest = failures.pages.filter { it.chapterId in chapters && it.pageId !in selected }
+        rest.groupBy { it.chapterId }.forEach { (chapterId, pages) ->
+            settings.ignoreStudioPages(chapterId, pages.mapTo(linkedSetOf()) { it.pageId })
+        }
+        settings.dropProblem { it.chapterId in chapters || it.chapterIds.any { id -> id in chapters } }
+        val pages = wanted.values.sumOf { it.size }
+        RunLog.add("series retry+ignore: $pages retried, ${rest.size} accepted, in ${chapters.size} chapter(s)")
+        startBatch(chapters.toList(), wanted)
+        return pages
+    }
 }

@@ -410,6 +410,7 @@
     <string name="studio_unfinished_select_all">Выбрать все</string>
     <string name="studio_unfinished_retry_selected">Повторить выбранные</string>
     <string name="studio_unfinished_ignore_selected">Игнорировать выбранные</string>
+    <string name="studio_unfinished_retry_and_ignore_rest">Повторить выбранное, остальное пропустить</string>
     <string name="studio_unfinished_page">Страница %1$d</string>
     <string name="studio_cancelled">Остановлено. Нажмите «Продолжить», чтобы продолжить с того же места.</string>
     <string name="studio_translation_done">Все страницы переведены.</string>

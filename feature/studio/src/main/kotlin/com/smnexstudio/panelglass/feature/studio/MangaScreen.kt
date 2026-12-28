@@ -202,6 +202,13 @@ class MangaViewModel @Inject constructor(
     /** Accepts the series' unfinished pages as they are, then runs their chapters so they finish and are written. */
     fun ignoreFailed(selected: Set<Long>? = null) = viewModelScope.launch { failures.ignore(seriesFailures.value, selected) }
 
+    /**
+     * Tries [selected] again and accepts the rest of their chapters: the pages he ticked are retried, the other
+     * unfinished pages of those same chapters are left as drawn, so the chapters finish and are written.
+     */
+    fun retryFailedAndIgnoreRest(selected: Set<Long>) =
+        viewModelScope.launch { failures.retryAndIgnoreRest(seriesFailures.value, selected) }
+
     /** A page's image on disk, for the sheet's thumbnail. */
     fun pageFile(rel: String): File = repo.files.file(rel)
 
@@ -763,6 +770,7 @@ fun MangaScreen(
         },
         onRetry = { vm.retryFailed(unfinishedPicked); unfinishedOpen = false },
         onIgnore = { vm.ignoreFailed(unfinishedPicked); unfinishedOpen = false },
+        onRetryAndIgnoreRest = { vm.retryFailedAndIgnoreRest(unfinishedPicked); unfinishedOpen = false },
         onDismiss = { unfinishedOpen = false },
     )
 

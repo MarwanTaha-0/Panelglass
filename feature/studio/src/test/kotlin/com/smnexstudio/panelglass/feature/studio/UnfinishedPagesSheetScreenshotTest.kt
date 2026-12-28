@@ -70,7 +70,13 @@ class UnfinishedPagesSheetScreenshotTest {
         return root
     }
 
-    private fun body(picked: Set<Long>, onRetry: () -> Unit = {}, onIgnore: () -> Unit = {}, onPickAll: () -> Unit = {}) {
+    private fun body(
+        picked: Set<Long>,
+        onRetry: () -> Unit = {},
+        onIgnore: () -> Unit = {},
+        onPickAll: () -> Unit = {},
+        onRetryAndIgnoreRest: () -> Unit = {},
+    ) {
         val root = pagesOnDisk()
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -84,6 +90,7 @@ class UnfinishedPagesSheetScreenshotTest {
                             onPickAll = onPickAll,
                             onRetry = onRetry,
                             onIgnore = onIgnore,
+                            onRetryAndIgnoreRest = onRetryAndIgnoreRest,
                             onDismiss = {},
                         )
                     }
@@ -122,6 +129,7 @@ class UnfinishedPagesSheetScreenshotTest {
         compose.onNodeWithText(text(UiR.string.studio_unfinished_select_all)).assertExists()
         compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_selected)).assertIsEnabled()
         compose.onNodeWithText(text(UiR.string.studio_unfinished_ignore_selected)).assertIsEnabled()
+        compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_and_ignore_rest)).assertIsEnabled()
     }
 
     /** Nothing ticked: both actions are drawn disabled, because neither would be about any page. */
@@ -132,6 +140,7 @@ class UnfinishedPagesSheetScreenshotTest {
 
         compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_selected)).assertIsNotEnabled()
         compose.onNodeWithText(text(UiR.string.studio_unfinished_ignore_selected)).assertIsNotEnabled()
+        compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_and_ignore_rest)).assertIsNotEnabled()
     }
 
     /** Each action asks for its own thing, and the tick-everything row asks for the selection to change. */
@@ -140,16 +149,22 @@ class UnfinishedPagesSheetScreenshotTest {
         var retried = 0
         var ignored = 0
         var pickedAll = 0
-        body(picked = setOf(101L), onRetry = { retried++ }, onIgnore = { ignored++ }, onPickAll = { pickedAll++ })
+        var both = 0
+        body(
+            picked = setOf(101L), onRetry = { retried++ }, onIgnore = { ignored++ }, onPickAll = { pickedAll++ },
+            onRetryAndIgnoreRest = { both++ },
+        )
         compose.waitForIdle()
 
         compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_selected)).performClick()
         compose.onNodeWithText(text(UiR.string.studio_unfinished_ignore_selected)).performClick()
+        compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_and_ignore_rest)).performClick()
         compose.onNodeWithText(text(UiR.string.studio_unfinished_select_all)).performClick()
 
         compose.runOnIdle {
             assertEquals("Retry was not asked for once", 1, retried)
             assertEquals("Ignore was not asked for once", 1, ignored)
+            assertEquals("Retry and ignore the rest was not asked for once", 1, both)
             assertEquals("Select all was not asked for once", 1, pickedAll)
         }
     }

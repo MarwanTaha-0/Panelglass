@@ -396,6 +396,7 @@
     <string name="studio_unfinished_select_all">Seleziona tutto</string>
     <string name="studio_unfinished_retry_selected">Riprova la selezione</string>
     <string name="studio_unfinished_ignore_selected">Ignora la selezione</string>
+    <string name="studio_unfinished_retry_and_ignore_rest">Riprova la selezione, ignora il resto</string>
     <string name="studio_unfinished_page">Pagina %1$d</string>
     <string name="studio_cancelled">Interrotto. Tocca Continua per riprendere da dove si è fermato.</string>
     <string name="studio_translation_done">Tutte le pagine sono tradotte.</string>

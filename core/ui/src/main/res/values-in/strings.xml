@@ -389,6 +389,7 @@
     <string name="studio_unfinished_select_all">Pilih semua</string>
     <string name="studio_unfinished_retry_selected">Coba lagi yang dipilih</string>
     <string name="studio_unfinished_ignore_selected">Abaikan yang dipilih</string>
+    <string name="studio_unfinished_retry_and_ignore_rest">Ulangi pilihan, abaikan sisanya</string>
     <string name="studio_unfinished_page">Halaman %1$d</string>
     <string name="studio_cancelled">Dihentikan. Ketuk Lanjutkan untuk melanjutkan dari titik terakhir.</string>
     <string name="studio_translation_done">Semua halaman sudah diterjemahkan.</string>

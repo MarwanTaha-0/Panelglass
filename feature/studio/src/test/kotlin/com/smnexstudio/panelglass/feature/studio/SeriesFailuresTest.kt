@@ -198,6 +198,34 @@ class SeriesFailuresTest {
         assertEquals("only the chapter of the ticked pages is queued", listOf(chapters[0]), askedChapters)
         assertEquals("and only those pages in it", mapOf(chapters[0] to ticked), askedPages)
         assertTrue(RunLog.snapshot().any { it.contains("series retry: 2") })
+
+    /**
+     * The third answer: the ticked pages are tried again and the rest of their chapters accepted, so those chapters
+     * finish and are written - while a chapter he did not point at keeps its failed pages as the work still waiting.
+     */
+    @Test fun aSelectionCanRetryTheTickedPagesAndAcceptTheRestOfTheirChapters() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 2, pages = 3)
+        val failures = actions.failures(mangaId).first()
+        val mine = failures.pages.filter { it.chapterId == chapters[0] }
+        val ticked = setOf(mine.first().pageId)
+        val rest = mine.map { it.pageId }.toSet() - ticked
+
+        val pages = actions.retryAndIgnoreRest(failures, ticked)
+
+        assertEquals(1, pages)
+        assertEquals(
+            "the pages of that chapter he did not tick are the ones accepted",
+            rest, settings.studioIgnoredPages().of(chapters[0]),
+        )
+        assertTrue(
+            "a chapter he did not point at was accepted behind his back",
+            settings.studioIgnoredPages().of(chapters[1]).isEmpty(),
+        )
+        val (askedChapters, askedPages) = asked.single()
+        assertEquals("only the chapter he pointed at is run", listOf(chapters[0]), askedChapters)
+        assertEquals("and only the page he ticked is attempted in it", mapOf(chapters[0] to ticked), askedPages)
+        assertTrue(RunLog.snapshot().any { it.contains("series retry+ignore: 1 retried, ${rest.size} accepted") })
+    }
     }
 
     /** The same for ignore: only the ticked pages are accepted, and only their chapter is run afterwards. */

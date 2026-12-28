@@ -61,10 +61,13 @@ internal fun UnfinishedPagesSheet(
     onPickAll: () -> Unit,
     onRetry: () -> Unit,
     onIgnore: () -> Unit,
+    onRetryAndIgnoreRest: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
-        UnfinishedPagesSheetBody(failures, picked, pageFile, onToggle, onPickAll, onRetry, onIgnore, onDismiss)
+        UnfinishedPagesSheetBody(
+            failures, picked, pageFile, onToggle, onPickAll, onRetry, onIgnore, onRetryAndIgnoreRest, onDismiss,
+        )
     }
 }
 
@@ -84,6 +87,7 @@ internal fun UnfinishedPagesSheetBody(
     onPickAll: () -> Unit,
     onRetry: () -> Unit,
     onIgnore: () -> Unit,
+    onRetryAndIgnoreRest: () -> Unit,
     onDismiss: () -> Unit,
 ) {
     Column(Modifier.fillMaxWidth()) {
@@ -149,20 +153,32 @@ internal fun UnfinishedPagesSheetBody(
                 enabled = picked.isNotEmpty(), letterSpaced = true, modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            Box(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.pill))
-                    .border(1.5.dp, if (picked.isEmpty()) Tokens.Border else Tokens.Ink, RoundedCornerShape(Radii.pill))
-                    .clickable(enabled = picked.isNotEmpty(), onClick = onIgnore)
-                    .padding(vertical = 13.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                Text(
-                    stringResource(UiR.string.studio_unfinished_ignore_selected),
-                    fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 14.sp, maxLines = 1,
-                    overflow = TextOverflow.Ellipsis, color = if (picked.isEmpty()) Tokens.InkFaint else Tokens.Ink,
-                )
-            }
+            OutlinePill(stringResource(UiR.string.studio_unfinished_ignore_selected), picked.isNotEmpty(), onIgnore)
+            // The third answer: the pages he ticked tried again and the rest of their chapters accepted, which is the
+            // one press that leaves those chapters finished and writable.
+            Spacer(Modifier.height(8.dp))
+            OutlinePill(
+                stringResource(UiR.string.studio_unfinished_retry_and_ignore_rest), picked.isNotEmpty(),
+                onRetryAndIgnoreRest,
+            )
         }
         Spacer(Modifier.height(6.dp))
+    }
+}
+
+/** An action that is not the sheet's main one: outlined, and dead until something is ticked. */
+@Composable
+private fun OutlinePill(text: String, enabled: Boolean, onClick: () -> Unit) {
+    Box(
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(Radii.pill))
+            .border(1.5.dp, if (enabled) Tokens.Ink else Tokens.Border, RoundedCornerShape(Radii.pill))
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(vertical = 13.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 14.sp, maxLines = 1,
+            overflow = TextOverflow.Ellipsis, color = if (enabled) Tokens.Ink else Tokens.InkFaint,
+        )
     }
 }

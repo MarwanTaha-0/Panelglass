@@ -389,6 +389,7 @@
     <string name="studio_unfinished_select_all">全選</string>
     <string name="studio_unfinished_retry_selected">重試所選</string>
     <string name="studio_unfinished_ignore_selected">忽略所選</string>
+    <string name="studio_unfinished_retry_and_ignore_rest">重試所選，忽略其餘</string>
     <string name="studio_unfinished_page">第 %1$d 頁</string>
     <string name="studio_cancelled">已停止。點「繼續」從中斷處接著做。</string>
     <string name="studio_translation_done">所有頁面都已翻譯。</string>

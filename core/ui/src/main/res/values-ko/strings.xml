@@ -389,6 +389,7 @@
     <string name="studio_unfinished_select_all">전체 선택</string>
     <string name="studio_unfinished_retry_selected">선택한 페이지 다시 시도</string>
     <string name="studio_unfinished_ignore_selected">선택한 페이지 무시</string>
+    <string name="studio_unfinished_retry_and_ignore_rest">선택 항목 다시 시도, 나머지 무시</string>
     <string name="studio_unfinished_page">%1$d페이지</string>
     <string name="studio_cancelled">중지했습니다. 계속을 누르면 멈춘 곳부터 이어서 합니다.</string>
     <string name="studio_translation_done">모든 페이지를 번역했습니다.</string>

@@ -389,6 +389,7 @@
     <string name="studio_unfinished_select_all">すべて選択</string>
     <string name="studio_unfinished_retry_selected">選択したページを再試行</string>
     <string name="studio_unfinished_ignore_selected">選択したページを無視</string>
+    <string name="studio_unfinished_retry_and_ignore_rest">選択を再試行、残りは無視</string>
     <string name="studio_unfinished_page">%1$d ページ</string>
     <string name="studio_cancelled">停止しました。「続ける」をタップすると途中から再開します。</string>
     <string name="studio_translation_done">すべてのページを翻訳しました。</string>

@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.LayoutDirection
 import com.smnexstudio.panelglass.core.model.AppTheme
@@ -98,7 +99,8 @@ class SeriesFailuresBarEnglishScreenshotTest {
                             failures = failures,
                             picked = setOf(101L, 201L),
                             pageFile = { rel -> File(root, rel) },
-                            onToggle = {}, onPickAll = {}, onRetry = {}, onIgnore = {}, onDismiss = {},
+                            onToggle = {}, onPickAll = {}, onRetry = {}, onIgnore = {},
+                            onRetryAndIgnoreRest = {}, onDismiss = {},
                         )
                     }
                 }
@@ -115,5 +117,8 @@ class SeriesFailuresBarEnglishScreenshotTest {
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_unfinished_title)).assertExists()
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_unfinished_retry_selected)).assertExists()
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_unfinished_ignore_selected)).assertExists()
+        // The third answer, in the language whose words for it are longest: drawn whole, under the two it belongs with.
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_unfinished_retry_and_ignore_rest))
+            .assertIsEnabled()
     }
 }
