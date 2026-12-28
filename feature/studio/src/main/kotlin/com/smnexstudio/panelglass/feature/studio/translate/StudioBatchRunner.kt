@@ -1109,7 +1109,11 @@ class StudioBatchRunner @Inject constructor(
                 if (mangaId != null && glossaryBuild != null) {
                     scope.launch {
                         runCatching {
-                            if (glossaryBuild.worthBuilding(mangaId)) glossaryBuild.build(mangaId, automatic = true)
+                            // His switch, read at the moment the chapter ends: off means no build runs by itself. The
+                            // Studio's own press is not gated by it, and nothing already stored is touched.
+                            if (buildsGlossaryAutomatically(settings.current().autoGlossary, glossaryBuild.worthBuilding(mangaId))) {
+                                glossaryBuild.build(mangaId, automatic = true)
+                            }
                         }
                     }
                 }
@@ -1564,3 +1568,12 @@ class StudioBatchRunner @Inject constructor(
         const val TAG = "StudioBatchRunner"
     }
 }
+
+/**
+ * Whether a finished chapter builds its series' glossary by itself.
+ *
+ * Two answers, and the switch comes first: off means no call at all, whatever the build would have found. On, the build
+ * asks whether there is anything new to read, so a quiet library still costs nothing.
+ */
+internal fun buildsGlossaryAutomatically(autoGlossary: Boolean, worthBuilding: Boolean): Boolean =
+    autoGlossary && worthBuilding

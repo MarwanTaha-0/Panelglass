@@ -807,6 +807,9 @@
     <string name="set_engine_batches">เอนจินที่ต้องการสำหรับชุดงาน</string>
     <string name="set_engine_send_images">ส่งภาพแทนข้อความ</string>
     <string name="set_engine_send_images_note">ปิด: โทรศัพท์อ่านข้อความบนหน้าและส่งเฉพาะคำ เปิด: ส่งภาพต่อหนึ่งกรอบคำพูดให้เอนจินอ่านตัวอักษรเอง ใช้โทเคนมากกว่ามากในแต่ละหน้า</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">สร้างอภิธานศัพท์อัตโนมัติ</string>
+    <string name="set_auto_glossary_note">สร้างอภิธานศัพท์ของแต่ละซีรีส์ให้เองเมื่อจบบท ปิดแล้วจะไม่ลบอะไร ทั้งคำที่บันทึกไว้และการสร้างเองใน Studio ยังใช้ได้ตามปกติ</string>
     <string name="set_page_languages">ภาษา บันทึก และเสียงประกอบ</string>
     <string name="set_page_languages_short">ภาษาและบันทึก</string>
     <string name="set_page_languages_sub">%1$s → %2$s · เสียงประกอบ: %3$s</string>

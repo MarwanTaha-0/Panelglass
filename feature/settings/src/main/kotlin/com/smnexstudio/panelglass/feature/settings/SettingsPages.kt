@@ -207,6 +207,14 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     secondary = stringResource(UiR.string.set_engine_send_images_note),
                 ) { vm.setSendImagesToEngine(it) }
             }
+            CardDivider()
+            // The automatic glossary, on unless he turns it off. It stops the build that runs after a finished chapter
+            // and nothing else: no stored term is deleted, an entry he wrote stays his, and the Studio's own build is a
+            // press he makes and is never gated by this.
+            ToggleCardRow(
+                stringResource(UiR.string.set_auto_glossary), s.autoGlossary,
+                secondary = stringResource(UiR.string.set_auto_glossary_note),
+            ) { vm.setAutoGlossary(it) }
         }
 
         SectionLabel(stringResource(UiR.string.set_engines_device))

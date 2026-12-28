@@ -823,6 +823,9 @@
     <string name="set_engine_batches">Moteur préféré pour les lots</string>
     <string name="set_engine_send_images">Envoyer des images au lieu du texte</string>
     <string name="set_engine_send_images_note">Désactivé : le téléphone lit le texte de la page et seuls des mots sont envoyés. Activé : une image par bulle part vers le moteur, qui lit lui-même les lettres. Cela coûte bien plus de jetons par page.</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">Créer le glossaire automatiquement</string>
+    <string name="set_auto_glossary_note">Crée le glossaire de chaque série tout seul après un chapitre terminé. Le désactiver ne supprime rien : les termes enregistrés restent, et la création manuelle du Studio fonctionne toujours.</string>
     <string name="set_page_languages">Langues, notes et effets sonores</string>
     <string name="set_page_languages_short">Langues et notes</string>
     <string name="set_page_languages_sub">%1$s → %2$s · effets : %3$s</string>
