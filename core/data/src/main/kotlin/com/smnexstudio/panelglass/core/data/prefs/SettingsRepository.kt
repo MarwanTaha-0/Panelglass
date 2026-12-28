@@ -239,6 +239,8 @@ class SettingsRepository @Inject constructor(
         /** The addressing segment each route puts in front of its model ids, keyed by the normalised address. */
         val customRoutePrefixes = reg(stringPreferencesKey("customRoutePrefixes"))
         val customThinkingCaps = reg(stringPreferencesKey("customThinkingCaps"))
+        /** What each entry learned about one model's thinking field: "<entry id>|<model id>" to the field that worked. */
+        val customThinkingProfiles = reg(stringPreferencesKey("customThinkingProfiles"))
         val customThinkingCapsAt = reg(stringPreferencesKey("customThinkingCapsAt"))
         /** Which entry the app translates with; absent means the head of the order. */
         val customSelectedId = reg(stringPreferencesKey("customSelectedId"))
@@ -322,6 +324,7 @@ class SettingsRepository @Inject constructor(
             customThinkingCaps = customThinkingCapsOf(p[K.customThinkingCaps]),
             customRoutePrefixes = customRoutePrefixesOf(p[K.customRoutePrefixes]),
             customThinkingCapsAt = customThinkingCapsAtOf(p[K.customThinkingCapsAt]),
+            customThinkingProfiles = stringMapOf(p[K.customThinkingProfiles]),
             customSelectedId = p[K.customSelectedId]?.takeIf { it.isNotBlank() },
             autoSwitchCustomKeys = p[K.autoSwitchCustom] ?: d.autoSwitchCustomKeys,
         )
@@ -1190,6 +1193,34 @@ class SettingsRepository @Inject constructor(
         val at = s.customThinkingCapsAt[entryId] ?: return null
         if (System.currentTimeMillis() - at > THINKING_CAPS_TTL_MS) return null
         return s.customThinkingCaps[entryId]?.get(model)
+    }
+
+    /**
+     * What this entry learned about this model's thinking control, or null when it learned nothing yet: the field that
+     * worked, or [com.smnexstudio.panelglass.core.model.CustomAiEntry.THINKING_REFUSED].
+     */
+    suspend fun customThinkingProfile(entryId: String, model: String): String? {
+        if (entryId.isBlank() || model.isBlank()) return null
+        return current().customThinkingProfiles[profileKey(entryId, model)]
+    }
+
+    /** Writes what this entry learned about this model, or forgets it when [value] is null. */
+    suspend fun setCustomThinkingProfile(entryId: String, model: String, value: String?) {
+        if (entryId.isBlank() || model.isBlank()) return
+        val key = profileKey(entryId, model)
+        dataStore.edit { p ->
+            val all = stringMapOf(p[K.customThinkingProfiles]).toMutableMap()
+            if (value == null) all.remove(key) else all[key] = value
+            if (all.isEmpty()) p.remove(K.customThinkingProfiles) else p[K.customThinkingProfiles] = customThinkingCapsJson.encodeToString(all)
+        }
+    }
+
+    private fun profileKey(entryId: String, model: String) = entryId + "|" + model
+
+    /** A stored map of plain strings; a value this version cannot read is no map, never a crash. */
+    private fun stringMapOf(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching { customThinkingCapsJson.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
     }
 
     /** Forgets one entry's list, for a delete: nothing about an entry outlives the entry. */

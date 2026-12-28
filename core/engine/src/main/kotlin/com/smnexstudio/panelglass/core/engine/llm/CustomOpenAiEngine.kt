@@ -790,12 +790,18 @@ class CustomOpenAiEngine @Inject constructor(
         val cap = if (c.allowThinking || c.entryId.isBlank()) null else settings.customThinkingCap(c.entryId, c.model)
         val ask = ThinkingPolicy.ask(provider, anthropic, c.model, cap)
         val catalogued = ask.state != ThinkingState.UNKNOWN
-        val stored = if (c.allowThinking || catalogued) null else c.thinkingMode
+        // What this entry learned about this exact model: the field a probe found, or the fact that the route's own field
+        // was refused. Per model and not per entry, because one entry holds a dozen models and a control that stops one
+        // is a 400 on the next.
+        val learnedHere = if (c.entryId.isBlank() || c.model.isBlank()) null else settings.customThinkingProfile(c.entryId, c.model)
+        val stored = if (c.allowThinking || catalogued) null else (learnedHere ?: c.thinkingMode)
         // Probing needs an entry to remember the answer on: a call with no entry behind it gets the provider's single
         // most likely field and nothing else, which is what it had before the mechanisms were per entry.
         val probing = !c.allowThinking && !catalogued && stored == null && c.entryId.isNotBlank()
         val candidates = when {
             c.allowThinking -> emptyList()
+            // This model refused the route's field before: asked without it instead of paying the refusal on every page.
+            catalogued && learnedHere == CustomAiEntry.THINKING_REFUSED -> emptyList()
             catalogued -> ask.fields
             stored == CustomAiEntry.THINKING_REFUSED -> emptyList()
             stored != null -> listOfNotNull(decodeThinking(stored))
@@ -811,6 +817,9 @@ class CustomOpenAiEngine @Inject constructor(
         var refusal: EngineException? = null
         var won: Pair<String, JsonElement>? = null
         var evidence: String? = null
+        // The thinking field the attempt that answered actually carried, if any: the difference between a control that
+        // worked and one the server dropped.
+        var used: Pair<String, JsonElement>? = null
         for ((index, attempt) in attempts.withIndex()) {
             try {
                 val got = support.post(id, url, headers, request(attempt))
@@ -826,6 +835,7 @@ class CustomOpenAiEngine @Inject constructor(
                     // field worked, and one that said nothing about reasoning left the question open.
                     evidence = if (thought == 0) CustomAiEntry.THINKING_CONFIRMED else CustomAiEntry.THINKING_UNVERIFIED
                 }
+                used = attempt.thinking
                 reply = got
                 break
             } catch (e: EngineException) {
@@ -839,7 +849,12 @@ class CustomOpenAiEngine @Inject constructor(
                 // With nothing left to drop the call fails as it stands, after what the probe found is written down.
                 val field = attempt.thinking?.first ?: if (attempt.withTemperature) "temperature" else null
                 if (field == null) { refusal = e; break }
-                if (!refusesField(refused.reason, field)) throw e
+                // A 400 that names the request is the server refusing a field of ours. So is a bare one on a request whose
+                // only addition is the thinking field: NVIDIA answers a control it does not take with "Invalid request"
+                // and nothing else, and a page is not worth failing over a field the app added for its own reasons.
+                val dropped = refusesField(refused.reason, field) ||
+                    (attempt.thinking != null && refused.reason.startsWith("HTTP 400"))
+                if (!dropped) throw e
                 refusal = e
             }
         }
@@ -853,6 +868,12 @@ class CustomOpenAiEngine @Inject constructor(
                 found ?: CustomAiEntry.THINKING_REFUSED,
                 if (found == null) null else evidence,
             )
+        }
+        // Per model too, so a second model on the same entry is not answered with what the first one refused.
+        if (c.entryId.isNotBlank() && c.model.isNotBlank()) {
+            val learned = used?.let { (k, v) -> "$k=$v" }
+                ?: if (reply != null && candidates.isNotEmpty()) CustomAiEntry.THINKING_REFUSED else null
+            if (learned != null) settings.setCustomThinkingProfile(c.entryId, c.model, learned)
         }
         val answer = reply ?: throw refusal!!
         if (anthropic) {

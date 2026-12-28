@@ -242,6 +242,15 @@ data class Settings(
     /** When [customThinkingCaps] was written for an entry: the facts expire rather than being trusted for ever. */
     val customThinkingCapsAt: Map<String, Long> = emptyMap(),
     /**
+     * What one entry learned about one model's thinking control, keyed `"<entry id>|<model id>"`: the field that worked
+     * (the field and its value, as the engine stores it), or [CustomAiEntry.THINKING_REFUSED] when the model refused
+     * the route's own field.
+     *
+     * Per model rather than per entry because one entry holds several models, and a control that stops one is a 400 on
+     * the next: the answer a probe found for one model is not evidence about another.
+     */
+    val customThinkingProfiles: Map<String, String> = emptyMap(),
+    /**
      * The addressing segment each route puts in front of its model ids, learned from that route's own list, keyed by
      * the normalised server address. A route that has taught nothing has no entry here, and its ids are stored and sent
      * exactly as they were typed. See [RoutePrefix].

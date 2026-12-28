@@ -136,6 +136,17 @@ internal object ThinkingPolicy {
         "deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro", "deepseek-v4-flash-vision-exp",
     )
 
+    /**
+     * The model families whose own servers document `reasoning_effort: "none"` as the way to stop thinking, and refuse
+     * the values between it and `low` (measured on NVIDIA's qwen4: `none` stopped it in 3.9 s with zero thinking tokens,
+     * `minimal` came back HTTP 400 "Invalid request", and the same request without either took 14-38 s of thinking).
+     *
+     * Matched on the id because one Custom entry can hold a dozen models from a dozen publishers, and on these the field
+     * is not a guess: it is the one control their servers document. Sent as a documented value, so it is never probed -
+     * a probe would pay the thinking twice before it found the field it should have sent first.
+     */
+    private val NONE_FAMILIES = listOf("qwen", "nemotron", "glm")
+
     /** Grok's own models: `none` on 4.3, and `low` as the lowest effort on 4.5, 4.6 and 4.7. */
     private val GROK_DISABLE = setOf("grok-4.3")
     private val GROK_REDUCE = setOf("grok-4.5", "grok-4.6", "grok-4.7")
@@ -217,6 +228,10 @@ internal object ThinkingPolicy {
             provider == CustomProvider.GPT && named(id, OPENAI_REDUCE) -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
             provider == CustomProvider.GROK && named(id, GROK_DISABLE) -> ThinkingAsk(ThinkingState.DISABLE, listOf(off()))
             provider == CustomProvider.GROK && named(id, GROK_REDUCE) -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
+            // OpenRouter has its own switch and is asked in that shape; every other route sends the effort field these
+            // families document. `none` only: `minimal` is a 400 on them, and it is not offered as a rung.
+            provider != CustomProvider.OPENROUTER && NONE_FAMILIES.any { it in id } ->
+                ThinkingAsk(ThinkingState.DISABLE, listOf(off()))
             else -> unknown(provider)
         }
     }

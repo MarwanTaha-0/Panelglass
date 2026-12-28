@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.engine
 
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
+import com.smnexstudio.panelglass.core.engine.llm.ThinkingPolicy
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineException
@@ -47,11 +48,11 @@ class CustomThinkingOffTest {
     @BeforeEach fun start() { server = MockWebServer(); server.start() }
     @AfterEach fun stop() { server.shutdown() }
 
-    private suspend fun engine(allowThinking: Boolean = false): CustomOpenAiEngine {
+    private suspend fun engine(allowThinking: Boolean = false, model: String = "my-model"): CustomOpenAiEngine {
         val base = server.url("/v1").toString()
         settings.setCustomBaseUrl(base)
-        settings.setModel(EngineId.CUSTOM, "my-model")
-        settings.setCustomKeys(listOf(CustomAiEntry("c1", base, "my-model", 1, allowThinking = allowThinking)))
+        settings.setModel(EngineId.CUSTOM, model)
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", base, model, 1, allowThinking = allowThinking)))
         keys.setCustom("c1", "sk-custom")
         return CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
     }
@@ -204,5 +205,75 @@ class CustomThinkingOffTest {
         val e = assertThrows(EngineException::class.java) { runBlocking { engine().translate(req) } }
         val reason = (e.failure as EngineFailure.Unavailable).reason
         assertTrue("the page holds more text than one call may write" in reason, "the page's own cut lost its sentence: $reason")
+    }
+
+    /**
+     * The families whose servers take `reasoning_effort: "none"` and refuse the levels between it and `low`.
+     *
+     * Measured on NVIDIA's qwen4: `none` stopped the thinking, `minimal` answered HTTP 400, and the same request with no
+     * field at all thought for 14-38 seconds. So these are sent the one value their server documents - never `minimal`,
+     * and never probed, because a probe pays the thinking twice before it reaches the field it should have sent first.
+     */
+    @Test
+    fun aQwenModelIsAskedForNoneAndNeverForMinimal() = runBlocking {
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = engine(model = "qwen/qwen4-35b-a3b")
+
+        engine.translate(req)
+
+        val body = bodyOf(server.takeRequest())
+        assertEquals("none", body["reasoning_effort"]?.jsonPrimitive?.content)
+        assertFalse(body.toString().contains("minimal"), "a level NVIDIA refuses was sent: $body")
+        assertEquals(1, server.requestCount, "the field is documented, so it is sent once and not probed")
+    }
+
+    @Test
+    fun nemotronAndGlmAreAskedTheSameWay() {
+        for (model in listOf("nvidia/nemotron-4-340b-instruct", "zai-org/glm-5", "Qwen/Qwen3-235B-A22B")) {
+            val ask = ThinkingPolicy.ask(CustomProvider.CUSTOM, anthropic = false, model = model)
+            assertEquals(1, ask.fields.size, "$model was given a ladder instead of one documented value")
+            assertEquals("reasoning_effort", ask.fields.first().first)
+            assertEquals("none", ask.fields.first().second.jsonPrimitive.content)
+        }
+        // OpenRouter keeps its own switch: its reasoning object is what it documents, not the effort field.
+        val openRouter = ThinkingPolicy.ask(CustomProvider.OPENROUTER, anthropic = false, model = "qwen/qwen-2.5-72b-instruct")
+        assertEquals("reasoning", openRouter.fields.first().first)
+    }
+
+    /** A 400 that names nothing is still the field's refusal on these routes: the page is asked again without it. */
+    @Test
+    fun aRefusedThinkingFieldIsDroppedAndThePageGoesOn() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Invalid request"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = engine(model = "qwen/qwen4-35b-a3b")
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello"), out.map { it.text })
+        assertEquals(2, server.requestCount)
+        assertTrue(bodyOf(server.takeRequest()).containsKey("reasoning_effort"), "the first request carried the field")
+        assertFalse(bodyOf(server.takeRequest()).containsKey("reasoning_effort"), "the second request carried it again")
+    }
+
+    /** What one model refused is remembered for that model, and is not held against the next one on the entry. */
+    @Test
+    fun theRefusalIsRememberedForThatModelOnly() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Invalid request"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = engine(model = "qwen/qwen4-35b-a3b")
+        engine.translate(req)
+        server.takeRequest(); server.takeRequest()
+
+        // The same model again: no field, so no refusal to pay twice.
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(req)
+        assertFalse(bodyOf(server.takeRequest()).containsKey("reasoning_effort"), "a refusal was not remembered")
+
+        // Another model on the same entry: the field is sent again, because one model's refusal says nothing about it.
+        val base = server.url("/v1").toString()
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", base, "nvidia/nemotron-4-340b-instruct", 1)))
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(req)
+        assertEquals("none", bodyOf(server.takeRequest())["reasoning_effort"]?.jsonPrimitive?.content)
     }
 }
