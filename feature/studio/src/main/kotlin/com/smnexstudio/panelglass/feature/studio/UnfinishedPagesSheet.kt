@@ -119,9 +119,11 @@ internal fun UnfinishedPagesSheetBody(
                     .padding(10.dp).size(18.dp),
             )
         }
-        // A long series has a long list: it scrolls inside a sheet that keeps its own two actions in reach.
+        // A long series has a long list, and it is the list that gives way: weighted in a column the sheet bounds, it
+        // takes what is left after the actions rather than pushing them off a short screen. `fill = false` keeps a short
+        // list short, so a sheet of three pages is not stretched to the height of one of sixty.
         LazyColumn(
-            Modifier.fillMaxWidth().heightIn(max = 420.dp), state = listState,
+            Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 420.dp), state = listState,
             contentPadding = PaddingValues(bottom = 8.dp),
         ) {
             failures.byChapter.forEach { (chapterId, pages) ->

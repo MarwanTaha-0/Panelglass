@@ -126,9 +126,59 @@ class SeriesFailuresBarEnglishScreenshotTest {
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_unfinished_title)).assertExists()
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_unfinished_retry_selected)).assertExists()
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_unfinished_ignore_selected)).assertExists()
-        // The third answer, in the language whose words for it are longest: drawn whole, under the two it belongs with.
+        // The third answer, in the language whose words for it is longest: drawn whole, under the two it belongs with.
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_unfinished_retry_and_ignore_rest))
             .assertIsEnabled()
             .assertIsDisplayed()
+    }
+
+    /**
+     * And on a short screen the three actions stay in reach: the list is what gives way, not the buttons.
+     *
+     * This is the class's own 500dp viewport - the height the sheet's third action fell off before the list was weighted.
+     */
+    @Test
+    fun theActionsStayInReachOnAShortScreen() {
+        val failures = SeriesFailures(
+            listOf(
+                UnfinishedPage(11L, 101L, 12f, "", 0, "pages/a/original.png"),
+                UnfinishedPage(11L, 102L, 12f, "", 3, "pages/b/original.png"),
+                UnfinishedPage(12L, 201L, 13f, "", 1, "pages/c/original.png"),
+                UnfinishedPage(12L, 202L, 13f, "", 4, "pages/d/original.png"),
+            ),
+        )
+        val root = pagesOnDisk(failures)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Column(Modifier.fillMaxWidth().background(Color.White)) {
+                        UnfinishedPagesSheetBody(
+                            failures = failures,
+                            picked = setOf(101L),
+                            pageFile = { rel -> File(root, rel) },
+                            onToggle = {}, onPickAll = {}, onRetry = {}, onIgnore = {},
+                            onRetryAndIgnoreRest = {}, onOpenPage = { _, _ -> },
+                            listState = rememberLazyListState(), onDismiss = {},
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        val view = compose.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File("build/screenshots").apply { mkdirs() }.resolve("series-failed-sheet-en-short.png").outputStream()
+            .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+
+        // All three, on screen, in a viewport shorter than the sheet's own list wants to be.
+        listOf(
+            UiR.string.studio_unfinished_retry_selected,
+            UiR.string.studio_unfinished_ignore_selected,
+            UiR.string.studio_unfinished_retry_and_ignore_rest,
+        ).forEach { id ->
+            compose.onNodeWithText(compose.activity.getString(id)).assertIsEnabled().assertIsDisplayed()
+        }
     }
 }
