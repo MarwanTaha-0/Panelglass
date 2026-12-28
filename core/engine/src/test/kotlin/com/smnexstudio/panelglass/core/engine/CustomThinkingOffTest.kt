@@ -45,6 +45,16 @@ class CustomThinkingOffTest {
     private val req = TranslateRequest(items, Lang.JA, Lang.EN)
     private val ok = """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]"},"finish_reason":"stop"}]}"""
 
+    /** The same page, from a reply that says the model thought before it wrote it. */
+    private val thoughtOk =
+        """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]"},"finish_reason":"stop"}],""" +
+            """"usage":{"completion_tokens_details":{"reasoning_tokens":40}}}"""
+
+    /** The same page, from a reply whose own usage says no reasoning at all: the degree worked. */
+    private val zeroThoughtOk =
+        """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]"},"finish_reason":"stop"}],""" +
+            """"usage":{"completion_tokens_details":{"reasoning_tokens":0}}}"""
+
     @BeforeEach fun start() { server = MockWebServer(); server.start() }
     @AfterEach fun stop() { server.shutdown() }
 
@@ -205,6 +215,77 @@ class CustomThinkingOffTest {
         val e = assertThrows(EngineException::class.java) { runBlocking { engine().translate(req) } }
         val reason = (e.failure as EngineFailure.Unavailable).reason
         assertTrue("the page holds more text than one call may write" in reason, "the page's own cut lost its sentence: $reason")
+    }
+
+    /**
+     * A reply that thought is still a reply: the page is answered from it, not thrown away for the model's reasoning.
+     *
+     * Every degree this server takes comes back with reasoning tokens, so none of them stopped the thinking. The walk
+     * still costs its degrees, but the translation the model already produced is the page's answer, and what the entry
+     * learns for this model is that the field is accepted and the model thinks anyway - not that the server refused it.
+     */
+    @Test
+    fun aValidReplyThatThoughtIsKeptAsThePagesAnswer() = runBlocking {
+        repeat(3) { server.enqueue(MockResponse().setBody(thoughtOk)) }
+        val engine = engine(model = "vendor/mystery-7b")
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello"), out.map { it.text }, "a translation was thrown away because the model thought")
+        assertEquals(3, server.requestCount, "the walk asked more than its degrees")
+        val learned = settings.customThinkingProfile("c1", "vendor/mystery-7b")
+        assertTrue(
+            learned != null && learned.startsWith(CustomAiEntry.THINKING_STILL + "|"),
+            "what was learned is not an accepted-but-still-thinking field: $learned",
+        )
+        assertTrue(learned!!.contains("reasoning_effort"), "the field that was accepted was not written down: $learned")
+    }
+
+    /**
+     * The walk goes on past a degree that thought, and a later degree that stops it is the one remembered.
+     *
+     * The first degree is accepted and the reply says the model thought; the second comes back with no reasoning at all,
+     * which is that degree working. The page is answered by the second, and the entry learns the field that worked.
+     */
+    @Test
+    fun theWalkStillReachesADegreeThatStopsThinking() = runBlocking {
+        server.enqueue(MockResponse().setBody(thoughtOk))
+        server.enqueue(MockResponse().setBody(zeroThoughtOk))
+        val engine = engine(model = "vendor/mystery-7b")
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello"), out.map { it.text })
+        assertEquals(2, server.requestCount, "the walk stopped before the degree that worked")
+        assertTrue(bodyOf(server.takeRequest()).containsKey("reasoning_effort"))
+        assertTrue(bodyOf(server.takeRequest()).containsKey("chat_template_kwargs"), "the next degree was not tried")
+        val learned = settings.customThinkingProfile("c1", "vendor/mystery-7b")
+        assertTrue(
+            learned != null && learned.contains("chat_template_kwargs") && !learned.startsWith(CustomAiEntry.THINKING_STILL),
+            "the degree that worked was not the one remembered: $learned",
+        )
+    }
+
+    /**
+     * A model that never stops thinking costs one request on the pages after the first, and still answers.
+     *
+     * The first page paid the walk and kept its answer; every page after it sends the one field that was accepted and
+     * takes what comes back, because a walk it has already lost is not worth paying for again.
+     */
+    @Test
+    fun aModelThatNeverStopsThinkingCostsOneRequestOnLaterPages() = runBlocking {
+        repeat(3) { server.enqueue(MockResponse().setBody(thoughtOk)) }
+        val engine = engine(model = "vendor/mystery-7b")
+        engine.translate(req)
+        assertEquals(3, server.requestCount)
+        repeat(3) { server.takeRequest() }
+
+        server.enqueue(MockResponse().setBody(thoughtOk))
+        val second = engine.translate(req)
+
+        assertEquals(listOf("Hello"), second.map { it.text })
+        assertEquals(1, server.requestCount, "a settled model was walked again")
+        assertEquals("none", bodyOf(server.takeRequest())["reasoning_effort"]?.jsonPrimitive?.content)
     }
 
     /**

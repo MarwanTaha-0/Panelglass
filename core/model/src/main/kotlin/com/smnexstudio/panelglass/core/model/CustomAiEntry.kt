@@ -121,6 +121,15 @@ data class CustomAiEntry(
         /** [thinkingEvidence] when the reply said nothing about reasoning: the field was accepted, nothing more. */
         const val THINKING_UNVERIFIED = "unverified"
 
+        /**
+         * The marker a remembered per-model control carries when the model accepted the field and went on thinking.
+         *
+         * It is not [THINKING_REFUSED] - the server took the field, so sending it again costs nothing - and it is not a
+         * control that worked. The page sends that one field and takes the answer as it comes, which is one request
+         * instead of a walk it has already lost.
+         */
+        const val THINKING_STILL = "still"
+
         /** The name a person sees for a key with this number: "Custom AI 3". */
         fun label(number: Int): String = "Custom AI ${number.coerceAtLeast(1)}"
 
