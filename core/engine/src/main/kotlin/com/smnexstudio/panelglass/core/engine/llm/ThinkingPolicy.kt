@@ -201,6 +201,9 @@ internal object ThinkingPolicy {
             judged = true,
         ),
         ThinkingAsk(ThinkingState.DISABLE, listOf("enable_thinking" to JsonPrimitive(false)), judged = true),
+        // The effort field's own lowest value, last: Marwan's call is that it stays in the app. A server that refuses it
+        // answers 400 or 422, and the field is dropped and the walk goes on, so it costs one request and nothing else.
+        ThinkingAsk(ThinkingState.DISABLE, listOf(minimal()), judged = true),
     )
 
     /**

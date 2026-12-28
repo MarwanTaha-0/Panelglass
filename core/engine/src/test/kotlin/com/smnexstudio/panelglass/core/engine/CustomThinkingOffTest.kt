@@ -259,7 +259,7 @@ class CustomThinkingOffTest {
         val out = engine.translate(req)
 
         assertEquals(listOf("Hello"), out.map { it.text }, "a translation was thrown away because the model thought")
-        assertEquals(3, server.requestCount, "the walk asked more than its degrees")
+        assertEquals(4, server.requestCount, "the walk asked more than its degrees")
         val learned = settings.customThinkingProfile("c1", "vendor/mystery-7b")
         assertTrue(
             learned != null && learned.startsWith(CustomAiEntry.THINKING_STILL + "|"),
@@ -304,8 +304,8 @@ class CustomThinkingOffTest {
         repeat(3) { server.enqueue(MockResponse().setBody(thoughtOk)) }
         val engine = engine(model = "vendor/mystery-7b")
         engine.translate(req)
-        assertEquals(3, server.requestCount)
-        repeat(3) { server.takeRequest() }
+        assertEquals(4, server.requestCount)
+        repeat(4) { server.takeRequest() }
 
         server.enqueue(MockResponse().setBody(thoughtOk))
         val second = engine.translate(req)
@@ -320,10 +320,11 @@ class CustomThinkingOffTest {
      *
      * Measured on NVIDIA's qwen4 through Custom AI: `reasoning_effort: "none"` stopped the thinking in 3.9 s with zero
      * thinking tokens, `minimal` came back HTTP 400, and the same request with neither thought for 14-38 s. So the effort
-     * field is the first degree for every id, `minimal` is in no ladder, and what a server takes is decided by its answer.
+     * field is the first degree for every id, the lowest effort value is the last one (Marwan's call: it stays in the
+     * app), and what a server takes is decided by its own answer.
      */
     @Test
-    fun theFirstDegreeIsTheEffortFieldAndMinimalIsInNoLadder() = runBlocking {
+    fun theFirstDegreeIsTheEffortFieldAndMinimalIsTheLastDegree() = runBlocking {
         server.enqueue(MockResponse().setBody(ok))
         val engine = engine(model = "qwen/qwen4-35b-a3b")
 
@@ -331,7 +332,7 @@ class CustomThinkingOffTest {
 
         val body = bodyOf(server.takeRequest())
         assertEquals("none", body["reasoning_effort"]?.jsonPrimitive?.content)
-        assertFalse(body.toString().contains("minimal"), "a level NVIDIA refuses was sent: $body")
+        assertFalse(body.toString().contains("minimal"), "a later degree was sent before the first was judged: $body")
         assertEquals(1, server.requestCount, "the field is documented, so it is sent once and not probed")
     }
 
@@ -355,9 +356,11 @@ class CustomThinkingOffTest {
             val ladder = ThinkingPolicy.ladder(CustomProvider.CUSTOM, anthropic = false, model = id)
             assertEquals("reasoning_effort", ladder.first().fields.first().first, id)
             assertEquals("none", ladder.first().fields.first().second.jsonPrimitive.content, id)
+            // Marwan's call: the lowest effort value stays in the app, as the last degree, so a server that refuses it
+            // pays one dropped field and nothing else.
             assertTrue(
-                ladder.none { ask -> ask.fields.any { (_, v) -> v.toString().contains("minimal") } },
-                "$id was offered an effort value the ladder does not carry",
+                ladder.last().fields.any { (_, v) -> v.toString().contains("minimal") },
+                "$id did not end on the effort value the ladder carries last",
             )
         }
         // OpenRouter keeps its own switch: its reasoning object is what it documents, not the effort field.

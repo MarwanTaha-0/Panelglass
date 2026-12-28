@@ -191,7 +191,7 @@ class CustomOpenAiEngineTest {
         keys.set(EngineId.CUSTOM, "sk-custom")
         // The thinking mechanisms are refused first (the entry probes them once), then the plain attempt with
         // temperature, and the last one with neither field goes through.
-        repeat(4) {
+        repeat(5) {
             server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Unsupported parameter"}}"""))
         }
         server.enqueue(MockResponse().setBody(ok))
@@ -223,8 +223,8 @@ class CustomOpenAiEngineTest {
 
         val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
         assertTrue(e.failure is EngineFailure.Unavailable)
-        // Three degrees and the two field-less attempts: the ladder no longer carries the effort value NVIDIA refuses.
-        assertEquals(5, server.requestCount)
+        // Four degrees and the two field-less attempts.
+        assertEquals(6, server.requestCount)
     }
 
     @Test

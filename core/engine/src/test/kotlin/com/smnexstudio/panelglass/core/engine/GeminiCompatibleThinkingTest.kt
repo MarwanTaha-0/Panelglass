@@ -132,7 +132,7 @@ class GeminiCompatibleThinkingTest {
         // The route decides the grammar, not the model's name: a relay that happens to serve a Gemini id is asked the
         // generic list, whose second rung is the chat template's switch - a field Gemini's own endpoint never documents.
         val generic = efforts(engine().thinkingCandidates(CustomProvider.CUSTOM, anthropic = false, model = "gemini-2.5-flash"))
-        assertEquals(listOf("reasoning_effort=none", "chat_template_kwargs={\"enable_thinking\":false}", "enable_thinking=false"), generic)
+        assertEquals(listOf("reasoning_effort=none", "chat_template_kwargs={\"enable_thinking\":false}", "enable_thinking=false", "reasoning_effort=minimal"), generic)
         // And the same id on Google's own route gets the one rung its deprecation leaves valid.
         assertEquals(listOf("reasoning_effort=low"), efforts(engine().geminiThinking("gemini-2.5-flash")))
     }
