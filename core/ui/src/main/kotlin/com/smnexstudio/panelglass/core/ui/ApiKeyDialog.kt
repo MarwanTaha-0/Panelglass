@@ -10,6 +10,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.Icons
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.selectable
@@ -263,10 +264,18 @@ fun ApiKeyCard(
     contract: TranslationContract = TranslationContract.NORMAL,
     /** Called when he picks another shape. Null draws the row as a statement rather than a choice. */
     onContract: ((TranslationContract) -> Unit)? = null,
+    /** Whether the shape is locked: the sheet's choice is final, and nothing is detected or tried in its place. */
+    contractLocked: Boolean = false,
+    /** Called when he locks or unlocks the shape. Null draws no lock at all. */
+    onLockContract: ((Boolean) -> Unit)? = null,
     /** The header this entry's key travels in: what its server's answer taught, or what he picked here. */
     auth: CustomAuth = CustomAuth.BEARER,
     /** Called when he picks another header. Null draws the row as a statement rather than a choice. */
     onAuth: ((CustomAuth) -> Unit)? = null,
+    /** Whether the header is locked: the key is sent in it and in no other, and nothing is probed. */
+    authLocked: Boolean = false,
+    /** Called when he locks or unlocks the header. Null draws no lock at all. */
+    onLockAuth: ((Boolean) -> Unit)? = null,
     /** The segment this entry's server puts in front of its model ids, once it has taught us one. */
     routePrefix: String? = null,
     /** The last save could not learn this server's shape, so the id is stored exactly as it was typed. */
@@ -422,7 +431,7 @@ fun ApiKeyCard(
             // How the key travels: the header this entry's server took, shown so he can see it, and his to change.
             if (wantsBaseUrl) {
                 Spacer(Modifier.height(10.dp))
-                AuthRow(selected = auth, onPick = onAuth)
+                AuthRow(selected = auth, onPick = onAuth, locked = authLocked, onLock = onLockAuth)
             }
             // How this model is asked, when the model is not a chat model: a translation engine is sent the language pair
             // and the text, and a small model that drops the JSON shape gets numbered lines. Picked from the model's own
@@ -433,13 +442,20 @@ fun ApiKeyCard(
                     Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Tokens.Border, RoundedCornerShape(12.dp))
                         .padding(14.dp),
                 ) {
-                    Text(
-                        stringResource(R.string.key_contract),
-                        fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.Ink,
-                    )
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            stringResource(R.string.key_contract),
+                            fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.Ink,
+                            modifier = Modifier.weight(1f),
+                        )
+                        if (onLockContract != null) SectionLock(
+                            locked = contractLocked, onToggle = onLockContract,
+                            lockLabel = R.string.key_contract_lock, unlockLabel = R.string.key_contract_unlock,
+                        )
+                    }
                     Spacer(Modifier.height(2.dp))
                     Text(
-                        stringResource(R.string.key_contract_note),
+                        stringResource(if (contractLocked) R.string.key_contract_locked_note else R.string.key_contract_note),
                         fontFamily = Jakarta, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.MutedText,
                     )
                     Spacer(Modifier.height(8.dp))
@@ -731,8 +747,16 @@ fun ApiKeyDialog(
     thinkingEvidence: String? = null,
     contract: TranslationContract = TranslationContract.NORMAL,
     onContract: ((TranslationContract) -> Unit)? = null,
+    /** Whether the shape is locked: the sheet's choice is final, and nothing is detected or tried in its place. */
+    contractLocked: Boolean = false,
+    /** Called when he locks or unlocks the shape. Null draws no lock at all. */
+    onLockContract: ((Boolean) -> Unit)? = null,
     auth: CustomAuth = CustomAuth.BEARER,
     onAuth: ((CustomAuth) -> Unit)? = null,
+    /** Whether the header is locked: the key is sent in it and in no other, and nothing is probed. */
+    authLocked: Boolean = false,
+    /** Called when he locks or unlocks the header. Null draws no lock at all. */
+    onLockAuth: ((Boolean) -> Unit)? = null,
     routePrefix: String? = null,
     shapeUnknown: Boolean = false,
 ) {
@@ -745,7 +769,8 @@ fun ApiKeyDialog(
             autoLoadModels = autoLoadModels, testing = testing, testResult = testResult, testFailed = testFailed,
             testDetail = testDetail,
             onTest = onTest, allowThinking = allowThinking, thinkingEvidence = thinkingEvidence, thinkingControl = thinkingControl,
-            contract = contract, onContract = onContract, auth = auth, onAuth = onAuth,
+            contract = contract, onContract = onContract, contractLocked = contractLocked, onLockContract = onLockContract,
+            auth = auth, onAuth = onAuth, authLocked = authLocked, onLockAuth = onLockAuth,
             routePrefix = routePrefix, shapeUnknown = shapeUnknown,
         )
     }
@@ -787,7 +812,12 @@ private fun ProviderRow(selected: CustomProvider, onPick: (CustomProvider) -> Un
  * the address changes. The names are the wire names, so they are drawn as they are in every language.
  */
 @Composable
-private fun AuthRow(selected: CustomAuth, onPick: ((CustomAuth) -> Unit)?) {
+private fun AuthRow(
+    selected: CustomAuth,
+    onPick: ((CustomAuth) -> Unit)?,
+    locked: Boolean = false,
+    onLock: ((Boolean) -> Unit)? = null,
+) {
     // Three rows rather than three chips: on a small screen at a large type size the chips wrapped, and the third one
     // fell below the sheet's fold where it looked missing. A row per header is the same shape as the choice under it,
     // and a header name is never clipped.
@@ -795,9 +825,21 @@ private fun AuthRow(selected: CustomAuth, onPick: ((CustomAuth) -> Unit)?) {
         Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).border(1.dp, Tokens.Border, RoundedCornerShape(12.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(stringResource(R.string.key_auth), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.Ink)
+        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                stringResource(R.string.key_auth), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp,
+                color = Tokens.Ink, modifier = Modifier.weight(1f),
+            )
+            if (onLock != null) SectionLock(
+                locked = locked, onToggle = onLock,
+                lockLabel = R.string.key_auth_lock, unlockLabel = R.string.key_auth_unlock,
+            )
+        }
         Spacer(Modifier.height(2.dp))
-        Text(stringResource(R.string.key_auth_note), fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 14.sp, color = Tokens.MutedText)
+        Text(
+            stringResource(if (locked) R.string.key_auth_locked_note else R.string.key_auth_note),
+            fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 14.sp, color = Tokens.MutedText,
+        )
         Spacer(Modifier.height(6.dp))
         for (a in CustomAuth.entries) {
             val on = a == selected
@@ -828,10 +870,39 @@ fun CustomAuth.headerLabel(): String = when (this) {
     CustomAuth.API_KEY -> "api-key"
 }
 
+/**
+ * The lock beside a section's title, used by the shape and by the header.
+ *
+ * One small button, and its state is read twice: the padlock itself, and the word beside it. Locked, the app sends what
+ * the sheet shows and nothing else - no answer picked from the model's name, no header tried in its place. Unlocked, the
+ * question is the app's again, and the note under each title says which of the two that section is in.
+ */
+@Composable
+private fun SectionLock(locked: Boolean, onToggle: (Boolean) -> Unit, lockLabel: Int, unlockLabel: Int) {
+    val tint = if (locked) Tokens.Ink else Tokens.MutedText
+    Row(
+        Modifier.clip(RoundedCornerShape(10.dp)).clickable { onToggle(!locked) }.padding(horizontal = 8.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            if (locked) Icons.Filled.Lock else Icons.Filled.LockOpen,
+            contentDescription = stringResource(if (locked) unlockLabel else lockLabel),
+            tint = tint, modifier = Modifier.size(16.dp),
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            stringResource(if (locked) R.string.key_contract_locked else R.string.key_contract_auto),
+            fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 11.5.sp, color = tint,
+        )
+    }
+}
+
 /** The name of a contract as the sheet offers it. */
 internal fun TranslationContract.label(): Int = when (this) {
     TranslationContract.NORMAL -> R.string.key_contract_normal
     TranslationContract.NMT_PAIR -> R.string.key_contract_pair
     TranslationContract.NUMBERED_LINES -> R.string.key_contract_lines
     TranslationContract.PLAIN_INSTRUCTION -> R.string.key_contract_plain
+    // A product's own name, so it reads the same in every language.
+    TranslationContract.PLAMO_TRANSLATE -> R.string.key_contract_plamo
 }

@@ -63,6 +63,16 @@ abstract class LlmEngine(
     /** One call. [maxOutputTokens] caps the reply ([LlmContract.outputBudget]): the provider bills what it writes. */
     protected abstract suspend fun complete(c: Credential, system: String, turns: List<Turn>, maxOutputTokens: Int): String
 
+    /**
+     * One plain turn, for a caller that needs words rather than a page's translations: the automatic glossary asks the
+     * model to name the terms a series keeps repeating. No contract and no repair - the reply is read by the caller -
+     * and a provider without a key says so the way a translation does.
+     */
+    open suspend fun askText(system: String, user: String, maxOutputTokens: Int = ASK_TOKENS): String {
+        val c = credential() ?: throw EngineException(EngineFailure.MissingKey(id))
+        return complete(c, system, listOf(Turn("user", user)), maxOutputTokens)
+    }
+
     override suspend fun translate(req: TranslateRequest): List<TranslatedItem> {
         if (req.items.isEmpty()) return emptyList()
         val c = credential() ?: throw EngineException(EngineFailure.MissingKey(id))
@@ -94,6 +104,7 @@ abstract class LlmEngine(
         val crops = if (acceptsImages) req.readImages.entries.sortedBy { it.key }.map { "Item ${it.key}" to it.value } else emptyList()
         val payload = LlmContract.userPayload(
             req.items, req.readImages.keys, req.priorContext, req.glossary, req.sfxMontageIndices,
+            contextLines = req.contextLines,
         )
         val turns = mutableListOf(Turn("user", payload, montage, crops))
         val budget = LlmContract.outputBudget(req.items.map { it.text })
@@ -118,7 +129,7 @@ abstract class LlmEngine(
                 LlmContract.retryUserMessage(
                     LlmContract.userPayload(
                         missing, read, req.priorContext, req.glossary,
-                        req.sfxMontageIndices.filter { it in missingIds },
+                        req.sfxMontageIndices.filter { it in missingIds }, contextLines = req.contextLines,
                     ),
                     read.isNotEmpty(),
                 ),
@@ -185,6 +196,9 @@ abstract class LlmEngine(
     protected fun b(v: Boolean) = JsonPrimitive(v)
 
     companion object {
+        /** Room for a reply that is a list of terms rather than a page: a few dozen entries of three short fields. */
+        const val ASK_TOKENS = 2048
+
         /**
          * The `finish_reason` values that mean "cut at the output cap": `length` is the OpenAI spelling, and some
          * compatible servers write `max_tokens` instead.

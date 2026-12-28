@@ -177,6 +177,8 @@ class SettingsRepository @Inject constructor(
         val sendImages = reg(booleanPreferencesKey("sendImagesToEngine"))
         val blockListUpdatedAt = reg(longPreferencesKey("blockListUpdatedAt"))
         val contextMode = reg(stringPreferencesKey("contextMode"))
+        /** How many lines before a page a prompt carries; [Settings.CONTEXT_LINES]. */
+        val contextLines = reg(intPreferencesKey("contextLines"))
         val theme = reg(stringPreferencesKey("appTheme"))
         val themeChosen = reg(booleanPreferencesKey("themeChosen"))
         val privateTint = reg(stringPreferencesKey("privateWindowTint"))
@@ -269,6 +271,7 @@ class SettingsRepository @Inject constructor(
                 ?: p[K.legacyEngine]?.let { enumOrNull<EngineId>(it) } ?: d.batchEngineId,
             models = EngineId.entries.mapNotNull { id -> p[K.model(id)]?.let { id to it } }.toMap(),
             contextMode = p[K.contextMode]?.let { enumOrNull<ContextMode>(it) } ?: d.contextMode,
+            contextLines = (p[K.contextLines] ?: d.contextLines).coerceIn(Settings.CONTEXT_LINES),
             adBlockDefault = p[K.adBlock] ?: d.adBlockDefault,
             hideAdBoxesDefault = p[K.hideAdBoxes] ?: d.hideAdBoxesDefault,
             pageCacheMb = p[K.pageCacheMb] ?: d.pageCacheMb,
@@ -507,6 +510,9 @@ class SettingsRepository @Inject constructor(
 
     /** How the reader treats sound effects; read since the start, but nothing could set it before. */
     suspend fun setSfxMode(v: SfxMode) { dataStore.edit { it[K.sfx] = v.name } }
+
+    /** How many lines before a page the engines are given, kept inside what Settings offers (0 is none). */
+    suspend fun setContextLines(lines: Int) { dataStore.edit { it[K.contextLines] = lines.coerceIn(Settings.CONTEXT_LINES) } }
 
     /** The Studio's font for one text type; null or blank is Auto, which the key stores as "". */
     suspend fun setFontFor(role: FontRole, id: String?) {
@@ -1084,7 +1090,11 @@ class SettingsRepository @Inject constructor(
                     // model that was never asked. A new entry keeps what it was created with, which is how a contract
                     // chosen for it survives its own creation.
                     was != null && was.model != entry.model -> entry.copy(
-                        contract = null, contractManual = false, pairSeparator = null, thinkingMode = null,
+                        // A locked shape is his own decision about this entry, so a new model is asked in it too: the
+                        // lock is what he pressed when he wanted the question to stop being answered for him.
+                        contract = if (was.contractLocked) was.contract else null,
+                        contractManual = if (was.contractLocked) was.contractManual else false,
+                        pairSeparator = null, thinkingMode = null,
                         thinkingEvidence = null, thinkingRefused = false,
                     )
                     // A changed address alone keeps his own choice about the contract, and drops the mechanism that was
@@ -1096,11 +1106,13 @@ class SettingsRepository @Inject constructor(
                         // A different address is a different server, and what the old one took the key in says nothing
                         // about this one: the next test call learns it again from Bearer, and a header he picked by hand
                         // goes with it, since a pick is about the server it was made on.
-                        auth = CustomAuth.BEARER,
-                        authManual = false,
+                        // A locked header is his own decision about this entry, and a new address does not unmake it.
+                        auth = if (was.authLocked) was.auth else CustomAuth.BEARER,
+                        authManual = if (was.authLocked) was.authManual else false,
+                        authLocked = was.authLocked,
                         // A shape the app settled on was found on the old address's model family, so it goes. A shape he
                         // picked is his own answer about how he wants the page asked, and it stays.
-                        contract = if (was.contractManual) was.contract else null,
+                        contract = if (was.contractManual || was.contractLocked) was.contract else null,
                         contractManual = was.contractManual,
                     )
                     else -> entry
@@ -1222,6 +1234,26 @@ class SettingsRepository @Inject constructor(
      * back to "the family table decides, and the guard may move it on".
      */
     /**
+     * Locks the header this entry's key travels in, or gives the question back to the app.
+     *
+     * [header] is what the sheet is showing, and locking pins exactly that: from then on the key is sent in it and in no
+     * other, nothing is probed, and a refusal is reported rather than answered by another header. Unlocking leaves the
+     * header where it is and lets the app ask the server again.
+     */
+    suspend fun setCustomAuthLocked(entryId: String, locked: Boolean, header: CustomAuth? = null) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            val current = list.firstOrNull { it.id == entryId } ?: return@edit
+            val auth = if (locked) header ?: current.auth else current.auth
+            if (current.authLocked == locked && current.auth == auth) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(
+                list.map { if (it.id == entryId) it.copy(auth = auth, authLocked = locked) else it },
+            )
+        }
+    }
+
+    /**
      * Records which header this entry's server takes the key in.
      *
      * [manual] says where it came from: true when he picked it in the sheet, false when the server's own answer taught
@@ -1253,6 +1285,26 @@ class SettingsRepository @Inject constructor(
             if (current.contract == contract && current.contractManual == manual) return@edit
             p[K.customKeys] = customKeysJson.encodeToString(
                 list.map { if (it.id == entryId) it.copy(contract = contract, contractManual = manual) else it },
+            )
+        }
+    }
+
+    /**
+     * Locks the shape this entry is asked in, or gives the question back to the app.
+     *
+     * [shape] is what the sheet is showing, and locking pins exactly that: the entry is asked in it from then on, and
+     * nothing detects, swaps or tries another one. Unlocking leaves the shape where it is and hands the question back -
+     * the family table answers for the model again, and a shape that comes back refused may be moved on.
+     */
+    suspend fun setCustomContractLocked(entryId: String, locked: Boolean, shape: String? = null) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            val current = list.firstOrNull { it.id == entryId } ?: return@edit
+            val contract = if (locked) shape ?: current.contract else current.contract
+            if (current.contractLocked == locked && current.contract == contract) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(
+                list.map { if (it.id == entryId) it.copy(contract = contract, contractLocked = locked) else it },
             )
         }
     }
@@ -1431,7 +1483,7 @@ class SettingsRepository @Inject constructor(
 
         /**
          * What a backup carries, by type, because a value has to be written back as the type its setting is stored as.
-         * The four settings with a range of their own are handled apart from [BACKUP_INTS] so restore can clamp them.
+         * The settings with a range of their own are handled apart from [BACKUP_INTS] so restore can clamp them.
          */
         private val BACKUP_STRINGS: List<Preferences.Key<String>> = listOf(
             K.src, K.tgt, K.readerEngine, K.batchEngine,
@@ -1446,9 +1498,9 @@ class SettingsRepository @Inject constructor(
             K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.sendImages, K.autoUpdateCheck,
             K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause, K.rateLimitPerMinuteOn, K.autoSwitchCustom,
         )
-        /** The four with a range of their own: written back through the same clamp each setting's own setter applies. */
+        /** The ones with a range of their own: written back through the same clamp each setting's own setter applies. */
         internal val BACKUP_CLAMPED: List<Preferences.Key<Int>> =
-            listOf(K.pageCacheMb, K.readerPrefetch, K.studioTrashDays, K.studioTrashCapMb)
+            listOf(K.pageCacheMb, K.readerPrefetch, K.studioTrashDays, K.studioTrashCapMb, K.contextLines)
 
         /**
          * The range each number setting allows, taken from the same constants its setter clamps to. Every key in the two
@@ -1466,6 +1518,7 @@ class SettingsRepository @Inject constructor(
             K.readerPrefetch to 0..READER_PREFETCH_MAX,
             K.studioTrashDays to TRASH_DAYS,
             K.studioTrashCapMb to TRASH_CAP_MB,
+            K.contextLines to Settings.CONTEXT_LINES,
         )
 
         /**

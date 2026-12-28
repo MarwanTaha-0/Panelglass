@@ -4,6 +4,8 @@ import androidx.room.withTransaction
 import com.smnexstudio.panelglass.core.model.StageRules
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.data.db.ChapterProgress
+import com.smnexstudio.panelglass.core.data.db.FailedPageRow
+import com.smnexstudio.panelglass.core.data.db.GlossaryPair
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
 import com.smnexstudio.panelglass.core.data.db.MangaSummary
 import com.smnexstudio.panelglass.core.data.db.DatabaseGate
@@ -23,6 +25,8 @@ import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.LegacyTranslations
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.AutoGlossary
+import com.smnexstudio.panelglass.core.model.SeriesLine
 import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
 import com.smnexstudio.panelglass.core.model.Pt
@@ -112,6 +116,44 @@ class StudioRepository @Inject constructor(
     /** Every chapter's page, reviewed and translated counts, counted in one pass (the Studio's "Continue" strip). */
     suspend fun chapterProgress(): List<ChapterProgress> = dao.chapterProgress()
     suspend fun getManga(id: Long): Manga? = dao.manga(id)
+
+    /** The bubbles of [mangaId] the app has translated, in reading order. */
+    suspend fun translatedPairs(mangaId: Long, limit: Int): List<GlossaryPair> = dao.translatedPairs(mangaId, limit)
+
+    /** How many of the series' chapters hold a translated page right now. */
+    suspend fun translatedChapters(mangaId: Long): Int = dao.translatedChapters(mangaId)
+
+    /**
+     * Files one finished chapter's translated lines under its series, for the automatic glossary.
+     *
+     * It runs before the chapter is written out and its working copy deleted, because after that the text the app
+     * translated is nowhere to be read: the saved file is the user's, and this is the app's own memory of what it said.
+     * A chapter filed twice (a re-run, a retry) replaces what it filed the first time rather than doubling it.
+     */
+    suspend fun captureLines(chapterId: Long): Int {
+        val chapter = getChapter(chapterId) ?: return 0
+        val seriesKey = GlossaryEntry.studioKey(chapter.mangaId)
+        val pairs = dao.chapterPairs(chapterId)
+        if (pairs.isEmpty()) return 0
+        val at = System.currentTimeMillis()
+        db.withTransaction {
+            db.seriesLines().deleteChapter(chapterId)
+            db.seriesLines().insertAll(
+                pairs.map { SeriesLine(seriesKey = seriesKey, chapterId = chapterId, source = it.source.take(GlossaryEntry.MAX_CHARS), target = it.target.take(GlossaryEntry.MAX_CHARS), at = at) },
+            )
+            db.seriesLines().trim(seriesKey, AutoGlossary.MAX_LINES)
+        }
+        return pairs.size
+    }
+
+    /** What the glossary build reads: the series' filed lines, oldest first, and how many chapters filed them. */
+    suspend fun glossaryLines(mangaId: Long, limit: Int): List<SeriesLine> =
+        db.seriesLines().forSeries(GlossaryEntry.studioKey(mangaId), limit)
+
+    suspend fun glossaryLineChapters(mangaId: Long): Int = db.seriesLines().chapters(GlossaryEntry.studioKey(mangaId))
+
+    /** A series' filed lines go with it, as its glossary does. */
+    suspend fun forgetLines(mangaId: Long) = db.seriesLines().deleteSeries(GlossaryEntry.studioKey(mangaId))
     suspend fun getChapter(id: Long): Chapter? = dao.chapter(id)
 
     suspend fun createManga(manga: Manga): Long =
@@ -255,6 +297,8 @@ class StudioRepository @Inject constructor(
             db.withTransaction {
                 dao.deleteManga(manga)
                 db.glossary().deleteSeries(GlossaryEntry.studioKey(manga.id))
+                db.seriesLines().deleteSeries(GlossaryEntry.studioKey(manga.id))
+                db.glossaryBuilds().delete(GlossaryEntry.studioKey(manga.id))
             }
             // And the problem rows that name it, which is the one thing that still points at a series with no rows: a row
             // about a chapter that never came in carries the series' name and no id, and nothing else could ever clear it.
@@ -275,6 +319,8 @@ class StudioRepository @Inject constructor(
             // The series' remembered effects go with it. Their scope is the manga's id, and an id is never handed out
             // again, so rows left behind could only ever be read by a series that no longer exists.
             db.glossary().deleteSeries(GlossaryEntry.studioKey(manga.id))
+            db.seriesLines().deleteSeries(GlossaryEntry.studioKey(manga.id))
+            db.glossaryBuilds().delete(GlossaryEntry.studioKey(manga.id))
         }
         forgetProblems(chapters.map { it.id }, series = manga.title)
         forgetIgnoredPages(chapters.map { it.id })
@@ -584,6 +630,9 @@ class StudioRepository @Inject constructor(
     }
 
     suspend fun pageList(chapterId: Long): List<StudioPage> = dao.pages(chapterId)
+
+    /** Every failed page of a series, in the series' own order: what its screen counts and acts on. */
+    fun failedPages(mangaId: Long): Flow<List<FailedPageRow>> = dao.observeFailedPages(mangaId)
     suspend fun getPage(id: Long): StudioPage? = dao.page(id)
     fun bubbles(pageId: Long): Flow<List<Bubble>> = dao.observeBubbles(pageId)
     suspend fun bubbleList(pageId: Long): List<Bubble> = dao.bubbles(pageId)
@@ -595,6 +644,15 @@ class StudioRepository @Inject constructor(
     /** One bubble by its own id: what a save uses when the page it was typed on is no longer the page on screen. */
     suspend fun bubble(id: Long): Bubble? = dao.bubble(id)
     suspend fun updatePage(page: StudioPage) = dao.updatePage(page)
+
+    /**
+     * Records that a run left [pageId] failed, and counts it.
+     *
+     * The count is the page's own history of failing, not of any one press: a page tried again and failed again has two.
+     * A page whose translation is saved clears both ([saveChapterTranslationStep]), so the count only ever describes the
+     * failures since the page last worked.
+     */
+    suspend fun recordPageFailure(pageId: Long, reason: String) = dao.markPageFailed(pageId, reason)
 
     /**
      * Takes [stages] (and any failure) off every page of [chapterId] at once, in one transaction: a Translate again
@@ -699,7 +757,14 @@ class StudioRepository @Inject constructor(
                 }
             }
             val stages = if (stage == StudioStage.TRANSLATED) page.stages + StudioStage.TRANSLATED + StudioStage.READ else page.stages + stage
-            dao.updatePage(page.copy(stages = if (needsClean) StageRules.afterCleanInputChange(stages) else stages, failed = null))
+            // A page that worked has nothing failed about it and no failures behind it: both go with the stage.
+            dao.updatePage(
+                page.copy(
+                    stages = if (needsClean) StageRules.afterCleanInputChange(stages) else stages,
+                    failed = null,
+                    attempts = 0,
+                ),
+            )
             current.values.toList()
         }
 

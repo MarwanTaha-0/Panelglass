@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.model.BubbleFont
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.CustomAuth
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.Lang
@@ -104,6 +105,66 @@ class SettingsRepositoryTest {
             if (it.id == "c2") it.copy(baseUrl = "https://third.example.com/v1") else it
         })
         assertEquals("PLAIN_INSTRUCTION", repo.current().customKeys.first { it.id == "c2" }.contract, "his own pick stays")
+    }
+
+    /**
+     * The lock on the shape: what the sheet shows is pinned when the switch is pressed, and it holds where a shape the
+     * app settled on would have been forgotten - a new model, and a new address.
+     */
+    @Test fun theLockedShapeIsPinnedAndOutlivesAModelOrAnAddressChange() = runBlocking {
+        repo.setCustomKeys(listOf(CustomAiEntry("c1", "https://api.example.com/v1", "some/model", 1)))
+
+        repo.setCustomContractLocked("c1", locked = true, shape = "PLAIN_INSTRUCTION")
+        val locked = repo.current().customKeys.single()
+        assertEquals("PLAIN_INSTRUCTION", locked.contract, "locking pins the shape the sheet was showing")
+        assertTrue(locked.contractLocked, "the lock was not stored")
+
+        // A new model: a shape the app settled on goes with it, and a locked one is his own decision about the entry.
+        repo.setCustomKeys(repo.current().customKeys.map { it.copy(model = "other/model") })
+        assertEquals("PLAIN_INSTRUCTION", repo.current().customKeys.single().contract, "a locked shape survives a new model")
+        assertTrue(repo.current().customKeys.single().contractLocked)
+
+        // And a new address.
+        repo.setCustomKeys(repo.current().customKeys.map { it.copy(baseUrl = "https://other.example.com/v1") })
+        assertEquals(
+            "PLAIN_INSTRUCTION",
+            repo.current().customKeys.single().contract,
+            "a locked shape survives a new address",
+        )
+
+        // Unlocking gives the question back and leaves the shape where it is.
+        repo.setCustomContractLocked("c1", locked = false)
+        val open = repo.current().customKeys.single()
+        assertFalse(open.contractLocked, "the lock was not cleared")
+        assertEquals("PLAIN_INSTRUCTION", open.contract, "unlocking does not change the shape")
+    }
+
+    /**
+     * The lock on the header: what the sheet shows is pinned when the switch is pressed, and it holds where a header the
+     * app settled on would have been forgotten - a new address, whose server is a different server and may take the key
+     * in another header.
+     */
+    @Test fun theLockedHeaderIsPinnedAndOutlivesAnAddressChange() = runBlocking {
+        repo.setCustomKeys(
+            listOf(CustomAiEntry("c1", "https://api.example.com/v1", "some/model", 1, auth = CustomAuth.BEARER)),
+        )
+
+        repo.setCustomAuthLocked("c1", locked = true, header = CustomAuth.X_API_KEY)
+        val locked = repo.current().customKeys.single()
+        assertEquals(CustomAuth.X_API_KEY, locked.auth, "locking pins the header the sheet was showing")
+        assertTrue(locked.authLocked, "the lock was not stored")
+
+        // An unlocked header goes back to Bearer on a new address, since the old server's answer says nothing about the
+        // new one. A locked one is his own decision about the entry, and it stays.
+        repo.setCustomKeys(repo.current().customKeys.map { it.copy(baseUrl = "https://other.example.com/v1") })
+        assertEquals(CustomAuth.X_API_KEY, repo.current().customKeys.single().auth, "a locked header survives a new address")
+        assertTrue(repo.current().customKeys.single().authLocked)
+
+        // Unlocking gives the question back to the app and leaves the header where it is.
+        repo.setCustomAuthLocked("c1", locked = false)
+        val open = repo.current().customKeys.single()
+        assertFalse(open.authLocked, "the lock was not cleared")
+        assertEquals(CustomAuth.X_API_KEY, open.auth, "unlocking does not change the header")
     }
 
     /**
@@ -256,7 +317,7 @@ class SettingsRepositoryTest {
 
     /** The new default fits the field it is typed in, with one character to spare. */
     @Test fun theDefaultNotesFitTheField() {
-        assertEquals(499, TranslationNotes.DEFAULT.length)
+        assertEquals(488, TranslationNotes.DEFAULT.length)
         assertTrue(TranslationNotes.DEFAULT.length < TranslationNotes.MAX_CHARS)
     }
 
@@ -311,6 +372,20 @@ class SettingsRepositoryTest {
     }
 
     /** The pause between two pages of a batch: off until he sets one, and kept inside what Settings offers. */
+    /**
+     * How many lines before a page the engines are given: five until he says otherwise, and kept inside what the row
+     * offers. Zero is a real choice - no context block at all - not a broken one.
+     */
+    @Test fun theContextLinesStartAtFiveAndStayInRange() = runBlocking {
+        assertEquals(Settings.CONTEXT_LINES_DEFAULT, repo.current().contextLines)
+        repo.setContextLines(8)
+        assertEquals(8, repo.current().contextLines)
+        repo.setContextLines(40)
+        assertEquals(Settings.CONTEXT_LINES.last, repo.current().contextLines, "past the last choice the row offers, it reads as that one")
+        repo.setContextLines(-3)
+        assertEquals(Settings.CONTEXT_LINES.first, repo.current().contextLines, "below the first, it is none rather than a negative count")
+    }
+
     @Test fun thePageGapIsOffUntilSetAndKeptInRange() = runBlocking {
         assertEquals(0, repo.current().studioPageGapSeconds)
         repo.setStudioPageGapSeconds(2)

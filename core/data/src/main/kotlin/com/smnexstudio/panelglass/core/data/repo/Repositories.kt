@@ -167,6 +167,42 @@ class GlossaryRepository @Inject constructor(private val db: PanelglassDb) {
     suspend fun upsert(entry: GlossaryEntry) = db.glossary().upsert(entry.capped())
     suspend fun delete(entry: GlossaryEntry) = db.glossary().delete(entry)
 
+    /**
+     * Writes what a glossary build decided ([com.smnexstudio.panelglass.core.model.AutoGlossary.plan]).
+     *
+     * The app's own terms this build no longer finds go, and the ones it still holds stay where they are: a build over
+     * the same chapters writes nothing and deletes nothing, and a term the series has stopped using leaves with the build
+     * that stopped finding it. A term he wrote is never deleted or written by this, and the proposals on his rows are
+     * cleared before the new ones are offered.
+     */
+    suspend fun applyPlan(seriesKey: String, plan: com.smnexstudio.panelglass.core.model.AutoGlossary.Plan) {
+        db.withTransaction {
+            if (plan.keep.isEmpty()) db.glossary().deleteAuto(seriesKey) else db.glossary().deleteAutoExcept(seriesKey, plan.keep)
+            db.glossary().clearSuggestions(seriesKey)
+            for (entry in plan.add) db.glossary().upsert(entry.capped())
+            for (suggestion in plan.suggest) db.glossary().setSuggestion(suggestion.id, suggestion.target.take(GlossaryEntry.MAX_CHARS))
+        }
+    }
+
+    /**
+     * Takes the rendering the app proposed for a term he wrote: it becomes his, and the proposal goes.
+     *
+     * His row keeps its place and stays his own ([GlossaryEntry.auto] false), so the next build will not write over it;
+     * only the rendering changes, which is the one press the sheet offers.
+     */
+    suspend fun takeSuggestion(seriesKey: String, entry: GlossaryEntry, offered: String) {
+        val target = offered.trim().take(GlossaryEntry.MAX_CHARS)
+        if (target.isEmpty()) return
+        db.glossary().upsert(entry.copy(seriesKey = seriesKey, target = target, suggestion = null, auto = false).capped())
+    }
+
+    /** When this series' automatic glossary was last built, and how many translated chapters it had read by then. */
+    suspend fun lastBuild(seriesKey: String): com.smnexstudio.panelglass.core.model.SeriesGlossaryBuild? =
+        db.glossaryBuilds().get(seriesKey)
+
+    suspend fun recordBuild(seriesKey: String, chapters: Int, at: Long) =
+        db.glossaryBuilds().put(com.smnexstudio.panelglass.core.model.SeriesGlossaryBuild(seriesKey, chapters, at))
+
     fun observeNotes(seriesKey: String): Flow<String?> = db.seriesNotes().observe(seriesKey)
     suspend fun notes(seriesKey: String): String = db.seriesNotes().get(seriesKey).orEmpty()
     /** Blank notes remove the row. */

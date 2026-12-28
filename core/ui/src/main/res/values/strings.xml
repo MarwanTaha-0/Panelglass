@@ -141,6 +141,7 @@
     <string name="reason_page_request_cap">this page asked for more tries than one page may have. Run it again.</string>
     <string name="reason_model_load_failed">The on-device model could not be loaded</string>
     <string name="reason_http">The provider answered with HTTP %1$d</string>
+    <string name="reason_http_text">HTTP %1$d: %2$s</string>
 
     <!-- Engines -->
     <!-- An on-device model name, e.g. "Qwen 2.5 1.5B (on-device)" -->
@@ -202,16 +203,26 @@
     <string name="key_contract">How this model is asked</string>
     <string name="key_auth">How the key is sent</string>
     <string name="key_auth_note">Learned from the server. Change it if the server refuses the key.</string>
+    <string name="key_auth_lock">Lock the header</string>
+    <string name="key_auth_unlock">Unlock the header</string>
+    <string name="key_auth_locked_note">Locked: the key is sent in this header and no other. Nothing is probed, and a refusal is reported instead of another header being tried.</string>
     <string name="key_contract_note">Picked from the model\'s name. Change it if the model answers without translating.</string>
     <string name="key_contract_normal">Our format (JSON)</string>
     <string name="key_contract_pair">Translation model (language pair)</string>
     <string name="key_contract_lines">Numbered lines</string>
     <string name="key_contract_plain">Plain instruction</string>
+    <string name="key_contract_plamo">PLaMo translate</string>
     <string name="key_contract_pair_cost">One request per page: the lines go together, separated so they can be split apart again.</string>
+    <string name="key_contract_lock">Lock the shape</string>
+    <string name="key_contract_unlock">Unlock the shape</string>
+    <string name="key_contract_locked">Locked</string>
+    <string name="key_contract_auto">Auto</string>
+    <string name="key_contract_locked_note">Locked: this model is asked in this shape and no other. Nothing is picked from its name and no other shape is tried.</string>
     <string name="key_gemini_compat_note">Gemini through its OpenAI-compatible endpoint.</string>
     <string name="key_model_needed">Type a model id first</string>
     <string name="key_test_note">Test sends one small request and uses a few tokens.</string>
     <string name="key_test_refused">The server refused the key in %1$s. Try another header, or another key.</string>
+    <string name="key_test_refused_locked">The server refused the key in %1$s, and the header is locked. Unlock it to let the app find one that answers.</string>
     <string name="key_test_ok">Works, in %1$s</string>
     <string name="key_test_running">Testing…</string>
     <string name="key_test">Test</string>
@@ -445,6 +456,17 @@
     <string name="studio_waiting">Waiting for another chapter to finish…</string>
     <string name="studio_translated_count">%1$d/%2$d translated</string>
     <string name="studio_pages_failed">Pages not translated: %1$d. Tap Continue to try them again.</string>
+    <string name="studio_series_failed">Pages that did not finish: %1$d</string>
+    <string name="studio_series_failed_none">No pages left unfinished in this series</string>
+    <string name="studio_series_retry_failed">Retry</string>
+    <string name="studio_series_ignore_failed">Ignore</string>
+    <string name="studio_unfinished_title">Pages that did not finish</string>
+    <string name="studio_unfinished_select_all">Select all</string>
+    <string name="studio_unfinished_retry_selected">Retry selected</string>
+    <string name="studio_unfinished_ignore_selected">Ignore selected</string>
+    <string name="studio_unfinished_failed_again">Failed again after a retry</string>
+    <string name="studio_unfinished_retry_and_ignore_rest">Retry selected, ignore the rest</string>
+    <string name="studio_unfinished_page">Page %1$d</string>
     <string name="studio_cancelled">Stopped. Tap Continue to pick up where it left off.</string>
     <string name="studio_translation_done">Every page is translated.</string>
     <string name="studio_change">Change</string>
@@ -1442,4 +1464,16 @@
     <string name="reason_contract_shape_not_kept">the reply did not keep the shape it was asked for</string>
     <string name="reason_contract_line_count">the reply had a different number of lines than the page</string>
     <string name="reason_contract_no_shape_worked">none of the shapes the model can be asked in translated the page</string>
+    <string name="reason_contract_locked">the shape is locked, so no other was tried - unlock it to let the app find one</string>
+    <string name="set_context_lines_title">Context lines</string>
+    <string name="set_context_lines_value">%1$d</string>
+    <string name="set_context_lines_note">How many lines before a page the engines are given for continuity. 0 sends none.</string>
+    <string name="memory_term_auto">Auto</string>
+    <string name="memory_term_suggestion">Suggested: %1$s</string>
+    <string name="memory_term_use_suggestion">Use it</string>
+    <string name="studio_glossary_open">Names &amp; terms</string>
+    <string name="studio_glossary_build">Build names &amp; terms</string>
+    <string name="studio_glossary_built">Added %1$d, suggested %2$d</string>
+    <string name="studio_glossary_skipped">Needs 3 translated chapters: %1$d so far</string>
+    <string name="studio_glossary_needs_ai">The Studio engine is not a chat model. Pick Gemini or Custom AI in Settings</string>
 </resources>

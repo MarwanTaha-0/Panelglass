@@ -70,6 +70,11 @@ fun SeriesMemorySheet(
     onNotes: (String) -> Unit,
     onDismiss: () -> Unit,
     readOnly: Boolean = false,
+    /**
+     * Takes a rendering the app proposed for a term he wrote, in place of his own: the row keeps his term and the
+     * suggestion goes, which is the one press the sheet offers for it. Null where the screen has nothing to write to.
+     */
+    onUseSuggestion: ((GlossaryEntry, String) -> Unit)? = null,
 ) {
     var draft by remember(scope, notes) { mutableStateOf(notes) }
     var editing by remember { mutableStateOf<GlossaryEntry?>(null) }
@@ -99,7 +104,10 @@ fun SeriesMemorySheet(
             } else TokenCard {
                 terms.forEachIndexed { i, t ->
                     if (i > 0) CardDivider()
-                    TermRow(t, readOnly, onEdit = { editing = t }, onDelete = { onDeleteTerm(t) })
+                    TermRow(
+                        t, readOnly, onEdit = { editing = t }, onDelete = { onDeleteTerm(t) },
+                        onUseSuggestion = t.suggestion?.let { offered -> onUseSuggestion?.let { use -> { use(t, offered) } } },
+                    )
                 }
             }
             Spacer(Modifier.height(8.dp))
@@ -134,11 +142,44 @@ fun SeriesMemorySheet(
 }
 
 @Composable
-private fun TermRow(t: GlossaryEntry, readOnly: Boolean, onEdit: () -> Unit, onDelete: () -> Unit) {
+private fun TermRow(
+    t: GlossaryEntry,
+    readOnly: Boolean,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit,
+    onUseSuggestion: (() -> Unit)? = null,
+) {
     Row(Modifier.fillMaxWidth().then(if (readOnly) Modifier else Modifier.clickable(onClick = onEdit)).padding(start = 14.dp, top = 8.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
         Column(Modifier.weight(1f)) {
-            Text(t.target, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    t.target, fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                // A term the app found in the series' own translations rather than one he wrote: it is his to edit and
+                // to delete like any other, and the mark is what tells the two apart.
+                if (t.auto) Text(
+                    stringResource(R.string.memory_term_auto), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp,
+                    color = Tokens.InkSoft, modifier = Modifier.padding(start = 8.dp),
+                )
+            }
             Text(t.source, fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            // Another rendering the app found for a term he already wrote: offered beside his, never in place of it,
+            // and taken only when he presses it. Held in a local first: the property comes from another module, so the
+            // compiler will not smart-cast it.
+            val offered = t.suggestion
+            if (offered != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    numberedString(R.string.memory_term_suggestion, offered), fontFamily = Jakarta, fontSize = 12.sp,
+                    color = Tokens.InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.weight(1f, fill = false),
+                )
+                if (onUseSuggestion != null && !readOnly) Text(
+                    stringResource(R.string.memory_term_use_suggestion), fontFamily = Jakarta, fontWeight = FontWeight.W700,
+                    fontSize = 12.sp, color = Tokens.Ink,
+                    modifier = Modifier.padding(start = 10.dp).clip(RoundedCornerShape(10.dp))
+                        .clickable(onClick = onUseSuggestion).padding(horizontal = 6.dp, vertical = 2.dp),
+                )
+            }
         }
         if (t.pronoun != null) Text(
             t.pronoun.label(), fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp, color = Tokens.AccentText,

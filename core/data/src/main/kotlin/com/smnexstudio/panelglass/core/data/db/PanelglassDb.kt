@@ -10,6 +10,8 @@ import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.HistoryEntry
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.SeriesGlossaryBuild
+import com.smnexstudio.panelglass.core.model.SeriesLine
 import com.smnexstudio.panelglass.core.model.SeriesNotes
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
 import com.smnexstudio.panelglass.core.model.SfxKeyChapter
@@ -25,14 +27,14 @@ import com.smnexstudio.panelglass.core.model.UserFont
  */
 object DbSchema {
     /** Bump this with the annotation; everything that needs the number reads it here. */
-    const val VERSION = 11
+    const val VERSION = 13
 }
 
 @Database(
     entities = [
         Site::class, SfxCacheEntry::class, SfxKeyChapter::class, GlossaryEntry::class, HistoryEntry::class,
         Manga::class, Chapter::class, StudioPage::class, Bubble::class, UserFont::class, SeriesNotes::class,
-        TokenUsageRow::class, TokenUsageHidden::class,
+        TokenUsageRow::class, TokenUsageHidden::class, SeriesGlossaryBuild::class, SeriesLine::class,
     ],
     version = DbSchema.VERSION,
     exportSchema = false,
@@ -43,6 +45,8 @@ abstract class PanelglassDb : RoomDatabase() {
     abstract fun sfxCache(): SfxCacheDao
     abstract fun sfxKeyChapter(): SfxKeyChapterDao
     abstract fun glossary(): GlossaryDao
+    abstract fun glossaryBuilds(): GlossaryBuildDao
+    abstract fun seriesLines(): SeriesLineDao
     abstract fun seriesNotes(): SeriesNotesDao
     abstract fun tokenUsage(): TokenUsageDao
     abstract fun history(): HistoryDao
@@ -62,7 +66,7 @@ abstract class PanelglassDb : RoomDatabase() {
         val MIGRATIONS: Array<Migration> get() =
             arrayOf(
                 MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
-                MIGRATION_10_11,
+                MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
             )
     }
 }
@@ -73,6 +77,37 @@ abstract class PanelglassDb : RoomDatabase() {
  * difference fails Room's schema check on open.
  */
 /** What the tokens screen reads: the usage every provider reports, and the models he hid from the window. */
+/**
+ * 11 → 12: a glossary term the app found by itself, and the rendering it proposed for a term he already wrote, plus the
+ * record of when a series' automatic glossary was last built. Every term written before this is his, which is what the
+ * column's default says.
+ */
+val MIGRATION_12_13 = object : Migration(12, 13) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        // Additive and defaulted: every page that exists has never recorded a failure under the new rule, so it starts
+        // at nothing rather than at a guess. No table is rebuilt and no row is touched.
+        db.execSQL("ALTER TABLE `studio_page` ADD COLUMN `attempts` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
+val MIGRATION_11_12 = object : Migration(11, 12) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `glossary` ADD COLUMN `auto` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `glossary` ADD COLUMN `suggestion` TEXT")
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `series_glossary_build` (`seriesKey` TEXT NOT NULL, " +
+                "`chapters` INTEGER NOT NULL, `at` INTEGER NOT NULL, PRIMARY KEY(`seriesKey`))",
+        )
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `series_line` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`seriesKey` TEXT NOT NULL, `chapterId` INTEGER NOT NULL, `source` TEXT NOT NULL, " +
+                "`target` TEXT NOT NULL, `at` INTEGER NOT NULL)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_series_line_seriesKey` ON `series_line` (`seriesKey`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_series_line_chapterId` ON `series_line` (`chapterId`)")
+    }
+}
+
 val MIGRATION_10_11 = object : Migration(10, 11) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL(

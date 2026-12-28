@@ -36,6 +36,15 @@ data class CustomAiEntry(
      */
     val authManual: Boolean = false,
     /**
+     * Whether the header in [auth] is locked: the key travels in that header and in no other.
+     *
+     * Unlocked, the app answers for the entry - it asks the entry's own model list with Bearer, then `x-api-key`, then
+     * `api-key`, and adopts whichever the server takes, and a refusal on a saved key is asked again the same way.
+     * Locked, his pick is final: the header he chose is the one sent, nothing is probed, and a server that refuses it is
+     * reported as a refusal with the lock named, so the lock can be opened instead of the app choosing over him.
+     */
+    val authLocked: Boolean = false,
+    /**
      * Whether this entry's model may spend the reply on its own thinking.
      *
      * Off by default: a translation needs no reasoning, and on a model that thinks first the reasoning is billed against
@@ -77,6 +86,15 @@ data class CustomAiEntry(
      * A model change clears the shape either way: the table answers for the new id.
      */
     val contractManual: Boolean = false,
+    /**
+     * Whether the shape in [contract] is locked: the page is asked in that shape and in no other.
+     *
+     * Unlocked, the app decides for itself - the family table answers for the model, and a shape the guard refuses is
+     * moved on to the next one. Locked, the sheet's choice is final: nothing is detected from the model's name, nothing
+     * is swapped, no alternative is tried, and a page the shape cannot carry is reported as the shape's failure rather
+     * than answered by another one. His answer about his own server, kept with the entry like the header it takes.
+     */
+    val contractLocked: Boolean = false,
     /**
      * The marker the pair contract puts between a page's lines, once the probe has found one that survives a round trip
      * on this entry's model: see [PairSeparator]. Null means not decided yet - the next page tries the candidates in

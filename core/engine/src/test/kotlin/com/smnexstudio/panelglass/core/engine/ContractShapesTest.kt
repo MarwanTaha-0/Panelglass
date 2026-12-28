@@ -1,7 +1,11 @@
 package com.smnexstudio.panelglass.core.engine
 
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
+import com.smnexstudio.panelglass.core.engine.llm.REASON_SHAPE_LOCKED
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
+import com.smnexstudio.panelglass.core.model.ContextPair
+import com.smnexstudio.panelglass.core.model.EngineException
+import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.PairSeparator
@@ -18,6 +22,7 @@ import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.BeforeEach
 import org.junit.jupiter.api.Test
@@ -44,8 +49,9 @@ class ContractShapesTest {
         MockResponse().setBody("""{"choices":[{"message":{"content":"${text.replace("\n", "\\n")}"},"finish_reason":"stop"}]}""")
 
     private suspend fun engine(
-        contract: TranslationContract,
+        contract: TranslationContract?,
         model: String = "nvidia/riva-translate-4b-instruct-v2",
+        locked: Boolean = false,
     ): CustomOpenAiEngine {
         val base = server.url("/v1").toString()
         settings.setCustomBaseUrl(base)
@@ -56,13 +62,28 @@ class ContractShapesTest {
                 // has its own tests in CustomOpenAiEngineTest, and these are about one shape's mechanics.
                 CustomAiEntry(
                     "c1", base, model, 1,
-                    contract = contract.name, contractManual = true,
+                    contract = contract?.name,
+                    // A pick is a pick only when he made one: a locked shape is the same promise made with the switch,
+                    // and the ladder's own tests are what keep the two apart.
+                    contractManual = contract != null && !locked,
+                    contractLocked = locked,
                 ),
             ),
         )
         settings.setCustomSelectedKey("c1")
         keys.setCustom("c1", "k")
         return CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+    }
+
+    /**
+     * A reply carrying [content] as the assistant's text, escaped so the body is JSON.
+     *
+     * The class's own [reply] is for answers with no quotes in them; a JSON array sent through it makes a body the
+     * engine cannot parse, which is a different failure from the one these tests are about.
+     */
+    private fun quotedReply(content: String): MockResponse {
+        val escaped = content.replace("\\", "\\\\").replace("\"", "\\\"").replace("\n", "\\n")
+        return MockResponse().setBody("""{"choices":[{"message":{"content":"$escaped"},"finish_reason":"stop"}]}""")
     }
 
     private fun bodies(): List<String> = buildList {
@@ -245,6 +266,95 @@ class ContractShapesTest {
         assertEquals(1, bodies().size, "a page is one call in this shape")
     }
 
+    /**
+     * The numbered shape carries the page's terms, its continuity lines and the reader's notes in its system line, so
+     * the user turn stays exactly the lines the reply is counted against.
+     */
+    @Test
+    fun theNumberedShapeCarriesTheTermsTheContextAndTheNotes() = runBlocking {
+        server.enqueue(reply("أهلاً\nأراك"))
+        val request = TranslateRequest(
+            items, Lang.EN, Lang.AR,
+            glossary = linkedMapOf("Hello" to "أهلاً", "Dragon" to "تنين"),
+            priorContext = listOf(ContextPair("Goodbye", "وداعاً")),
+            notes = "Mina is a girl.",
+        )
+
+        engine(TranslationContract.NUMBERED_LINES).translate(request)
+
+        val bodies = bodies()
+        assertEquals(1, bodies.size, "a page is one call in this shape")
+        val messages = Json.parseToJsonElement(bodies[0]).jsonObject["messages"]!!.jsonArray
+        val system = messages[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue(system.contains("Glossary (always use these renderings):\n- Hello => أهلاً"), system)
+        assertFalse(system.contains("Dragon"), "a term the page does not say is not sent: $system")
+        assertTrue(system.contains("- Goodbye => وداعاً"), system)
+        assertTrue(system.contains("Mina is a girl."), system)
+        assertEquals(
+            "1. Hello there\n2. See you",
+            messages[1].jsonObject["content"]!!.jsonPrimitive.content,
+            "the user turn is the lines and nothing else: it is what the reply is counted against",
+        )
+    }
+
+    /** The setting is what decides how much continuity the shape carries; zero is no block at all. */
+    @Test
+    fun theContextLinesSettingDecidesHowMuchContinuityTheNumberedShapeCarries() = runBlocking {
+        val prior = listOf(ContextPair("一", "One."), ContextPair("二", "Two."), ContextPair("三", "Three."))
+        server.enqueue(reply("أهلاً\nأراك"))
+        engine(TranslationContract.NUMBERED_LINES)
+            .translate(TranslateRequest(items, Lang.EN, Lang.AR, priorContext = prior, contextLines = 1))
+        val one = Json.parseToJsonElement(bodies()[0]).jsonObject["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue(one.contains("- 三 => Three."), one)
+        assertFalse(one.contains("Two."), "more lines than the setting asked for rode along: $one")
+
+        server.enqueue(reply("أهلاً\nأراك"))
+        engine(TranslationContract.NUMBERED_LINES)
+            .translate(TranslateRequest(items, Lang.EN, Lang.AR, priorContext = prior, contextLines = 0))
+        val none = Json.parseToJsonElement(bodies()[0]).jsonObject["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertFalse(none.contains("Lines just before"), none)
+        assertFalse(none.contains("Three."), "zero lines still carried a line: $none")
+    }
+
+    /** Nothing to add means no block at all: no heading, and no dangling line where one would have been. */
+    @Test
+    fun aPageWithNothingToAddCarriesNoEmptyBlocks() = runBlocking {
+        server.enqueue(reply("أهلاً\nأراك"))
+
+        engine(TranslationContract.NUMBERED_LINES).translate(req)
+
+        val messages = Json.parseToJsonElement(bodies()[0]).jsonObject["messages"]!!.jsonArray
+        val system = messages[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertFalse(system.contains("Glossary"), system)
+        assertFalse(system.contains("Lines just before"), system)
+        assertFalse(system.contains("Notes from the reader"), system)
+        assertFalse(system.endsWith("\n"), "a block that has nothing left an empty line behind: $system")
+    }
+
+    /**
+     * This shape asks one line at a time, so each call carries the terms of the line it is translating and no others.
+     */
+    @Test
+    fun thePlainShapeCarriesOnlyTheTermsOfTheLineItIsTranslating() = runBlocking {
+        server.enqueue(reply("أهلاً"))
+        server.enqueue(reply("أراك"))
+        val request = TranslateRequest(
+            items, Lang.EN, Lang.AR,
+            glossary = linkedMapOf("Hello" to "أهلاً", "See you" to "أراك"),
+        )
+
+        engine(TranslationContract.PLAIN_INSTRUCTION).translate(request)
+
+        val bodies = bodies()
+        assertEquals(2, bodies.size, "this shape asks one line at a time")
+        val first = Json.parseToJsonElement(bodies[0]).jsonObject["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content
+        val second = Json.parseToJsonElement(bodies[1]).jsonObject["messages"]!!.jsonArray[0].jsonObject["content"]!!.jsonPrimitive.content
+        assertTrue(first.contains("- Hello => أهلاً"), first)
+        assertFalse(first.contains("See you"), "the second line's term rode on the first call: $first")
+        assertTrue(second.contains("- See you => أراك"), second)
+        assertFalse(second.contains("Hello"), "the first line's term rode on the second call: $second")
+    }
+
     @Test
     fun aWrongLineCountIsRefusedWithWhatCameBack() {
         repeat(4) { server.enqueue(reply("أهلاً")) }
@@ -292,5 +402,62 @@ class ContractShapesTest {
             settings.current().customKeys.first { it.id == "c1" }.contract,
             "the shape that worked was not remembered on the entry",
         )
+    }
+
+    /**
+     * The lock: the shape on the sheet is the shape the page is asked in, and nothing else is tried.
+     *
+     * Unlocked, a page that translated nothing walks the ladder to the next shape. Locked, the same page is one request,
+     * and the failure names the lock so it can be opened - the app does not answer over his decision.
+     */
+    @Test
+    fun aLockedShapeIsTheOnlyOneAskedAndItsFailureSaysSo() = runBlocking {
+        val echoed = """[{"i":0,"text":"Hello there"},{"i":1,"text":"See you"}]"""
+        server.dispatcher = object : okhttp3.mockwebserver.Dispatcher() {
+            override fun dispatch(request: okhttp3.mockwebserver.RecordedRequest): MockResponse = quotedReply(echoed)
+        }
+
+        val failure = runCatching { engine(TranslationContract.NORMAL, locked = true).translate(req) }.exceptionOrNull()
+
+        assertTrue(failure is EngineException, "a page that translated nothing was returned as translated")
+        assertEquals(1, bodies().size, "the ladder stepped past the locked shape")
+        val reason = (failure as EngineException).failure as EngineFailure.Unavailable
+        assertEquals(REASON_SHAPE_LOCKED, reason.reason, "the failure did not say the shape is locked")
+    }
+
+    /**
+     * A locked shape is asked even when the model's own name says another one: the table's answer is the app choosing,
+     * and the lock is his answer that it must not.
+     */
+    @Test
+    fun aLockedShapeIsAskedEvenWhenTheModelNameSaysAnother() = runBlocking {
+        // A pair family by name, so an entry the app decides for would be asked in the pair shape first.
+        server.enqueue(quotedReply("""[{"i":0,"text":"إلى اللقاء"},{"i":1,"text":"أهلاً"}]"""))
+
+        val out = engine(TranslationContract.NORMAL, locked = true).translate(req)
+
+        assertEquals(listOf("إلى اللقاء", "أهلاً"), out.map { it.text })
+        val sent = bodies()
+        assertEquals(1, sent.size, "the page was asked more than once")
+        assertTrue("en-ar" !in sent[0], "the pair shape was asked although the sheet showed the JSON one: ${sent[0].take(200)}")
+    }
+
+    /** The same entry unlocked: the model's name decides, and the JSON answer is not what that shape takes. */
+    @Test
+    fun anUnlockedShapeStillFollowsTheModelName() = runBlocking {
+        server.enqueue(quotedReply("""[{"i":0,"text":"إلى اللقاء"},{"i":1,"text":"أهلاً"}]"""))
+        val e = engine(null)
+        // A marker already measured, so the pair shape is one call: the probe's own ladder is another test's subject,
+        // and an unenqueued probe would answer with an empty body that says nothing about the shape.
+        settings.setCustomPairSeparator("c1", PairSeparator.encode(PairSeparator.HASH))
+
+        // What the shape makes of this answer, and how many calls it takes to make it, is not this test's question:
+        // which shape was asked first is. The pair shape reads the page one way and the JSON one another, and only the
+        // request says which of them the model's name chose.
+        runCatching { e.translate(req) }
+
+        val sent = bodies()
+        assertTrue(sent.isNotEmpty(), "nothing was asked")
+        assertTrue("en-ar" in sent[0], "the model's name did not decide the shape: ${sent[0].take(200)}")
     }
 }

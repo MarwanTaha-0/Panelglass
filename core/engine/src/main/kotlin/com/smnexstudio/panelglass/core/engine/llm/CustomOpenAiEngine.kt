@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.engine.llm
 
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
+import com.smnexstudio.panelglass.core.engine.PromptParts
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
 import com.smnexstudio.panelglass.core.model.ModelChoice
 import com.smnexstudio.panelglass.core.model.PairSeparator
@@ -47,6 +48,12 @@ import javax.inject.Singleton
  */
 /** The Anthropic API version this app sends, as its documentation requires on every call. */
 private const val ANTHROPIC_VERSION = "2023-06-01"
+
+/**
+ * The one string a PLaMo request may not carry anywhere in a message or a `chat_template_kwargs` value: the server
+ * answers 400 for it. A term or a line that happens to hold it is left out rather than failing the whole page.
+ */
+private const val PLAMO_RESERVED = "<|plamo:"
 
 @Singleton
 class CustomOpenAiEngine @Inject constructor(
@@ -137,12 +144,20 @@ class CustomOpenAiEngine @Inject constructor(
             TranslationContract.named(entryNow.contract)
         }
         // A shape he picked in the sheet is the shape the page is asked in, and nothing else is tried: the picker is on
-        // that entry's screen, so stepping past his own answer would be the app deciding over him.
-        if (entryNow?.contractManual == true) {
+        // that entry's screen, so stepping past his own answer would be the app deciding over him. A locked shape is the
+        // same promise made with the switch, and it holds for the reply as well: a page the shape could not carry is
+        // reported as the shape's failure, naming the lock, rather than answered in another shape he did not choose.
+        val locked = entryNow?.contractLocked == true
+        if (entryNow?.contractManual == true || locked) {
             return try {
                 translateIn(req, first, budget)
             } catch (refused: GuardRefusal) {
-                throw EngineException(EngineFailure.Unavailable(id, refused.reason))
+                throw EngineException(EngineFailure.Unavailable(id, if (locked) REASON_SHAPE_LOCKED else refused.reason))
+            } catch (e: EngineException) {
+                if (locked && e.failure is EngineFailure.Malformed) {
+                    throw EngineException(EngineFailure.Unavailable(id, REASON_SHAPE_LOCKED))
+                }
+                throw e
             }
         }
         var contract = first
@@ -216,7 +231,8 @@ class CustomOpenAiEngine @Inject constructor(
      *
      * One bubble the model echoed, read in the wrong script or answered with nothing is not evidence that the shape is
      * wrong, and the pipeline's own contract for a refused item is to leave it alone. Only an answer where nothing at
-     * all survived is a refusal of the shape, and that is what moves the ladder to the next one.
+     * all survived is a refusal of the shape, and that is what moves the ladder to the next one - and not even that when
+     * every line asked for was one word with no spaces ([onlySingleWords]).
      */
     /**
      * The guard's own refusal: the model answered, and what it answered was not a translation in the shape asked for.
@@ -239,6 +255,17 @@ class CustomOpenAiEngine @Inject constructor(
         }
     }
 
+    /**
+     * Whether every line the request asked for is one word with no spaces: a page of shouts and sound effects.
+     *
+     * A refusal is evidence of a broken shape only when a real line was asked for. A page of single words has nothing a
+     * refusal can be about - a model may simply have no word for a shout - and the pipeline's contract for a refused
+     * item is to leave it as the page drew it. So such a page is answered with an empty result rather than a refusal: no
+     * shape behind it is asked, no page fails, and every bubble of it stays as drawn while the run carries on.
+     */
+    private fun onlySingleWords(req: TranslateRequest): Boolean =
+        req.items.isNotEmpty() && req.items.all { TranslationGuard.singleToken(it.text) }
+
     private fun judge(req: TranslateRequest, items: List<TranslatedItem>): List<TranslatedItem> {
         val sources = req.items.associate { it.i to it.text }
         var why: String? = null
@@ -249,8 +276,11 @@ class CustomOpenAiEngine @Inject constructor(
             if (refusal != null && why == null) why = "$refusal (${source.take(40)}...)"
             refusal == null
         }
-        // Nothing survived: the answer is not a translation in this shape, which is the ladder's business.
-        if (kept.isEmpty() && items.isNotEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, why.orEmpty())
+        // Nothing survived: the answer is not a translation in this shape, which is the ladder's business - unless the
+        // page was nothing but single words, which is left as drawn instead.
+        if (kept.isEmpty() && items.isNotEmpty() && !onlySingleWords(req)) {
+            throw GuardRefusal(REASON_NOT_A_TRANSLATION, why.orEmpty())
+        }
         return kept
     }
 
@@ -316,20 +346,28 @@ class CustomOpenAiEngine @Inject constructor(
                     }
                 }
                 // Every line refused: that is the shape, and the ladder is what answers it.
-                if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
+                // A page of single words is not evidence of a broken shape: it is left as drawn rather than failed.
+                if (out.isEmpty() && !onlySingleWords(req)) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
             TranslationContract.PLAIN_INSTRUCTION -> {
-                val system = "Translate to ${req.tgt.displayName}. Reply with the translation only."
+                val base = "Translate to ${req.tgt.displayName}. Reply with the translation only."
                 for (item in req.items) {
-                    val reply = plainCall(system, item.text, ONE_LINE_TOKENS, budget)
+                    // One line per call, so the glossary is the terms of this line: a term the line never says would be
+                    // paid for on every line of the page. The continuity lines and the notes ride in the system line,
+                    // which leaves the user turn exactly the line being translated.
+                    val reply = plainCall(proseSystem(base, req, listOf(item.text)), item.text, ONE_LINE_TOKENS, budget)
                     if (TranslationGuard.refusal(reply, item.text, req.tgt) != null) continue
                     out += TranslatedItem(item.i, reply.trim())
                 }
-                if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
+                // A page of single words is not evidence of a broken shape: it is left as drawn rather than failed.
+                if (out.isEmpty() && !onlySingleWords(req)) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
             TranslationContract.NUMBERED_LINES -> {
-                val system = "Translate each numbered line to ${req.tgt.displayName}. " +
+                val base = "Translate each numbered line to ${req.tgt.displayName}. " +
                     "Reply with the same number of lines, same order, no numbers and no prose."
+                // The blocks go in the system line and never in the user turn: that turn is what the reply is counted
+                // against, line for line.
+                val system = proseSystem(base, req, req.items.map { it.text })
                 val numbered = req.items.mapIndexed { index, item -> "${index + 1}. ${item.text}" }.joinToString("\n")
                 val reply = plainCall(system, numbered, numberedBudget(req), budget)
                 val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
@@ -343,11 +381,146 @@ class CustomOpenAiEngine @Inject constructor(
                     if (TranslationGuard.refusal(line, item.text, req.tgt) != null) continue
                     out += TranslatedItem(item.i, line)
                 }
-                if (out.isEmpty()) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
+                // A page of single words is not evidence of a broken shape: it is left as drawn rather than failed.
+                if (out.isEmpty() && !onlySingleWords(req)) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
+            }
+            TranslationContract.PLAMO_TRANSLATE -> {
+                // PreferredAI's PLaMo Translate: one user turn holding the page's lines, and the pair in the request's own
+                // chat template kwargs. No system message, no tools, no separator of our own - the newline is the one the
+                // model was measured to keep, twenty lines out for twenty in.
+                //
+                // The page's continuity lines and the terms it uses travel the way this model takes them: `context` and
+                // `glossary` in the same kwargs, both optional and both left out when empty. A system message is the one
+                // thing it refuses outright, so the reader's notes have no place here.
+                val lines = req.items.map { it.text }
+                val reply = plamoCall(
+                    lines, req.src, req.tgt, budget,
+                    context = PromptParts.context(req.priorContext, req.contextLines).trim(),
+                    glossary = PromptParts.glossaryTerms(req.glossary, lines),
+                )
+                // A trailing blank line is the model's own formatting, not an extra line of the page; a line missing in
+                // the middle is the count, and the page fails as it does in the numbered shape.
+                val answered = reply.lines().map { it.trim() }.dropLastWhile { it.isEmpty() }
+                if (answered.size != req.items.size) {
+                    throw GuardRefusal(REASON_LINE_COUNT, "the model answered ${answered.size} line(s) for ${req.items.size}")
+                }
+                for ((index, item) in req.items.withIndex()) {
+                    if (TranslationGuard.refusal(answered[index], item.text, req.tgt) != null) continue
+                    out += TranslatedItem(item.i, answered[index])
+                }
+                // A page of single words is not evidence of a broken shape: it is left as drawn rather than failed.
+                if (out.isEmpty() && !onlySingleWords(req)) throw GuardRefusal(REASON_NOT_A_TRANSLATION, "every line of the page was refused")
             }
             TranslationContract.NORMAL -> Unit
         }
         return out
+    }
+
+    /**
+     * One PLaMo Translate call: the page's lines in a single user turn, separated by newlines, the language pair in
+     * `chat_template_kwargs`, and the page's context and terms in the same kwargs when it has any.
+     *
+     * No system message, no tools and no reply ceiling: the server's own default is a token and a half of answer
+     * per token of input plus 256, which is the headroom a page needs - a ceiling of our own arithmetic would cut the
+     * last line off a page that translates a little long, and a cut line is a count that does not match.
+     *
+     * These models are translation engines behind a chat endpoint: they refuse any system message outright ("Provide
+     * source/translation pairs followed by one user message") and refuse a request without `target_lang`, so the pair
+     * travels in the template's own fields and the codes are the plain ones - `ar`, not `ar-EG`. The lines are sent
+     * exactly as they were read.
+     */
+    private suspend fun plamoCall(
+        lines: List<String>,
+        src: Lang,
+        tgt: Lang,
+        budget: PageBudget,
+        context: String = "",
+        glossary: List<Pair<String, String>> = emptyList(),
+    ): String {
+        budget.spend()
+        val entry = settings.current().customKeyInUse()
+        val base = CustomEndpoint.normalize(entry?.baseUrl ?: settings.current().customBaseUrl, allowHttpForTests)
+            ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
+        val key = keys.getCustom(entry?.id.orEmpty()) ?: throw EngineException(EngineFailure.Unavailable(id, "No key"))
+        val reply = support.post(
+            id, base.trimEnd('/') + "/chat/completions",
+            authHeader(entry?.auth ?: CustomAuth.BEARER, key) + ("Content-Type" to "application/json"),
+            plamoBody(modelOf(entry), lines, src, tgt, context, glossary),
+        )
+        return contentOf(reply) ?: throw EngineException(EngineFailure.Malformed(id))
+    }
+
+    /**
+     * One plain turn through his own server, with the entry's own key, model and header: the automatic glossary's call.
+     *
+     * The caller decides whether the entry can answer it at all: a PLaMo Translate entry is a translation engine behind a
+     * chat endpoint and refuses any system message, so that route is not asked this way.
+     */
+    override suspend fun askText(system: String, user: String, maxOutputTokens: Int): String =
+        CustomKeyRing(settings, keys).withKey(id) { entry, key ->
+            complete(
+                Credential(key, entry.baseUrl, modelOf(entry), entry.allowThinking, entry.id, entry.thinkingMode, entry.contract, entry.auth),
+                system,
+                listOf(Turn("user", user)),
+                maxOutputTokens,
+            )
+        }
+
+    /**
+     * The request a PLaMo Translate model takes: one user turn, the pair in the template's own kwargs, and the page's
+     * context and terms there too when there are any.
+     *
+     * `context` is the reference text the whole request is read against (the lines before this page); `glossary` is a
+     * list of `{"source", "target"}` and each entry may carry those two keys only. Both are optional and both are
+     * absent when empty - an empty string or an empty array is a value the model reads, not a missing one. An entry
+     * with a blank side, and any value holding the template's reserved token, would make the server refuse the whole
+     * page with a 400, so those are left out here instead.
+     */
+    internal fun plamoBody(
+        model: String,
+        lines: List<String>,
+        src: Lang,
+        tgt: Lang,
+        context: String = "",
+        glossary: List<Pair<String, String>> = emptyList(),
+    ): JsonObject {
+        val usableContext = context.trim().takeIf { it.isNotEmpty() && !it.contains(PLAMO_RESERVED) }
+        val usableTerms = glossary
+            .filter { (source, target) ->
+                source.isNotBlank() && target.isNotBlank() &&
+                    !source.contains(PLAMO_RESERVED) && !target.contains(PLAMO_RESERVED)
+            }
+            .take(PromptParts.MAX_TERMS)
+        return buildJsonObject {
+            put("model", s(model))
+            put("messages", buildJsonArray {
+                add(obj("role" to s("user"), "content" to s(lines.joinToString("\n"))))
+            })
+            put("chat_template_kwargs", buildJsonObject {
+                put("target_lang", s(TranslationContract.plamoCode(tgt)))
+                put("source_lang", s(TranslationContract.plamoCode(src)))
+                if (usableContext != null) put("context", s(usableContext))
+                if (usableTerms.isNotEmpty()) {
+                    put("glossary", buildJsonArray {
+                        for ((source, target) in usableTerms) add(buildJsonObject {
+                            put("source", s(source))
+                            put("target", s(target))
+                        })
+                    })
+                }
+            })
+        }
+    }
+
+    /**
+     * A prose shape's system line: its own instruction, then the page's blocks when there are any.
+     *
+     * [texts] is what the glossary is filtered against - the whole page for a shape that answers once, the one line for
+     * a shape that answers line by line.
+     */
+    private fun proseSystem(base: String, req: TranslateRequest, texts: List<String>): String {
+        val blocks = PromptParts.blocks(req.priorContext, req.glossary, texts, req.notes, req.contextLines)
+        return if (blocks.isBlank()) base else base + "\n" + blocks
     }
 
     /**
@@ -393,6 +566,9 @@ class CustomOpenAiEngine @Inject constructor(
      * untouched by this.
      */
     suspend fun detectAuth(entry: CustomAiEntry, key: String): CustomAuth? {
+        // A locked header is his answer about his own gateway: asking the server which one it takes would be the app
+        // choosing over him, so nothing is asked at all and the stored header stands.
+        if (entry.authLocked) return null
         val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests) ?: return null
         if (isAnthropic(base)) return null
         val url = base.trimEnd('/') + "/models"
@@ -441,10 +617,18 @@ class CustomOpenAiEngine @Inject constructor(
         val base = CustomEndpoint.normalize(entry.baseUrl, allowHttpForTests)
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
         if (model.isBlank()) throw EngineException(EngineFailure.Unavailable(id, "No model configured"))
-        val body = buildJsonObject {
-            put("model", s(model))
-            put("max_tokens", n(TEST_TOKENS))
-            put("messages", buildJsonArray { add(obj("role" to s("user"), "content" to s("Reply with the single word OK."))) })
+        // A PLaMo Translate model refuses a chat prompt outright, so the test asks it the way a page asks it: one short
+        // line to translate. A key that answers here is a key that answers on the page, instead of a working key being
+        // reported as refused for answering the wrong question.
+        val current = settings.current()
+        val body = if (TranslationContract.plamoTranslate(model)) {
+            plamoBody(model, listOf(PROBE_TEXT), current.defaultSourceLang, current.defaultTargetLang)
+        } else {
+            buildJsonObject {
+                put("model", s(model))
+                put("max_tokens", n(TEST_TOKENS))
+                put("messages", buildJsonArray { add(obj("role" to s("user"), "content" to s("Reply with the single word OK."))) })
+            }
         }
         val started = System.currentTimeMillis()
         support.post(
@@ -929,6 +1113,12 @@ internal const val REASON_NOT_A_TRANSLATION = "contract:not-a-translation"
 internal const val REASON_SHAPE_NOT_KEPT = "contract:shape-not-kept"
 internal const val REASON_LINE_COUNT = "contract:line-count"
 internal const val REASON_NO_SHAPE_WORKED = "contract:no-shape-worked"
+
+/**
+ * The shape is locked, so this is as far as the page gets: no other shape was tried, because the lock is his answer that
+ * the app must not choose for him. The sentence says so, and says the lock can be opened.
+ */
+internal const val REASON_SHAPE_LOCKED = "contract:locked"
 
 /** The probe's own text: four words that name themselves, so no answer to it can be mistaken for a page's line. */
 internal const val PROBE_TEXT = "Panelglass shape probe: the lamp is on the table."

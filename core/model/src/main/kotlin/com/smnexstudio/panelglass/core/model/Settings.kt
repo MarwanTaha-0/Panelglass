@@ -46,6 +46,11 @@ data class Settings(
     /** BATCHED (default) sends one call per image; SEQUENTIAL does strict 2-back per region. */
     val contextMode: ContextMode = ContextMode.BATCHED,
     /**
+     * How many of the lines before the page a prompt carries, inside [CONTEXT_LINES]: the continuity an engine reads a
+     * page against. Two was the fixed number until he asked for the choice; 0 sends no context block at all.
+     */
+    val contextLines: Int = CONTEXT_LINES_DEFAULT,
+    /**
      * Whether a vision engine (Gemini) is sent the page's pictures instead of its text.
      *
      * Off is the default, and it is the cheaper mode: the on-device OCR reads the lettering and the engine is sent the
@@ -277,6 +282,13 @@ data class Settings(
     companion object {
         /** Former defaults the providers now refuse ("no longer available to new users"). */
         val RETIRED_MODELS = setOf("gemini-2.5-flash", "gemini-2.0-flash", "gemini-2.0-flash-lite")
+
+        /**
+         * The lines before a page a prompt carries unless he says otherwise, and the range Settings › Languages & notes
+         * offers. Five is the number he asked for; two was the fixed one before it was his to set.
+         */
+        const val CONTEXT_LINES_DEFAULT = 5
+        val CONTEXT_LINES = 0..10
     }
 
     /**
@@ -296,6 +308,7 @@ data class Settings(
         patchQuality = patchQuality,
         pagePixelBudget = pagePixelBudget,
         contextMode = contextMode,
+        contextLines = contextLines,
         notes = translationNotes,
         imageInput = sendImagesToEngine,
     )

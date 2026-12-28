@@ -27,6 +27,8 @@ data class TranslateConfig(
     val seriesKey: String = "",
     val glossary: Map<String, String> = emptyMap(),
     val contextMode: ContextMode = ContextMode.BATCHED,
+    /** How many lines before the page a prompt carries; [Settings.CONTEXT_LINES], 0 for none. */
+    val contextLines: Int = Settings.CONTEXT_LINES_DEFAULT,
     /** The user's notes for the AI engines: Settings' notes until the pipeline adds the series' ([TranslationNotes]). */
     val notes: String = "",
     /**
@@ -130,11 +132,16 @@ class TranslateRequest(
      * pair cannot honour it and must resolve their own source; they are never handed this as a hint.
      */
     val sourceAgnostic: Boolean = false,
+    /** How many of [priorContext] a prompt shows; 0 sends no context block at all ([Settings.CONTEXT_LINES]). */
+    val contextLines: Int = Settings.CONTEXT_LINES_DEFAULT,
 ) {
     /** Subset request for retries/fallbacks. The montage is dropped: its cell numbering would no longer match. */
     fun withItems(subset: List<RegionItem>): TranslateRequest {
         val ids = subset.map { it.i }.toSet()
-        return TranslateRequest(subset, src, tgt, glossary, priorContext, null, emptyList(), readImages.filterKeys { it in ids }, notes)
+        return TranslateRequest(
+            subset, src, tgt, glossary, priorContext, null, emptyList(), readImages.filterKeys { it in ids }, notes,
+            contextLines = contextLines,
+        )
     }
 }
 

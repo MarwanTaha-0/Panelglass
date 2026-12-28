@@ -16,10 +16,13 @@ object GeminiModelAdvice {
     val CURATED = listOf(
         "gemini-flash-latest",
         "gemini-flash-lite-latest",
+        // Measured on a free key: this one answered fastest, in Modern Standard Arabic, with no thinking at all, which
+        // is what a bubble needs. The preview after it is close but breaks a line now and then.
+        "gemini-3.1-flash-lite",
         "gemini-3.5-flash-lite",
         "gemini-3.5-flash",
         "gemini-3.6-flash",
-        "gemini-2.5-flash-lite",
+        "gemini-3-flash-preview",
     )
 
     /** The curated ids the key can call, in curated order. [listed] null (no list fetched) trusts the aliases only. */

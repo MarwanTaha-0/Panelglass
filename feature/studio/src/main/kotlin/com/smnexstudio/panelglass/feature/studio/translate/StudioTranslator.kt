@@ -171,6 +171,16 @@ class StudioTranslator @Inject constructor(
         enqueue(chapterId, redo = false, batch = false, legacyChoice = null, requestedPageIds = pageIds.toSet())
     }
 
+    /**
+     * A selection run as one chapter of a batch: the same pages-only rule as [startRemainingPages], but the batch owns
+     * it, so it keeps the run service, the notification and the progress - and the batch is what writes a finished
+     * chapter out. An empty selection never expands to a chapter run.
+     */
+    fun startPages(chapterId: Long, pageIds: Set<Long>) {
+        if (pageIds.isEmpty()) return
+        enqueue(chapterId, redo = false, batch = true, legacyChoice = null, requestedPageIds = pageIds.toSet())
+    }
+
     private fun enqueue(
         chapterId: Long, redo: Boolean, batch: Boolean, legacyChoice: LegacyTranslations?, requestedPageIds: Set<Long>?,
     ) {
@@ -295,6 +305,7 @@ class StudioTranslator @Inject constructor(
         val cfg = TranslateConfig(
             src = manga.srcLang, tgt = chapter.language ?: manga.tgtLang, engineId = s.batchEngineId,
             sfxMode = s.sfxMode, freeTextMode = s.freeTextMode, fontId = s.readerFontId, contextMode = s.contextMode,
+            contextLines = s.contextLines,
             // The stored quality, which the Studio used to drop and always render at the default 100.
             patchQuality = s.patchQuality,
             pagePixelBudget = s.pagePixelBudget,
@@ -618,7 +629,7 @@ class StudioTranslator @Inject constructor(
                         ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages, cachedPages = cachedPages), at = place, gap = false)
                         continue
                     }
-                    repo.updatePage(page.copy(failed = encode(f)))
+                    repo.recordPageFailure(page.id, encode(f))
                     if (stopsTheRun(f)) {
                         publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, f, failedPages + 1))
                         return
@@ -665,7 +676,7 @@ class StudioTranslator @Inject constructor(
                 val reason = why
                 if (reason != null) {
                     val failure = EngineFailure.Unavailable(cfg.engineId, reason)
-                    repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(failure))) }
+                    repo.recordPageFailure(page.id, encode(failure))
                     if (stopsTheRun(failure)) {
                         publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, failure, failedPages + 1))
                         return
@@ -911,7 +922,7 @@ class StudioTranslator @Inject constructor(
     private suspend fun readPage(page: StudioPage, cfg: TranslateConfig, read: Boolean) {
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
         if (loaded == null) {
-            repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))) }
+            repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))
             return
         }
         val regions = try {
@@ -920,7 +931,7 @@ class StudioTranslator @Inject constructor(
             // A page whose text could not be read at all fails as a page, the same way one that cannot be decoded does,
             // and the run's own three-in-a-row rule decides whether that is this page or this engine. It used to come
             // back with no bubbles, be stamped done, and be exported with its source lettering still on it.
-            repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))) }
+            repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))
             return
         } finally {
             loaded.bitmap.recycle()
@@ -953,7 +964,7 @@ class StudioTranslator @Inject constructor(
         val refreshed = if (sources.isEmpty()) emptyList() else {
             val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
             if (loaded == null) {
-                repo.getPage(page.id)?.let { repo.updatePage(it.copy(failed = encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))) }
+                repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))
                 return
             }
             try {

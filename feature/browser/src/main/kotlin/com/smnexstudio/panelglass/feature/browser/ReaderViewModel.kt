@@ -275,6 +275,7 @@ class ReaderViewModel @Inject constructor(
 
     fun saveTerm(entry: GlossaryEntry) = series.saveTerm(entry)
     fun deleteTerm(entry: GlossaryEntry) = series.deleteTerm(entry)
+    fun useSuggestion(entry: GlossaryEntry, offered: String) = series.takeSuggestion(entry, offered)
     fun saveSeriesNotes(text: String) = series.saveNotes(text)
 
     /** The sheet closed: a running screen session translates the viewport again with what was edited. */

@@ -1,7 +1,9 @@
 package com.smnexstudio.panelglass.core.model
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
@@ -56,5 +58,17 @@ class TranslationContractTest {
         // A number the model wrote in the target's own digits: not identical to the source, and no letters to judge.
         assertNull(TranslationGuard.refusal("١٢", "12", Lang.AR))
         assertNull(TranslationGuard.refusal("—", "——", Lang.JA))
+    }
+
+    @Test fun aSingleWordIsOneTokenWhateverSpaceSurroundsIt() {
+        // What the engines ask before failing a page over a refused answer: a page of these is left as the page drew it.
+        // The marks around a word do not change the answer, and a script that writes without spaces is still a script of
+        // words: what makes a line is a space inside it or a sentence's own separator.
+        listOf("ドン", "GOAL!", "huh...?", "何だって！？", "Spider-Man", "don't").forEach {
+            assertTrue(TranslationGuard.singleToken(it), "\"$it\" is one word")
+        }
+        listOf("こんにちは、元気ですか", "待って、行かないで", "ドン バン", "Hello there", "3.5", "   ").forEach {
+            assertFalse(TranslationGuard.singleToken(it), "\"$it\" is a line, not one word")
+        }
     }
 }

@@ -11,6 +11,7 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.TranslateRequest
+import com.smnexstudio.panelglass.core.model.TranslationContract
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.Dispatcher
 import okhttp3.mockwebserver.MockResponse
@@ -50,11 +51,20 @@ class PerItemRefusalTest {
         return MockResponse().setBody("""{"choices":[{"message":{"content":"$escaped"}}]}""")
     }
 
-    private suspend fun engine(): CustomOpenAiEngine {
+    private suspend fun engine(contract: TranslationContract? = null): CustomOpenAiEngine {
         val base = server.url("/v1").toString()
         settings.setCustomBaseUrl(base)
         settings.setModel(EngineId.CUSTOM, "some-model-nobody-listed")
-        settings.setCustomKeys(listOf(CustomAiEntry("c1", base, "some-model-nobody-listed", 1)))
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry(
+                    "c1", base, "some-model-nobody-listed", 1,
+                    // A shape he picked is the only one asked, so a test about one shape's refusal does not walk the ladder.
+                    contract = contract?.name,
+                    contractManual = contract != null,
+                ),
+            ),
+        )
         settings.setCustomSelectedKey("c1")
         keys.setCustom("c1", "k")
         return CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
@@ -111,5 +121,80 @@ class PerItemRefusalTest {
 
         assertTrue(failure is EngineException, "a page that translated nothing was returned as translated")
         assertTrue(server.requestCount > 1, "the ladder never stepped past the first shape")
+    }
+
+    /**
+     * A page of one-word bubbles: a shout the model will not translate is left as the page drew it, and the page is not
+     * a page that failed - no refusal, and no shape behind the first one asked either.
+     */
+    @Test
+    fun aPageOfOneWordBubblesIsLeftAsDrawnInsteadOfFailing() = runBlocking {
+        val shout = TranslateRequest(listOf(RegionItem(0, "img", RegionKind.FREE, "ドン")), Lang.JA, Lang.AR)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = reply("""[{"i":0,"text":"ドン"}]""")
+        }
+
+        val out = engine().translate(shout)
+
+        assertTrue(out.isEmpty(), "a one-word bubble was lettered with something the guard refused")
+        assertEquals(1, server.requestCount, "a page of one word was re-asked in another shape")
+    }
+
+    /**
+     * The same page with the sound-effect setting on, which is the default: the effect is sent like any other bubble, and
+     * its refusal still costs nothing but the effect itself - no notice, no failed page.
+     */
+    @Test
+    fun aPageOfSoundEffectsIsLeftAsDrawnWithEffectsOn() = runBlocking {
+        val effects = TranslateRequest(
+            listOf(
+                RegionItem(0, "img", RegionKind.SFX, "ドン"),
+                RegionItem(1, "img", RegionKind.SFX, "バン"),
+            ),
+            Lang.JA, Lang.AR,
+        )
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                reply("""[{"i":0,"text":"ドン"},{"i":1,"text":"バン"}]""")
+        }
+
+        val out = engine().translate(effects)
+
+        assertTrue(out.isEmpty(), "a sound effect was lettered with something the guard refused")
+        assertEquals(1, server.requestCount, "a page of sound effects was re-asked in another shape")
+    }
+
+    /** One word beside a real line is not a page of one-word bubbles: a page that translated nothing still fails. */
+    @Test
+    fun aPageMixingAOneWordBubbleAndALineThatTranslatedNothingStillFails() = runBlocking {
+        val mixed = TranslateRequest(
+            listOf(
+                RegionItem(0, "img", RegionKind.FREE, "ドン"),
+                RegionItem(1, "img", RegionKind.ENCLOSED, "Hello there"),
+            ),
+            Lang.EN, Lang.AR,
+        )
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                reply("""[{"i":0,"text":"ドン"},{"i":1,"text":"Hello there"}]""")
+        }
+
+        val failure = runCatching { engine().translate(mixed) }.exceptionOrNull()
+
+        assertTrue(failure is EngineException, "a page holding a real line that translated nothing was returned as translated")
+    }
+
+    /** And the same leniency on a model asked in one of the shapes behind the JSON one: a one-word page is left as drawn. */
+    @Test
+    fun aOneWordPageInANumberedShapeIsLeftAsDrawn() = runBlocking {
+        val shout = TranslateRequest(listOf(RegionItem(0, "img", RegionKind.FREE, "ドン")), Lang.JA, Lang.AR)
+        server.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = reply("ドン")
+        }
+
+        val out = engine(TranslationContract.NUMBERED_LINES).translate(shout)
+
+        assertTrue(out.isEmpty(), "a one-word bubble was lettered with something the guard refused")
+        assertEquals(1, server.requestCount, "a page of one word was asked again")
     }
 }

@@ -9,6 +9,8 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.HistoryEntry
+import com.smnexstudio.panelglass.core.model.SeriesGlossaryBuild
+import com.smnexstudio.panelglass.core.model.SeriesLine
 import com.smnexstudio.panelglass.core.model.SeriesNotes
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
 import com.smnexstudio.panelglass.core.model.SfxKeyChapter
@@ -166,6 +168,66 @@ interface GlossaryDao {
 
     @Delete
     suspend fun delete(entry: GlossaryEntry)
+
+    /** The terms the app found by itself, replaced whole on each build; the ones he wrote are never touched. */
+    @Query("DELETE FROM glossary WHERE seriesKey = :seriesKey AND auto = 1")
+    suspend fun deleteAuto(seriesKey: String)
+
+    /** The app's own terms this build no longer finds: the ones it still holds are left where they are. */
+    @Query("DELETE FROM glossary WHERE seriesKey = :seriesKey AND auto = 1 AND source NOT IN (:keep)")
+    suspend fun deleteAutoExcept(seriesKey: String, keep: List<String>)
+
+    /** The proposals on his own rows, cleared before a build writes the new ones. */
+    @Query("UPDATE glossary SET suggestion = NULL WHERE seriesKey = :seriesKey")
+    suspend fun clearSuggestions(seriesKey: String)
+
+    @Query("UPDATE glossary SET suggestion = :suggestion WHERE id = :id")
+    suspend fun setSuggestion(id: Long, suggestion: String?)
+}
+
+/**
+ * The lines a series' finished chapters filed for its automatic glossary: the material the build reads, since the
+ * chapter's own working copy is deleted once it is written out.
+ */
+@Dao
+interface SeriesLineDao {
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertAll(lines: List<SeriesLine>)
+
+    /** One chapter filed again (a re-run) replaces what it filed before rather than doubling it. */
+    @Query("DELETE FROM series_line WHERE chapterId = :chapterId")
+    suspend fun deleteChapter(chapterId: Long)
+
+    @Query("DELETE FROM series_line WHERE seriesKey = :seriesKey")
+    suspend fun deleteSeries(seriesKey: String)
+
+    /** What the build reads: the series' lines, oldest first, up to [limit] of them. */
+    @Query("SELECT * FROM series_line WHERE seriesKey = :seriesKey ORDER BY id LIMIT :limit")
+    suspend fun forSeries(seriesKey: String, limit: Int): List<SeriesLine>
+
+    /** How many chapters of the series have filed lines: what "three chapters" is measured in. */
+    @Query("SELECT COUNT(DISTINCT chapterId) FROM series_line WHERE seriesKey = :seriesKey")
+    suspend fun chapters(seriesKey: String): Int
+
+    /** Keeps the newest [keep] lines of one series, so a long series cannot grow this table without end. */
+    @Query(
+        "DELETE FROM series_line WHERE seriesKey = :seriesKey AND id NOT IN " +
+            "(SELECT id FROM series_line WHERE seriesKey = :seriesKey ORDER BY id DESC LIMIT :keep)",
+    )
+    suspend fun trim(seriesKey: String, keep: Int)
+}
+
+/** When each series' automatic glossary was last built, and how many translated chapters it had read by then. */
+@Dao
+interface GlossaryBuildDao {
+    @Query("SELECT * FROM series_glossary_build WHERE seriesKey = :seriesKey")
+    suspend fun get(seriesKey: String): SeriesGlossaryBuild?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun put(build: SeriesGlossaryBuild)
+
+    @Query("DELETE FROM series_glossary_build WHERE seriesKey = :seriesKey")
+    suspend fun delete(seriesKey: String)
 }
 
 @Dao

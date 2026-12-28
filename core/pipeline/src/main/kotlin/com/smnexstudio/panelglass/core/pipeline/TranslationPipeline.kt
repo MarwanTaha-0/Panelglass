@@ -8,7 +8,6 @@ import com.smnexstudio.panelglass.core.data.cache.PatchCache
 import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
 import com.smnexstudio.panelglass.core.engine.BatchingTranslator
 import com.smnexstudio.panelglass.core.engine.EngineRegistry
-import com.smnexstudio.panelglass.core.engine.PromptParts
 import com.smnexstudio.panelglass.core.engine.TranslateJob
 import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineException
@@ -520,7 +519,8 @@ class TranslationPipeline @Inject constructor(
                 if (regions[idx].unread) regions[idx] = withReading(regions[idx], out[k]?.source, cfg.src)
             }
             onGroup(group, translated)
-            context = (context + group.mapNotNull { idx -> translated[idx]?.takeIf { it.isNotBlank() }?.let { ContextPair(regions[idx].text, it) } }).takeLast(PromptParts.CONTEXT_LINES)
+            context = (context + group.mapNotNull { idx -> translated[idx]?.takeIf { it.isNotBlank() }?.let { ContextPair(regions[idx].text, it) } })
+                .takeLast(cfg.contextLines.coerceAtLeast(0))
         }
         return GroupsOutcome(translated, translateStart, translateMs, groups.size, context)
     }

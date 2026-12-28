@@ -54,6 +54,13 @@ class SeriesMemory(
         writes += scope.launch { glossary.upsert(entry.copy(seriesKey = k, source = source, target = target)) }
     }
 
+    /** Takes a rendering the app proposed for one of his terms; the row stays his. */
+    fun takeSuggestion(entry: GlossaryEntry, offered: String) {
+        if (!canWrite()) return
+        val k = keyNow().takeIf { it.isNotEmpty() } ?: return
+        writes += scope.launch { glossary.takeSuggestion(k, entry, offered) }
+    }
+
     fun deleteTerm(entry: GlossaryEntry) {
         if (!canWrite()) return
         writes += scope.launch { glossary.delete(entry) }

@@ -57,6 +57,26 @@ Each engine has distinct trade-offs between speed, offline capability, OCR robus
 > [!NOTE]
 > Character notes and pronoun hints are passed directly to **Gemini, Gemma 4, Qwen 2.5, and Custom AI**. Google ML Kit does not accept prompt instructions; it applies exact dictionary term substitution.
 
+### What each route is told
+
+The same three things - the lines before the page, the glossary terms this page actually says, and your notes - reach
+every model that can hold a prompt, each in the way that model takes them. How many lines that is, is yours: Settings ›
+Languages & notes › Context lines, 0 to 10, five unless you change it, and 0 sends no context block at all.
+
+| Route | Preceding lines | Glossary | Notes |
+|---|---|---|---|
+| Gemini, Custom AI (JSON contract) | `Context:` block in the user turn | `Glossary` block in the user turn, page-filtered | System prompt |
+| Custom AI, numbered shape | `Lines just before this page` in the system line | `Glossary` block in the system line, page-filtered | System line |
+| Custom AI, plain shape (one line a call) | same, in the system line | `Glossary` block for that line's own terms only | System line |
+| Custom AI, PLaMo Translate | `chat_template_kwargs.context` | `chat_template_kwargs.glossary`, a list of `{source, target}` for the page's terms only | none: the model refuses a system message outright |
+| On-device (Gemma 4, Qwen 2.5) | `Earlier lines` in the system prompt | `Glossary:` inline, page-filtered | System prompt |
+| Google Translate (ML Kit) | none | term substitution only | none |
+| Custom AI, pair shape (`nllb-200` and other NMT servers) | none | none | none: the engine's format is the pair and the raw text |
+
+An empty block is never sent: a page with no continuity and no terms carries no heading, and PLaMo's request gets no
+`context` or `glossary` key at all. A glossary entry with a blank side - which the PLaMo server refuses the whole page
+over - is left out rather than sent.
+
 ---
 
 ## Source Language: Manual vs. Automatic
@@ -91,6 +111,15 @@ Characters:
 ```
 
 Entries without a pronoun are still substituted as terms (Google Translate uses only this part).
+
+### Automatic glossary (Studio)
+
+A Studio series that has three translated chapters can build its own glossary: the app asks the engine once, over the
+pairs it produced itself, for the names and terms that come back three times or more, with the rendering the
+translations settled on. They are added to the series' glossary marked **Auto**, and the app's next build never writes
+over a term you wrote - a different reading is shown as a suggestion on your row. The build runs again only when the
+series gains a translated chapter, and each finished chapter files its lines before its working copy is deleted, which
+is what a saved chapter leaves behind to read.
 
 ### 2. Series Context Notes
 Provide concise, factual context (up to 500 characters) about relationships and speech registers:

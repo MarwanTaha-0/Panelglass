@@ -270,6 +270,12 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
         ) { value = vm.thinkingControlFor(entry) }
         val cached = entry?.id?.let { s.customModels[it] }.orEmpty()
         val shapeUnknown by vm.modelShapeUnknown.collectAsStateWithLifecycle()
+        // The shape the sheet shows: what the entry settled on, or the family table's answer for its model. The lock
+        // pins this one, so locking can never store a shape the sheet is not showing.
+        val shape = com.smnexstudio.panelglass.core.model.TranslationContract.named(
+            entry?.contract ?: com.smnexstudio.panelglass.core.model.TranslationContract
+                .known(entry?.model.orEmpty())?.name,
+        )
         ApiKeyDialog(
             engine = EngineId.CUSTOM,
             hasKey = entry != null && entry.id in keyed,
@@ -281,15 +287,24 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             allowThinking = entry?.allowThinking == true,
             // A model that was sent every mechanism and thought anyway is drawn the same way as one that refused the
             // field: the switch would do nothing, and the sheet says so with the reason.
-            contract = com.smnexstudio.panelglass.core.model.TranslationContract.named(
-                entry?.contract ?: com.smnexstudio.panelglass.core.model.TranslationContract
-                    .known(entry?.model.orEmpty())?.name,
-            ),
+            contract = shape,
             onContract = { picked -> entry?.id?.let { id -> vm.setCustomContract(id, picked.name) } },
+            // The lock on that shape: his answer that the app must stop choosing for him. Locking pins the shape the
+            // sheet is showing, so what he sees is exactly what every later page is asked in.
+            contractLocked = entry?.contractLocked == true,
+            onLockContract = { locked ->
+                entry?.id?.let { id -> vm.setCustomContractLocked(id, locked, shape.name) }
+            },
             // The header this entry's key travels in: what its server's answer taught, shown here so he can see it, and
             // his to change. A new entry has no server yet, so the row states Bearer and offers no choice.
             auth = entry?.auth ?: com.smnexstudio.panelglass.core.model.CustomAuth.BEARER,
             onAuth = { picked -> entry?.id?.let { id -> vm.setCustomAuth(id, picked) } },
+            // The lock on the header: his answer that the app must stop probing for one. Locking pins the header the
+            // sheet is showing, so what he sees is what every later request sends the key in.
+            authLocked = entry?.authLocked == true,
+            onLockAuth = { locked ->
+                entry?.let { e -> vm.setCustomAuthLocked(e.id, locked, e.auth) }
+            },
             thinkingEvidence = entry?.thinkingEvidence,
             thinkingControl = thinkingControl,
             modelChoices = list?.models ?: cached.map { ModelChoice(it, it) },

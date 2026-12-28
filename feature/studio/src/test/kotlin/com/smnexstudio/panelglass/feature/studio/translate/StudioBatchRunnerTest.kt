@@ -874,6 +874,73 @@ class StudioBatchRunnerTest {
         assertEquals("the page he accepted was not paid for again", attempts, stages.log.count { it == "translate p2" })
     }
 
+    /**
+     * A page he retried, and the chapter it belongs to: the retry is the batch's, so the chapter is written out.
+     *
+     * The chapter screen ran a retry as a page run of its own, which the batch never sees, so the chapter that
+     * finished was never written into the folder - it stayed in the Studio while the same chapter accepted with
+     * Ignore was written. One bad page must not make the two answers end differently.
+     */
+    @Test fun aPageRetriedSuccessfullyEndsWithTheChapterInTheSaveFolder() = runBlocking<Unit> {
+        val ch = chapter(3)
+        val saver = KeepingSaver(own = setOf(ch))
+        val runner = runnerFor(translator(), saver)
+        stages.failOn += "p2"
+        runner.start(listOf(ch), folder = "M trans")
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertTrue("nothing was written while the page was failing", saver.folders.isEmpty())
+
+        // What Retry on the page now does: the engine answers, and the chapter is run through the batch that owns it.
+        stages.failOn.clear()
+        assertTrue("the stopped batch is the thing that writes this chapter", runner.writesFor(ch))
+        runner.retry(listOf(ch))
+
+        withTimeout(60_000) {
+            runner.queue.first { q -> q != null && !q.active && q.items.all { item -> item.status == BatchStatus.DONE } }
+        }
+        assertEquals("the chapter was written into the batch's own folder", listOf("M trans"), saver.folders.toList())
+    }
+
+    /** The same chapter accepted instead of retried: Ignore writes it out too, which is what he saw working. */
+    @Test fun aPageIgnoredEndsWithTheChapterInTheSaveFolder() = runBlocking<Unit> {
+        val ch = chapter(3)
+        val saver = KeepingSaver(own = setOf(ch))
+        val runner = runnerFor(translator(), saver)
+        stages.failOn += "p2"
+        runner.start(listOf(ch), folder = "M trans")
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertTrue("nothing was written while the page was failing", saver.folders.isEmpty())
+
+        val p2 = repo.pageList(ch).first { repo.files.file(it.file).readText() == "p2" }
+        settings.ignoreStudioPages(ch, listOf(p2.id))
+        runner.retry(listOf(ch))
+
+        withTimeout(60_000) {
+            runner.queue.first { q -> q != null && !q.active && q.items.all { item -> item.status == BatchStatus.DONE } }
+        }
+        assertEquals("the chapter was written into the batch's own folder", listOf("M trans"), saver.folders.toList())
+    }
+
+    /** A chapter no batch holds is not the batch's to write: there is no folder for it to be written into. */
+    @Test fun aChapterNoBatchHoldsIsNotTheBatchesToWrite() = runBlocking<Unit> {
+        val runner = runnerFor(translator())
+        assertFalse("a chapter outside every batch", runner.writesFor(chapter(1)))
+    }
+
+    /** A batch that is still going finishes its chapter itself; the chapter screen must not start it again behind it. */
+    @Test fun aRunningBatchIsLeftToFinishTheChapterItself() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val runner = runnerFor(translator())
+        val gate = CompletableDeferred<Unit>()
+        stages.hold = gate
+        runner.start(listOf(ch), folder = "M trans")
+        withTimeout(20_000) { stages.held.first { it } }
+        assertFalse("a running batch owns its chapter", runner.writesFor(ch))
+        stages.hold = null
+        gate.complete(Unit)
+        withTimeout(60_000) { runner.queue.first { it != null && !it.active } }
+    }
+
     @Test fun aCancelThatRemovesTakesBackOnlyWhatThisBatchWrote() = runBlocking<Unit> {
         val first = chapter(1)
         val alreadyThere = chapter(1)
@@ -1513,6 +1580,19 @@ class StudioBatchRunnerTest {
         /** Set once a page's translation is in flight, so a test can wait for that rather than for a clock. */
         val translating = MutableStateFlow(false)
 
+        /**
+         * Chapters whose translation is held on [hold]: the batch is provably mid-chapter when a press arrives, which is
+         * the only moment a press that stops it can be about.
+         */
+        var holdChapters: Set<Long> = emptySet()
+
+        /** A chapter whose pages throw: a press whose own batch fails, to see the batch behind it come back anyway. */
+        var failChapter: Long? = null
+
+        /** The most chapters translating at one moment. Two runs at once would show as 2. */
+        var maxConcurrent = 0
+        private var concurrent = 0
+
         /** Set once a page has reached the gate, so the test can wait for the batch rather than for a clock. */
         val held = MutableStateFlow(false)
 
@@ -1549,14 +1629,28 @@ class StudioBatchRunnerTest {
         ): TranslationPipeline.StudioTranslation {
             val n = name(bitmap)
             log += "translate $n"
-            translateHold?.let {
-                translating.value = true
-                it.await()
+            maxConcurrent = maxOf(maxConcurrent, ++concurrent)
+            try {
+                translateHold?.let {
+                    translating.value = true
+                    it.await()
+                }
+                if (chapterId != null && chapterId in holdChapters) {
+                    held.value = true
+                    hold?.await()
+                }
+                throwInstead?.let { throw EngineException(it) }
+                if (chapterId != null && chapterId == failChapter) {
+                    throw EngineException(EngineFailure.Unavailable(EngineId.GOOGLE, "Watchdog: translate 50s"))
+                }
+                if (n in failOn) throw EngineException(EngineFailure.Unavailable(EngineId.GOOGLE, "Watchdog: translate 50s"))
+                val out = regions.map { "EN:" + it.text }
+                return TranslationPipeline.StudioTranslation(
+                    regions, out, regions.zip(out) { r, t -> ContextPair(r.text, t) }.takeLast(2),
+                )
+            } finally {
+                concurrent--
             }
-            throwInstead?.let { throw EngineException(it) }
-            if (n in failOn) throw EngineException(EngineFailure.Unavailable(EngineId.GOOGLE, "Watchdog: translate 50s"))
-            val out = regions.map { "EN:" + it.text }
-            return TranslationPipeline.StudioTranslation(regions, out, regions.zip(out) { r, t -> ContextPair(r.text, t) }.takeLast(2))
         }
     }
 
@@ -1590,6 +1684,109 @@ class StudioBatchRunnerTest {
 
         assertNull(runner.remove("M", listOf("Ch 002 - The Gate", "Ch 003")))
         assertTrue("nothing to report when it went", settings.studioProblems().none { it.kind == ProblemKind.DELETE_FAILED })
+    }
+
+    /**
+     * A page-level press while a batch is running: the batch stops at its next page, stands aside, the press runs as its
+     * own batch with that batch's folder, and the batch comes back and finishes without him pressing anything.
+     *
+     * The two never translate at the same time - that is what [BatchStages.maxConcurrent] answers - and the press's
+     * chapter is written into the folder the batch was given, not into the series' own.
+     */
+    @Test fun aPagePressRunsBeforeTheRestOfTheBatchAndTheBatchComesBack() = runBlocking<Unit> {
+        val a = chapter(2)
+        val b = chapter(2)
+        val saver = KeepingSaver(own = setOf(a, b))
+        val runner = runnerFor(translator(), saver)
+        // Both chapters are held at their translation: the batch is provably mid-chapter when the press lands, and the
+        // press's own chapter stays in flight while the test reads what the batch did.
+        stages.holdChapters = setOf(a, b)
+        stages.hold = CompletableDeferred()
+        runner.yieldParkMs = 200
+        runner.start(listOf(a), folder = "M trans")
+        withTimeout(10_000) { stages.held.first { it } }
+
+        runner.retry(listOf(b), now = true)
+
+        // The batch stood aside, and the press is the batch that is running.
+        withTimeout(20_000) { runner.waiting.first { list -> list.any { q -> q.items.any { it.chapterId == a } } } }
+        withTimeout(20_000) { runner.queue.first { q -> q?.items?.singleOrNull()?.chapterId == b } }
+
+        // Let both go: the press finishes and is written, then the batch comes back and finishes too. A chapter is saved
+        // by its drive once the chapter's run has ended, so what is waited for is the writing, not the translation.
+        stages.hold!!.complete(Unit)
+        withTimeout(20_000) { while (saver.folders.size < 2) delay(10) }
+        assertEquals(
+            "both chapters were written into the batch's own folder",
+            listOf("M trans", "M trans"),
+            saver.folders,
+        )
+        assertTrue("both chapters translated", translated(a) && translated(b))
+        assertEquals("the press and the batch translated at the same time", 1, stages.maxConcurrent)
+    }
+
+    /**
+     * The batch he had paused stays paused: the pause the press sets to reach a page boundary is not the one it is
+     * carried on with, and the waiting record keeps his own - which is what a process killed during the press comes back
+     * to.
+     */
+    @Test fun aPressLeavesABatchHeHadPausedStillPaused() = runBlocking<Unit> {
+        val a = chapter(2)
+        val b = chapter(2)
+        val runner = runnerFor(translator())
+        stages.holdChapters = setOf(a, b)
+        stages.hold = CompletableDeferred()
+        runner.yieldParkMs = 200
+        runner.start(listOf(a), folder = "M trans")
+        withTimeout(10_000) { stages.held.first { it } }
+        runner.pause()
+
+        runner.retry(listOf(b), now = true)
+
+        withTimeout(20_000) { runner.waiting.first { list -> list.any { it.paused } } }
+        // The record is written off the caller's thread, so it is waited for rather than read once: it is what a
+        // process killed during the press comes back to.
+        withTimeout(20_000) { while (settings.studioBatchWaiting().isEmpty()) delay(10) }
+        assertTrue(
+            "the waiting record lost the pause a restart reads",
+            settings.studioBatchWaiting().single().paused,
+        )
+        stages.hold!!.complete(Unit)
+        withTimeout(20_000) { while (!translated(b)) delay(10) }
+    }
+
+    /** A press whose own batch fails still gives the batch behind it its turn: the resume is not the press's success. */
+    @Test fun aPressThatFailsStillBringsTheBatchBack() = runBlocking<Unit> {
+        val a = chapter(2)
+        val b = chapter(2)
+        val saver = KeepingSaver(own = setOf(a, b))
+        val runner = runnerFor(translator(), saver)
+        stages.holdChapters = setOf(a)
+        stages.hold = CompletableDeferred()
+        stages.failChapter = b
+        runner.yieldParkMs = 200
+        runner.start(listOf(a), folder = "M trans")
+        withTimeout(10_000) { stages.held.first { it } }
+
+        runner.retry(listOf(b), now = true)
+
+        // The press fails, and the batch it interrupted comes back and finishes on its own: finished means written,
+        // which is the drive's own last step for a chapter.
+        stages.hold!!.complete(Unit)
+        withTimeout(20_000) { while (saver.folders.isEmpty()) delay(10) }
+        assertTrue("the batch that stood aside never translated its chapter", translated(a))
+        assertEquals("the batch that stood aside was not written", listOf("M trans"), saver.folders)
+    }
+
+    /** With nothing running there is nothing to stop: the press is a plain batch and nothing is left waiting. */
+    @Test fun aPagePressWithNoBatchRunningIsAPlainBatch() = runBlocking<Unit> {
+        val b = chapter(2)
+        val runner = runnerFor(translator())
+
+        runner.retry(listOf(b), now = true)
+
+        withTimeout(20_000) { while (!translated(b)) delay(10) }
+        assertTrue("a batch was left waiting behind a press that had nothing to wait for", runner.waiting.value.isEmpty())
     }
 
     @Test fun aSecondFolderThatWillNotGoDoesNotEraseTheFirstOne() = runBlocking<Unit> {

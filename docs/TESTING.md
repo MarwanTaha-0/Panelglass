@@ -14,14 +14,14 @@ For architectural components under test, see [ARCHITECTURE.md](ARCHITECTURE.md).
 - [Test Harness Architecture & Seams](#test-harness-architecture--seams)
 - [Unit Test Catalog by Module](#unit-test-catalog-by-module)
   - [core:model (84 tests)](#coremodel-84-tests)
-  - [core:data (100 tests)](#coredata-100-tests)
-  - [core:engine (151 tests)](#coreengine-151-tests)
+  - [core:data (101 tests)](#coredata-101-tests)
+  - [core:engine (167 tests)](#coreengine-167-tests)
   - [core:ocr (45 tests)](#coreocr-45-tests)
   - [core:render (62 tests)](#corerender-62-tests)
   - [core:pipeline (27 tests)](#corepipeline-27-tests)
   - [feature:browser (67 tests)](#featurebrowser-67-tests)
-  - [feature:studio (259 tests)](#featurestudio-259-tests)
-  - [feature:settings (58 tests)](#featuresettings-58-tests)
+  - [feature:studio (272 tests)](#featurestudio-272-tests)
+  - [feature:settings (65 tests)](#featuresettings-65-tests)
   - [feature:library (16 tests)](#featurelibrary-16-tests)
   - [app (21 tests)](#app-21-tests)
   - [core:ui (18 tests)](#coreui-18-tests)
@@ -37,7 +37,7 @@ For architectural components under test, see [ARCHITECTURE.md](ARCHITECTURE.md).
 
 ```
 ┌────────────────────────────────────────────────────────────────────────┐
-│  TOTAL JVM UNIT TESTS: 897 tests across 120 test classes (all passing) │
+│  TOTAL JVM UNIT TESTS: 924 tests across 125 test classes (all passing) │
 │  INSTRUMENTED TESTS:   2 on-device hardware tests                      │
 │  CODE COVERAGE (from the last 690-test run, not yet re-measured):      │
 │  56.9% Line / 41.7% Branch; logic 66.9%, Compose UI 41.8%              │
@@ -111,7 +111,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `ModelSizeHintTest` | 3 | Parses small-model parameter hints (e.g. `1.5B`, `0.5B`) from model identifiers. |
 | `ChapterNumberTest` | 11 | Chapter numbers as Mihon writes them: `ComicInfo` `Number` first, the folder name as fallback, decimals and zero padding, the `_ab12f3` hash suffix dropped, a scanlator (`C1_`) not read as the number, and numeric order with unnumbered chapters last. |
 
-### core:data (100 tests)
+### core:data (101 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
 |---|---|---|
 | `AppBackupTest` | 9 | Full JSON backup and restore round-trip; safe merging (updates matches, inserts new, deletes nothing); schema validation and size bounds. |
@@ -122,13 +122,13 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `PatchCacheTest` | 5 | Disk LRU cache round-trip; cache eviction under byte budgets; corrupted file recovery. |
 | `ReleaseInfoTest` | 11 | GitHub release JSON parser; draft/prerelease filtering; SHA-256 asset verification; path traversal protection. |
 | `AppUpdatesTest` | 20 | Update lifecycle against local server; update dialog states; APK checksum verification; daily cadence limits. |
-| `SettingsRepositoryTest` | 19 | DataStore settings persistence; language pair history; model preferences; charging-only run states. |
+| `SettingsRepositoryTest` | 20 | DataStore settings persistence; language pair history; model preferences; charging-only run states; the locks on a Custom AI entry's shape and header. |
 | `SystemDownloadsQueueTest` | 7 | Android `DownloadManager` lifecycle wrapper; handles interrupted downloads and deduplication. |
 | `UnmigratedVersionsTest` | 2 | Graceful handling of unmigrated database versions (rebuilds clean DB without crashing). |
 | `SystemDownloadsIntegrityTest`| 5 | SHA-256 verification of downloaded models before moving to production directories. |
 | `HttpsOnlyTest` | 1 | Interceptor gating preventing cleartext network transmissions. |
 
-### core:engine (151 tests)
+### core:engine (167 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
 |---|---|---|
 | `RegistryAndQwenTest` | 28 | Engine resolution; missing key errors; on-device prompt formatting; model switching; 5 s grace period background release. |
@@ -147,6 +147,8 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `HttpFailureWireTest` | 8 | HTTP status code mapping (429 → `QuotaExceeded`, 503 → `Overloaded`, network drops → `Network`). |
 | `OfflineEnginesTest` | 4 | Airplane mode verification: ensures ML Kit and local models never attempt network calls. |
 | `ModelPinningTest` | 3 | Verifies hardcoded Hugging Face commit hashes and SHA-256 fingerprints for models. |
+| `CustomAuthDetectionTest` | 9 | Which header a Custom AI server takes the key in: learned from its own 401/403 answers, and the lock that stops the probing. |
+| `PlamoTranslateTest` | 7 | PreferredAI's PLaMo Translate route: one user turn of newline-separated lines, the pair in `chat_template_kwargs`, the reply split back line for line, a wrong count failed, and the server's own refusal reason kept. |
 
 ### core:ocr (45 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
@@ -201,7 +203,7 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `BlockListRepositoryTest`| 7 | Blocklist download, merging, and fallback mechanisms (AdGuard to StevenBlack). |
 | `WebBrowsingDataTest` | 1 | Settings' browsing-data figure: counts the WebView's profile and cache files and nothing else. |
 
-### feature:studio (259 tests)
+### feature:studio (272 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
 |---|---|---|
 | `CanvasTransformTest` | 10 | Review canvas zoom/pan maths (1×–8×); selection tracking; keyboard resize handling. |
@@ -230,11 +232,15 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `ReviewPanelsTest` | 22 | Review editor controls: typography styling, color pickers, bubble reshaping, brush tool. |
 | `ExportViewModelTest` | 10 | View model state machine for chapter export workflows. |
 | `ExportScreenTest` | 6 | Compose UI test for chapter export selection screens. |
+| `SeriesFailuresTest` | 7 | The series' unfinished pages: counted chapter by chapter without the pages he accepted, retried only in the chapters that still hold one, a selection that narrows both actions to the pages he ticked, and what ignore writes and runs. |
+| `UnfinishedPagesSheetScreenshotTest` | 3 | The list the count opens, in Arabic: the pages grouped under their chapters, both actions drawn disabled with nothing ticked, and each action asking for its own work. |
+| `GlossaryActionsScreenshotTest` | 2 | The series' two glossary actions in Arabic: the row itself, and the row while a build is going with the build button disabled and the line it answered under it. |
+| `GlossaryActionsEnglishScreenshotTest` | 1 | The same row in English, whose two labels are the longest. |
 | `ImportViewModelTest` | 14 | View model state machine for import flows and metadata assignment. |
 | `FontsViewModelTest` | 6 | Custom user font import, validation, and role assignment. |
 | `ReviewSavingTest` | 5 | Validates that bubble text edits auto-save 400 ms after typing pauses. |
 
-### feature:settings (58 tests)
+### feature:settings (65 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |
 |---|---|---|
 | `SettingsViewModelTest` | 13 | Engine selection flows; API key sheets; language swapping; storage measurement. |
@@ -243,6 +249,8 @@ Panelglass adheres to strict testing constraints to keep unit tests deterministi
 | `MarkdownLiteTest` | 6 | In-app Markdown renderer: parses headings, links, bullets, and privacy documents. |
 | `SettingsSearchTest` | 4 | In-app settings search indexing and fuzzy query matching. |
 | `EnginePickerTest` | 5 | UI test for the engine selection dialog and API key entry prompts. |
+| `KeyShapeLockScreenshotTest` | 6 | The locks on a Custom AI entry's sheet, drawn in Arabic: the shape's lock (locked, the switch itself, and the sentence a page gets when the locked shape could not carry it), and the header's (locked, the switch itself, and the sentence a key refused in a locked header gets). |
+| `KeyShapeLockEnglishScreenshotTest` | 1 | The same two sections in English and unlocked, which is the state the sheet opens in. |
 
 ### feature:library (16 tests)
 | Test Class | Tests | Scope & Key Behaviors Verified |

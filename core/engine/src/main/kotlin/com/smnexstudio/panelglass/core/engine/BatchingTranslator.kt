@@ -13,6 +13,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.RegionItem
 import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.Settings
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.TextNorm
@@ -94,6 +95,8 @@ class BatchingTranslator @Inject constructor(
         val montage: Boolean = false,
         /** The user's notes for this series ([TranslateConfig.notes]); items with other notes never share a call. */
         val notes: String = "",
+        /** How many lines of [context] a prompt carries ([TranslateConfig.contextLines]); 0 is none. */
+        val contextLines: Int = Settings.CONTEXT_LINES_DEFAULT,
         /**
          * The waits ledger of the work this item belongs to, taken from the caller's coroutine. The call itself runs in
          * the translator's own scope, so without carrying it here the waits of a page would be counted nowhere.
@@ -149,7 +152,10 @@ class BatchingTranslator @Inject constructor(
             if (region.unread) {
                 // Nothing to look up or de-duplicate: every unread region has the same placeholder text.
                 val crop = job.crops[i] ?: continue
-                pending += i to Pending(RegionItem(0, job.imageId, region.kind, ""), crop, cfg.src, cfg.tgt, cfg.glossary, job.priorContext, read = true, notes = cfg.notes)
+                pending += i to Pending(
+                    RegionItem(0, job.imageId, region.kind, ""), crop, cfg.src, cfg.tgt, cfg.glossary, job.priorContext,
+                    read = true, notes = cfg.notes, contextLines = cfg.contextLines,
+                )
                 continue
             }
             if (region.kind == RegionKind.SFX) {
@@ -165,7 +171,10 @@ class BatchingTranslator @Inject constructor(
             // 258 tokens to read it a second time. Only one nothing legible came out of is worth a montage cell.
             val montage = region.kind == RegionKind.SFX && !region.unread && region.text.none { it.isLetter() }
             val p = local.getOrPut(dedupeKey) {
-                Pending(RegionItem(0, job.imageId, region.kind, region.text.trim()), job.crops[i], cfg.src, cfg.tgt, cfg.glossary, job.priorContext, montage = montage, notes = cfg.notes, ledger = ledger)
+                Pending(
+                    RegionItem(0, job.imageId, region.kind, region.text.trim()), job.crops[i], cfg.src, cfg.tgt, cfg.glossary,
+                    job.priorContext, montage = montage, notes = cfg.notes, ledger = ledger, contextLines = cfg.contextLines,
+                )
             }
             pending += i to p
         }
@@ -266,7 +275,8 @@ class BatchingTranslator @Inject constructor(
         val items = batch.mapIndexed { idx, p -> p.item.copy(i = idx) }
         val src = batch.first().src; val tgt = batch.first().tgt
         val glossary = HashMap<String, String>().apply { batch.forEach { putAll(it.glossary) } }
-        val context = batch.flatMap { it.context }.distinct().takeLast(PromptParts.CONTEXT_LINES)
+        val contextLines = batch.first().contextLines
+        val context = batch.flatMap { it.context }.distinct().takeLast(contextLines.coerceAtLeast(0))
         val engine = when (val r = registry.resolve(engineId)) {
             is EngineResolution.Ready -> r.engine
             is EngineResolution.Failed -> { batch.forEach { it.result.completeExceptionally(EngineException(r.failure)) }; return }
@@ -281,7 +291,10 @@ class BatchingTranslator @Inject constructor(
                 montageIdx = crops.map { it.index }
             }
         }
-        val req = TranslateRequest(items, src, tgt, glossary, context, montage, montageIdx, readImages, batch.first().notes)
+        val req = TranslateRequest(
+            items, src, tgt, glossary, context, montage, montageIdx, readImages, batch.first().notes,
+            contextLines = contextLines,
+        )
 
         var attempt = 0
         while (true) {

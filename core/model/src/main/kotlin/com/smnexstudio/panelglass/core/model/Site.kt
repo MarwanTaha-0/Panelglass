@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -136,9 +137,23 @@ data class GlossaryEntry(
     val source: String,
     val target: String,
     val pronoun: Pronoun? = null,
+    /**
+     * True for a term the app found in the series' own finished translations ([AutoGlossary]); false for one he wrote.
+     * An automatic term is his to edit and to delete, and the app's next build never writes over a term he wrote.
+     */
+    @ColumnInfo(defaultValue = "0") val auto: Boolean = false,
+    /**
+     * A rendering the app proposed for a term he already has: the row keeps his own [target], and this is the other
+     * reading it found, offered rather than applied. Null when there is nothing to propose.
+     */
+    val suggestion: String? = null,
 ) {
     /** This entry with both sides trimmed and cut to [MAX_CHARS]. */
-    fun capped(): GlossaryEntry = copy(source = source.trim().take(MAX_CHARS), target = target.trim().take(MAX_CHARS))
+    fun capped(): GlossaryEntry = copy(
+        source = source.trim().take(MAX_CHARS),
+        target = target.trim().take(MAX_CHARS),
+        suggestion = suggestion?.trim()?.take(MAX_CHARS)?.ifEmpty { null },
+    )
 
     companion object {
         /**
@@ -167,6 +182,37 @@ enum class Pronoun(val prompt: String) {
     THEY("they/them, no gendered forms"),
 }
 
+/**
+ * One line of a finished chapter, kept for the series' automatic glossary.
+ *
+ * A saved chapter is written out and its working copy - pages and bubbles - is deleted, so the text the app translated
+ * would be gone before anything could read it back. Each finished chapter files its own pairs here first, under the
+ * series, and the build reads this instead of the live chapter: [chapterId] is what keeps one chapter from being filed
+ * twice, and what counts the chapters the series has translated.
+ */
+@Entity(tableName = "series_line", indices = [Index("seriesKey"), Index("chapterId")])
+data class SeriesLine(
+    @PrimaryKey(autoGenerate = true) val id: Long = 0,
+    val seriesKey: String,
+    val chapterId: Long,
+    val source: String,
+    val target: String,
+    val at: Long = 0,
+)
+
+/**
+ * When the app last built a series' automatic glossary, and how many of its chapters had translated pages then.
+ *
+ * The record is what keeps the build from running again for the same chapters: a series that has not gained a
+ * translated chapter since is not asked a second time, and the run log says when it last looked.
+ */
+@Entity(tableName = "series_glossary_build")
+data class SeriesGlossaryBuild(
+    @PrimaryKey val seriesKey: String,
+    val chapters: Int,
+    val at: Long,
+)
+
 /** The user's free-text notes for one series (who is who, tone), sent to the AI engines with the glossary. */
 @Entity(tableName = "series_notes")
 data class SeriesNotes(
@@ -184,35 +230,46 @@ object TranslationNotes {
 
     /**
      * Settings' notes until the user writes their own (docs/TRANSLATION_QUALITY.md › Translation notes). Notes the user
-     * cleared stay empty: only a value never saved reads as this.
+     * cleared stay empty: only a value never saved, or one this app itself wrote as a default, reads as this.
      */
-    const val DEFAULT = "Translate each line into the target language as a native would say it. Add nothing; omit " +
+    const val DEFAULT = "Translate each line into the target language as a native would say it. When the target is Arabic, use " +
+        "plain Modern Standard Arabic, never dialect or stiff classical. Add nothing; omit nothing. Infer each " +
+        "speaker's gender from the art; keep verbs and adjectives agreeing. Keep names as written. Preserve " +
+        "formality, voice and profanity; never soften. Match the original line breaks; keep lines short for a " +
+        "bubble. Keep sound effects natural. Output only the translation, no notes or labels."
+
+    /**
+     * The default that shipped before [DEFAULT], kept only so a phone that stored it can be moved to the new one.
+     *
+     * A build that saved the old text as a value would otherwise leave him reading the old instructions for good: the
+     * default is only what a value never saved reads as, and his is saved.
+     */
+    const val PREVIOUS_DEFAULT = "Translate each line into the target language as a native would say it. Add nothing; omit " +
         "nothing. Infer each speaker's gender from the art and keep it fixed; verbs and adjectives must agree. Keep names " +
         "exactly as written, spelled consistently. Preserve each character's formality and voice. Keep profanity and " +
         "harsh tone; never soften. Match the original line breaks; keep lines short enough for a speech bubble. Keep " +
         "sound effects natural. Output only the translation: no notes, brackets or labels."
 
-    /**
-     * The default this app shipped before [DEFAULT], kept only so a phone that stored it can be moved to the new one.
-     *
-     * A build that saved the old text as a value would otherwise leave him reading the old instructions for good: the
-     * default is only what a value never saved reads as, and his is saved.
-     */
-    const val PREVIOUS_DEFAULT = "Natural, casual English dialogue. Keep honorifics (-san, -sama, senpai).\n" +
+    /** The English-only default that shipped before [PREVIOUS_DEFAULT], kept for the same reason. */
+    const val EARLIER_DEFAULT = "Natural, casual English dialogue. Keep honorifics (-san, -sama, senpai).\n" +
         "Never add a pronoun or object that isn't in the original; if the subject is unclear, rephrase without one.\n" +
         "Short lines that fit a speech bubble."
 
     /**
-     * What [saved] should read as: the new default when nothing was saved, the new default when what was saved is only
-     * the previous default, and otherwise exactly what he wrote.
+     * Every text this app itself wrote as its default before [DEFAULT]. A phone that stored one is moved to [DEFAULT] on
+     * the next read; anything else is his own note, kept exactly as he wrote it, including one he emptied.
      *
-     * A note he edited is his, including one he emptied: only the two values this app itself wrote are replaced.
+     * A set and not one value: a phone that never opened this setting still holds an older default, and matching only the
+     * latest previous one would read that older text as his and keep it for good.
      */
-    fun current(saved: String?): String = when (saved) {
-        null -> DEFAULT
-        PREVIOUS_DEFAULT -> DEFAULT
-        else -> saved
-    }
+    val RETIRED_DEFAULTS = setOf(PREVIOUS_DEFAULT, EARLIER_DEFAULT)
+
+    /**
+     * What [saved] should read as: [DEFAULT] when nothing was saved, [DEFAULT] when what was saved is one of the texts
+     * this app wrote itself, and otherwise exactly what he wrote.
+     */
+    fun current(saved: String?): String =
+        if (saved == null || saved in RETIRED_DEFAULTS) DEFAULT else saved
 
     fun compose(entries: List<GlossaryEntry>, series: String, global: String): String {
         val characters = entries.filter { it.pronoun != null && it.source.isNotBlank() }.joinToString("\n") { e ->

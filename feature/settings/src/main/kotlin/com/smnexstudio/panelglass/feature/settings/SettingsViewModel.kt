@@ -577,6 +577,9 @@ class SettingsViewModel @Inject constructor(
 
     fun setSfxMode(v: SfxMode) = viewModelScope.launch { repo.setSfxMode(v) }
 
+    /** How many lines before a page the engines are given ([Settings.CONTEXT_LINES]); 0 is none. */
+    fun setContextLines(v: Int) = viewModelScope.launch { repo.setContextLines(v) }
+
     /**
      * How a finished chapter is written back into the library (Settings › Studio). Read at the moment each chapter is
      * saved, so a batch already running picks the new shape up with its next chapter.
@@ -1197,6 +1200,15 @@ class SettingsViewModel @Inject constructor(
         viewModelScope.launch { repo.setCustomContract(entryId, contract) }
 
     /**
+     * The lock on the shape, as he set it in the sheet: [shape] is what the sheet shows, and locking pins exactly that.
+     *
+     * Locked, the entry is asked in that shape and nothing else - no detection from the model's name, no move to another
+     * shape when it comes back refused - and a page it cannot carry says so and says the lock can be opened.
+     */
+    fun setCustomContractLocked(entryId: String, locked: Boolean, shape: String?) =
+        viewModelScope.launch { repo.setCustomContractLocked(entryId, locked, shape) }
+
+    /**
      * The header this entry's key travels in, as he picked it in the sheet.
      *
      * His pick is what the entry uses from then on, and the test call stops asking the server which one it takes: only a
@@ -1204,6 +1216,15 @@ class SettingsViewModel @Inject constructor(
      */
     fun setCustomAuth(entryId: String, auth: CustomAuth) =
         viewModelScope.launch { repo.setCustomAuth(entryId, auth, manual = true) }
+
+    /**
+     * The lock on the header, as he set it in the sheet: [header] is what the sheet shows, and locking pins exactly it.
+     *
+     * Locked, the key travels in that header and no other - nothing is probed and no refusal is answered by trying the
+     * next one - and the test line says the header is locked and can be unlocked.
+     */
+    fun setCustomAuthLocked(entryId: String, locked: Boolean, header: CustomAuth) =
+        viewModelScope.launch { repo.setCustomAuthLocked(entryId, locked, header) }
 
     fun setRateLimitPerMinute(v: Int) = viewModelScope.launch { repo.setRateLimitPerMinute(v) }
 
@@ -1353,7 +1374,13 @@ class SettingsViewModel @Inject constructor(
                 if (ms != null) return CustomTestState(ms = ms)
             }
             CustomTestState(
-                error = context.getString(UiR.string.key_test_refused, used.headerLabel()),
+                // A locked header is not the app's to work around: the line says the key was refused in it and that the
+                // lock is why no other was tried, instead of "try another header" as though the app would.
+                error = if (entry.authLocked) {
+                    context.getString(UiR.string.key_test_refused_locked, used.headerLabel())
+                } else {
+                    context.getString(UiR.string.key_test_refused, used.headerLabel())
+                },
                 detail = replyLine(e.failure.serverReply),
             )
         }

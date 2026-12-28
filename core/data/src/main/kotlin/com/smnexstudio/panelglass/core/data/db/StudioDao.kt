@@ -40,6 +40,27 @@ data class ChapterProgress(
     val translatedCount: Int,
 )
 
+/**
+ * One page a run left failed, with the chapter it belongs to.
+ *
+ * The series screen counts these across every chapter and acts on them, so it needs the page's id and not only a count:
+ * accepting a page is a write about that page, and trying one again is a batch about its chapter.
+ */
+data class FailedPageRow(
+    val chapterId: Long,
+    val pageId: Long,
+    /** The chapter's printed number, for the row that names it; null when the chapter has none. */
+    val chapterNumber: Float? = null,
+    /** The chapter's own title, shown when it has no number to name it by. */
+    val chapterTitle: String = "",
+    /** 0-based place in the chapter, so the sheet says "page 4" the way the chapter screen does. */
+    val pageIndex: Int = 0,
+    /** The page's image, relative to the Studio root, for the sheet's thumbnail. */
+    val file: String = "",
+    /** How many runs have left this page failed: two or more is a page that failed again after a retry. */
+    val attempts: Int = 0,
+)
+
 /** A chapter with its progress (`12/20 reviewed`) and first page. */
 data class ChapterSummary(
     @Embedded val chapter: Chapter,
@@ -128,6 +149,33 @@ interface StudioDao {
         """,
     )
     suspend fun chapterProgress(): List<ChapterProgress>
+
+    /**
+     * Every page of a series that a run left failed, chapter by chapter in the series' own order.
+     *
+     * The pages the user accepted as they are are not taken out here: that list lives in the settings, not in the
+     * database, and the screen subtracts it. A page that translated on a later run has its failure cleared where the
+     * stage is saved, so a page in this list is a page that is still failed.
+     */
+    @Query(
+        """
+        SELECT p.chapterId AS chapterId, p.id AS pageId, c.number AS chapterNumber, c.title AS chapterTitle,
+          p.`index` AS pageIndex, p.file AS file, p.attempts AS attempts
+        FROM studio_page p JOIN studio_chapter c ON p.chapterId = c.id
+        WHERE c.mangaId = :mangaId AND p.failed IS NOT NULL
+        ORDER BY c.sortOrder, c.id, p.`index`
+        """,
+    )
+    fun observeFailedPages(mangaId: Long): Flow<List<FailedPageRow>>
+
+    /**
+     * A run left this page failed: its reason is kept and the count of failures goes up by one.
+     *
+     * One write, so a page's reason and its count can never disagree about the same run, and so nothing that records a
+     * failure can forget the count.
+     */
+    @Query("UPDATE studio_page SET failed = :reason, attempts = attempts + 1 WHERE id = :id")
+    suspend fun markPageFailed(id: Long, reason: String)
 
     @Query("SELECT * FROM studio_chapter WHERE id = :id")
     fun observeChapter(id: Long): Flow<Chapter?>
@@ -224,7 +272,41 @@ interface StudioDao {
 
     @Query("DELETE FROM studio_bubble WHERE pageId = :pageId")
     suspend fun deleteBubbles(pageId: Long)
+
+    // ---- the series' own translations, for the automatic glossary ----------------------------------
+
+    /**
+     * The bubbles of [mangaId] the app has translated: what the glossary build reads, in reading order.
+     *
+     * A bubble he left as it is ([Bubble.ignored]) and one with no translation are not material: the first was never
+     * translated, and the second has nothing to pair. [limit] bounds one call's worth of text.
+     */
+    @Query(
+        "SELECT b.sourceText AS source, b.translatedText AS target FROM studio_bubble b " +
+            "JOIN studio_page p ON b.pageId = p.id JOIN studio_chapter c ON p.chapterId = c.id " +
+            "WHERE c.mangaId = :mangaId AND b.ignored = 0 AND b.sourceText <> '' AND b.translatedText <> '' " +
+            "ORDER BY c.sortOrder, p.`index`, b.`order`, b.id LIMIT :limit",
+    )
+    suspend fun translatedPairs(mangaId: Long, limit: Int): List<GlossaryPair>
+
+    /** One chapter's translated bubbles, for the series' glossary: what [captureLines] files before the copy is dropped. */
+    @Query(
+        "SELECT b.sourceText AS source, b.translatedText AS target FROM studio_bubble b " +
+            "JOIN studio_page p ON b.pageId = p.id WHERE p.chapterId = :chapterId AND b.ignored = 0 " +
+            "AND b.sourceText <> '' AND b.translatedText <> '' ORDER BY p.`index`, b.`order`, b.id",
+    )
+    suspend fun chapterPairs(chapterId: Long): List<GlossaryPair>
+
+    /** How many of the series' chapters hold a translated page: the build runs once per chapter that adds one. */
+    @Query(
+        "SELECT COUNT(DISTINCT c.id) FROM studio_chapter c JOIN studio_page p ON p.chapterId = c.id " +
+            "JOIN studio_bubble b ON b.pageId = p.id WHERE c.mangaId = :mangaId AND b.translatedText <> ''",
+    )
+    suspend fun translatedChapters(mangaId: Long): Int
 }
+
+/** One bubble's original text and the translation the app made of it. */
+data class GlossaryPair(val source: String, val target: String)
 
 @Dao
 interface UserFontDao {

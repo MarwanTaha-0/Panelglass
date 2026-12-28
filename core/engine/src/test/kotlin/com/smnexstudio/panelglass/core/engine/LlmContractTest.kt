@@ -201,6 +201,20 @@ class LlmContractTest {
         assertEquals("예: 예시", TextCheck.withoutSource("예: 예시", "例", Lang.KO))
     }
 
+    /**
+     * The bubble the batch reply skipped is asked again with the same continuity the batch prompt carried, so the
+     * per-line retry does not lose the lines that came before it.
+     */
+    @Test
+    fun thePerLineRetryKeepsTheLinesBeforeIt() {
+        val prior = listOf(ContextPair("一", "One."), ContextPair("二", "Two."))
+        val with = LocalPrompt.plain(items[0], TranslateRequest(items, Lang.JA, Lang.EN, priorContext = prior)).system
+        assertTrue(with.contains("Lines just before this one"), with)
+        assertTrue(with.contains("一 => One.") && with.contains("二 => Two."), with)
+        val without = LocalPrompt.plain(items[0], TranslateRequest(items, Lang.JA, Lang.EN)).system
+        assertFalse(without.contains("Lines just before this one"), without)
+    }
+
     @Test
     fun noNotesNoNotesSection() {
         val req = TranslateRequest(items, Lang.JA, Lang.EN)

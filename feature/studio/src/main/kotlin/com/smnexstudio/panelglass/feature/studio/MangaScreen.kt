@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import com.smnexstudio.panelglass.core.ui.widthClass
+import com.smnexstudio.panelglass.core.ui.Radii
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -27,11 +28,13 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import com.smnexstudio.panelglass.core.model.MangaStatus
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -45,6 +48,9 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.FileDownload
 import androidx.compose.material.icons.outlined.FileUpload
+import androidx.compose.material.icons.outlined.Refresh
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.PhotoCamera
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,6 +67,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.listSaver
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -78,12 +86,16 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
+import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.feature.studio.glossary.AutoGlossaryBuilder
+import com.smnexstudio.panelglass.feature.studio.glossary.GlossaryBuildResult
 import com.smnexstudio.panelglass.core.data.repo.StudioDeleteRefused
 import com.smnexstudio.panelglass.core.model.LegacyTranslations
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ComicInfo
+import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
@@ -95,6 +107,7 @@ import com.smnexstudio.panelglass.core.ui.numberedPlural
 import com.smnexstudio.panelglass.core.ui.PrimaryPill
 import com.smnexstudio.panelglass.core.ui.bidiIsolated
 import com.smnexstudio.panelglass.core.ui.StickerDialog
+import com.smnexstudio.panelglass.core.ui.SeriesMemorySheet
 import com.smnexstudio.panelglass.core.ui.numberedString
 import com.smnexstudio.panelglass.core.ui.LocalAppTheme
 import com.smnexstudio.panelglass.core.ui.PanelCard
@@ -154,6 +167,7 @@ data class MangaCover(val file: File?, val custom: Boolean)
 @HiltViewModel
 class MangaViewModel @Inject constructor(
     private val repo: StudioRepository,
+    private val failures: SeriesFailureActions,
     val covers: Covers,
     private val anilist: AniListCovers,
     private val online: OnlineCovers,
@@ -163,6 +177,8 @@ class MangaViewModel @Inject constructor(
     private val seriesInfo: SeriesInfoFile,
     private val translator: StudioTranslator,
     private val settings: SettingsRepository,
+    private val glossary: GlossaryRepository,
+    private val glossaryBuild: AutoGlossaryBuilder,
     handle: SavedStateHandle,
 ) : ViewModel() {
     val mangaId: Long = handle.get<String>("id")?.toLongOrNull() ?: 0L
@@ -172,6 +188,74 @@ class MangaViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Settings().trashDays)
 
     val manga: StateFlow<Manga?> = repo.manga(mangaId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /**
+     * The series' failed pages, chapter by chapter: what the bar above the chapter list counts and acts on. A page he
+     * accepted is not in here, and a page that translated on a later run has left it.
+     */
+    val seriesFailures: StateFlow<SeriesFailures> = failures.failures(mangaId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), SeriesFailures())
+
+    /**
+     * Tries the series' unfinished pages again, and only them: the batch is given the chapters that still hold one, and
+     * the pages already translated or accepted are skipped by the run itself. With [selected], only those pages.
+     */
+    fun retryFailed(selected: Set<Long>? = null) = viewModelScope.launch { failures.retry(seriesFailures.value, selected) }
+
+    /** Accepts the series' unfinished pages as they are, then runs their chapters so they finish and are written. */
+    fun ignoreFailed(selected: Set<Long>? = null) = viewModelScope.launch { failures.ignore(seriesFailures.value, selected) }
+
+    /**
+     * Tries [selected] again and accepts the rest of their chapters: the pages he ticked are retried, the other
+     * unfinished pages of those same chapters are left as drawn, so the chapters finish and are written.
+     */
+    fun retryFailedAndIgnoreRest(selected: Set<Long>) =
+        viewModelScope.launch { failures.retryAndIgnoreRest(seriesFailures.value, selected) }
+
+    /** A page's image on disk, for the sheet's thumbnail. */
+    fun pageFile(rel: String): File = repo.files.file(rel)
+
+    // ---- the series' names and terms -----------------------------------------------------------------
+
+    /** The series' glossary as the sheet lists it: the terms he wrote and the ones the app found, marked automatic. */
+    val terms: StateFlow<List<GlossaryEntry>> = glossary.observe(GlossaryEntry.studioKey(mangaId))
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    val seriesNotes: StateFlow<String> = glossary.observeNotes(GlossaryEntry.studioKey(mangaId)).map { it.orEmpty() }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    /**
+     * Writes a term as his: an automatic term he edits becomes his own, so the app's next build leaves it alone.
+     */
+    fun saveTerm(entry: GlossaryEntry) = viewModelScope.launch {
+        glossary.upsert(entry.copy(seriesKey = GlossaryEntry.studioKey(mangaId), auto = false))
+    }
+
+    fun deleteTerm(entry: GlossaryEntry) = viewModelScope.launch { glossary.delete(entry) }
+
+    /** Takes the rendering the app proposed for one of his terms: it becomes his, and the proposal goes. */
+    fun useSuggestion(entry: GlossaryEntry, offered: String) = viewModelScope.launch {
+        glossary.takeSuggestion(GlossaryEntry.studioKey(mangaId), entry, offered)
+    }
+
+    fun saveSeriesNotes(text: String) = viewModelScope.launch { glossary.setNotes(GlossaryEntry.studioKey(mangaId), text) }
+
+    /** What the last build answered, for the line under the button; null until he asks for one. */
+    val glossaryResult = MutableStateFlow<GlossaryBuildResult?>(null)
+
+    /** Whether a build is running, so the button says so instead of starting a second one. */
+    val glossaryBuilding = MutableStateFlow(false)
+
+    /** Asks the engine for the series' automatic glossary now, whatever the last build saw. */
+    fun buildGlossary() {
+        if (glossaryBuilding.value) return
+        viewModelScope.launch {
+            glossaryBuilding.value = true
+            glossaryResult.value = runCatching { glossaryBuild.build(mangaId) }
+                .getOrElse { GlossaryBuildResult.Failed(it.message.orEmpty()) }
+            glossaryBuilding.value = false
+        }
+    }
 
     /**
      * True once the library has answered and the series is not there. False before the first answer, so a screen that
@@ -512,17 +596,22 @@ private enum class ChapterAction { RETRANSLATE, EDIT, MOVE, DELETE }
 internal fun canMoveChapter(otherMangas: List<Manga>?): Boolean = !otherMangas.isNullOrEmpty()
 
 /** Prefixes that keep a picked candidate's key unambiguous between the catalogue and the manga's own pages. */
+/** The sheet's ticked pages as the entry's saved state: a set is not saveable, the ids are. */
+private val PickedPagesSaver = listSaver<Set<Long>, Long>(save = { it.toList() }, restore = { it.toSet() })
+
 @Composable
 fun MangaScreen(
     onBack: () -> Unit,
     onOpenChapter: (Long) -> Unit,
     onImport: (ImportSource, mangaId: Long) -> Unit,
     onExport: (mangaId: Long) -> Unit,
+    onReview: (chapterId: Long, page: Int) -> Unit,
     vm: MangaViewModel = hiltViewModel(),
 ) {
     val manga by vm.manga.collectAsStateWithLifecycle()
     val chapters by vm.chapters.collectAsStateWithLifecycle()
     val stopped by vm.stoppedChapters.collectAsStateWithLifecycle()
+    val failed by vm.seriesFailures.collectAsStateWithLifecycle()
     val cover by vm.cover.collectAsStateWithLifecycle()
     val coverFailed by vm.coverFailed.collectAsStateWithLifecycle()
     val gone by vm.gone.collectAsStateWithLifecycle()
@@ -542,6 +631,11 @@ fun MangaScreen(
     val sheetDrafts = remember { SheetDrafts<Manga>() }
     val chapterDrafts = remember { SheetDrafts<ChapterDraft>() }
     var changingCover by remember { mutableStateOf(false) }
+    var glossaryOpen by remember { mutableStateOf(false) }
+    val terms by vm.terms.collectAsStateWithLifecycle()
+    val seriesNotes by vm.seriesNotes.collectAsStateWithLifecycle()
+    val glossaryResult by vm.glossaryResult.collectAsStateWithLifecycle()
+    val buildingGlossary by vm.glossaryBuilding.collectAsStateWithLifecycle()
     var removingCover by remember { mutableStateOf(false) }
     var choosingSource by remember { mutableStateOf(false) }
     var deletingManga by remember { mutableStateOf(false) }
@@ -551,6 +645,19 @@ fun MangaScreen(
     var movingChapter by remember { mutableStateOf<Chapter?>(null) }
     var deletingChapter by remember { mutableStateOf<Chapter?>(null) }
     var retranslatingChapter by remember { mutableStateOf<Chapter?>(null) }
+    // The list of unfinished pages, and the pages ticked in it. The selection is page ids: an action from the sheet is
+    // about those pages and no others, while the two buttons above it stay about all of them.
+    // Saved, not remembered: a page opened from the sheet is a different destination, and this composition goes away
+    // while it is up. Coming back, the sheet is open again with the pages he had ticked - and the list where he left it.
+    var unfinishedOpen by rememberSaveable { mutableStateOf(false) }
+    var unfinishedPicked by rememberSaveable(stateSaver = PickedPagesSaver) { mutableStateOf(emptySet<Long>()) }
+    val unfinishedList = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
+    // A page that translated, or that he accepted, is no longer an unfinished page: it leaves the list and the selection
+    // with it, so the actions are never about a page the sheet no longer shows.
+    LaunchedEffect(failed) {
+        val kept = pickedStillUnfinished(unfinishedPicked, failed.pages)
+        if (kept.size != unfinishedPicked.size) unfinishedPicked = kept
+    }
     val m = manga
     if (m == null) {
         // The series left the library while its screen was open: say so and leave the way back, rather than a blank
@@ -601,8 +708,25 @@ fun MangaScreen(
                 BigButton(stringResource(UiR.string.studio_import_chapter), Icons.Outlined.FileDownload, filled = true, modifier = Modifier.weight(1f)) { choosingSource = true }
                 BigButton(stringResource(UiR.string.studio_export), Icons.Outlined.FileUpload, filled = false, enabled = pages > 0, modifier = Modifier.weight(1f)) { onExport(m.id) }
             }
+            GlossaryActionsRow(
+                building = buildingGlossary,
+                result = glossaryResult,
+                onOpen = { glossaryOpen = true },
+                onBuild = { vm.buildGlossary() },
+            )
         }
         val chapterList: androidx.compose.foundation.lazy.grid.LazyGridScope.() -> Unit = {
+            // The series' failed pages, directly above the chapters they belong to: one count and the two things that can
+            // be done with them across the whole series. Above the list rather than beside Import and Export, because
+            // those two are about getting chapters in and out and these are about the work already in it.
+            item(key = "failed") {
+                SeriesFailuresBar(
+                    count = failed.count,
+                    onOpen = { unfinishedPicked = emptySet(); unfinishedOpen = true },
+                    onRetry = { vm.retryFailed() },
+                    onIgnore = { vm.ignoreFailed() },
+                )
+            }
             item(key = "label") {
                 Row(verticalAlignment = Alignment.Bottom) {
                     SectionLabel(stringResource(UiR.string.studio_chapters_section), Modifier.weight(1f))
@@ -635,6 +759,38 @@ fun MangaScreen(
             chapterList()
         }
     }
+
+    if (glossaryOpen) SeriesMemorySheet(
+        scope = GlossaryEntry.studioKey(m.id),
+        terms = terms,
+        notes = seriesNotes,
+        onSaveTerm = vm::saveTerm,
+        onDeleteTerm = vm::deleteTerm,
+        onNotes = vm::saveSeriesNotes,
+        onDismiss = { glossaryOpen = false },
+        // Taking the suggestion is his press: his term keeps its place, and the offered rendering becomes his own.
+        onUseSuggestion = vm::useSuggestion,
+    )
+
+    if (unfinishedOpen) UnfinishedPagesSheet(
+        failures = failed,
+        picked = unfinishedPicked,
+        pageFile = vm::pageFile,
+        onToggle = { id -> unfinishedPicked = if (id in unfinishedPicked) unfinishedPicked - id else unfinishedPicked + id },
+        onPickAll = {
+            unfinishedPicked = if (unfinishedPicked.size == failed.count) {
+                emptySet()
+            } else {
+                failed.pages.mapTo(linkedSetOf()) { it.pageId }
+            }
+        },
+        onRetry = { vm.retryFailed(unfinishedPicked); unfinishedOpen = false },
+        onIgnore = { vm.ignoreFailed(unfinishedPicked); unfinishedOpen = false },
+        onRetryAndIgnoreRest = { vm.retryFailedAndIgnoreRest(unfinishedPicked); unfinishedOpen = false },
+        onOpenPage = { chapterId, page -> onReview(chapterId, page) },
+        listState = unfinishedList,
+        onDismiss = { unfinishedOpen = false },
+    )
 
     if (changingCover) {
         val title = m.title
@@ -1004,6 +1160,49 @@ internal fun SummaryCard(
     }
 }
 
+/**
+ * The series' own wording: the terms the engines are told, and the build that reads them back out of the chapters it has
+ * already translated.
+ *
+ * Internal rather than private so a picture test draws the row on its own, in the width and direction the screen gives
+ * it: the two buttons are the whole of what the screen added, and the line under them is what a build answered.
+ */
+@Composable
+internal fun GlossaryActionsRow(building: Boolean, result: GlossaryBuildResult?, onOpen: () -> Unit, onBuild: () -> Unit) {
+    Column(Modifier.fillMaxWidth()) {
+        // One above the other rather than side by side: "Build names & terms" was cut to "Build names & ter..." at half
+        // the width, and English is not the longest of the sixteen.
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 2.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            BigButton(
+                stringResource(UiR.string.studio_glossary_open), Icons.Outlined.Translate, filled = false,
+                modifier = Modifier.fillMaxWidth(), onClick = onOpen,
+            )
+            BigButton(
+                stringResource(UiR.string.studio_glossary_build), Icons.Outlined.Refresh, filled = false,
+                enabled = !building, modifier = Modifier.fillMaxWidth(), onClick = onBuild,
+            )
+        }
+        if (result != null) Text(
+            glossaryResultLine(result),
+            style = MaterialTheme.typography.bodySmall,
+            color = if (result is GlossaryBuildResult.Failed) Tokens.ErrorText else Tokens.InkSoft,
+            modifier = Modifier.padding(horizontal = 20.dp, vertical = 2.dp),
+        )
+    }
+}
+
+/** What a glossary build answered, in the screen's words rather than the failure's. */
+@Composable
+private fun glossaryResultLine(result: GlossaryBuildResult): String = when (result) {
+    is GlossaryBuildResult.Built -> numberedString(UiR.string.studio_glossary_built, result.added, result.suggested)
+    is GlossaryBuildResult.Skipped -> numberedString(UiR.string.studio_glossary_skipped, result.chapters)
+    is GlossaryBuildResult.Failed ->
+        if (result.reason == AutoGlossaryBuilder.NOT_A_CHAT_MODEL) stringResource(UiR.string.studio_glossary_needs_ai) else result.reason
+}
+
 /** A wide button: yellow and filled, or outlined. */
 @Composable
 private fun BigButton(text: String, icon: ImageVector, filled: Boolean, modifier: Modifier, enabled: Boolean = true, onClick: () -> Unit) {
@@ -1018,6 +1217,57 @@ private fun BigButton(text: String, icon: ImageVector, filled: Boolean, modifier
         Icon(icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
         Text(text, fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 14.sp, color = fg, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+}
+
+/**
+ * The series' unfinished pages: how many there are, the way into the list of them, and the two answers the whole series
+ * can give at once.
+ *
+ * The count is a button of its own - a bordered row the height of a thumb, its number larger than the sentence around it,
+ * with an arrow that says there is something behind it - because the list of which pages did not finish is the first
+ * thing he asks when the count is not zero. Everything is drawn disabled at zero, so the bar says what the series' state
+ * is instead of hiding when there is nothing to do: a screen that grew a row only on a bad day would move the chapter
+ * list under his thumb.
+ */
+@Composable
+internal fun SeriesFailuresBar(count: Int, onOpen: () -> Unit, onRetry: () -> Unit, onIgnore: () -> Unit) {
+    val any = count > 0
+    val shape = RoundedCornerShape(Radii.card)
+    Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
+        Row(
+            Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(shape)
+                .background(if (any) Tokens.YellowTint else Color.Transparent)
+                .border(1.5.dp, if (any) Tokens.Ink else Tokens.Border, shape)
+                .clickable(enabled = any, onClick = onOpen)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                if (any) {
+                    numberedString(UiR.string.studio_series_failed, count)
+                } else {
+                    stringResource(UiR.string.studio_series_failed_none)
+                },
+                fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 15.sp,
+                color = if (any) Tokens.Ink else Tokens.MutedText, modifier = Modifier.weight(1f),
+            )
+            if (any) Icon(
+                Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null, tint = Tokens.Ink,
+                modifier = Modifier.size(22.dp),
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            BigButton(
+                stringResource(UiR.string.studio_series_retry_failed), Icons.Outlined.Refresh, filled = true,
+                enabled = any, modifier = Modifier.weight(1f), onClick = onRetry,
+            )
+            BigButton(
+                stringResource(UiR.string.studio_series_ignore_failed), Icons.Outlined.VisibilityOff, filled = false,
+                enabled = any, modifier = Modifier.weight(1f), onClick = onIgnore,
+            )
+        }
     }
 }
 

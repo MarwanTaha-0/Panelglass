@@ -15,7 +15,9 @@ import com.smnexstudio.panelglass.core.model.PAGE_REQUEST_CAP
  *
  * The reason a call failed is English, written by the engine layer or by the provider itself. One this file knows is
  * said in the UI's language; any other - the provider's own sentence, a class name - goes to the log and the screen
- * says only that the engine is unavailable, so no English reaches a screen in Japanese.
+ * says only that the engine is unavailable, so no English reaches a screen in Japanese. One exception, and it is the
+ * server's refusal itself: a status with its own sentence after it ("HTTP 400: target_lang is required") keeps that
+ * sentence beside the code, because a bare code names nothing the user can fix.
  */
 fun EngineFailure.message(context: Context, packNames: (List<String>) -> String, inReader: Boolean = false): String {
     val name = engine.uiName(context)
@@ -139,7 +141,18 @@ private val PAGES_IN_A_ROW = Regex("^(\\d+) pages in a row could not be translat
  */
 private fun knownReason(context: Context, reason: String): String? {
     if (reason.isEmpty()) return null
-    HTTP_CODE.find(reason)?.let { return westernDigits(context.getString(R.string.reason_http, it.groupValues[1].toInt())) }
+    HTTP_CODE.find(reason)?.let { found ->
+        // The server's own sentence after the status, when it sent one: "HTTP 400: target_lang is required" names what to
+        // fix, while the bare code names nothing. The provider's words are shown as they came, never translated.
+        val said = reason.substringAfter(": ", "").trim()
+        return westernDigits(
+            if (said.isEmpty()) {
+                context.getString(R.string.reason_http, found.groupValues[1].toInt())
+            } else {
+                context.getString(R.string.reason_http_text, found.groupValues[1].toInt(), said)
+            },
+        )
+    }
     MODEL_NOT_NAMED.find(reason)?.let { return context.getString(R.string.reason_model_not_named, it.groupValues[1]) }
     NEEDS_RAM.find(reason)?.let { return context.getString(R.string.model_needs_ram, it.groupValues[1].toInt()) }
     // The thinking one first: its sentence also starts with the reply cap, and the two say different things.
@@ -171,6 +184,7 @@ private fun knownReason(context: Context, reason: String): String? {
         reason == "contract:shape-not-kept" -> context.getString(R.string.reason_contract_shape_not_kept)
         reason == "contract:line-count" -> context.getString(R.string.reason_contract_line_count)
         reason == "contract:no-shape-worked" -> context.getString(R.string.reason_contract_no_shape_worked)
+        reason == "contract:locked" -> context.getString(R.string.reason_contract_locked)
         // A page that spent its request ceiling is that page's failure, and the batch carries on to the next page: the
         // row has to say what happened to it rather than that the engine is unavailable, which names nothing to do.
         reason == PAGE_REQUEST_CAP -> context.getString(R.string.reason_page_request_cap)
