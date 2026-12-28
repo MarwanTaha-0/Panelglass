@@ -1712,14 +1712,16 @@ class StudioBatchRunnerTest {
         withTimeout(20_000) { runner.waiting.first { list -> list.any { q -> q.items.any { it.chapterId == a } } } }
         withTimeout(20_000) { runner.queue.first { q -> q?.items?.singleOrNull()?.chapterId == b } }
 
-        // Let both go: the press finishes and is written, then the batch comes back and finishes too.
+        // Let both go: the press finishes and is written, then the batch comes back and finishes too. A chapter is saved
+        // by its drive once the chapter's run has ended, so what is waited for is the writing, not the translation.
         stages.hold!!.complete(Unit)
-        withTimeout(20_000) { while (!translated(a) || !translated(b)) delay(10) }
+        withTimeout(20_000) { while (saver.folders.size < 2) delay(10) }
         assertEquals(
             "both chapters were written into the batch's own folder",
             listOf("M trans", "M trans"),
             saver.folders,
         )
+        assertTrue("both chapters translated", translated(a) && translated(b))
         assertEquals("the press and the batch translated at the same time", 1, stages.maxConcurrent)
     }
 
@@ -1755,7 +1757,8 @@ class StudioBatchRunnerTest {
     @Test fun aPressThatFailsStillBringsTheBatchBack() = runBlocking<Unit> {
         val a = chapter(2)
         val b = chapter(2)
-        val runner = runnerFor(translator())
+        val saver = KeepingSaver(own = setOf(a, b))
+        val runner = runnerFor(translator(), saver)
         stages.holdChapters = setOf(a)
         stages.hold = CompletableDeferred()
         stages.failChapter = b
@@ -1765,14 +1768,12 @@ class StudioBatchRunnerTest {
 
         runner.retry(listOf(b), now = true)
 
-        // The press fails, and the batch it interrupted comes back and finishes on its own.
+        // The press fails, and the batch it interrupted comes back and finishes on its own: finished means written,
+        // which is the drive's own last step for a chapter.
         stages.hold!!.complete(Unit)
-        withTimeout(20_000) { while (!translated(a)) delay(10) }
-        assertEquals(
-            "the batch that stood aside never finished",
-            BatchStatus.DONE,
-            runner.queue.value?.items?.single { it.chapterId == a }?.status,
-        )
+        withTimeout(20_000) { while (saver.folders.isEmpty()) delay(10) }
+        assertTrue("the batch that stood aside never translated its chapter", translated(a))
+        assertEquals("the batch that stood aside was not written", listOf("M trans"), saver.folders)
     }
 
     /** With nothing running there is nothing to stop: the press is a plain batch and nothing is left waiting. */
