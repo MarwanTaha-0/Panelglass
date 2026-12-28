@@ -276,4 +276,28 @@ class CustomThinkingOffTest {
         engine.translate(req)
         assertEquals("none", bodyOf(server.takeRequest())["reasoning_effort"]?.jsonPrimitive?.content)
     }
+
+    /**
+     * A refusal recorded on the entry before models were remembered says nothing about a model the table documents.
+     *
+     * The entry-level flag was written when one mechanism per entry was all the app knew, and a phone that ran 0.9.3
+     * carries one for every model on that entry. A documented field is sent regardless: the flag is read only where the
+     * table has no row, which is the only case it was ever evidence about.
+     */
+    @Test
+    fun aStaleEntryRefusalDoesNotSilenceACataloguedModel() = runBlocking {
+        server.enqueue(MockResponse().setBody(ok))
+        val base = server.url("/v1").toString()
+        settings.setCustomBaseUrl(base)
+        settings.setModel(EngineId.CUSTOM, "qwen/qwen4-35b-a3b")
+        settings.setCustomKeys(
+            listOf(CustomAiEntry("c1", base, "qwen/qwen4-35b-a3b", 1, thinkingMode = CustomAiEntry.THINKING_REFUSED)),
+        )
+        keys.setCustom("c1", "sk-custom")
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+
+        engine.translate(req)
+
+        assertEquals("none", bodyOf(server.takeRequest())["reasoning_effort"]?.jsonPrimitive?.content, "a stale entry flag silenced a documented field")
+    }
 }
