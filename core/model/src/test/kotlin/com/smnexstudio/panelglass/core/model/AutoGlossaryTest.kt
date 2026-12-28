@@ -59,6 +59,59 @@ class AutoGlossaryTest {
         assertEquals("Meena", found.single().target)
     }
 
+    /** The gender the reply read from the original line is the entry's pronoun: male is HE. */
+    @Test
+    fun aNameTheModelReadsAsMaleIsStoredAsHe() {
+        val reply = """[{"source":"ミナ","target":"Mina","count":5,"gender":"male"}]"""
+
+        val plan = AutoGlossary.plan(series, emptyList(), AutoGlossary.parse(reply))
+
+        assertEquals(Pronoun.HE, plan.add.single().pronoun, "a male name was stored without its pronoun")
+    }
+
+    /** An original that says nothing, with feminine agreement in the translation: the reply says female, and that is SHE. */
+    @Test
+    fun aNameOnlyTheTranslationGendersIsStoredAsShe() {
+        val reply = """[{"source":"ミナ","target":"مينة","count":4,"gender":"female"}]"""
+
+        val plan = AutoGlossary.plan(series, emptyList(), AutoGlossary.parse(reply))
+
+        assertEquals(Pronoun.SHE, plan.add.single().pronoun, "a female name was stored without its pronoun")
+    }
+
+    /** No evidence either way: the term is kept, and no pronoun is invented for it. */
+    @Test
+    fun aTermWithNoEvidenceKeepsNoPronoun() {
+        val reply = """[{"source":"王都","target":"the capital","count":6,"gender":"unknown"},
+                        {"source":"ミナ","target":"Mina","count":3}]"""
+
+        val plan = AutoGlossary.plan(series, emptyList(), AutoGlossary.parse(reply))
+
+        assertTrue(plan.add.all { it.pronoun == null }, "a pronoun was invented: ${plan.add.map { it.pronoun }}")
+    }
+
+    /** A pronoun he set by hand is his: a rebuild keeps it, whatever the reply says about that name. */
+    @Test
+    fun aPronounHeSetByHandSurvivesARebuild() {
+        val his = listOf(GlossaryEntry(id = 12, seriesKey = series, source = "ミナ", target = "Mina", pronoun = Pronoun.SHE))
+        val reply = """[{"source":"ミナ","target":"Meena","count":9,"gender":"male"}]"""
+
+        val plan = AutoGlossary.plan(series, his, AutoGlossary.parse(reply))
+
+        assertTrue(plan.add.isEmpty(), "his term was written again as an automatic one")
+        assertEquals(listOf(12L), plan.suggest.map { it.id }, "the other rendering was not offered on his row")
+    }
+
+    /** The instruction asks for the field and says where the answer comes from first, or the app has no gender to read. */
+    @Test
+    fun theInstructionAsksForAGenderAndSaysWhereToLookFirst() {
+        val system = AutoGlossary.system(Lang.AR)
+
+        assertTrue("\"gender\"" in system, "the reply shape does not carry a gender")
+        assertTrue("original line first" in system, "the instruction does not say where the answer comes from first")
+        assertTrue("unknown" in system, "the instruction does not name the answer for no evidence")
+    }
+
     /** His own term is never written over: a different rendering becomes a proposal on his row. */
     @Test
     fun aTermHeWroteKeepsItsRenderingAndTheOtherIsOffered() {

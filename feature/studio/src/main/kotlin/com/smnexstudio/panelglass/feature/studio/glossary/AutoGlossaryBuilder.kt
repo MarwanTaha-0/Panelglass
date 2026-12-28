@@ -100,8 +100,13 @@ class AutoGlossaryBuilder @Inject constructor(
     }
 
     companion object {
-        /** How many translated chapters a series needs before its own wording is worth reading back. */
-        const val MIN_CHAPTERS = 3
+        /**
+         * How many translated chapters a series needs before its own wording is worth reading back.
+         *
+         * One: Marwan's call. The first finished chapter is enough for a first glossary, and the build still asks
+         * [worthBuilding] first, so a series is read once per new chapter and never twice for the same ones.
+         */
+        const val MIN_CHAPTERS = 1
 
         /** The screen's word for a build that had nothing to ask: no chat model behind the Studio's engine. */
         const val NOT_A_CHAT_MODEL = "needs-a-chat-model"
