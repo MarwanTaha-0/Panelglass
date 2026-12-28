@@ -13,6 +13,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -138,6 +139,7 @@ class UnfinishedPagesSheetScreenshotTest {
         compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_selected)).assertIsEnabled()
         compose.onNodeWithText(text(UiR.string.studio_unfinished_ignore_selected)).assertIsEnabled()
         compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_and_ignore_rest)).assertIsEnabled()
+            .assertIsDisplayed()
         // The one page that failed again says so, once: a page that failed a first time is not marked.
         compose.onAllNodesWithText(text(UiR.string.studio_unfinished_failed_again)).assertCountEquals(1)
     }

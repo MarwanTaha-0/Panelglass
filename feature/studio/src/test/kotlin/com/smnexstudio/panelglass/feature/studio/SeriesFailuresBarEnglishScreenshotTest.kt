@@ -12,6 +12,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.LayoutDirection
@@ -81,8 +82,14 @@ class SeriesFailuresBarEnglishScreenshotTest {
         return root
     }
 
-    /** The list the count opens, in English: the words that are longest for these two actions. */
+    /**
+     * The list the count opens, in English: the words that are longest for these actions.
+     *
+     * Taller than the class's own viewport, and only taller: the bar's picture is a bar, and the sheet's three actions
+     * do not fit in the 500dp the bar is drawn at. The language still comes from the class.
+     */
     @Test
+    @Config(qualifiers = "w411dp-h900dp-xxhdpi")
     fun theSheetIsDrawnInEnglish() {
         val failures = SeriesFailures(
             listOf(
@@ -122,5 +129,6 @@ class SeriesFailuresBarEnglishScreenshotTest {
         // The third answer, in the language whose words for it are longest: drawn whole, under the two it belongs with.
         compose.onNodeWithText(compose.activity.getString(UiR.string.studio_unfinished_retry_and_ignore_rest))
             .assertIsEnabled()
+            .assertIsDisplayed()
     }
 }
