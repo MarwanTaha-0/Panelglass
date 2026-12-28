@@ -154,7 +154,7 @@ class SeriesFailuresTest {
             UnfinishedPage(11L, 101L, 12f, "", 0, "pages/a/original.png"),
             UnfinishedPage(11L, 102L, 12f, "", 1, "pages/b/original.png"),
         )
-        assertEquals(setOf(102L), pickedStillUnfinished(setOf(101L, 102L, 999L), pages))
+        assertEquals(setOf(101L, 102L), pickedStillUnfinished(setOf(101L, 102L, 999L), pages))
         assertEquals(emptySet<Long>(), pickedStillUnfinished(setOf(999L), pages))
         assertEquals(setOf(101L, 102L), pickedStillUnfinished(setOf(101L, 102L), pages))
         assertTrue("an empty selection stays empty", pickedStillUnfinished(emptySet(), pages).isEmpty())

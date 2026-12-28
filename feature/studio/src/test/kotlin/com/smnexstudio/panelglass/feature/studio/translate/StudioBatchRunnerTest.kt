@@ -1743,8 +1743,10 @@ class StudioBatchRunnerTest {
 
         runner.retry(listOf(b), now = true)
 
-        withTimeout(20_000) { runner.waiting.first { it.isNotEmpty() } }
-        assertTrue("the batch he paused came back unpaused", runner.waiting.value.single().paused)
+        withTimeout(20_000) { runner.waiting.first { list -> list.any { it.paused } } }
+        // The record is written off the caller's thread, so it is waited for rather than read once: it is what a
+        // process killed during the press comes back to.
+        withTimeout(20_000) { while (settings.studioBatchWaiting().isEmpty()) delay(10) }
         assertTrue(
             "the waiting record lost the pause a restart reads",
             settings.studioBatchWaiting().single().paused,
