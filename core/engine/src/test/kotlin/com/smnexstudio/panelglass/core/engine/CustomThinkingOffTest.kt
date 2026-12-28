@@ -300,4 +300,29 @@ class CustomThinkingOffTest {
 
         assertEquals("none", bodyOf(server.takeRequest())["reasoning_effort"]?.jsonPrimitive?.content, "a stale entry flag silenced a documented field")
     }
+
+    /**
+     * An id no row claims is still asked something, and what answers is remembered for it.
+     *
+     * The default row is the fields a compatible server may take, in the order that costs least when refused: the effort
+     * field first, then the chat template's own switch. Nothing in the walk knows the name, so a model this app has never
+     * heard of is asked sensibly on its first page and starts at its own answer on the next one.
+     */
+    @Test
+    fun anUnknownModelIsAskedSomethingAndLearns() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Invalid request"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = engine(model = "vendor/mystery-7b")
+
+        engine.translate(req)
+
+        assertTrue(bodyOf(server.takeRequest()).containsKey("reasoning_effort"), "the default row's first degree was not sent")
+        assertTrue(bodyOf(server.takeRequest()).containsKey("chat_template_kwargs"), "the next degree was not tried")
+
+        // The next page starts at the field that answered: one request, no refusal paid twice.
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(req)
+        assertEquals(3, server.requestCount, "the second page paid for a degree the entry had already settled")
+        assertTrue(bodyOf(server.takeRequest()).containsKey("chat_template_kwargs"))
+    }
 }

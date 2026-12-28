@@ -18,8 +18,19 @@ import kotlinx.serialization.json.put
  */
 enum class ThinkingState { DISABLE, REDUCE, DEFAULT, UNKNOWN }
 
-/** What one route offers one model: the state, and the fields to send for it, in the order they are tried. */
-data class ThinkingAsk(val state: ThinkingState, val fields: List<Pair<String, JsonElement>>)
+/**
+ * What one route offers one model: the state, and the fields to send for it, in the order they are tried.
+ *
+ * [judged] says where the answer came from. A route or a model list naming a control for *this* model is taken at its
+ * word: it is sent once and nothing is learned from the reply. A table row names a *family*, which is a guess about a
+ * model nobody verified - so the reply is read (a degree that claims to stop the thinking and did not is that degree not
+ * working), the next degree is tried, and the winner is remembered for that model.
+ */
+data class ThinkingAsk(
+    val state: ThinkingState,
+    val fields: List<Pair<String, JsonElement>>,
+    val judged: Boolean = false,
+)
 
 /**
  * The one place a route's thinking controls are decided: provider, wire shape, and - where the provider documents it per
@@ -136,17 +147,6 @@ internal object ThinkingPolicy {
         "deepseek-flash", "deepseek-v4-flash", "deepseek-v4-pro", "deepseek-v4-flash-vision-exp",
     )
 
-    /**
-     * The model families whose own servers document `reasoning_effort: "none"` as the way to stop thinking, and refuse
-     * the values between it and `low` (measured on NVIDIA's qwen4: `none` stopped it in 3.9 s with zero thinking tokens,
-     * `minimal` came back HTTP 400 "Invalid request", and the same request without either took 14-38 s of thinking).
-     *
-     * Matched on the id because one Custom entry can hold a dozen models from a dozen publishers, and on these the field
-     * is not a guess: it is the one control their servers document. Sent as a documented value, so it is never probed -
-     * a probe would pay the thinking twice before it found the field it should have sent first.
-     */
-    private val NONE_FAMILIES = listOf("qwen", "nemotron", "glm")
-
     /** Grok's own models: `none` on 4.3, and `low` as the lowest effort on 4.5, 4.6 and 4.7. */
     private val GROK_DISABLE = setOf("grok-4.3")
     private val GROK_REDUCE = setOf("grok-4.5", "grok-4.6", "grok-4.7")
@@ -182,6 +182,22 @@ internal object ThinkingPolicy {
             }
         }
         else -> null
+    }
+
+    /**
+     * The degrees to try for one route and model, cheapest first.
+     *
+     * One list for every model, and the same walk for all of them: a route whose own page names a control for this model
+     * answers once with it; a model the table documents answers with its row; an id nothing claims gets the default row,
+     * which is where the fields a compatible server takes live. The caller tries them in order, judges each answer (a
+     * 400 is that field refused, thinking tokens under a degree that claims to stop them is that degree not working) and
+     * remembers the winner, so a model this app has never heard of is asked something sensible on its first page.
+     */
+    fun ladder(provider: CustomProvider, anthropic: Boolean, model: String, cap: String? = null): List<ThinkingAsk> {
+        val documented = ask(provider, anthropic, model, cap)
+        // A route that documents one control for this model is not walked past it: its own page says what to send.
+        if (documented.state != ThinkingState.UNKNOWN) return listOf(documented)
+        return ThinkingTable.rowFor(model).asks
     }
 
     /**
@@ -228,10 +244,10 @@ internal object ThinkingPolicy {
             provider == CustomProvider.GPT && named(id, OPENAI_REDUCE) -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
             provider == CustomProvider.GROK && named(id, GROK_DISABLE) -> ThinkingAsk(ThinkingState.DISABLE, listOf(off()))
             provider == CustomProvider.GROK && named(id, GROK_REDUCE) -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
-            // OpenRouter has its own switch and is asked in that shape; every other route sends the effort field these
-            // families document. `none` only: `minimal` is a 400 on them, and it is not offered as a rung.
-            provider != CustomProvider.OPENROUTER && NONE_FAMILIES.any { it in id } ->
-                ThinkingAsk(ThinkingState.DISABLE, listOf(off()))
+            // OpenRouter has its own switch and is asked in that shape; every other route is answered from the table, so
+            // adding a family is a row there and never a branch here.
+            provider != CustomProvider.OPENROUTER && ThinkingTable.documented(model) ->
+                ThinkingTable.rowFor(model).asks.first()
             else -> unknown(provider)
         }
     }

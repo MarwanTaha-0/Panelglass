@@ -788,28 +788,26 @@ class CustomOpenAiEngine @Inject constructor(
         // another model on the same entry, and it is never probed - a documented field the server refuses is dropped
         // through the ordinary attempts below, and the entry is not written down as a model that keeps thinking.
         val cap = if (c.allowThinking || c.entryId.isBlank()) null else settings.customThinkingCap(c.entryId, c.model)
-        val ask = ThinkingPolicy.ask(provider, anthropic, c.model, cap)
-        val catalogued = ask.state != ThinkingState.UNKNOWN
-        // What this entry learned about this exact model: the field a probe found, or the fact that the route's own field
-        // was refused. Per model and not per entry, because one entry holds a dozen models and a control that stops one
-        // is a 400 on the next.
+        // The degrees this route and model can be asked for, cheapest first. All of it is data: one documented value where
+        // the provider names one, the table's row where it documents a family, the default row for an id nothing claims.
+        val ladder = if (c.allowThinking) emptyList() else ThinkingPolicy.ladder(provider, anthropic, c.model, cap)
+        // Whether anything other than a guess answers for this model: a row for its family, or an answer the route or
+        // its own model list gave about it. The default row is the guess, and a guess does not silence the memory.
+        val documented = ThinkingTable.documented(c.model) || ladder.firstOrNull()?.judged == false
+        // What this entry learned about this exact model: the degree that worked, or the fact that all of them were
+        // refused. Per model, because one entry holds a dozen models and a control that stops one is a 400 on the next.
         val learnedHere = if (c.entryId.isBlank() || c.model.isBlank()) null else settings.customThinkingProfile(c.entryId, c.model)
-        val stored = if (c.allowThinking || catalogued) null else (learnedHere ?: c.thinkingMode)
-        // Probing needs an entry to remember the answer on: a call with no entry behind it gets the provider's single
-        // most likely field and nothing else, which is what it had before the mechanisms were per entry.
-        val probing = !c.allowThinking && !catalogued && stored == null && c.entryId.isNotBlank()
-        val candidates = when {
+        // The entry-wide answer is the older, coarser memory: it is read only where nothing documents this model, so a
+        // phone that recorded "refused" for a whole entry is not left without a field on a model that has one.
+        val remembered = learnedHere ?: c.thinkingMode?.takeIf { !c.allowThinking && !documented }
+        val rungs: List<Rung> = when {
             c.allowThinking -> emptyList()
-            // This model refused the route's field before: asked without it instead of paying the refusal on every page.
-            catalogued && learnedHere == CustomAiEntry.THINKING_REFUSED -> emptyList()
-            catalogued -> ask.fields
-            stored == CustomAiEntry.THINKING_REFUSED -> emptyList()
-            stored != null -> listOfNotNull(decodeThinking(stored))
-            probing -> ask.fields
-            else -> listOfNotNull(ask.fields.firstOrNull())
+            remembered == CustomAiEntry.THINKING_REFUSED -> emptyList()
+            remembered != null -> listOfNotNull(decodeRung(remembered))
+            else -> ladder.mapNotNull { ask -> ask.fields.firstOrNull()?.let { Rung(ask.state, it, ask.judged) } }
         }
         val attempts = buildList {
-            for (candidate in candidates) add(Attempt(candidate, withTemperature = true))
+            for (rung in rungs) add(Attempt(rung.field, withTemperature = true, state = rung.state, judged = rung.judged))
             add(Attempt(null, withTemperature = true))
             add(Attempt(null, withTemperature = false))
         }
@@ -817,25 +815,27 @@ class CustomOpenAiEngine @Inject constructor(
         var refusal: EngineException? = null
         var won: Pair<String, JsonElement>? = null
         var evidence: String? = null
-        // The thinking field the attempt that answered actually carried, if any: the difference between a control that
-        // worked and one the server dropped.
-        var used: Pair<String, JsonElement>? = null
+        // The attempt that answered: the field it carried, if any, and what that field claimed - the difference between
+        // a control that worked and one the server dropped.
+        var used: Attempt? = null
         for ((index, attempt) in attempts.withIndex()) {
             try {
                 val got = support.post(id, url, headers, request(attempt))
                 // A field the server accepted is not a field that worked: the model may have thought anyway, and the
                 // reply says so in its usage. That counts as a failure, and the next mechanism is tried.
                 val thought = thoughtTokens(got)
-                if (attempt.thinking != null && probing && thought != null && thought > 0) {
+                // A degree that claims to stop the thinking and did not is not that degree working: the next one is
+                // tried. A degree that claims less (a lower effort) is taken as it stands - it never promised off.
+                if (attempt.thinking != null && attempt.judged && attempt.state == ThinkingState.DISABLE && thought != null && thought > 0) {
                     continue
                 }
-                if (attempt.thinking != null && probing) {
+                if (attempt.thinking != null) {
                     won = attempt.thinking
                     // How it was judged is part of the answer: a provider that reported zero reasoning confirmed the
                     // field worked, and one that said nothing about reasoning left the question open.
                     evidence = if (thought == 0) CustomAiEntry.THINKING_CONFIRMED else CustomAiEntry.THINKING_UNVERIFIED
                 }
-                used = attempt.thinking
+                used = attempt
                 reply = got
                 break
             } catch (e: EngineException) {
@@ -861,8 +861,9 @@ class CustomOpenAiEngine @Inject constructor(
         // What the probe found is written down before the call is allowed to fail: a server that refused every
         // mechanism is exactly the case the sheet has to say something about, and the entry must not stay blank because
         // the call threw on its way out.
-        if (probing && c.entryId.isNotBlank()) {
-            val found = won?.let { (k, v) -> "$k=$v" }
+        val learnedFromTable = rungs.any { it.judged }
+        if (c.entryId.isNotBlank() && learnedFromTable) {
+            val found = won?.let { (k, v) -> "${used?.state ?: ThinkingState.UNKNOWN}|$k=$v" }
             settings.setCustomThinkingMode(
                 c.entryId,
                 found ?: CustomAiEntry.THINKING_REFUSED,
@@ -870,9 +871,9 @@ class CustomOpenAiEngine @Inject constructor(
             )
         }
         // Per model too, so a second model on the same entry is not answered with what the first one refused.
-        if (c.entryId.isNotBlank() && c.model.isNotBlank()) {
-            val learned = used?.let { (k, v) -> "$k=$v" }
-                ?: if (reply != null && candidates.isNotEmpty()) CustomAiEntry.THINKING_REFUSED else null
+        if (c.entryId.isNotBlank() && c.model.isNotBlank() && learnedFromTable) {
+            val learned = won?.let { (k, v) -> "${used?.state ?: ThinkingState.UNKNOWN}|$k=$v" }
+                ?: if (reply != null) CustomAiEntry.THINKING_REFUSED else null
             if (learned != null) settings.setCustomThinkingProfile(c.entryId, c.model, learned)
         }
         val answer = reply ?: throw refusal!!
@@ -986,7 +987,14 @@ class CustomOpenAiEngine @Inject constructor(
      * What one attempt at a call carries: the provider's thinking switch when it is being sent, and whether
      * `temperature` goes with it. A field a server refuses is dropped by trying again with a narrower one.
      */
-    private data class Attempt(val thinking: Pair<String, JsonElement>?, val withTemperature: Boolean)
+    private data class Attempt(
+        val thinking: Pair<String, JsonElement>?,
+        val withTemperature: Boolean,
+        /** What this attempt's field claims; [ThinkingState.UNKNOWN] on an attempt that carries none. */
+        val state: ThinkingState = ThinkingState.UNKNOWN,
+        /** Whether the reply decides if this attempt's degree worked: true for a table row, false for a documented one. */
+        val judged: Boolean = false,
+    )
 
     /**
      * The field that asks a provider to skip the model's own thinking for a translation call, or null when there is
@@ -1066,6 +1074,27 @@ class CustomOpenAiEngine @Inject constructor(
                 "invalid (field|parameter)|extra (field|input)|not supported",
             RegexOption.IGNORE_CASE,
         ).containsMatchIn(reason)
+    }
+
+    /**
+     * One degree of the ladder: what it claims ([state]), the field it is sent as, and whether the reply judges it.
+     *
+     * A degree a route documents for this exact model is taken at its word ([judged] false). A table row names a family,
+     * so its answer is read: a degree that claims to stop the thinking and did not is not that degree working.
+     */
+    internal data class Rung(val state: ThinkingState, val field: Pair<String, JsonElement>, val judged: Boolean = false)
+
+    /**
+     * A remembered degree, read back from "STATE|key=<json>", or from the older "key=<json>" which carried no state.
+     *
+     * An older value reads as [ThinkingState.UNKNOWN] - taken as it stands and not judged by the reply - because that is
+     * what it meant when it was written: a field the server accepted, with nothing said about whether it worked.
+     */
+    internal fun decodeRung(stored: String): Rung? {
+        val bar = stored.indexOf('|')
+        val state = if (bar > 0) ThinkingState.entries.firstOrNull { it.name == stored.substring(0, bar) } else null
+        val field = decodeThinking(if (state != null) stored.substring(bar + 1) else stored) ?: return null
+        return Rung(state ?: ThinkingState.UNKNOWN, field)
     }
 
     /** A remembered mechanism, read back from "key=<json>". */
