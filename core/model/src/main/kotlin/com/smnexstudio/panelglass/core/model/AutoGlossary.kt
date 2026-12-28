@@ -34,9 +34,9 @@ object AutoGlossary {
     /**
      * One term the engine found, how often the series said it, and - for a person - the gender the reply gave it.
      *
-     * The gender is the model's answer, not the app's guess: the instruction asks it to decide from the original line
-     * first and from the translation's agreement only when the original says nothing, and [Pronoun] is what that answer
-     * becomes. Null is "nothing said either way", which is not the same as a character it could not place.
+     * The gender is the model's answer from the original line alone - never from the translation, which is the app's own
+     * work and can be wrong - and [Pronoun] is what that answer becomes. Null is "the original did not say", which is
+     * not the same as a character it could not place: an automatic row left null is asked again on every later build.
      */
     data class Term(val source: String, val target: String, val count: Int, val gender: Pronoun? = null)
 
@@ -73,13 +73,13 @@ object AutoGlossary {
         append("- A term is a name or a short noun phrase, never a whole sentence and never ordinary dialogue words.\n")
         append("- For the rendering, use the one the translations settled on most often, exactly as they wrote it.\n")
         append("- If a term is left as it is in the translation (a name written the same way), give it that same text.\n")
-        // The gender of a person is the one thing the pairs can still answer after the chapter is gone: the original
-        // line says it outright (a pronoun, an honorific, how the character is addressed), and when it does not, the
-        // translation's own agreement does. Asked in the same reply, so it costs no second call and no page instruction.
-        append("- For a term that is a person, give \"gender\" as \"male\", \"female\" or \"neutral\": decide from the original ")
-        append("line first (a pronoun, an honorific, how they are addressed); if the original says nothing, use the agreement in ")
-        append("the translation (a feminine verb or adjective means female, a masculine one male); if neither settles it, write ")
-        append("\"unknown\". A term that is not a person is \"unknown\".\n")
+        // The gender of a person comes from the original line and from nothing else: the translation is the app's own
+        // work, and reading gender out of it would be reading the app's mistake back as evidence. Asked in the same
+        // reply, so it costs no second call and no instruction on any translation page.
+        append("- For a term that is a person, give \"gender\" as \"male\", \"female\" or \"neutral\", decided from the original ")
+        append("line alone: a pronoun, an honorific, how the character is addressed. Never from the translation - it is the ")
+        append("app's own work and may be wrong. If the original does not say, write \"unknown\": a wrong gender is worse than ")
+        append("none. A term that is not a person is \"unknown\".\n")
         append("Reply with ONLY a JSON array, each entry {\"source\": <original term>, \"target\": <rendering>, ")
         append("\"count\": <how many times it appeared>, \"gender\": <\"male\"|\"female\"|\"neutral\"|\"unknown\">}. ")
         append("No prose, no code fences, at most ").append(MAX_TERMS).append(" entries.\n")
@@ -152,8 +152,14 @@ object AutoGlossary {
             }
             val mineOwn = mine[k]
             if (mineOwn != null && key(mineOwn.target) == key(target)) {
-                // The app's own row, unchanged: it is not written again, but the write has to know it still stands.
-                keep += mineOwn.source
+                // The app's own row, same rendering: it is written again only to give it a pronoun it never had. A row
+                // that already carries one keeps it - what a build found once is not re-decided - and a row the original
+                // said nothing about is asked again by the next build, which is why null is written as null.
+                if (mineOwn.pronoun == null && term.gender != null) {
+                    add += mineOwn.copy(pronoun = term.gender)
+                } else {
+                    keep += mineOwn.source
+                }
                 continue
             }
             // A new automatic row carries the gender the reply gave it. An existing row - his or the app's own - is

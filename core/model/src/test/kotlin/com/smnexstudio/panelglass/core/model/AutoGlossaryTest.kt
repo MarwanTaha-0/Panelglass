@@ -69,14 +69,39 @@ class AutoGlossaryTest {
         assertEquals(Pronoun.HE, plan.add.single().pronoun, "a male name was stored without its pronoun")
     }
 
-    /** An original that says nothing, with feminine agreement in the translation: the reply says female, and that is SHE. */
+    /**
+     * An original that says nothing stays null, even when the translation happens to agree one way.
+     *
+     * The translation is the app's own work: reading gender out of it would be reading the app's mistake back as
+     * evidence. The instruction asks for "unknown" there, and "unknown" is no pronoun.
+     */
     @Test
-    fun aNameOnlyTheTranslationGendersIsStoredAsShe() {
-        val reply = """[{"source":"ミナ","target":"مينة","count":4,"gender":"female"}]"""
+    fun aNameTheOriginalSaysNothingAboutStaysWithoutAPronoun() {
+        val reply = """[{"source":"ミナ","target":"مينة","count":4,"gender":"unknown"}]"""
 
         val plan = AutoGlossary.plan(series, emptyList(), AutoGlossary.parse(reply))
 
-        assertEquals(Pronoun.SHE, plan.add.single().pronoun, "a female name was stored without its pronoun")
+        assertEquals(null, plan.add.single().pronoun, "a pronoun was read out of the translation")
+    }
+
+    /** A name that was null is asked again on every build: the first one that finds evidence sets it, and then it stays. */
+    @Test
+    fun aLaterBuildSetsAPronounTheFirstOneCouldNot() {
+        val mine = listOf(GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "Mina", auto = true))
+        val later = """[{"source":"ミナ","target":"Mina","count":7,"gender":"female"}]"""
+
+        val plan = AutoGlossary.plan(series, mine, AutoGlossary.parse(later))
+
+        assertEquals(Pronoun.SHE, plan.add.single().pronoun, "a later build did not fill the pronoun it found")
+
+        // And once it is there, a build that disagrees leaves it alone: what was found once is not re-decided.
+        val set = listOf(GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "Mina", pronoun = Pronoun.SHE, auto = true))
+        val again = """[{"source":"ミナ","target":"Mina","count":7,"gender":"male"}]"""
+
+        val second = AutoGlossary.plan(series, set, AutoGlossary.parse(again))
+
+        assertTrue(second.add.isEmpty(), "a set pronoun was written over: ${second.add.map { it.pronoun }}")
+        assertEquals(listOf("ミナ"), second.keep, "the row stopped standing")
     }
 
     /** No evidence either way: the term is kept, and no pronoun is invented for it. */
@@ -108,7 +133,8 @@ class AutoGlossaryTest {
         val system = AutoGlossary.system(Lang.AR)
 
         assertTrue("\"gender\"" in system, "the reply shape does not carry a gender")
-        assertTrue("original line first" in system, "the instruction does not say where the answer comes from first")
+        assertTrue("original line alone" in system, "the instruction does not say the original is the only evidence")
+        assertTrue("Never from the translation" in system, "the instruction still points the model at the translation")
         assertTrue("unknown" in system, "the instruction does not name the answer for no evidence")
     }
 
