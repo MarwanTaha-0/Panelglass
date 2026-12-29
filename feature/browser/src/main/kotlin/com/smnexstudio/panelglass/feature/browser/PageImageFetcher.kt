@@ -145,14 +145,20 @@ class PageImageFetcher(
     private fun get(url: String): FetchedImage? {
         var target: HttpUrl = url.toHttpUrlOrNull() ?: return null
         var credentialed = true
+        // The page this fetch is made for. Its own address is what a browser sends inside the site and cuts to the origin
+        // for everyone else, and its host is what decides whether a hop is this site's.
+        val page = refererFor()?.takeIf { it.isNotBlank() }?.toHttpUrlOrNull()
         repeat(MAX_REDIRECTS + 1) {
             val request = Request.Builder().url(target).apply {
                 val sent = ArrayList<String>()
                 // What a browser sends on an image request, on every hop. Only the cookie belongs to an origin; the rest
                 // describe the request, and a CDN on another origin that hotlink-protects its art still checks them -
                 // dropped there, the hop is refused as somebody else's request and the page image is lost.
-                refererFor()?.takeIf { it.isNotBlank() }?.let {
-                    header("Referer", it)
+                if (page != null) {
+                    // Strict-origin-when-cross-origin, which is what a browser sends: the whole address inside the
+                    // site, the origin alone across origins. The full address went to whatever host a redirect landed
+                    // on, which put the chapter he was reading in a third party's log.
+                    header("Referer", if (redirectHop(page, target) == RedirectHop.SAME_ORIGIN) page.toString() else originOf(page))
                     sent += "referer"
                 }
                 userAgent()?.takeIf { it.isNotBlank() }?.let {
@@ -165,7 +171,7 @@ class PageImageFetcher(
                 sent += "accept-language"
                 header("Sec-Fetch-Dest", "image")
                 header("Sec-Fetch-Mode", "no-cors")
-                header("Sec-Fetch-Site", "same-site")
+                header("Sec-Fetch-Site", secFetchSite(page, target))
                 sent += "sec-fetch"
                 // The one header that is this site's, and it goes only to the origin it was read for.
                 if (credentialed) {
@@ -405,6 +411,36 @@ internal enum class RedirectHop {
 
     /** https to plain http: refused, because everything after it would be readable on the wire. */
     DOWNGRADE,
+}
+
+/** The origin of [url] the way a browser writes it: scheme, host and port, with the path cut to a bare slash. */
+internal fun originOf(url: HttpUrl): String =
+    url.newBuilder().encodedPath("/").query(null).fragment(null).build().toString()
+
+/**
+ * What a browser puts in `Sec-Fetch-Site` for a request to [to] made from the page [from].
+ *
+ * It used to be the constant "same-site" on every hop, which told a host that was nothing to do with the site that the
+ * request had come from its own. `none` when there is no page to speak of, `same-origin` for the site's own address,
+ * `same-site` for a sibling host under the same registrable domain, and `cross-site` for anyone else.
+ */
+internal fun secFetchSite(from: HttpUrl?, to: HttpUrl): String = when {
+    from == null -> "none"
+    from.scheme == to.scheme && from.host == to.host && from.port == to.port -> "same-origin"
+    registrableOf(from.host) == registrableOf(to.host) -> "same-site"
+    else -> "cross-site"
+}
+
+/**
+ * The last two labels of a host: what two addresses have to share to count as the same site.
+ *
+ * Deliberately simple, and it errs towards calling two hosts the same site rather than different ones. The header it
+ * feeds says nothing about the page's address - that is cut to the origin first - and a CDN under a two-label suffix is
+ * the ordinary case a hotlink-protected page image needs to pass.
+ */
+internal fun registrableOf(host: String): String {
+    val labels = host.lowercase().split('.').filter { it.isNotEmpty() }
+    return if (labels.size <= 2) labels.joinToString(".") else labels.takeLast(2).joinToString(".")
 }
 
 /** Which of the three a hop from [from] to [to] is. */

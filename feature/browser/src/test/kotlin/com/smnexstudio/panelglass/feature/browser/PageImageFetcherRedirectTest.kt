@@ -61,7 +61,10 @@ class PageImageFetcherRedirectTest {
         assertNull(arrived.getHeader("Cookie"))
         // Everything that describes the request still goes with it: a hotlink-protected CDN on another origin checks
         // these before it serves a page of art, and without them the hop is refused as somebody else's request.
-        assertEquals("https://site.example/ch1/3", arrived.getHeader("Referer"))
+        // The origin alone: a browser cuts the address when the request leaves the site, and the whole chapter address
+        // used to travel to whatever host the redirect landed on.
+        assertEquals("https://site.example/", arrived.getHeader("Referer"))
+        assertEquals("cross-site", arrived.getHeader("Sec-Fetch-Site"))
         assertEquals("PanelglassTest/1.0", arrived.getHeader("User-Agent"))
         assertTrue(
             "the accept header did not travel: ${arrived.getHeader("Accept")}",
@@ -119,6 +122,22 @@ class PageImageFetcherRedirectTest {
         assertEquals(cookie, site.takeRequest().getHeader("Cookie"))
         // An ordinary same-site redirect keeps working with the cookies it needs.
         assertEquals(cookie, site.takeRequest().getHeader("Cookie"))
+    }
+
+    /**
+     * The referer and the site header follow the browser, hop by hop.
+     *
+     * Every hop used to say `same-site`, including one to a host that had nothing to do with the page, and the referer
+     * was always the full chapter address.
+     */
+    @Test
+    fun theRefererAndTheSiteHeaderFollowTheBrowser() {
+        val page = "https://site.example/ch1/3".toHttpUrl()
+        assertEquals("https://site.example/", originOf(page))
+        assertEquals("same-origin", secFetchSite(page, "https://site.example/ch1/3.png".toHttpUrl()))
+        assertEquals("same-site", secFetchSite(page, "https://cdn.site.example/3.png".toHttpUrl()))
+        assertEquals("cross-site", secFetchSite(page, "https://cdn.example/3.png".toHttpUrl()))
+        assertEquals("none", secFetchSite(null, "https://cdn.example/3.png".toHttpUrl()))
     }
 
     @Test
