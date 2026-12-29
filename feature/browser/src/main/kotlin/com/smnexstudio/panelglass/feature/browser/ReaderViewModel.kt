@@ -884,10 +884,12 @@ class ReaderViewModel @Inject constructor(
         centreRegions: Int = -1,
     ) {
         // The reader is reading the chapter for its text, or its page is off screen: prepare-ahead waits, and the bar is
-        // told so rather than left with the last thing it said.
-        prefetchWhyWhileBusy(scanRunning, pageText.hidden.value)?.let { busy ->
-            noteGate("gate SKIPPED scan=$scanRunning pageText=${pageText.hidden.value}")
-            setGate(busy)
+        // told so rather than left with the last thing it said. The line is only said while the page is on screen: it
+        // reads "reading the chapter now", which is not true of a page he has left.
+        val busy = scanRunning || pageText.hidden.value
+        if (busy) {
+            noteGate("gate SKIPPED scan=$scanRunning pageText=${pageText.hidden.value} onScreen=${_screen.value.active}")
+            prefetchWhyWhileBusy(scanRunning, pageText.hidden.value, _screen.value.active)?.let { setGate(it) }
             return
         }
         refreshPrefetchNetwork()

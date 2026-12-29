@@ -114,9 +114,18 @@ class PrefetchWhyTest {
      */
     @Test
     fun readingTheChapterIsAStateOfItsOwn() {
-        assertEquals(PrefetchWhy.SCANNING, prefetchWhyWhileBusy(scanRunning = true, textHidden = false))
-        assertEquals(PrefetchWhy.SCANNING, prefetchWhyWhileBusy(scanRunning = false, textHidden = true))
-        assertNull("nothing is being read", prefetchWhyWhileBusy(scanRunning = false, textHidden = false))
+        assertEquals(PrefetchWhy.SCANNING, prefetchWhyWhileBusy(scanRunning = true, textHidden = false, onScreen = true))
+        assertEquals(PrefetchWhy.SCANNING, prefetchWhyWhileBusy(scanRunning = false, textHidden = true, onScreen = true))
+        assertNull(
+            "nothing is being read",
+            prefetchWhyWhileBusy(scanRunning = false, textHidden = false, onScreen = true),
+        )
+        // The line says the chapter is being read now, and a page he has left is not being read in front of him: the
+        // wait still stops the plan, but the bar keeps what it last said rather than claiming a scan of another screen.
+        assertNull(
+            "the bar claimed a scan of a page that is off screen",
+            prefetchWhyWhileBusy(scanRunning = true, textHidden = false, onScreen = false),
+        )
         // Work in progress, not a stop: the bar does not offer to ask again over it.
         assertFalse(offersCheckAgain(PrefetchWhy.SCANNING))
     }

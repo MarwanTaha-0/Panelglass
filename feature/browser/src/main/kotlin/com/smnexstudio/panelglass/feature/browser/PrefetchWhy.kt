@@ -67,9 +67,13 @@ internal fun prefetchReason(
  * A whole-page scan, and a page that is off screen, both stop prepare-ahead before any page is looked at. They used to
  * write a phone-log line and leave the bar saying whatever it last said, so a reader reading the chapter looked like a
  * reader with prepare-ahead doing nothing. Null when neither is the case, which leaves the caller's own gates to decide.
+ *
+ * [onScreen] is the reader's own answer to whether the page is in front of him. The line says the chapter is being read
+ * now, and a page that is off screen is not being read in front of anybody: said there, it claimed a scan of a screen he
+ * had left. The wait is still a wait - the caller stops the plan either way - it is the claim that is constrained.
  */
-internal fun prefetchWhyWhileBusy(scanRunning: Boolean, textHidden: Boolean): PrefetchWhy? =
-    if (scanRunning || textHidden) PrefetchWhy.SCANNING else null
+internal fun prefetchWhyWhileBusy(scanRunning: Boolean, textHidden: Boolean, onScreen: Boolean): PrefetchWhy? =
+    if (onScreen && (scanRunning || textHidden)) PrefetchWhy.SCANNING else null
 
 /**
  * The line a prepare-ahead plan leaves when it stopped before it could decide one.
