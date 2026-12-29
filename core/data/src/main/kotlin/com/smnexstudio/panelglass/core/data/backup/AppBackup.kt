@@ -303,12 +303,20 @@ class AppBackup @Inject constructor(
                     engineId = enumOrNull<EngineId>(b.engineId)?.takeIf { it.offered },
                     adBlockEnabled = b.adBlockEnabled,
                     hideAdBoxes = b.hideAdBoxes,
-                    autoTranslate = b.autoTranslate,
+                    // Whether a site is translated as it opens is this phone's answer, not a file's: an automatic start
+                    // spends this phone's key on a page the file chose, before anything on the screen said so. A site
+                    // this phone already has keeps its own answer; a new one starts off and waits for his tap.
+                    autoTranslate = false,
                 )
                 val key = addressKey(url)
                 val old = saved[key]
                 if (old != null) {
-                    db.sites().update(site.copy(id = old.id, sortOrder = old.sortOrder, iconUrl = old.iconUrl))
+                    db.sites().update(
+                        site.copy(
+                            id = old.id, sortOrder = old.sortOrder, iconUrl = old.iconUrl,
+                            autoTranslate = old.autoTranslate,
+                        ),
+                    )
                 } else {
                     val new = site.copy(sortOrder = order++)
                     saved[key] = new.copy(id = db.sites().upsert(new))

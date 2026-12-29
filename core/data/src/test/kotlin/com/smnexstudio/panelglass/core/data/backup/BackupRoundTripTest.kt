@@ -127,7 +127,7 @@ class BackupRoundTripTest {
          * three answers about what the app may do with the phone's network.
          */
         val NOT_CARRIED = setOf(
-            "readerEngineId", "batchEngineId", "customBaseUrl", "autoSwitchCustom",
+            "readerEngineId", "batchEngineId", "customBaseUrl", "autoSwitchCustomKeys",
             "translateOnOpen", "adBlockDefault", "prefetchWifiOnly", "downloadWifiOnly",
         )
 
@@ -171,6 +171,7 @@ class BackupRoundTripTest {
             "hideAdBoxesDefault" to false,
             "themeChosen" to true,
             "prefetchWifiOnly" to false,
+            "autoSwitchCustomKeys" to true,
             "translateOnOpen" to true,
             "autoUpdateCheck" to false,
             "downloadWifiOnly" to true,

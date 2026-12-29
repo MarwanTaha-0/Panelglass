@@ -69,6 +69,16 @@ class TextCheckTest {
         assertEquals(listOf("كيم قال إنه قادم"), tidy("김 말했다" to "김 قال إنه قادم", tgt = Lang.AR))
     }
 
+    /**
+     * An unknown name that ends in a particle's syllable is still a name: 미나 is مينا, not مي.
+     *
+     * This is the one path with no glossary to put a name back, so a cut here is a name cut in half in the bubble.
+     */
+    @Test
+    fun anUnknownNameThatEndsInAParticleSyllableIsNotCutInHalf() {
+        assertEquals(listOf("مينا قال إنه قادم"), tidy("미나가 말했다" to "미나가 قال إنه قادم", tgt = Lang.AR))
+    }
+
     /** A bubble that is only a name the series knows is lettered from the glossary, not dropped for having no Arabic. */
     @Test
     fun aBubbleThatIsOnlyAGlossaryNameIsLettered() {

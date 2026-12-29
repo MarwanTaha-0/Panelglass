@@ -63,6 +63,33 @@ class GlossaryMatchTest {
 
     /** Arabic writes its prepositions and its possessives onto the word: وجينو, الجينو and جينوه are all the name. */
     @Test
+    /**
+     * A name that ends in a particle's syllable is a name: 미나 is مينا, not 미 with 나 taken off.
+     *
+     * The cut used to take the first particle that matched, which was the shortest one, and the one place it runs is the
+     * path with no glossary to put the name back.
+     */
+    @Test
+    fun aNameThatEndsInAParticleIsNotCutInHalf() {
+        assertEquals("미나", GlossaryMatch.withoutParticle("미나"))
+        assertEquals("진우", GlossaryMatch.withoutParticle("진우가"))
+        assertEquals("진우", GlossaryMatch.withoutParticle("진우는"))
+    }
+
+    /** Korean stacks its particles, and two on one name come off together: 진우에서는 is 진우. */
+    @Test
+    fun theStackedParticlesComeOffAName() {
+        assertEquals("진우", GlossaryMatch.withoutParticle("진우에서는"))
+        assertEquals("진우", GlossaryMatch.withoutParticle("진우에게서는"))
+    }
+
+    /** A name the reader is addressed by, or that is possessed, keeps its match: جينوك and جينوني are جينو. */
+    @Test
+    fun anArabicNameTakesTheSuffixItIsAddressedWith() {
+        assertTrue(GlossaryMatch.used("جينو", "جينوك"))
+        assertTrue(GlossaryMatch.used("جينو", "جينوني"))
+    }
+
     fun anArabicNameIsMatchedWithWhatArabicGluesOntoIt() {
         assertTrue(GlossaryMatch.used("جينو", "وجينو"))
         assertTrue(GlossaryMatch.used("جينو", "الجينو"))

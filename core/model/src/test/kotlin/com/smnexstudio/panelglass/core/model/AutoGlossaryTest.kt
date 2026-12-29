@@ -377,6 +377,107 @@ class AutoGlossaryTest {
         assertEquals(1, plan.suggest.size, "the same name in another case was not read as his term")
     }
 
+    /**
+     * A rendering that changed does not hand the row a gender one build answered.
+     *
+     * The pronoun rules are about the character, not about the spelling of the name: a build that says the row is now
+     * "Meena" and that she is a woman is one build, and one build does not overrule two. It is written as a dissent
+     * instead, and the pronoun moves only when a second build over a chapter nobody read before agrees.
+     */
+    @Test
+    fun aNewRenderingDoesNotHandTheRowAGenderFromOneBuild() {
+        val already = listOf(
+            GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "Mina", pronoun = Pronoun.HE, auto = true),
+        )
+
+        val plan = AutoGlossary.plan(
+            series, already, listOf(AutoGlossary.Term("ミナ", "Meena", 5)), lines("ミナ" to "Meena"),
+            genders = mapOf("ミナ" to Pronoun.SHE),
+        )
+
+        val row = plan.add.single()
+        assertEquals("Meena", row.target, "the row did not follow the series' new rendering")
+        assertEquals("one build handed the row its gender", Pronoun.HE, row.pronoun)
+        assertEquals("the dissent was not counted", 1, row.pronounDissent)
+        assertEquals(Pronoun.SHE, row.pronounDissentValue)
+
+        // The second build, over a chapter the first did not read, agrees: the pronoun moves and the count is cleared.
+        val second = AutoGlossary.plan(
+            series, listOf(row.copy(id = 21)), listOf(AutoGlossary.Term("ミナ", "Meena", 5)), lines("ミナ" to "Meena"),
+            fresh = true, genders = mapOf("ミナ" to Pronoun.SHE),
+        )
+
+        val moved = second.add.single()
+        assertEquals(Pronoun.SHE, moved.pronoun, "two builds agreeing did not move the pronoun")
+        assertEquals(0, moved.pronounDissent, "a count was left chasing the pronoun it never agreed to")
+    }
+
+    /** An empty or malformed reply marks nothing: it is not a series that stopped saying every name it ever said. */
+    @Test
+    fun anEmptyReplyMarksNoTermUncertain() {
+        val already = listOf(entry(21, "王都", "the capital", auto = true), entry(22, "ギルド", "the guild", auto = true))
+
+        val plan = AutoGlossary.plan(series, already, emptyList(), lines())
+
+        assertTrue(plan.uncertain.isEmpty(), "an empty reply marked the rows: ${plan.uncertain}")
+        assertTrue(plan.add.isEmpty())
+    }
+
+    /** One build may not empty the prompt: what it marks is bounded, and the builds after it mark the rest. */
+    @Test
+    fun oneBuildMarksAtMostHalfOfTheRows() {
+        val already = (1..6).map { entry(it.toLong(), "王都$it", "capital$it", auto = true) }
+
+        val plan = AutoGlossary.plan(
+            series, already, listOf(AutoGlossary.Term("王都1", "capital1", 5)), lines("王都1" to "capital1"),
+        )
+
+        assertEquals(listOf(2L, 3L, 4L), plan.uncertain, "a build marked more than half of the rows")
+    }
+
+    /** A term said three times in one line was counted as one line and dropped: it is three times said. */
+    @Test
+    fun aTermSaidThreeTimesInOneLineIsCounted() {
+        val pairs = listOf("ミナ ミナ ミナ" to "Mina Mina Mina")
+
+        assertEquals(3, AutoGlossary.countIn("ミナ", "Mina", pairs), "occurrences in one line were counted once")
+        val plan = AutoGlossary.plan(series, emptyList(), listOf(AutoGlossary.Term("ミナ", "Mina", 1)), pairs)
+        assertEquals(1, plan.add.size, "a term the line says three times was not taken")
+    }
+
+    /**
+     * The opening lines stay in the request when it has to give something up.
+     *
+     * They are the chapter that introduced the cast, and they are the oldest, so a request that dropped the oldest
+     * first dropped exactly the lines the pin was for: the newest lines then answered about a cast they never met.
+     */
+    @Test
+    fun theOpeningLinesStayInTheRequestThatHasToGiveSomethingUp() {
+        val opening = (1..AutoGlossary.MAX_OPENING_LINES).map {
+            "opening-%03d ".format(it) + "가".repeat(80) to "افتتاح-$it " + "ا".repeat(80)
+        }
+        val newest = (1..400).map { "newest-%03d ".format(it) + "가".repeat(80) to "أحدث-$it " + "ا".repeat(80) }
+
+        val payload = AutoGlossary.payload(opening + newest)
+
+        assertTrue(payload.contains("opening-001"), "the opening chapter was dropped from the request")
+        assertTrue(payload.contains("newest-400"), "the newest line was dropped from the request")
+        assertFalse(payload.contains("newest-001"), "a middle line was kept while the request overflowed")
+    }
+
+    /** The gender request reads the lines in the order the series wrote them, opening first. */
+    @Test
+    fun theGenderRequestReadsTheLinesInTheOrderTheSeriesWroteThem() {
+        val sources = (1..20).map { "line-%02d".format(it) }
+
+        val payload = AutoGlossary.genderPayload(listOf("ミナ"), sources)
+
+        assertTrue(
+            payload.indexOf("line-01") < payload.indexOf("line-20"),
+            "the lines reached the model newest first",
+        )
+    }
+
     /** The instruction says what the reply has to be, so a model that follows it needs no repair. */
     @Test
     fun thePromptAsksForTheShapeTheParserReads() {

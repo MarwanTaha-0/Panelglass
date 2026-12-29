@@ -119,6 +119,21 @@ class AppBackupTest {
      * build still names the list - the export used to carry it - so the refusal is what answers it: the phone keeps its
      * own entry, its lock and its key, and the screen is told the list stayed this phone's.
      */
+    /** A file does not start a translation by itself: whether a site opens translating is this phone's answer. */
+    @Test fun aRestoredSiteDoesNotStartTranslatingByItself() = runBlocking {
+        val file = BackupFile(sites = listOf(BackupSite("Reader", "https://reader.example/series/", autoTranslate = true)))
+
+        val mine = phone()
+        mine.backup.restore(file)
+        assertFalse("the file started translating a site by itself", mine.db.sites().all().single().autoTranslate)
+
+        // And a site this phone already has keeps its own answer: the file does not switch it off either.
+        val again = phone()
+        again.db.sites().upsert(Site(name = "Reader", url = "https://reader.example/series/", autoTranslate = true))
+        again.backup.restore(file)
+        assertTrue("a file switched off this phone's own auto-translate", again.db.sites().all().single().autoTranslate)
+    }
+
     @Test fun aFileThatNamesEntriesDoesNotMoveThem() = runBlocking {
         val file = BackupFile(
             settings = mapOf(
@@ -211,6 +226,7 @@ class AppBackupTest {
         val p = phone()
         p.settings.setReaderEngine(EngineId.GEMINI)
         p.settings.setCustomBaseUrl("https://api.example.com/v1")
+        p.settings.setAutoSwitchCustomKeys(true)
         val json = Json.parseToJsonElement(String(bytes(p, p.backup.create("1.0.0")))).jsonObject
         assertEquals(
             setOf(
@@ -226,7 +242,7 @@ class AppBackupTest {
         assertFalse("the batch engine travelled", "batchEngineId" in settings)
         assertFalse("the custom address travelled", "customBaseUrl" in settings)
         assertFalse("the entries travelled", "customKeys" in settings)
-        assertFalse("the key switch travelled", "autoSwitchCustom" in settings)
+        assertFalse("the key switch travelled", "autoSwitchCustomKeys" in settings)
         // What must never be in a file he keeps anywhere: keys, verdicts about this phone's pages, and the folders as
         // permissions. The folders travel as names only, and this phone has none.
         assertFalse("no prefetch verdicts", "prefetchChecks" in settings)

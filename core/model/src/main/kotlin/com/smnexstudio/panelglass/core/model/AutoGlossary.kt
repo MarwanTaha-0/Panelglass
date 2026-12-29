@@ -97,7 +97,9 @@ object AutoGlossary {
          * The app's own rows this build did not find, marked uncertain rather than deleted.
          *
          * A reply that came back malformed, or one read over a window that moved, is not the series dropping a term: a
-         * row leaves the prompt until a build finds it again, and keeps its pronoun and its count while it waits.
+         * row leaves the prompt until a build finds it again, and keeps its pronoun and its count while it waits. A
+         * build that stood behind no term at all marks none of them - one malformed answer is not a series that stopped
+         * saying every name it ever said.
          */
         val uncertain: List<Long> = emptyList(),
     ) {
@@ -140,21 +142,43 @@ object AutoGlossary {
     }
 
     /**
-     * The newest of [pairs] that fit: at most [most] of them and at most [chars] characters, oldest dropped first.
+     * The lines of [pairs] that fit: at most [most] of them and at most [chars] characters.
      *
-     * A build is about what the series says now, so a request that has to give something up gives up its oldest lines.
-     * The first pair is always kept, however long it is: a request with nothing in it answers nothing.
+     * The series' opening lines come first in [pairs] and are kept whatever the room is ([glossaryLines] puts them
+     * there): the chapter that introduced the cast is the one thing the request cannot lose, and a rule that gave up
+     * the oldest lines first gave up exactly that - the newest lines then answered about a cast they never introduced.
+     * The room that is left goes to the newest lines, because a build is about what the series says now. The result is
+     * in the order it was given: opening first, then the newest of the rest.
      */
     private fun fit(pairs: List<Pair<String, String>>, most: Int, chars: Int): List<Pair<String, String>> {
-        val kept = ArrayList<Pair<String, String>>()
-        var used = 0
-        for (pair in pairs.takeLast(most).asReversed()) {
+        val pinned = pairs.take(minOf(MAX_OPENING_LINES, most))
+        var used = pinned.sumOf { it.first.length + it.second.length + 6 }
+        val newest = ArrayList<Pair<String, String>>()
+        for (pair in pairs.drop(pinned.size).takeLast((most - pinned.size).coerceAtLeast(0)).asReversed()) {
             val size = pair.first.length + pair.second.length + 6
-            if (kept.isNotEmpty() && used + size > chars) break
-            kept += pair
+            if (used + size > chars) break
+            newest += pair
             used += size
         }
-        return kept.asReversed()
+        return pinned + newest.asReversed()
+    }
+
+    /**
+     * The lines of [lines] that fit the gender request, by the rule [fit] follows for the pairs.
+     *
+     * The opening lines are kept and the newest fill the room that is left, and they are written in the order the series
+     * wrote them: a request that listed the newest line first asked the model to read a series backwards.
+     */
+    private fun fitLines(lines: List<String>, most: Int, chars: Int): List<String> {
+        val pinned = lines.take(minOf(MAX_OPENING_LINES, most))
+        var used = pinned.sumOf { it.length }
+        val newest = ArrayList<String>()
+        for (line in lines.drop(pinned.size).takeLast((most - pinned.size).coerceAtLeast(0)).asReversed()) {
+            if (used + line.length > chars) break
+            newest += line
+            used += line.length
+        }
+        return pinned + newest.asReversed()
     }
 
     /**
@@ -178,12 +202,7 @@ object AutoGlossary {
     /** The gender request's user turn: the original lines, then the names to answer for, and no translation anywhere. */
     fun genderPayload(terms: List<String>, sources: List<String>): String = buildString {
         append("Lines:\n")
-        var used = 0
-        for (line in sources.takeLast(MAX_PAIRS).asReversed()) {
-            if (used + line.length > MAX_GENDER_CHARS) break
-            used += line.length
-            append("- ").append(line.trim()).append('\n')
-        }
+        for (line in fitLines(sources, MAX_PAIRS, MAX_GENDER_CHARS)) append("- ").append(line.trim()).append('\n')
         append("Names:\n")
         for (term in terms.take(MAX_TERMS)) append("- ").append(term.trim()).append('\n')
     }
@@ -272,8 +291,9 @@ object AutoGlossary {
         for ((term, count) in said) {
             // A function word is refused here, before a row exists: the list covers the languages it ships, and the
             // share rule covers every language. Nothing here can reach an entry he wrote - his rows only ever receive a
-            // proposal, and a proposal is not a row.
-            if (GlossaryFilter.rejects(term.source, count, linesRead)) continue
+            // proposal, and a proposal is not a row. The share is counted in lines, not occurrences: the count that
+            // ranks a term is how often it was said, and the share that rejects a word is how many lines say it.
+            if (GlossaryFilter.rejects(term.source, linesIn(term.source, term.target, pairs), linesRead)) continue
             val source = term.source.trim()
             val target = term.target.trim()
             if (source.isEmpty() || target.isEmpty()) continue
@@ -290,61 +310,79 @@ object AutoGlossary {
                 continue
             }
             val mineOwn = mine[k]
-            if (mineOwn != null && key(mineOwn.target) == key(target)) {
-                // The app's own row, same rendering: it is written again only to give it a pronoun, or to correct one.
-                // A row the original said nothing about is asked again by the next build, which is why null is written
-                // as null. A row that carries one keeps it until the evidence is corroborated: a build over the same
-                // chapters cannot answer differently and must not churn, and a single contradicting answer is a model
-                // answering a question it was not sure about - it takes two builds to overrule what two builds said.
-                val decided = mineOwn.pronoun
-                // A row this build found again is no longer uncertain, whatever else happens to it.
-                val settled = !mineOwn.uncertain
-                when {
-                    // No answer this build: the row stands as it is.
-                    gender == null -> if (settled) keep += mineOwn.source else add += mineOwn.copy(uncertain = false)
-                    // A pronoun for the first time.
-                    decided == null -> add += mineOwn.copy(
-                        pronoun = gender, pronounDissent = 0, pronounDissentValue = null, uncertain = false,
-                    )
-                    // The same answer as the one stored: what it disagreed with before is forgotten - but only by a
-                    // build that read a chapter the last one did not, because the same lines cannot answer otherwise.
-                    gender == decided -> when {
-                        fresh && mineOwn.pronounDissent > 0 ->
-                            add += mineOwn.copy(pronounDissent = 0, pronounDissentValue = null, uncertain = false)
-                        settled -> keep += mineOwn.source
-                        else -> add += mineOwn.copy(uncertain = false)
-                    }
-                    // A contradiction, from a chapter that was not read before. Two builds have to answer with the same
-                    // other gender: SHE and then THEY is not two builds agreeing, it is one build each.
-                    fresh -> {
-                        val dissent = if (mineOwn.pronounDissentValue == gender) mineOwn.pronounDissent + 1 else 1
-                        if (dissent >= CORROBORATION) {
-                            add += mineOwn.copy(
-                                pronoun = gender, pronounDissent = 0, pronounDissentValue = null, uncertain = false,
-                            )
-                        } else {
-                            add += mineOwn.copy(pronounDissent = dissent, pronounDissentValue = gender, uncertain = false)
-                        }
-                    }
-                    else -> if (settled) keep += mineOwn.source else add += mineOwn.copy(uncertain = false)
+            if (mineOwn != null) {
+                // The app's own row is written onto itself, not added beside itself: two spellings of one name are one
+                // row, and the row keeps the spelling the series wrote it with. Its pronoun is decided by the same rule
+                // whether the rendering stayed or moved - a new translation of a name is not a second opinion about the
+                // character, so a rendering that changed must not hand the row a pronoun one build answered, and must
+                // not leave a count of dissents chasing a pronoun the row never agreed to.
+                val same = key(mineOwn.target) == key(target)
+                val next = afterPronoun(mineOwn, gender, fresh)
+                if (same && next == null) {
+                    keep += mineOwn.source
+                } else {
+                    add += (next ?: mineOwn).let { if (same) it else it.copy(target = target) }
                 }
                 continue
             }
-            // The app's own row with a new rendering is written onto itself, not added beside itself: two spellings of
-            // one name are one row, and the row keeps the spelling the series wrote it with.
-            if (mineOwn != null) {
-                add += mineOwn.copy(target = target, pronoun = gender ?: mineOwn.pronoun, uncertain = false)
-            } else {
-                // A new automatic row carries the gender the second request gave it. A row of his is never touched here:
-                // a pronoun he set by hand is his.
-                add += GlossaryEntry(seriesKey = seriesKey, source = source, target = target, pronoun = gender, auto = true)
-            }
+            // A new automatic row carries the gender the second request gave it. A row of his is never touched here: a
+            // pronoun he set by hand is his.
+            add += GlossaryEntry(seriesKey = seriesKey, source = source, target = target, pronoun = gender, auto = true)
             if (add.size >= MAX_TERMS) break
         }
         // The app's own rows this build did not find are marked, not deleted: a reply that came back malformed is not the
-        // series dropping a term, and a term dropped here would take its pronoun and its count with it.
-        val uncertain = mine.values.filter { key(it.source) !in written && !it.uncertain }.map { it.id }
+        // series dropping a term, and a term dropped here would take its pronoun and its count with it. A build that
+        // stood behind no term at all marks nothing - an empty reply is not a series that stopped saying every name it
+        // ever said, and marking them all would empty the prompt on the word of one malformed answer.
+        // And one build may not mark more than half of them at once: a reply that says the series dropped most of what
+        // it knew is a reply that read a window that moved, and marking all of it would empty the prompt on that word.
+        // What is left is marked by the builds after it, one step at a time.
+        val uncertain = if (written.isEmpty()) emptyList()
+        else mine.values.filter { key(it.source) !in written && !it.uncertain }
+            .sortedBy { it.id }
+            .take((mine.size / 2).coerceAtLeast(1))
+            .map { it.id }
         return Plan(add, suggest, keep + add.map { it.source }, uncertain)
+    }
+
+    /**
+     * The app's own row after this build, or null when it stands as it is.
+     *
+     * A pronoun the row does not have yet is taken from this build. One it has is replaced only when [CORROBORATION]
+     * builds over chapters that were not read before answered with the same other gender: one contradicting answer is a
+     * model answering a question it was not sure about, and SHE and then THEY is not two builds agreeing, it is one
+     * build each. The count is cleared when the pronoun changes, so nothing is left counting towards a pronoun the row
+     * no longer carries. A row the original said nothing about this build is asked again by the next one, which is why a
+     * missing answer writes nothing rather than writing null over what a build already settled.
+     */
+    private fun afterPronoun(row: GlossaryEntry, gender: Pronoun?, fresh: Boolean): GlossaryEntry? {
+        // A row this build found again is no longer uncertain, whatever else happens to it.
+        val settled = !row.uncertain
+        val decided = row.pronoun
+        return when {
+            // No answer this build: the row stands as it is.
+            gender == null -> if (settled) null else row.copy(uncertain = false)
+            // A pronoun for the first time.
+            decided == null -> row.copy(pronoun = gender, pronounDissent = 0, pronounDissentValue = null, uncertain = false)
+            // The same answer as the one stored: what it disagreed with before is forgotten - but only by a build that
+            // read a chapter the last one did not, because the same lines cannot answer otherwise.
+            gender == decided -> when {
+                fresh && row.pronounDissent > 0 ->
+                    row.copy(pronounDissent = 0, pronounDissentValue = null, uncertain = false)
+                settled -> null
+                else -> row.copy(uncertain = false)
+            }
+            // A contradiction, from a chapter that was not read before.
+            fresh -> {
+                val dissent = if (row.pronounDissentValue == gender) row.pronounDissent + 1 else 1
+                if (dissent >= CORROBORATION) {
+                    row.copy(pronoun = gender, pronounDissent = 0, pronounDissentValue = null, uncertain = false)
+                } else {
+                    row.copy(pronounDissent = dissent, pronounDissentValue = gender, uncertain = false)
+                }
+            }
+            else -> if (settled) null else row.copy(uncertain = false)
+        }
     }
 
     /**
@@ -352,6 +390,16 @@ object AutoGlossary {
      * [target]. The same rule a page is searched with ([GlossaryMatch]) counts each side.
      */
     fun countIn(source: String, target: String, pairs: List<Pair<String, String>>): Int =
+        pairs.sumOf { minOf(GlossaryMatch.count(source, it.first), GlossaryMatch.count(target, it.second)) }
+
+    /**
+     * How many of [pairs] say the term at all: one line counts once however many times it says the term.
+     *
+     * This is the denominator's numerator for [GlossaryFilter]'s share rule: a line that says a name three times is
+     * still one line of the series that talks about the character, and a share computed from occurrences would read an
+     * emphatic line as a word used everywhere.
+     */
+    fun linesIn(source: String, target: String, pairs: List<Pair<String, String>>): Int =
         pairs.count { GlossaryMatch.used(source, it.first) && GlossaryMatch.used(target, it.second) }
 
     /**

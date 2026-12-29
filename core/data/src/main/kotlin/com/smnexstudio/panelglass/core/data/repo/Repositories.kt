@@ -6,6 +6,7 @@ import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.db.SFX_KEEP_MS
 import com.smnexstudio.panelglass.core.data.prefs.NavigationAllowList
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.model.AutoGlossary
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.HistoryEntry
 import com.smnexstudio.panelglass.core.model.SeriesNotes
@@ -189,6 +190,15 @@ class GlossaryRepository @Inject constructor(private val db: PanelglassDb) {
             // and keeps its pronoun and its count while it waits.
             for (id in plan.uncertain) db.glossary().markUncertain(id)
             for (suggestion in plan.suggest) db.glossary().setSuggestion(suggestion.id, suggestion.target.take(GlossaryEntry.MAX_CHARS))
+            // The table is bounded: a series whose replies keep failing would otherwise pile up rows no build stands
+            // behind, and every one of them is a row the next build reads and the screen counts. Once the app's own rows
+            // are over the ceiling, the ones no build has found go first, oldest first. A row of his is never touched.
+            val auto = db.glossary().forSeries(seriesKey).filter { it.auto }
+            if (auto.size > AutoGlossary.MAX_TERMS) {
+                for (row in auto.filter { it.uncertain }.sortedBy { it.id }.take(auto.size - AutoGlossary.MAX_TERMS)) {
+                    db.glossary().delete(row)
+                }
+            }
         }
     }
 
