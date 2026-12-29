@@ -54,3 +54,19 @@ internal fun prefetchReason(
     verdict == PrefetchVerdict.UNCHECKED -> PrefetchWhy.UNCHECKED
     else -> PrefetchWhy.PREPARING
 }
+
+/**
+ * The line under the bar after a check that did not pass, in the order the facts are about the site.
+ *
+ * [unmeasured] is [unmeasuredReason]: a fault of this second, and no answer about the site. The bar used to name one of
+ * its own verdicts for it - a rate limit read as "this site was refused" - which told him the site could not prepare
+ * ahead when nothing about the site had been measured. A check that could not run leaves the site unchecked, and `Check
+ * again` is offered on it.
+ */
+internal fun prefetchWhyAfterCheck(reason: String, hidden: Boolean, unmeasured: String?): PrefetchWhy = when {
+    unmeasured != null -> PrefetchWhy.UNCHECKED
+    hidden -> PrefetchWhy.HIDDEN_FAILED
+    reason == "no-image" || reason == "fetch-failed" -> PrefetchWhy.CANNOT_FETCH
+    reason == "centre-empty" -> PrefetchWhy.UNCHECKED
+    else -> PrefetchWhy.REJECTED
+}

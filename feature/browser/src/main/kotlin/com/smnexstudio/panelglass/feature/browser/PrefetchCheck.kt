@@ -62,6 +62,51 @@ internal fun unmeasuredReason(reason: String, pending: Int, noTextIsFault: Boole
 }
 
 /**
+ * What one check may write down about the site: its own answer, or nothing because the answer was this second's.
+ *
+ * [NOTHING] is the whole point of the rule. Naming the filing here rather than in four branches of the reader is what
+ * makes it testable: a spent key or a rate limit files nothing on the ordinary path and nothing on the hidden window's,
+ * while an answer that really was about the site still writes one.
+ */
+internal enum class PrefetchFiling {
+    /** The hidden window's own answer, filed under its own key. */
+    OFFSCREEN,
+    /** Nothing measured, so nothing filed: the check ran into this second, not into the site. */
+    NOTHING,
+    /** A page that finished loading and had no image to fetch: the site's own answer, filed as one. */
+    NO_FETCH,
+    /** A comparison that ran: the site's answer, filed as a refusal or an agreement. */
+    AGREEMENT,
+}
+
+/**
+ * What this check may file against the site, given why it ended and what it was answering about.
+ *
+ * [hidden] is the hidden window's proof, which is filed under its own key and whose render can fail on its own. A render
+ * that never finished and an engine that could not translate are both [PrefetchFiling.NOTHING]: the site was never
+ * measured, and a verdict outlives the page it was measured on.
+ */
+internal fun prefetchFiling(
+    reason: String,
+    pending: Int,
+    noTextIsFault: Boolean,
+    hidden: Boolean,
+    renderFailed: Boolean,
+): PrefetchFiling {
+    val unmeasured = unmeasuredReason(reason, pending, noTextIsFault)
+    return when {
+        hidden -> if (renderFailed || unmeasured != null) PrefetchFiling.NOTHING else PrefetchFiling.OFFSCREEN
+        unmeasured != null -> PrefetchFiling.NOTHING
+        // The middle of the screen was not on the page image's text: a verdict here would condemn a site for where he
+        // happened to be scrolled.
+        reason == "centre-empty" -> PrefetchFiling.NOTHING
+        // Only a page whose images had finished says anything about the site.
+        (reason == "no-image" || reason == "fetch-failed") && pending == 0 -> PrefetchFiling.NO_FETCH
+        else -> PrefetchFiling.AGREEMENT
+    }
+}
+
+/**
  * Compares the page image translated whole against what the viewport path produced for the same page.
  *
  * This is the ship criterion for the whole prepare-ahead path: a site whose two translations disagree never prefetches
@@ -71,8 +116,15 @@ internal fun unmeasuredReason(reason: String, pending: Int, noTextIsFault: Boole
 class PrefetchCheck(
     /** Whether the page image could be obtained at all. A canvas identity, or a failed fetch, is false. */
     private val fetch: suspend (String) -> Boolean,
-    /** Translates that page image whole and returns the translated lines, in reading order. */
-    private val translateWhole: suspend (String) -> List<String>,
+    /**
+     * Translates that page image whole and returns the translated lines, in reading order.
+     *
+     * Null is the engine failing to translate the page image at all - a spent key, a rate limit, a timeout. It is its own
+     * answer because an empty list is what a page with no text looks like, and the two are not the same fact: the first
+     * is this second's fault, the second is the page's own answer. Read as one, a rate-limited check wrote a permanent
+     * refusal against the site.
+     */
+    private val translateWhole: suspend (String) -> List<String>?,
     /** One line per comparison, so a real rejection can be told apart from an OCR miss on his phone. */
     private val log: (String) -> Unit = {},
     /**
@@ -128,6 +180,12 @@ class PrefetchCheck(
             throw e
         } catch (e: Exception) {
             return PrefetchCheckResult(host, identity, false, 0f, "translate-failed")
+        }
+        if (lines == null) {
+            // The engine could not translate the page image at all. Named as its own reason, never as a page that read
+            // nothing: the first files no verdict, and the second is the site's own answer.
+            log("compare host=$host engine could not translate the page image")
+            return PrefetchCheckResult(host, identity, agrees = false, agreement = 0f, reason = "translate-failed")
         }
         val whole = lines.joinToString(" ")
         if (whole.isBlank()) {

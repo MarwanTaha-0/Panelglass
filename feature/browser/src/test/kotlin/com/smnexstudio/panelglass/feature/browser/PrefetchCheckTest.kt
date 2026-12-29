@@ -95,6 +95,43 @@ class PrefetchCheckTest {
         assertEquals("no-text", result.reason)
     }
 
+    /**
+     * A spent key or a rate limit is not a page with no text, and it files no verdict on either path.
+     *
+     * The engine answers with a failure rather than throwing, and the reader handed that to the check as an empty
+     * translation: a "no text" the report read as the site's own answer, so one rate-limited check wrote a permanent
+     * refusal against the site. It is its own reason now, and the filing rule reads it as nothing measured.
+     */
+    @Test fun aSpentKeyIsNotAPageWithNoTextAndFilesNoVerdict() = runBlocking {
+        val check = PrefetchCheck(fetch = { true }, translateWhole = { null })
+        val result = check.run("plain.example", page, viewport)
+        assertFalse(result.agrees)
+        assertEquals("translate-failed", result.reason)
+        assertEquals("engine-could-not-translate", unmeasuredReason(result.reason, pending = 0, noTextIsFault = false))
+        // The ordinary check and the hidden window's own proof: neither may file a refusal for it.
+        assertEquals(
+            PrefetchFiling.NOTHING,
+            prefetchFiling(result.reason, pending = 0, noTextIsFault = false, hidden = false, renderFailed = false),
+        )
+        assertEquals(
+            PrefetchFiling.NOTHING,
+            prefetchFiling(result.reason, pending = 0, noTextIsFault = false, hidden = true, renderFailed = false),
+        )
+    }
+
+    /** And the answers that are about the site still file one, so the rule cannot quietly stop writing verdicts. */
+    @Test fun anAnswerAboutTheSiteStillFilesAVerdict() {
+        assertEquals(PrefetchFiling.AGREEMENT, prefetchFiling("compared", 0, false, hidden = false, renderFailed = false))
+        assertEquals(PrefetchFiling.OFFSCREEN, prefetchFiling("compared", 0, false, hidden = true, renderFailed = false))
+        assertEquals(PrefetchFiling.NO_FETCH, prefetchFiling("no-image", 0, false, hidden = false, renderFailed = false))
+        // An image still arriving is this second's: no "nothing to fetch" is filed for it.
+        assertEquals(PrefetchFiling.NOTHING, prefetchFiling("no-image", 2, false, hidden = false, renderFailed = false))
+        assertEquals(PrefetchFiling.NOTHING, prefetchFiling("no-text", 0, true, hidden = false, renderFailed = false))
+        assertEquals(PrefetchFiling.NOTHING, prefetchFiling("no-text", 0, true, hidden = true, renderFailed = false))
+        assertEquals(PrefetchFiling.NOTHING, prefetchFiling("compared", 0, false, hidden = true, renderFailed = true))
+        assertEquals(PrefetchFiling.NOTHING, prefetchFiling("centre-empty", 0, false, hidden = false, renderFailed = false))
+    }
+
     @Test fun theSameWordsFromBothPathsPassAndReportTheirAgreement() = runBlocking {
         val check = PrefetchCheck(fetch = { true }, translateWhole = { listOf("he turned around and", "the door was already open") })
         val result = check.run("plain.example", page, viewport)

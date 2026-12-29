@@ -69,4 +69,24 @@ class PrefetchWhyTest {
     fun aTrustedSiteOnAGoodConnectionIsPreparing() {
         assertEquals(PrefetchWhy.PREPARING, prefetchReason(3, networkAllowed = true, verdict = PrefetchVerdict.TRUSTED, cannotFetch = false))
     }
+
+    /**
+     * A check that could not run leaves the site unchecked, and never names a verdict it did not reach.
+     *
+     * A spent key or a rate limit came back as a failed comparison, so the line under the bar read `REJECTED` - and on
+     * the hidden window's path `HIDDEN_FAILED` - for a site nothing had been measured on. The fault is named in the
+     * detail line instead, and `Check again` is offered because the site is still unchecked.
+     */
+    @Test
+    fun aFaultOfThisSecondIsNotARefusalOnTheBar() {
+        val engine = "engine-could-not-translate"
+        assertEquals(PrefetchWhy.UNCHECKED, prefetchWhyAfterCheck("translate-failed", hidden = false, unmeasured = engine))
+        assertEquals(PrefetchWhy.UNCHECKED, prefetchWhyAfterCheck("translate-failed", hidden = true, unmeasured = engine))
+        assertEquals(PrefetchWhy.UNCHECKED, prefetchWhyAfterCheck("no-text", hidden = true, unmeasured = "no-text-from-a-fault"))
+        // The answers that are about the site keep their own words.
+        assertEquals(PrefetchWhy.REJECTED, prefetchWhyAfterCheck("compared", hidden = false, unmeasured = null))
+        assertEquals(PrefetchWhy.HIDDEN_FAILED, prefetchWhyAfterCheck("compared", hidden = true, unmeasured = null))
+        assertEquals(PrefetchWhy.CANNOT_FETCH, prefetchWhyAfterCheck("no-image", hidden = false, unmeasured = null))
+        assertEquals(PrefetchWhy.UNCHECKED, prefetchWhyAfterCheck("centre-empty", hidden = false, unmeasured = null))
+    }
 }

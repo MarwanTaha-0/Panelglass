@@ -958,8 +958,22 @@ class ReaderViewModel @Inject constructor(
                         },
                         translateWhole = { id ->
                             val image = if (hiddenRequested) hiddenPageImage(id) else fetchedForProof.also { fetchedForProof = null }
-                            image?.let { translatePageImage(id, cfg, it, proofOnly = true, shouldYield = moved) }
-                                ?.takeIf { it.translated }?.sources.orEmpty()
+                            if (image == null) {
+                                // No page image at all: a render that never finished or a fetch that failed. The check's
+                                // own "no text" carries the cause, which is where that fact belongs.
+                                emptyList()
+                            } else {
+                                val whole = translatePageImage(id, cfg, image, proofOnly = true, shouldYield = moved)
+                                when {
+                                    // The engine could not translate the page image: a spent key, a rate limit. The
+                                    // check names it as a fault and files nothing, instead of reading it as no text.
+                                    whole.engineFailed -> null
+                                    // The strip read stopped early, so what came back is part of the page and not a
+                                    // comparison of it: the cause line already says where it stopped.
+                                    !whole.translated -> emptyList()
+                                    else -> whole.sources
+                                }
+                            }
                         },
                         // The comparison's own numbers, through the one logger that writes nothing in a private window.
                         log = { line -> noteGate(line) },
@@ -987,35 +1001,36 @@ class ReaderViewModel @Inject constructor(
                     // image, or a "no text" a broken render or a cache-only read produced. A verdict is a fact about a
                     // site that outlives the page, so none of those may write one.
                     val unmeasured = unmeasuredReason(proof.reason, pending, lastWholeCauseIsFault)
-                    if (hiddenRequested) {
-                        // A renderer fault is not the site's answer: nothing is filed against the host for it.
-                        if (prefetchDetail.value != "render-failed" && unmeasured == null) {
+                    // One answer, filed once: the check's own answer about the site, or nothing because the answer was
+                    // this second's. The rule lives in prefetchFiling so a spent key cannot file a refusal on either
+                    // path - the ordinary one or the hidden window's.
+                    when (
+                        prefetchFiling(
+                            proof.reason, pending, lastWholeCauseIsFault, hiddenRequested,
+                            renderFailed = prefetchDetail.value == "render-failed",
+                        )
+                    ) {
+                        PrefetchFiling.OFFSCREEN -> {
                             prefetchRecord.recordOffscreen(host, engine, scale, proof.agrees)
                             // This window's own answer, drawn as the refusal and dropped when he asks again.
                             if (!proof.agrees) hiddenWindowRefused.update { it + key }
                         }
-                        _hiddenWindowAsked.update { it - key }
-                    } else if (unmeasured != null) {
-                        // Nothing about the site was measured: what happened is this second's fault and not the site's,
-                        // so nothing is filed against it. The check runs again on the next page, and the line under the
-                        // bar says what happened instead of telling him the site cannot prepare ahead.
-                        noteGate("gate unmeasured host=$host reason=${proof.reason} why=$unmeasured")
-                        prefetchDetail.value = when (unmeasured) {
-                            "image-still-arriving" -> "the page's image was still arriving"
-                            "engine-could-not-translate" -> "the engine could not translate the page image"
-                            else -> lastWholeCause ?: "the page image read nothing this time"
+                        PrefetchFiling.NOTHING -> if (!hiddenRequested && unmeasured != null) {
+                            // Nothing about the site was measured: what happened is this second's fault and not the
+                            // site's, so nothing is filed against it. The check runs again on the next page, and the
+                            // line under the bar says what happened instead of telling him the site cannot prepare
+                            // ahead.
+                            noteGate("gate unmeasured host=$host reason=${proof.reason} why=$unmeasured")
+                            prefetchDetail.value = when (unmeasured) {
+                                "image-still-arriving" -> "the page's image was still arriving"
+                                "engine-could-not-translate" -> "the engine could not translate the page image"
+                                else -> lastWholeCause ?: "the page image read nothing this time"
+                            }
                         }
-                    } else if (proof.reason == "centre-empty") {
-                        // The middle of the screen was not on the page image's text, so nothing about the site was
-                        // measured: a verdict here would condemn a site for where he happened to be scrolled.
-                    } else if ((proof.reason == "no-image" || proof.reason == "fetch-failed") && pending == 0) {
-                        // Only a page whose images had finished says anything about the site. A fetch that failed while
-                        // its image was still arriving is a fact about this second, and written down it would stand for
-                        // the site for good.
-                        prefetchRecord.recordNoFetch(host, engine, scale)
-                    } else {
-                        prefetchRecord.record(host, engine, scale, proof.agrees)
+                        PrefetchFiling.NO_FETCH -> prefetchRecord.recordNoFetch(host, engine, scale)
+                        PrefetchFiling.AGREEMENT -> prefetchRecord.record(host, engine, scale, proof.agrees)
                     }
+                    if (hiddenRequested) _hiddenWindowAsked.update { it - key }
                     logPrefetchVerdict(host, engine, scale, proof.agrees, proof.agreement, 1)
                     if (!stillHere()) return@launch
                     if (proof.agrees) {
@@ -1043,12 +1058,7 @@ class ReaderViewModel @Inject constructor(
                                     "ratio=${"%.3f".format(proof.agreement)} bar=${proof.bar} -> refused",
                             )
                         }
-                        prefetchWork.value = when {
-                            hiddenRequested -> PrefetchWhy.HIDDEN_FAILED
-                            proof.reason == "no-image" || proof.reason == "fetch-failed" -> PrefetchWhy.CANNOT_FETCH
-                            proof.reason == "centre-empty" -> PrefetchWhy.UNCHECKED
-                            else -> PrefetchWhy.REJECTED
-                        }
+                        prefetchWork.value = prefetchWhyAfterCheck(proof.reason, hiddenRequested, unmeasured)
                     }
                 } finally {
                     fetchedForProof?.bitmap?.recycle()
@@ -1307,6 +1317,13 @@ class ReaderViewModel @Inject constructor(
         /** False when the engine failed: nothing was prepared, and the screen must translate that page itself. */
         val translated: Boolean,
         /**
+         * True when the engine itself could not translate at all - a spent key, a rate limit, a timeout.
+         *
+         * Its own fact because an empty [sources] is what a page with no text looks like: the check files the first as a
+         * fault of this second and files nothing, and reads the second as the page's own answer.
+         */
+        val engineFailed: Boolean = false,
+        /**
          * False when only part of a long page was read - the windows from where he was looking downward, with the ones
          * above him left for a scroll up. The page is not marked prepared, so a later pass can finish it from wherever he
          * is looking then.
@@ -1555,7 +1572,14 @@ class ReaderViewModel @Inject constructor(
                 onFailure = {
                     lastWholeStages = stageMs.entries.joinToString(" ") { it.key + "=" + it.value } + " total=failed"
                     lastWholeRead = lastWholeRead + " engine=failed"
-                    WholePage(emptyList(), emptyList(), image.drawnHidden, emptyList(), translated = false)
+                    // A spent key or a rate limit is this second's fault, not the page's. Named as a fault so the bar and
+                    // the report say what happened, and carried out as its own answer rather than as an empty
+                    // translation, which the check could only read as a page with no text.
+                    lastWholeCause = "the engine could not translate the page image"
+                    lastWholeCauseIsFault = true
+                    WholePage(
+                        emptyList(), emptyList(), image.drawnHidden, emptyList(), translated = false, engineFailed = true,
+                    )
                 },
             )
         } finally {
