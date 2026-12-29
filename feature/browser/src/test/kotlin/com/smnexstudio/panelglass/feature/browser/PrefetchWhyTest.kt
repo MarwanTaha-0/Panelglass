@@ -2,6 +2,8 @@ package com.smnexstudio.panelglass.feature.browser
 
 import com.smnexstudio.panelglass.core.model.PrefetchVerdict
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -11,6 +13,31 @@ import org.junit.Test
  * feature that does nothing. The first shut gate is the one named, because it is the one he can open first.
  */
 class PrefetchWhyTest {
+
+    /**
+     * The bar offers `Check again` in every stop state where the answer can be asked for again, and only there.
+     *
+     * It was offered in three of them - a refusal, a site with no image to fetch, a hidden window that failed - and a
+     * check that never ran, or a page that could not be prepared, left him with a line and nothing to press.
+     */
+    @Test
+    fun theQuestionCanBeAskedAgainInEveryStopState() {
+        for (why in listOf(
+            PrefetchWhy.REJECTED, PrefetchWhy.CANNOT_FETCH, PrefetchWhy.HIDDEN_FAILED,
+            PrefetchWhy.UNCHECKED, PrefetchWhy.PAGE_FAILED,
+        )) {
+            assertTrue("$why is a stop state and the bar offers no way out of it", offersCheckAgain(why))
+        }
+        // Working states, and the two answers he set himself, are not a question.
+        for (why in listOf(
+            PrefetchWhy.PREPARING, PrefetchWhy.CHECK_PENDING, PrefetchWhy.QUEUED, PrefetchWhy.READY,
+            PrefetchWhy.IDLE, PrefetchWhy.OFF_IN_SETTINGS, PrefetchWhy.NETWORK, PrefetchWhy.NO_PAGES_LEFT,
+            PrefetchWhy.NO_CHAPTER_IMAGES, PrefetchWhy.NO_CURRENT_IMAGE, PrefetchWhy.START_TRANSLATION,
+            PrefetchWhy.READING_CHAPTER, null,
+        )) {
+            assertFalse("$why offered Check again over something that is not a question", offersCheckAgain(why))
+        }
+    }
 
     @Test
     fun zeroPagesIsTheSetting() {

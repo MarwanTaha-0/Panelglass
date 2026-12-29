@@ -21,6 +21,20 @@ enum class PrefetchWhy {
 }
 
 /**
+ * Whether the bar offers `Check again` in this state.
+ *
+ * Every state where prepare-ahead is stopped by something that can be asked about again: a stored answer that said no
+ * (a refusal, a site with no image to fetch, a hidden window that failed), a check that never ran, and a page that
+ * could not be prepared. A state that is working, or one he set himself (off, Wi-Fi only), is not a question.
+ */
+internal fun offersCheckAgain(why: PrefetchWhy?): Boolean = when (why) {
+    PrefetchWhy.REJECTED, PrefetchWhy.CANNOT_FETCH, PrefetchWhy.HIDDEN_FAILED,
+    PrefetchWhy.UNCHECKED, PrefetchWhy.PAGE_FAILED,
+    -> true
+    else -> false
+}
+
+/**
  * The one gate that is holding prepare-ahead back, in the order the reader passes them.
  *
  * Kept as a function of its inputs rather than read off the view model so the order is testable: the first gate that is

@@ -1073,6 +1073,8 @@ class ReaderViewModel @Inject constructor(
 
     private fun planAhead(view: WebView, chapter: String, cfg: TranslateConfig, current: String, hiddenOnly: Boolean) {
         prefetchPlan?.cancel()
+        // Remembered so a scroll too small to capture can re-aim the window from the page image the app last knew.
+        lastPlannedIdentity = current
         val scrollAt = lastScrollAt
         prefetchPlan = viewModelScope.launch {
             // Reading the chapter's page list is work the reader can see: without a line here the bar kept whatever the
@@ -1794,6 +1796,9 @@ class ReaderViewModel @Inject constructor(
     /** When the page last scrolled: prepare-ahead stays off it for a few seconds afterwards. */
     private var lastScrollAt = 0L
 
+    /** The page image the pages ahead were last planned from: a small scroll re-aims the plan from it. */
+    private var lastPlannedIdentity: String? = null
+
     /**
      * Takes one viewport snapshot, with the areas the screen has already patched.
      *
@@ -1939,7 +1944,29 @@ class ReaderViewModel @Inject constructor(
                 try { unit.await() } finally { viewportWantsPriority = false }
             }
             if (web === view && _ui.value.url == chapter && scrollTicks.value == tick && _screen.value.active) translateViewport()
-        } else reanchor()
+        } else {
+            reanchor()
+            // A scroll too small to capture still moves the window the pages ahead are counted from, and the line under
+            // the bar went on describing the window he had already left.
+            replanAfterScroll()
+        }
+    }
+
+    /**
+     * Re-aims the pages ahead from where he is now, without a capture.
+     *
+     * A scroll below the capture threshold leaves the sample dropped by design (it was measured at another offset), so
+     * the window is re-aimed from the page image the last plan was made from: a small scroll almost always still has
+     * that image on screen, and a plan that turns out to be about the page he left is replaced by the next capture's.
+     */
+    private fun replanAfterScroll() {
+        val view = web ?: return
+        val chapter = _ui.value.url
+        val cfg = _ui.value.config ?: return
+        val current = lastPlannedIdentity ?: return
+        if (scanRunning || pageText.hidden.value) return
+        if (settings.value.readerPrefetch <= 0 || !prefetchMayRunNow()) return
+        planAhead(view, chapter, cfg, current, hiddenOnly = false)
     }
 
     /** From the WebViewClient: the zoom changed (a pinch need not scroll, and scroll steps can lag the scale). */
@@ -2403,6 +2430,11 @@ class ReaderViewModel @Inject constructor(
             withContext(NonCancellable) {
                 withContext(Dispatchers.Main) { web?.keepScreenOn = false }
                 _screen.update { it.copy(scan = null, working = false, wait = null) }
+                // The scan is over: the pages ahead are planned again from the page he is on now, which the scan left
+                // the bar describing as it was before it started.
+                prefetchSample?.let { sample ->
+                    web?.let { view -> planAhead(view, _ui.value.url, sample.cfg, sample.identity, hiddenOnly = false) }
+                }
                 // The page goes back to where the scan started: on a normal end, and on a cancel by the button.
                 // A cancel by a touch keeps the place the user took over at (this run's restore is false then).
                 if (run.restore) scrollPageTo(run.startY)
