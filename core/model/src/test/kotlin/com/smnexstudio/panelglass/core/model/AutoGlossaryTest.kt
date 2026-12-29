@@ -28,6 +28,118 @@ class AutoGlossaryTest {
         said.flatMap { (source, target) -> List(count) { "$source が来た" to "ثم $target" } } +
             List(others) { "静かな部屋" to "غرفة هادئة" }
 
+    /**
+     * "Crow" and "The Crow" are one term, and the row keeps the form the series writes more often.
+     *
+     * The article is how the line said it, not part of what the series calls the thing. Two rows said it twice in every
+     * prompt, and the one the model was told about twice was the same word.
+     */
+    @Test
+    fun aTermWrittenWithItsArticleIsOneTermAndKeepsTheFormTheSeriesUses() {
+        // Five lines say "The Crow", one says "Crow" on its own: the article is how this series writes it.
+        val pairs = List(5) { "The Crow が来た" to "ثم الغراب" } + listOf("Crow が来た" to "ثم الغراب")
+        val found = listOf(AutoGlossary.Term("The Crow", "الغراب", 5), AutoGlossary.Term("Crow", "الغراب", 1))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found, pairs, tgt = Lang.AR)
+
+        assertEquals(1, plan.add.size, "the two spellings made two rows: ${plan.add.map { it.source }}")
+        assertEquals("The Crow", plan.add.single().source, "the row lost the form the series writes")
+        assertEquals("الغراب", plan.add.single().target)
+    }
+
+    /** The same term without its article in most lines keeps the bare form. */
+    @Test
+    fun aTermTheSeriesWritesWithoutItsArticleKeepsTheBareForm() {
+        val pairs = listOf("The Crow が来た" to "ثم الغراب") + List(5) { "Crow が来た" to "ثم الغراب" }
+        val found = listOf(AutoGlossary.Term("The Crow", "الغراب", 1), AutoGlossary.Term("Crow", "الغراب", 5))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found, pairs, tgt = Lang.AR)
+
+        assertEquals(listOf("Crow"), plan.add.map { it.source })
+    }
+
+    /** Two sources the translations both rendered the same way are one term, and the lines decide which one stays. */
+    @Test
+    fun twoSourcesWithOneRenderingAreOneTerm() {
+        val pairs = List(4) { "SUHP が来た" to "ثم سو" } + List(3) { "SUH が来た" to "ثم سو" }
+        val found = listOf(AutoGlossary.Term("SUH", "سو", 3), AutoGlossary.Term("SUHP", "سو", 4))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found, pairs, tgt = Lang.AR)
+
+        assertEquals(1, plan.add.size, "two rows were written for one rendering: ${plan.add.map { it.source }}")
+        assertEquals("SUHP", plan.add.single().source, "the row did not go to the source the lines back more")
+    }
+
+    /** A rendering that is the original string again is not a translation, and a row is not written for it. */
+    @Test
+    fun aRenderingTheSameAsTheOriginalIsNotATerm() {
+        val pairs = List(3) { "3B2S が来た" to "ثم 3B2S" }
+        val found = listOf(AutoGlossary.Term("3B2S", "3B2S", 3))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found, pairs, tgt = Lang.AR)
+
+        assertTrue(plan.add.isEmpty(), "a term whose rendering is its own source was written: ${plan.add.map { it.source }}")
+    }
+
+    /** A rendering outside the series' own script is not a translation of it. */
+    @Test
+    fun aRenderingInAnotherScriptIsNotATerm() {
+        val pairs = List(3) { "JOOHEON が来た" to "ثم JOOHEON" }
+        val found = listOf(AutoGlossary.Term("JOOHEON", "JOOHEON", 3), AutoGlossary.Term("ミナ", "Mina", 3))
+        val lines = pairs + List(3) { "ミナ が来た" to "ثم Mina" }
+
+        val plan = AutoGlossary.plan(series, emptyList(), found, lines, tgt = Lang.AR)
+
+        assertTrue(plan.add.isEmpty(), "a Latin rendering was filed in an Arabic series: ${plan.add.map { it.target }}")
+    }
+
+    /** A term said three times in one chapter is that chapter's word, and it is not a row until another says it. */
+    @Test
+    fun aTermSaidInOneChapterOnlyIsNotARow() {
+        val pairs = List(3) { "ミナ が来た" to "ثم مينة" }
+        val found = listOf(AutoGlossary.Term("ミナ", "مينة", 3))
+
+        val oneChapter = AutoGlossary.plan(series, emptyList(), found, pairs, chapterOf = List(3) { 10L }, tgt = Lang.AR)
+        val twoChapters = AutoGlossary.plan(series, emptyList(), found, pairs, chapterOf = listOf(10L, 10L, 11L), tgt = Lang.AR)
+
+        assertTrue(oneChapter.add.isEmpty(), "a word said in one chapter became a row: ${oneChapter.add.map { it.source }}")
+        assertEquals(listOf("ミナ"), twoChapters.add.map { it.source }, "a term the series says twice over was dropped")
+    }
+
+    /** And a caller that gives no chapters turns that rule off rather than dropping everything. */
+    @Test
+    fun withoutChaptersTheTwoChapterRuleIsOff() {
+        val pairs = List(3) { "ミナ が来た" to "ثم مينة" }
+        val found = listOf(AutoGlossary.Term("ミナ", "مينة", 3))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found, pairs, tgt = Lang.AR)
+
+        assertEquals(1, plan.add.size)
+    }
+
+    /** The article in front of a word does not make it a name: "The" plus a word is judged as the word. */
+    @Test
+    fun anArticleDoesNotCarryAPhrasePastTheGuards() {
+        // "the" alone is a function word and is refused; "The Crow" is judged as "Crow", which the rules keep.
+        val pairs = List(3) { "The Crow が来た" to "ثم الغراب" } + List(3) { "the が来た" to "ثم ال" }
+        val found = listOf(AutoGlossary.Term("The Crow", "الغراب", 3), AutoGlossary.Term("the", "ال", 3))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found, pairs, tgt = Lang.AR)
+
+        assertEquals(listOf("The Crow"), plan.add.map { it.source }, "the guards judged the article instead of the word")
+    }
+
+    /** A caller that does not know the target language turns that check off rather than refusing everything. */
+    @Test
+    fun withoutATargetLanguageTheScriptCheckIsOff() {
+        val pairs = List(3) { "ミナ が来た" to "ثم Mina" }
+        val found = listOf(AutoGlossary.Term("ミナ", "Mina", 3))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found, pairs)
+
+        assertEquals(1, plan.add.size)
+    }
+
     /** A term said twice is not a term: the screen says three, and the lines are what holds it to that. */
     @Test
     fun aTermSaidLessThanThreeTimesIsNotTaken() {

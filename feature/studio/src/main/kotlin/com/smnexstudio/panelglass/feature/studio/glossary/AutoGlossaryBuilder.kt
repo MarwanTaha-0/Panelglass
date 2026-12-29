@@ -70,7 +70,10 @@ class AutoGlossaryBuilder @Inject constructor(
         if (automatic && last != null && chapters <= last.chapters) {
             return GlossaryBuildResult.Skipped(chapters)
         }
-        val pairs = repo.glossaryLines(mangaId, AutoGlossary.MAX_PAIRS).map { it.source to it.target }
+        val filed = repo.glossaryLines(mangaId, AutoGlossary.MAX_PAIRS)
+        val pairs = filed.map { it.source to it.target }
+        // Which chapter each pair came from, so a term said three times in one chapter is not the series' word.
+        val chapterOf = filed.map { it.chapterId }
         if (pairs.isEmpty()) return GlossaryBuildResult.Skipped(chapters)
 
         val engineId = settings.current().batchEngineId
@@ -110,6 +113,9 @@ class AutoGlossaryBuilder @Inject constructor(
             linesRead = pairs.size,
             fresh = last == null || chapters > last.chapters,
             genders = genders,
+            chapterOf = chapterOf,
+            // The series' own target: a rendering outside its script is not a translation of this series at all.
+            tgt = manga.tgtLang,
         )
         if (!plan.isEmpty) glossary.applyPlan(seriesKey, plan)
         // The record is written even when the build found nothing: what it read is what the next run compares against.

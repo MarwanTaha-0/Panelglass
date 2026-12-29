@@ -28,6 +28,14 @@ object AutoGlossary {
     /** How often a term has to appear before it is worth a row. Counted over the lines, never taken from the reply. */
     const val MIN_COUNT = 3
 
+    /**
+     * How many different chapters a term has to appear in before it is the series' word rather than one chapter's.
+     *
+     * Three mentions in one chapter is a page talking about something once - a scan credit, a noise the read pass made
+     * of a logo, a name a chapter says in passing. A series' own vocabulary comes back in the chapter after it.
+     */
+    const val MIN_CHAPTERS = 2
+
     /** Most terms one build may add: a page carries the page's own terms, and this bounds what a series may pile up. */
     const val MAX_TERMS = 40
 
@@ -273,6 +281,20 @@ object AutoGlossary {
         linesRead: Int = 0,
         fresh: Boolean = false,
         genders: Map<String, Pronoun> = emptyMap(),
+        /**
+         * The chapter each pair came from, in the same order as [pairs], for [MIN_CHAPTERS].
+         *
+         * Null, or a list that does not line up with the pairs, turns that rule off rather than guessing which chapter a
+         * line belongs to - the same way [linesRead] of zero turns the share rule off.
+         */
+        chapterOf: List<Long>? = null,
+        /**
+         * The language the series is translated into: a rendering outside its script is not a translation at all.
+         *
+         * Null when the caller does not know it, which turns that check off rather than guessing a language and
+         * refusing a series' whole glossary over it.
+         */
+        tgt: Lang? = null,
     ): Plan {
         val his = existing.filter { !it.auto }.associateBy { key(it.source) }
         val mine = existing.filter { it.auto }.associateBy { key(it.source) }
@@ -292,7 +314,20 @@ object AutoGlossary {
         val said = found.map { it to countIn(it.source, it.target, pairs) }
             .filter { it.second >= MIN_COUNT }
             .sortedByDescending { it.second }
-        for ((term, count) in said) {
+        // One term, one row. "Crow" and "The Crow" are one term ([key] takes the article off), and the row keeps the
+        // form the series writes more often - with the article or without it.
+        val oneForm = LinkedHashMap<String, MutableList<Pair<Term, Int>>>()
+        for (entry in said) oneForm.getOrPut(key(entry.first.source)) { ArrayList() } += entry
+        val merged = oneForm.values.map { mostWritten(it, pairs) }
+        // And one rendering, one term: two sources the translations both rendered the same way are one term, and the one
+        // the lines back more is the row. Left alone, a pair like SUH and SUHP wrote two rows saying «سو».
+        val oneRendering = LinkedHashMap<String, Pair<Term, Int>>()
+        for (entry in merged) {
+            val k = key(entry.first.target)
+            val seen = oneRendering[k]
+            if (seen == null || entry.second > seen.second) oneRendering[k] = entry
+        }
+        for ((term, count) in oneRendering.values.sortedByDescending { it.second }) {
             // A function word is refused here, before a row exists: the list covers the languages it ships, and the
             // share rule covers every language. Nothing here can reach an entry he wrote - his rows only ever receive a
             // proposal, and a proposal is not a row. The share is counted in lines, not occurrences: the count that
@@ -302,6 +337,13 @@ object AutoGlossary {
             val target = term.target.trim()
             if (source.isEmpty() || target.isEmpty()) continue
             if (source.length > GlossaryEntry.MAX_CHARS || target.length > GlossaryEntry.MAX_CHARS) continue
+            // A rendering that is the original string again teaches the model nothing: it is the same word on both
+            // sides of the glossary, and a line of every prompt spent saying it.
+            if (key(target) == key(source)) continue
+            // A rendering outside the language it was translated into is not a translation of this series at all.
+            if (tgt != null && !GlossaryFilter.inScript(target, tgt)) continue
+            // One chapter is not the series: a term has to come back in another one before it is worth a row.
+            if (chaptersOf(term.source, term.target, pairs, chapterOf) < MIN_CHAPTERS) continue
             val k = key(source)
             if (!written.add(k)) continue
             val gender = genders[k]
@@ -390,6 +432,40 @@ object AutoGlossary {
     }
 
     /**
+     * How many different chapters of [pairs] say the term, or [Int.MAX_VALUE] when the caller gave no chapters.
+     *
+     * The same both-sides rule as [countIn], counted per chapter: a term said three times in one chapter is that
+     * chapter's word, and one said once in each of two is the series'.
+     */
+    fun chaptersOf(source: String, target: String, pairs: List<Pair<String, String>>, chapterOf: List<Long>?): Int {
+        val chapters = chapterOf?.takeIf { it.size == pairs.size } ?: return Int.MAX_VALUE
+        val said = HashSet<Long>()
+        for (i in pairs.indices) {
+            if (said.contains(chapters[i])) continue
+            if (countIn(source, target, listOf(pairs[i])) > 0) said += chapters[i]
+        }
+        return said.size
+    }
+
+    /**
+     * The form of one term the series writes more often, out of the spellings the reply gave it.
+     *
+     * "Crow" and "The Crow" are one term, and which of the two a row keeps is the series' answer, not the model's: the
+     * article-ful spelling is chosen when it is at least half of the mentions, because the bare spelling also counts
+     * the lines that wrote the article in front of it.
+     */
+    private fun mostWritten(forms: List<Pair<Term, Int>>, pairs: List<Pair<String, String>>): Pair<Term, Int> {
+        if (forms.size == 1) return forms.first()
+        val withArticle = forms.filter { GlossaryMatch.key(it.first.source) != key(it.first.source) }
+        val bare = forms.filterNot { GlossaryMatch.key(it.first.source) != key(it.first.source) }
+        if (withArticle.isEmpty() || bare.isEmpty()) return forms.maxByOrNull { it.second } ?: forms.first()
+        val saidWith = withArticle.maxOf { linesIn(it.first.source, it.first.target, pairs) }
+        val saidAll = bare.maxOf { linesIn(it.first.source, it.first.target, pairs) }
+        val chosen = if (saidWith * 2 >= saidAll) withArticle else bare
+        return chosen.maxByOrNull { it.second } ?: forms.first()
+    }
+
+    /**
      * How many of [pairs] say the term on both sides: the original line carries it and the translation carries
      * [target]. The same rule a page is searched with ([GlossaryMatch]) counts each side.
      */
@@ -423,9 +499,23 @@ object AutoGlossary {
 
     /**
      * How two terms are compared: a name is the same name whatever its case, its punctuation or its spacing
-     * ([GlossaryMatch]). Two spellings of one name are one row, and the row keeps the spelling it was written with.
+     * ([GlossaryMatch]), and whatever article is written in front of it.
+     *
+     * "Crow" and "The Crow" are one term, not two: the article is how the line said it, not part of what the series
+     * calls the thing. Left in the key they made two rows with two renderings, both of them in every prompt.
      */
-    fun key(source: String): String = GlossaryMatch.key(source)
+    fun key(source: String): String = withoutArticle(GlossaryMatch.key(source))
+
+    /** The articles a term is written with, longest first: English's "the" and Arabic's "ال". */
+    private val ARTICLES = listOf("the ", "ال")
+
+    /** [key] with the article taken off the front, and nothing else touched. */
+    private fun withoutArticle(key: String): String {
+        for (article in ARTICLES) {
+            if (key.length > article.length && key.startsWith(article)) return key.removePrefix(article).trim()
+        }
+        return key
+    }
 
     private fun termOf(entry: JsonElement): Term? {
         val obj = runCatching { entry.jsonObject }.getOrNull() ?: return null
