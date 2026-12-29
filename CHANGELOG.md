@@ -21,6 +21,7 @@ workflow publishes the version's section as the GitHub Release notes.
 
 ### Changed
 
+- **The default translation notes are his own wording** (Settings › Languages & notes): the shipped default now names the target script it wants for Arabic, lists the dialect words it will not accept, fixes OCR slips only, takes a character's gender from the glossary and the context with masculine as the answer when neither says, and asks for a glossary rendering or a consistent transliteration of every name. A phone holding the previous default reads the new one instead of keeping the old wording, and his own notes are still his own.
 - **In-app update checks default to this project's own releases** (Settings › About): a build made without a repository set asked the project this app grew out of for its updates, so it offered versions that are not this app's. The default is now this repository, and a fork's build still passes its own.
 
 ### Fixed

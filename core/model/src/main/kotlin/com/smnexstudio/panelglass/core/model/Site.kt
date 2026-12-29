@@ -232,16 +232,28 @@ object TranslationNotes {
      * Settings' notes until the user writes their own (docs/TRANSLATION_QUALITY.md › Translation notes). Notes the user
      * cleared stay empty: only a value never saved, or one this app itself wrote as a default, reads as this.
      */
-    const val DEFAULT = "Translate each line into the target language as a native would say it. When the target is Arabic, use " +
-        "plain Modern Standard Arabic, never dialect or stiff classical. Add nothing; omit nothing. Keep verbs and " +
-        "adjectives agreeing. Keep names as written. Preserve formality, voice and profanity; never soften. Match the " +
-        "original line breaks; keep lines short for a bubble. Keep sound effects natural. Output only the translation, " +
-        "no notes or labels."
+    const val DEFAULT = "Translate comic dialogue as a native reader expects it. For Arabic: plain Modern Standard Arabic " +
+        "only, never Egyptian or Gulf dialect (no عايز، كده، أوي، علشان، الحين، ليش، وش، أبغى). Keep meaning, tone, " +
+        "formality and profanity; add nothing, omit nothing. Fix clear OCR errors only. Gender: follow the glossary and " +
+        "context; if unknown, use masculine; never switch a character's gender. Names: glossary rendering, else " +
+        "transliterate consistently. Keep lines short enough for their bubbles."
 
     /**
-     * The default that shipped before [DEFAULT]: the same text with the sentence that told the model to infer each
-     * speaker's gender from the art, which Marwan asked to remove. Kept so a phone that stored it reads as the current
-     * default instead of keeping that sentence for good.
+     * The default that shipped before [DEFAULT]: the same instruction without the sentence that told the model to infer
+     * each speaker's gender from the art, with the agreement clause kept in its place. Marwan wrote [DEFAULT] himself
+     * and approved it, so this one is retired the same way: a phone that stored it reads as the current default.
+     */
+    const val AGREEMENT_DEFAULT =
+        "Translate each line into the target language as a native would say it. When the target is Arabic, use " +
+            "plain Modern Standard Arabic, never dialect or stiff classical. Add nothing; omit nothing. Keep verbs and " +
+            "adjectives agreeing. Keep names as written. Preserve formality, voice and profanity; never soften. Match the " +
+            "original line breaks; keep lines short for a bubble. Keep sound effects natural. Output only the translation, " +
+            "no notes or labels."
+
+    /**
+     * The default that shipped before [AGREEMENT_DEFAULT]: the same text with the sentence that told the model to infer
+     * each speaker's gender from the art, which Marwan asked to remove. Kept so a phone that stored it reads as the
+     * current default instead of keeping that sentence for good.
      */
     const val GENDER_FROM_ART_DEFAULT =
         "Translate each line into the target language as a native would say it. When the target is Arabic, use " +
@@ -251,7 +263,7 @@ object TranslationNotes {
             "bubble. Keep sound effects natural. Output only the translation, no notes or labels."
 
     /**
-     * The default that shipped before [DEFAULT], kept only so a phone that stored it can be moved to the new one.
+     * The default that shipped before [AGREEMENT_DEFAULT], kept only so a phone that stored it can be moved on.
      *
      * A build that saved the old text as a value would otherwise leave him reading the old instructions for good: the
      * default is only what a value never saved reads as, and his is saved.
@@ -274,7 +286,7 @@ object TranslationNotes {
      * A set and not one value: a phone that never opened this setting still holds an older default, and matching only the
      * latest previous one would read that older text as his and keep it for good.
      */
-    val RETIRED_DEFAULTS = setOf(GENDER_FROM_ART_DEFAULT, PREVIOUS_DEFAULT, EARLIER_DEFAULT)
+    val RETIRED_DEFAULTS = setOf(AGREEMENT_DEFAULT, GENDER_FROM_ART_DEFAULT, PREVIOUS_DEFAULT, EARLIER_DEFAULT)
 
     /**
      * What [saved] should read as: [DEFAULT] when nothing was saved, [DEFAULT] when what was saved is one of the texts
