@@ -62,7 +62,9 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
             try {
                 val value = attempt(entry, key)
                 // The key that answered is the one the app uses from now on, and his order is left exactly as he set it.
-                if (entry.id != selectedId) settings.setCustomSelectedKey(entry.id)
+                // Unless the caller named the entry it belongs to: a batch works through its own pick, and a batch's
+                // page is not what moves the key the reader is on.
+                if (prefer == null && entry.id != selectedId) settings.setCustomSelectedKey(entry.id)
                 return value
             } catch (e: EngineException) {
                 if (!s.autoSwitchCustomKeys || !e.failure.maySwitchKey) throw e

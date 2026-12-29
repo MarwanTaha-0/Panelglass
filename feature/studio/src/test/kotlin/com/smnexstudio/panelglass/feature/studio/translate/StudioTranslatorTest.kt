@@ -16,7 +16,9 @@ import com.smnexstudio.panelglass.core.model.BrushMode
 import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.Pt
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.StageRules
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.model.ContextPair
@@ -398,6 +400,56 @@ class StudioTranslatorTest {
         assertTrue(StudioStage.TRANSLATED in ps[0].stages)
         assertFalse(StudioStage.TRANSLATED in ps[1].stages)
         assertTrue(StudioStage.TRANSLATED in ps[2].stages)
+    }
+
+    /**
+     * Three pages in a row at one of his own models moves the batch to the next one, and the chapter finishes.
+     *
+     * His rule: three pages in a row is the model, not the page. The batch steps down his own order instead of
+     * stopping the chapter over a spent quota.
+     */
+    @Test fun threePagesInARowMoveTheBatchToTheNextModel() = runBlocking {
+        val ch = chapter(4)
+        settings.setBatchEngine(EngineId.CUSTOM)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setBatchCustomSelectedKey("c1")
+        stages.failOnEntry += "c1"
+        val t = translator()
+
+        t.run(ch, batch = true)
+
+        val run = t.runs.value.getValue(ch)
+        assertEquals("the chapter finished on the model it moved to", RunPhase.DONE, run.phase)
+        assertTrue(
+            "the run's own log says it moved: ${RunLog.snapshot().takeLast(3)}",
+            RunLog.snapshot().any { it.contains("model moved: c1 -> c2") },
+        )
+        assertEquals("the batch's own pick was not rewritten", "c1", settings.current().batchCustomSelectedId)
+    }
+
+    /** A chapter he started by hand keeps the rule it had: one model, and three pages in a row stop it. */
+    @Test fun aChapterStartedByHandDoesNotMoveBetweenModels() = runBlocking {
+        val ch = chapter(4)
+        settings.setBatchEngine(EngineId.CUSTOM)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setBatchCustomSelectedKey("c1")
+        stages.failOnEntry += "c1"
+        val t = translator()
+
+        t.run(ch)
+
+        assertEquals(RunPhase.FAILED, t.runs.value.getValue(ch).phase)
+        assertTrue("nothing moved", RunLog.snapshot().none { it.contains("model moved") })
     }
 
     @Test fun continuingSelectedPagesCannotRedoOrCleanAnyOtherPage() = runBlocking<Unit> {
@@ -1043,6 +1095,8 @@ class StudioTranslatorTest {
 
     /** Pages are told apart by the number the loader writes into the bitmap's density. */
     private class ScriptedStages : StudioStages {
+        /** Custom AI entries that have stopped answering: every page fails while the run is on one of them. */
+        val failOnEntry = mutableSetOf<String>()
         val log = mutableListOf<String>()
         val priors = mutableListOf<List<ContextPair>>()
         val readFlags = mutableListOf<Boolean>()
@@ -1092,6 +1146,10 @@ class StudioTranslatorTest {
             priors += prior
             translationModes += cfg.sfxMode
             failOn[n]?.let { throw EngineException(it) }
+            // A model that has stopped answering: every page fails while the run is on this entry.
+            if (cfg.customEntryId != null && cfg.customEntryId in failOnEntry) {
+                throw EngineException(EngineFailure.QuotaExceeded(EngineId.CUSTOM))
+            }
             val read = regions.mapIndexed { i, r -> if (r.unread) r.copy(text = "read $n-$i", state = ReadState.READ) else r }
             val out = read.map { if (blankTranslation) " " else translationPrefix + it.text }
             beforeReply()

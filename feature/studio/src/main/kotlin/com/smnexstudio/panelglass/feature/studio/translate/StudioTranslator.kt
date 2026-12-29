@@ -25,6 +25,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.ModelLadder
 import com.smnexstudio.panelglass.core.model.NetworkKind
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionItem
@@ -501,7 +502,7 @@ class StudioTranslator @Inject constructor(
             repo.chooseLegacyTranslations(chapterId, legacyChoice)
         }
         val setup = setup(chapterId)
-        val cfg = when (setup) {
+        var cfg = when (setup) {
             is Setup.Ready -> setup.cfg
             is Setup.Refused -> { publish(ChapterRun(chapterId, RunPhase.FAILED, failure = setup.failure)); return }
             // The chapter, or the manga it belongs to, is gone: deleted while this run waited for the one run slot.
@@ -509,6 +510,19 @@ class StudioTranslator @Inject constructor(
             // settle - so one chapter deleted mid-batch stopped the whole queue on a row nothing would ever finish.
             null -> { publish(ChapterRun(chapterId, RunPhase.CANCELLED)); return }
         }
+        // The models this chapter may move between, in his order, and where it is on them. A batch that keeps failing
+        // at one of his own Custom entries moves down this ladder instead of stopping the chapter over it: three pages
+        // in a row at one model is the point where the model, not the page, is the trouble. A chapter he started by
+        // hand, and every engine that is not his own list, keeps the rule it had.
+        val ladder = settings.current().let { s ->
+            val order = s.customKeys.map { it.id }
+            if (batch && cfg.engineId == EngineId.CUSTOM && order.isNotEmpty()) {
+                ModelLadder(order, current = cfg.customEntryId ?: order.first())
+            } else {
+                null
+            }
+        }
+        var models = ladder
         // Re-translate only the words. The existing regions, clean layer and review are still the user's work;
         // clearing this one stage also lets an ordinary run finish any pages left by an interrupted re-translate.
         if (redo) repo.clearStages(chapterId, setOf(StudioStage.TRANSLATED))
@@ -598,6 +612,21 @@ class StudioTranslator @Inject constructor(
         // Pages that failed one after another, with none translated in between: an engine that has stopped answering
         // properly fails every page the same way, and a batch would pay for each one and a repair call behind it.
         var inARow = 0
+        // Where the run goes when the model it is on has stopped working: the next model on his ladder, or false when
+        // there is no model left to move to. The page that failed is asked again at the model it moved to.
+        fun moveOn(): Boolean {
+            val next = models?.step() ?: return false
+            val from = cfg.customEntryId
+            models = next
+            cfg = cfg.copy(customEntryId = next.current)
+            inARow = 0
+            // Said in the run's own log: the sheet shows the chapter's state, and this is the one line that says the
+            // batch moved off a model by itself, and which model it moved to.
+            val line = "model moved: $from -> ${next.current} (${next.tried.size} tried)"
+            Log.i(TAG, line)
+            RunLog.add(line)
+            return true
+        }
         for ((place, page) in pages.withIndex()) {
             if (StudioStage.TRANSLATED in page.stages) {
                 context = contextOf(skipped[page.id].orEmpty())
@@ -639,7 +668,9 @@ class StudioTranslator @Inject constructor(
                         if (pageResult.second) cachedPages++
                     }
                     // The page was translated: whatever failed before it was this page's own trouble, not the engine's.
+                    // And the model it worked at is the one the batch is on, with what failed before it forgotten.
                     inARow = 0
+                    models?.let { on -> models = on.succeeded(cfg.customEntryId ?: on.current) }
                     break
                 } catch (e: EngineException) {
                     val f = e.failure
@@ -650,8 +681,14 @@ class StudioTranslator @Inject constructor(
                         continue
                     }
                     // A failure that stops the whole run is never asked again: a missing key, an empty quota or a
-                    // language pack that is not there answers the same way the second time, and the batch stops on it.
+                    // language pack that is not there answers the same way the second time. What it does instead is
+                    // move to the next model on his ladder, because that is what a spent key or a spent quota is: this
+                    // model's answer, not the chapter's. A network failure is the phone's, and never moves him.
                     if (stopsTheRun(f)) {
+                        if (f !is EngineFailure.Network && moveOn()) {
+                            askedAgain = false
+                            continue
+                        }
                         repo.recordPageFailure(page.id, encode(f))
                         publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, f, failedPages + 1))
                         return
@@ -682,6 +719,13 @@ class StudioTranslator @Inject constructor(
                     // them is the engine, so the run stops on a failure the batch stops on, and the chapters behind
                     // this one are held for the user instead of being paid for one at a time.
                     if (page.id !in ignored && ++inARow >= PAGES_IN_A_ROW_BEFORE_STOP) {
+                        // Three pages in a row is the model, not the page: the batch moves down his ladder and the page
+                        // is asked again there. With nowhere left to move it stops, and the chapters behind this one
+                        // wait for him, as they did before there was a ladder.
+                        if (moveOn()) {
+                            askedAgain = false
+                            continue
+                        }
                         publish(
                             ChapterRun(
                                 chapterId, RunPhase.FAILED, done, toTranslate,
