@@ -1046,7 +1046,6 @@
     <string name="prefetch_live_no_images">ไม่พบรูปภาพของบทนี้ให้เตรียม</string>
     <string name="prefetch_live_no_current">ระบุรูปภาพของหน้าปัจจุบันไม่ได้</string>
     <string name="prefetch_live_end">ไม่มีหน้าเหลือในบทนี้</string>
-    <string name="prefetch_live_wait">กำลังรอให้การเลื่อนและการแปลเสร็จ…</string>
     <string name="prefetch_live_hidden_failed">หน้าต่างที่ซ่อนไม่สามารถเตรียมรูปภาพในเว็บไซต์นี้ได้</string>
     <string name="prefetch_live_failed">ไม่สามารถเตรียมหน้าให้พร้อมใช้ได้</string>
     <string name="prefetch_live_idle">ขณะนี้ไม่ได้เตรียมหน้าล่วงหน้า</string>

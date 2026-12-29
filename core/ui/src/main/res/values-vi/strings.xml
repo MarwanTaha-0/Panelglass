@@ -1046,7 +1046,6 @@
     <string name="prefetch_live_no_images">Không tìm thấy ảnh của chương để chuẩn bị.</string>
     <string name="prefetch_live_no_current">Không nhận diện được ảnh của trang hiện tại.</string>
     <string name="prefetch_live_end">Chương này không còn trang nào phía sau.</string>
-    <string name="prefetch_live_wait">Đang chờ cuộn và dịch xong…</string>
     <string name="prefetch_live_hidden_failed">Cửa sổ ẩn không thể chuẩn bị ảnh trên trang web này.</string>
     <string name="prefetch_live_failed">Không thể chuẩn bị trang để sử dụng.</string>
     <string name="prefetch_live_idle">Hiện không có trang nào đang được chuẩn bị trước.</string>

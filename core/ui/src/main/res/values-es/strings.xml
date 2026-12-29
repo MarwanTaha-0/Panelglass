@@ -1062,7 +1062,6 @@
     <string name="prefetch_live_no_images">No se encontraron imágenes del capítulo para preparar.</string>
     <string name="prefetch_live_no_current">No se pudo identificar la imagen de la página actual.</string>
     <string name="prefetch_live_end">No quedan más páginas en este capítulo.</string>
-    <string name="prefetch_live_wait">Esperando a que terminen el desplazamiento y la traducción…</string>
     <string name="prefetch_live_hidden_failed">La ventana oculta no pudo preparar imágenes de este sitio.</string>
     <string name="prefetch_live_failed">No se pudo preparar una página utilizable.</string>
     <string name="prefetch_live_idle">No se están preparando páginas por adelantado.</string>

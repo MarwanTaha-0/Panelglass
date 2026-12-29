@@ -1062,7 +1062,6 @@
     <string name="prefetch_live_no_images">Aucune image de chapitre trouvée à préparer.</string>
     <string name="prefetch_live_no_current">Impossible de reconnaître l’image de la page actuelle.</string>
     <string name="prefetch_live_end">Il ne reste plus de pages dans ce chapitre.</string>
-    <string name="prefetch_live_wait">En attente de la fin du défilement et de la traduction…</string>
     <string name="prefetch_live_hidden_failed">La fenêtre masquée n’a pas pu préparer les images de ce site.</string>
     <string name="prefetch_live_failed">La page n’a pas pu être préparée.</string>
     <string name="prefetch_live_idle">Aucune préparation de pages en avance en cours.</string>

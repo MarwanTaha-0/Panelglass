@@ -1062,7 +1062,6 @@
     <string name="prefetch_live_no_images">Nessuna immagine del capitolo da preparare.</string>
     <string name="prefetch_live_no_current">Impossibile identificare l’immagine della pagina attuale.</string>
     <string name="prefetch_live_end">Non ci sono altre pagine in questo capitolo.</string>
-    <string name="prefetch_live_wait">In attesa della fine dello scorrimento e della traduzione…</string>
     <string name="prefetch_live_hidden_failed">La finestra nascosta non ha potuto preparare le immagini del sito.</string>
     <string name="prefetch_live_failed">Non è stato possibile preparare la pagina.</string>
     <string name="prefetch_live_idle">Nessuna preparazione anticipata in corso.</string>

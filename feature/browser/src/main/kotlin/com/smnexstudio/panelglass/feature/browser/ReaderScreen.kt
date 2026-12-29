@@ -154,7 +154,6 @@ internal fun prefetchWhyText(why: PrefetchWhy): Int = when (why) {
     PrefetchWhy.NO_CHAPTER_IMAGES -> UiR.string.prefetch_live_no_images
     PrefetchWhy.NO_CURRENT_IMAGE -> UiR.string.prefetch_live_no_current
     PrefetchWhy.NO_PAGES_LEFT -> UiR.string.prefetch_live_end
-    PrefetchWhy.WAITING_FOR_SCROLL -> UiR.string.prefetch_live_wait
     PrefetchWhy.HIDDEN_FAILED -> UiR.string.prefetch_live_hidden_failed
     PrefetchWhy.PAGE_FAILED -> UiR.string.prefetch_live_failed
     PrefetchWhy.READY -> UiR.string.prefetch_live_ready

@@ -1075,6 +1075,9 @@ class ReaderViewModel @Inject constructor(
         prefetchPlan?.cancel()
         val scrollAt = lastScrollAt
         prefetchPlan = viewModelScope.launch {
+            // Reading the chapter's page list is work the reader can see: without a line here the bar kept whatever the
+            // last scroll said while this was happening, and READING_CHAPTER was a state nothing ever set.
+            setGate(PrefetchWhy.READING_CHAPTER)
             val pages = chapterPageKeysFor(view, current)
             if (web !== view || _ui.value.url != chapter || _ui.value.config != cfg || lastScrollAt != scrollAt ||
                 !_screen.value.active || pageText.hidden.value) return@launch

@@ -1195,7 +1195,6 @@
     <string name="prefetch_live_no_images">No chapter images found to prepare.</string>
     <string name="prefetch_live_no_current">Could not identify the current page image.</string>
     <string name="prefetch_live_end">No more pages ahead in this chapter.</string>
-    <string name="prefetch_live_wait">Waiting for scrolling and translation to settle…</string>
     <string name="prefetch_live_hidden_failed">The hidden window could not prepare images on this site.</string>
     <string name="prefetch_live_failed">Could not prepare enough of the page to use it.</string>
     <string name="prefetch_live_idle">No prepare-ahead work is running.</string>

@@ -1046,7 +1046,6 @@
     <string name="prefetch_live_no_images">未找到可准备的章节图片。</string>
     <string name="prefetch_live_no_current">无法识别当前页面的图片。</string>
     <string name="prefetch_live_end">本章没有更多后续页面。</string>
-    <string name="prefetch_live_wait">正在等待滚动和翻译结束…</string>
     <string name="prefetch_live_hidden_failed">隐藏窗口无法准备此网站的图片。</string>
     <string name="prefetch_live_failed">未能准备可用的页面。</string>
     <string name="prefetch_live_idle">当前未在预处理后续页面。</string>
