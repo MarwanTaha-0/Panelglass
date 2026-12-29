@@ -111,6 +111,10 @@ class StudioTranslatorTest {
     }
 
     @Before fun setUp() {
+        // The run's own log is one buffer for the whole app, so it is emptied here: a line a test wrote would
+        // otherwise be read by the next test in this class, which is how a test that moved a batch between models
+        // failed the test that says a chapter he started by hand never moves.
+        RunLog.clear()
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         root = File(context.filesDir, "translator-test").apply { deleteRecursively(); mkdirs() }
         repo = StudioRepository(db, StudioFiles(File(root, "studio")))
