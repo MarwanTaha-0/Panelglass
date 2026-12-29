@@ -92,6 +92,21 @@ class PrefetchGateTest {
         assertNull(imageAtCentre(emptyMap(), scrollY = 0, viewportHeight = 1000, scale = 1f))
     }
 
+    /**
+     * Two images over the middle are broken by how much of the screen each one holds.
+     *
+     * Both cover the middle point, and the old weight - how far the middle was inside each - was nothing for both, so the
+     * first one in the map won: a strip overlapping a page's tail was aimed at as though it were the page.
+     */
+    @Test fun theImageHoldingMoreOfTheMiddleWinsOverOneThatMerelyTouchesIt() {
+        val page = IntRect(0, 0, 800, 3000)
+        val strip = IntRect(0, 900, 800, 1100)
+        // The strip is listed first, which is what the old weight fell back to.
+        val rects = mapOf("strip.jpg" to strip, "page.jpg" to page)
+
+        assertEquals("page.jpg", imageAtCentre(rects, scrollY = 0, viewportHeight = 2000, scale = 1f))
+    }
+
     @Test fun aDrawnRenderOfARealPageIsUsed() {
         assertTrue(offscreenRenderUsable("https://plain.example/01.jpg", "visible", "the page's own words"))
     }

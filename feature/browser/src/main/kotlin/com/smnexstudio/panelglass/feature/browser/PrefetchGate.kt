@@ -135,8 +135,19 @@ internal fun imageAtCentre(
     val centre = (scrollY + viewportHeight / 2f) / scale
     val covering = rects.filterValues { centre >= it.top && centre < it.bottom }
     if (covering.isNotEmpty()) {
-        // Two images can cover the middle of the screen where one ends and the next begins: the one holding more of it.
-        return covering.maxByOrNull { minOf(it.value.bottom.toFloat(), centre) - maxOf(it.value.top.toFloat(), centre) }?.key
+        // Two images can cover the middle of the screen where one ends and the next begins, and both hold the middle
+        // point itself: weighing each by how far the middle is inside it gave every covering image nothing, so the first
+        // one in the map won. What separates them is how much of the screen each one fills, so the one holding the
+        // larger part of the visible page wins, and two of the same size go to the one whose own middle is nearer.
+        val top = scrollY / scale
+        val bottom = (scrollY + viewportHeight) / scale
+        fun held(r: IntRect): Float = minOf(r.bottom.toFloat(), bottom) - maxOf(r.top.toFloat(), top)
+        return covering.entries
+            .sortedWith(
+                compareByDescending<Map.Entry<String, IntRect>> { held(it.value) }
+                    .thenBy { kotlin.math.abs(it.value.centerY - centre) },
+            )
+            .firstOrNull()?.key
     }
     // Past the end of the page's images (or above the first): the nearest one is where he is looking.
     return rects.minByOrNull { kotlin.math.abs(it.value.centerY - centre) }?.key
