@@ -6,6 +6,7 @@ import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.LegacyTranslations
+import com.smnexstudio.panelglass.core.model.Pronoun
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.SeriesGlossaryBuild
 import com.smnexstudio.panelglass.core.model.SeriesLine
@@ -151,6 +152,7 @@ class Migration9To13Test {
             // 13 → 14: a term written before this has been contradicted by no build it knows of.
             val term = db.glossary().forSeries("studio/7").single()
             assertEquals("بوم", term.target)
+            assertEquals(Pronoun.SHE, term.pronoun, "the pronoun a version-13 file carried was lost")
             assertEquals(0, term.pronounDissent)
             // And a row written now carries the count, so a build can record one.
             db.glossary().upsert(term.copy(id = 0, source = "バン", pronounDissent = 1))

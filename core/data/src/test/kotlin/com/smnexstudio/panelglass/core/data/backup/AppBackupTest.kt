@@ -108,6 +108,8 @@ class AppBackupTest {
         assertFalse(sites[1].adBlockEnabled)
         val term = new.db.glossary().all().single()
         assertEquals("Mina", term.target); assertEquals(Pronoun.SHE, term.pronoun)
+        // A file carries no dissent count - it is not in the file's shape at all - so a restored term starts at nothing.
+        assertEquals(0, term.pronounDissent)
         assertEquals("Mina is the narrator.", new.db.seriesNotes().get("one.example/series"))
         assertEquals("Keep it short.", new.settings.current().translationNotes)
     }

@@ -28,7 +28,8 @@ object GlossaryMatch {
 
     /**
      * How many times [page] says the term [source], by the rule [used] describes: every occurrence for a term of Chinese
-     * characters or kana, and every whole token for every other script.
+     * characters or kana, and every whole-word occurrence - with a Korean particle allowed after it - for every other
+     * script.
      *
      * This is the count the automatic glossary is built on. The model's own count used to be believed, and a model that
      * overstates fills a glossary with words the series said twice; the lines are what can be counted.
@@ -40,11 +41,18 @@ object GlossaryMatch {
         if (text.isEmpty()) return 0
         if (term.any { isJapanese(it) }) return occurrences(text, term)
         val korean = term.any { isHangul(it) }
-        return text.split(' ').count { token ->
-            // A name is not part of a longer word: `Mina` is not `Minato`. Korean glues its particle onto the name, so a
-            // Hangul token that is the term with one of them after it is that term.
-            token == term || (korean && startsWithTerm(source, token))
+        var total = 0
+        var at = text.indexOf(term)
+        while (at >= 0) {
+            val before = if (at == 0) ' ' else text[at - 1]
+            val end = at + term.length
+            val after = if (end >= text.length) ' ' else text[end]
+            // A name is not part of a longer word - `Mina` is not `Minato`, `진우` is not `김진우` - and Korean glues its
+            // particle onto the name, so a Hangul term followed by one of them is still that term.
+            if (before == ' ' && (after == ' ' || (korean && after in PARTICLES))) total++
+            at = text.indexOf(term, at + 1)
         }
+        return total
     }
 
     /** Non-overlapping occurrences of [term] in [text], which is already normalised. */
