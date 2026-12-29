@@ -173,8 +173,8 @@ internal fun SettingsPageContent(
  * saved key goes to a new host.
  *
  * Two engines are chosen here, each with its own row and its own picker above the list: the one the reader translates
- * pages with, and the one a Studio batch translates with. The discs below select the browsing one, which is the engine
- * a page he opens is read with; the batch choice is the second row, and nothing else sets it.
+ * pages with, and the one a Studio batch translates with. The discs below select the batch one - a list of engines is
+ * picked for a batch - and the engine a page he opens is read with moves only from its own row, by his own pick.
  */
 @Composable
 private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (() -> Unit)?) {

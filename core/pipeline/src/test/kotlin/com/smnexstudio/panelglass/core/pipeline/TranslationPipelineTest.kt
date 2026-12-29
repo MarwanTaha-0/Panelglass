@@ -70,6 +70,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -410,10 +411,6 @@ class TranslationPipelineTest {
     }
 
     /**
-     * Outside a private window the setting decides: with Replace on the sound effect is translated like any other text
-     * (by the bundled dictionary or the engine, whichever answers first), so it comes back as a translation.
-     */
-    /**
      * A sound effect of one character is the shortest thing on a page and is left as drawn; two characters are enough
      * to be worth the call, which is the floor Marwan set for effects (a bubble's is three).
      */
@@ -428,6 +425,10 @@ class TranslationPipelineTest {
         assertTrue("a one-character sound effect was drawn over", patches.isEmpty())
     }
 
+    /**
+     * Outside a private window the setting decides: with Replace on the sound effect is translated like any other text
+     * (by the bundled dictionary or the engine, whichever answers first), so it comes back as a translation.
+     */
     @Test fun anOrdinaryWindowTranslatesSoundEffectsWhenTheSettingSaysSo() = runBlocking<Unit> {
         val runner = EchoRunner().also { useRunner(it) }
         detector.sfx = true
@@ -537,6 +538,33 @@ class TranslationPipelineTest {
         assertTrue("the page a batch translated was paid for again", second.fromCache)
         assertEquals("the second run called the engine again", paid, runner.calls)
         assertEquals(first.translations, second.translations)
+    }
+
+    /**
+     * A page with one bubble too short to ask about is still a page the cache can answer.
+     *
+     * The short bubble is answered with null - leave it as drawn - so the rest of the page is not paid for a second
+     * time. Before, the skipped region had no reading, the entry could never match, and every run of a mixed page paid
+     * for its long bubbles again.
+     */
+    @Test fun aMixedPageIsServedFromTheCacheWithoutPayingAgain() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        val bmp = page()
+        val short = TextRegion(bbox = IntRect(200, 100, 300, 160), kind = RegionKind.ENCLOSED, text = "ab")
+        val long = TextRegion(bbox = textBox, kind = RegionKind.ENCLOSED, text = "kou otsu hei")
+        val regions = listOf(short, long)
+
+        val first = pipeline.translateRegions(bmp, regions, cfg)
+        assertFalse("the first run came from a cache it had not written", first.fromCache)
+        assertNull("a bubble too short to ask about was translated", first.translations[0])
+        pipeline.awaitCacheWrites()
+        val paid = runner.calls
+
+        val second = pipeline.translateRegions(bmp, regions, cfg)
+        assertTrue("a mixed page was paid for again", second.fromCache)
+        assertEquals("the second run called the engine again", paid, runner.calls)
+        assertNull("the cached page put text on a bubble the rule leaves as drawn", second.translations[0])
+        assertEquals("the long bubble came back different", first.translations[1], second.translations[1])
     }
 
     /**

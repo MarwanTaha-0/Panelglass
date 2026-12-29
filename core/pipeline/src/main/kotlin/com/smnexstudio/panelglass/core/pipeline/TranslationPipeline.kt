@@ -549,12 +549,22 @@ class TranslationPipeline @Inject constructor(
     private suspend fun studioPageKey(bitmap: Bitmap, cfg: TranslateConfig): String =
         pageCacheKey(nativeHash(bitmap, emptyList()), series.resolve(cfg), null)
 
+    /**
+     * The translations a kept page already holds, one per region, or null when this page was not kept.
+     *
+     * A region too short to ask about counts as answered with null - the same "leave it as the page drew it" the run
+     * itself produces - so a page with one short bubble and ten long ones is still a page the cache can answer. Without
+     * that the short region could never have a reading, the entry never matched, and every run of a mixed page paid for
+     * its long bubbles again.
+     */
     private suspend fun readingsAt(key: String, regions: List<TextRegion>): List<String?>? {
         if (regions.isEmpty()) return null
         val page = patchCache.get(key) ?: return null
         if (page.readings.isEmpty()) return null
         val byBox = page.readings.associateBy { it.box }
-        return regions.map { byBox[it.bbox]?.translation ?: return null }
+        return regions.map { region ->
+            if (region.tooShortToAsk()) null else byBox[region.bbox]?.translation ?: return null
+        }
     }
 
     // ---- the Studio: whole pages, no viewport, no rendering, no patch cache ------------------------------------
@@ -759,8 +769,15 @@ class TranslationPipeline @Inject constructor(
             return region.copy(text = text, state = read, lines = region.lines.map { it.copy(text = text, fontSizePx = glyph, state = read) })
         }
 
-        /** Bump whenever rendering changes so stale patches are not served from the disk cache. */
-        const val PIPELINE_VERSION = 16
+        /**
+         * Bump whenever rendering changes so stale patches are not served from the disk cache.
+         *
+         * It covers the translation as well as the drawing, because a cached page carries both. 17 is the short-bubble
+         * rule: a page kept by 16 may hold a translation for a bubble of one or two characters that the app no longer
+         * asks about, and serving it would put text on a bubble the rule leaves as drawn.
+         * [PatchCache.sweepOldVersions] deletes what this bump leaves behind at the next start.
+         */
+        const val PIPELINE_VERSION = 17
         const val MIN_EDGE = 96
         /** Bubbles per on-device call on a viewport: small enough that the first patches come early. */
         const val LOCAL_GROUP = 4
