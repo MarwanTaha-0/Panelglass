@@ -165,11 +165,11 @@ class CustomThinkingOffTest {
 
         val request = server.takeRequest()
         assertTrue(
-            "the probe posted to ${request.path}, which is not the route's own endpoint",
             request.path?.endsWith("/messages") == true,
+            "the probe posted to ${request.path}, which is not the route's own endpoint",
         )
         val body = bodyOf(request)
-        assertNotNull("the probe sent a Chat Completions body to an Anthropic route", body["system"])
+        assertNotNull(body["system"], "the probe sent a Chat Completions body to an Anthropic route")
         assertFalse(out.deferred, "the probe of an Anthropic route decided nothing")
     }
 
@@ -182,8 +182,8 @@ class CustomThinkingOffTest {
         val entry = settings.current().customKeys.first()
         val out = e.probeThinking(entry, "sk-custom", entry.model)
 
-        assertTrue("a model with no control to send was given a verdict", out.deferred)
-        assertEquals("a question was asked that the route documents no control for", 0, server.requestCount)
+        assertTrue(out.deferred, "a model with no control to send was given a verdict")
+        assertEquals(0, server.requestCount, "a question was asked that the route documents no control for")
     }
 
     /** A 400 about the model is the call failing, not the field being refused: it walks nothing and writes nothing. */
@@ -195,9 +195,9 @@ class CustomThinkingOffTest {
 
         val out = probed()
 
-        assertTrue("a 400 about the model was written down as a refusal", out.deferred)
+        assertTrue(out.deferred, "a 400 about the model was written down as a refusal")
         assertNull(out.degree)
-        assertEquals("the ladder was walked on a call that was wrong for another reason", 1, server.requestCount)
+        assertEquals(1, server.requestCount, "the ladder was walked on a call that was wrong for another reason")
     }
 
     /** With a result saved for the model, a page is one request carrying that degree and nothing else. */
