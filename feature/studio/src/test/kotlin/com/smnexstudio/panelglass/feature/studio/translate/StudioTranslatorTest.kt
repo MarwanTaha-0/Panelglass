@@ -403,12 +403,12 @@ class StudioTranslatorTest {
     }
 
     /**
-     * Three pages in a row at one of his own models moves the batch to the next one, and the chapter finishes.
+     * A spent quota at one of his own models moves the batch to the next one, and the chapter finishes there.
      *
-     * His rule: three pages in a row is the model, not the page. The batch steps down his own order instead of
-     * stopping the chapter over a spent quota.
+     * A spent key or a spent quota is that model's answer, not the chapter's: the batch steps down his own order
+     * instead of stopping the chapter over it, and the page it happened on is asked again at the model it moved to.
      */
-    @Test fun threePagesInARowMoveTheBatchToTheNextModel() = runBlocking {
+    @Test fun aSpentQuotaMovesTheBatchToTheNextModel() = runBlocking {
         val ch = chapter(4)
         settings.setBatchEngine(EngineId.CUSTOM)
         settings.setCustomKeys(
@@ -430,6 +430,65 @@ class StudioTranslatorTest {
             RunLog.snapshot().any { it.contains("model moved: c1 -> c2") },
         )
         assertEquals("the batch's own pick was not rewritten", "c1", settings.current().batchCustomSelectedId)
+        assertEquals(
+            "the model that spent its quota was asked about one page, and the batch moved off it",
+            listOf("p1"),
+            stages.askedAt.filter { it.second == "c1" }.map { it.first },
+        )
+        assertEquals(
+            "the model it moved to translated the chapter from the page it stopped on",
+            listOf("p1", "p2", "p3", "p4"),
+            stages.askedAt.filter { it.second == "c2" }.map { it.first },
+        )
+        assertEquals("every page of the chapter is translated", 4, run.done)
+    }
+
+    /**
+     * Three pages in a row at one of his own models moves the batch on, and all three are asked again there.
+     *
+     * His rule: three pages in a row is the model, not the page - so the pages that failed at it are not left behind
+     * and are not skipped. The batch moves down his order and asks every one of the three again, in their order,
+     * before it carries on past them.
+     */
+    @Test fun threePagesInARowMoveTheBatchToTheNextModelAndAskThemAgain() = runBlocking {
+        val ch = chapter(4)
+        settings.setBatchEngine(EngineId.CUSTOM)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setBatchCustomSelectedKey("c1")
+        stages.failOnEntry += "c1"
+        // A model that has stopped answering without saying so: each page's own failure, three in a row.
+        stages.failOnEntryWith = EngineFailure.Unavailable(EngineId.CUSTOM, "Watchdog: translate 45s")
+        val t = translator()
+
+        t.run(ch, batch = true)
+
+        val run = t.runs.value.getValue(ch)
+        assertEquals("the chapter finished on the model it moved to", RunPhase.DONE, run.phase)
+        assertTrue(
+            "the run's own log says it moved: ${RunLog.snapshot().takeLast(3)}",
+            RunLog.snapshot().any { it.contains("model moved: c1 -> c2") },
+        )
+        assertEquals(
+            "the batch moved on the third page that failed in a row, not before it",
+            listOf("p1", "p2", "p3"),
+            stages.askedAt.filter { it.second == "c1" }.map { it.first }.distinct(),
+        )
+        assertEquals(
+            "all three that failed were asked again at the model it moved to, in their order, before the page after them",
+            listOf("p1", "p2", "p3", "p4"),
+            stages.askedAt.filter { it.second == "c2" }.map { it.first },
+        )
+        assertEquals("no page of the chapter is left as a page that failed", 0, run.failedPages)
+        assertEquals("every page of the chapter is translated", 4, run.done)
+        assertTrue(
+            "every page is translated in the library too",
+            pages(ch).all { StudioStage.TRANSLATED in it.stages },
+        )
     }
 
     /** A chapter he started by hand keeps the rule it had: one model, and three pages in a row stop it. */
@@ -1097,6 +1156,8 @@ class StudioTranslatorTest {
     private class ScriptedStages : StudioStages {
         /** Custom AI entries that have stopped answering: every page fails while the run is on one of them. */
         val failOnEntry = mutableSetOf<String>()
+        /** What such an entry answers with, when a test needs a failure that is the page's and not the run's. */
+        var failOnEntryWith: EngineFailure? = null
         val log = mutableListOf<String>()
         val priors = mutableListOf<List<ContextPair>>()
         val readFlags = mutableListOf<Boolean>()
@@ -1108,6 +1169,8 @@ class StudioTranslatorTest {
 
         /** Every config a stage was called with, so a test can pin what a run actually used. */
         val configs = mutableListOf<TranslateConfig>()
+        /** Each page's name with the Custom entry it was asked at, in the order the pass asked them. */
+        val askedAt = mutableListOf<Pair<String, String?>>()
 
         private fun name(b: Bitmap) = "p${b.density}"
 
@@ -1143,12 +1206,13 @@ class StudioTranslatorTest {
         ): TranslationPipeline.StudioTranslation {
             val n = name(bitmap)
             log += "translate $n"
+            askedAt += n to cfg.customEntryId
             priors += prior
             translationModes += cfg.sfxMode
             failOn[n]?.let { throw EngineException(it) }
             // A model that has stopped answering: every page fails while the run is on this entry.
             if (cfg.customEntryId != null && cfg.customEntryId in failOnEntry) {
-                throw EngineException(EngineFailure.QuotaExceeded(EngineId.CUSTOM))
+                throw EngineException(failOnEntryWith ?: EngineFailure.QuotaExceeded(EngineId.CUSTOM))
             }
             val read = regions.mapIndexed { i, r -> if (r.unread) r.copy(text = "read $n-$i", state = ReadState.READ) else r }
             val out = read.map { if (blankTranslation) " " else translationPrefix + it.text }
