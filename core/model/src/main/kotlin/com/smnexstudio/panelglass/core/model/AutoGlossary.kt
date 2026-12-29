@@ -380,12 +380,14 @@ object AutoGlossary {
                 //
                 // And only a chapter finished since the last build is evidence: a build over the same chapters reads the
                 // same lines and answers the same way, so counting it would let four manual rebuilds - no chapter between
-                // them - replace the row on the strength of one reading. A build with nothing new counts nothing, and
-                // clears what was counting, because it did not stand behind it.
-                val rendering = if (same || !fresh) {
-                    // The stored rendering again, or a build with no chapter behind it: nothing counts, and whatever was
-                    // counting towards another rendering is forgotten.
+                // them - replace the row on the strength of one reading. Such a build is not evidence against the count
+                // either: it neither adds to it nor clears it, which is what the pronoun count does in the same place.
+                val rendering = if (same) {
+                    // The stored rendering again: whatever was counting towards another one is forgotten.
                     mineOwn.copy(targetDissent = 0, targetDissentValue = null)
+                } else if (!fresh) {
+                    // Nothing new was read: the row stands exactly as it is.
+                    mineOwn
                 } else {
                     val seen = mineOwn.targetDissentValue?.let { key(it) == key(target) } == true
                     val dissent = if (seen) mineOwn.targetDissent + 1 else 1
@@ -576,4 +578,5 @@ object AutoGlossary {
      * finished since the last one, because a rebuild over the same chapters answers the same way.
      */
     const val TARGET_CORROBORATION = 4
+
 }

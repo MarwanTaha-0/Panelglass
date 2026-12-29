@@ -684,6 +684,33 @@ class AutoGlossaryTest {
     }
 
     /**
+     * A rebuild with no chapter behind it leaves the count where it was, rather than clearing it.
+     *
+     * Three builds with a chapter behind them, then one with none, then the fourth: the rebuild read the same lines the
+     * last one did, so it is no evidence either way - it neither counts towards the replacement nor wipes what the three
+     * real builds had counted.
+     */
+    @Test fun aRebuildBetweenRealBuildsDoesNotClearTheCount() {
+        var row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
+        val pairs = List(3) { "ミナ が来た" to "ثم مينه" }
+        val found = listOf(AutoGlossary.Term("ミナ", "مينه", 3))
+
+        repeat(3) {
+            row = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR, fresh = true).add.single()
+            assertEquals("مينة", row.target)
+        }
+        assertEquals(3, row.targetDissent)
+
+        val rebuild = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR)
+        assertTrue(rebuild.add.isEmpty(), "a rebuild with no chapter wrote the row")
+        assertEquals(listOf("ミナ"), rebuild.keep)
+
+        val changed = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR, fresh = true).add.single()
+
+        assertEquals("مينه", changed.target, "the fourth build with a chapter behind it did not replace the rendering")
+    }
+
+    /**
      * A rebuild with no chapter behind it counts nothing, however many times it runs.
      *
      * A build over the same chapters reads the same lines and answers the same way, so four manual rebuilds are one
