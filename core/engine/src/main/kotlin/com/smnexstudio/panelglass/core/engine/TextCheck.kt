@@ -70,6 +70,10 @@ object TextCheck {
         if (text.isEmpty()) return text
         val allowed = allowedScripts(tgt)
         if (text.codePoints().noneMatch { isStray(it, allowed) }) return text
+        // A line with not one letter of the target's own script is not a translation: it is the source, and the
+        // stray-script sweep after this is what takes it. Transliterating it here would letter a whole sentence of the
+        // original into the bubble, which is the thing this file exists to stop.
+        if (text.codePoints().noneMatch { Character.isLetter(it) && Character.UnicodeScript.of(it) in allowed }) return text
         val out = StringBuilder(text.length)
         var i = 0
         while (i < text.length) {
@@ -88,7 +92,14 @@ object TextCheck {
                 i += Character.charCount(c)
             }
             val name = run.toString()
-            out.append(glossaryName(name, glossary) ?: if (Hangul.holds(name)) Hangul.romanize(name) else name)
+            val held = glossaryName(name, glossary)
+            out.append(
+                held ?: when {
+                    // A name is short. A longer run is a sentence the model did not translate, and the sweep takes it.
+                    Hangul.holds(name) && name.length <= MAX_NAME_CHARS -> Hangul.romanize(name)
+                    else -> name
+                },
+            )
         }
         return out.toString()
     }
@@ -103,7 +114,7 @@ object TextCheck {
     private fun glossaryName(name: String, glossary: Map<String, String>): String? {
         var best: Pair<String, String>? = null
         for ((source, target) in glossary) {
-            if (target.isBlank() || !GlossaryMatch.used(source, name)) continue
+            if (target.isBlank() || !GlossaryMatch.startsWithTerm(source, name)) continue
             if (best == null || GlossaryMatch.key(source).length > GlossaryMatch.key(best.first).length) {
                 best = source to target
             }
@@ -172,6 +183,9 @@ object TextCheck {
         text.isNotBlank() && (tgt.isCjk || !isEcho(text)) && !hasStrayScript(text, tgt)
 
     private fun oneLine(text: String) = text.replace(Regex("\\s*\\n\\s*"), " ").trim()
+
+    /** Longest run of Hangul a name may be: past this it is a sentence, not a name. */
+    private const val MAX_NAME_CHARS = 24
 
     /** An HTML tag a reply wrapped a line in (`<b>`, `</i>`, `<br/>`): a letter after the `<`, so `a < b` is not one. */
     private val TAG = Regex("</?[a-zA-Z][a-zA-Z0-9]*(\\s[^<>]*)?/?>")

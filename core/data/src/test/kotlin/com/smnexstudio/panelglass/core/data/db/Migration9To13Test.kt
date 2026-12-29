@@ -34,7 +34,9 @@ class Migration9To13Test {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private val name = "migration-9-13-test.db"
 
-    @Before @After fun clean() = context.deleteDatabase(name)
+    @Before @After fun clean() {
+        context.deleteDatabase(name)
+    }
 
     /**
      * A file of [version] as that version shipped it: the version-8 schema with every later step's SQL applied up to it,

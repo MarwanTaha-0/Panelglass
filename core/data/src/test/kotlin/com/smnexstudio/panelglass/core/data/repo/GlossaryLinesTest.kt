@@ -41,7 +41,9 @@ class GlossaryLinesTest {
         return StudioRepository(db, StudioFiles(root))
     }
 
-    @Before fun clean() = root.deleteRecursively()
+    @Before fun clean() {
+        root.deleteRecursively()
+    }
 
     @After fun tearDown() = opened.forEach { it.close() }
 
