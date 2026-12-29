@@ -83,9 +83,9 @@ class PrefetchCheckTest {
         )
         record.record("plain.example", "MLKIT", 1.1f, agrees = true)
         record.record("plain.example", "MLKIT", 1.9f, agrees = true)
-        assertEquals("a zoom inside the same band filed a second record", 1, entries.size)
+        assertEquals(1, entries.size, "a zoom inside the same band filed a second record")
         record.record("plain.example", "MLKIT", 2.5f, agrees = true)
-        assertEquals("a zoom in another band did not file its own record", 2, entries.size)
+        assertEquals(2, entries.size, "a zoom in another band did not file its own record")
     }
 
     @Test fun aSiteRejectedUnderOneModelIsCheckedAgainUnderAnother() {
