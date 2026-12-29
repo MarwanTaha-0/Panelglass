@@ -744,7 +744,14 @@ class ReaderViewModel @Inject constructor(
      * prepared ahead is the whole page image while the viewport path asks for the screen snapshot's key, so the two
      * never meet; kept here, the work already paid for is drawn instead of being paid for again.
      */
-    private val preparedPatches = PreparedPages()
+    private val preparedPatches = PreparedPages(
+        // A page the budget took is not prepared any more: the mark that keeps it from being paid for again goes with
+        // its patches, and so does the record of the windows it had finished.
+        onEvicted = { identity ->
+            preparedPages -= identity
+            tilesDone.remove(identity)
+        },
+    )
 
     /**
      * How many pages the run in progress has finished, and how many it set out to prepare at the position he is at.

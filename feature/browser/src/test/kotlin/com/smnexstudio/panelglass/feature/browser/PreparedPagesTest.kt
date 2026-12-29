@@ -59,6 +59,22 @@ class PreparedPagesTest {
         assertEquals(listOf("p2.jpg"), pages.identities())
     }
 
+    /**
+     * A page the budget takes is reported, so the mark that says it is prepared goes with its patches.
+     *
+     * The mark is what keeps the reader from paying for a page twice; left behind when the patches were dropped, it
+     * makes the reader wait for bubbles that are not there any more.
+     */
+    @Test
+    fun anEvictedPageIsReported() {
+        val evicted = mutableListOf<String>()
+        val pages = PreparedPages(budgetBytes = 100) { evicted += it }
+        pages.put("p1.jpg", listOf(patch(60)))
+        pages.put("p2.jpg", listOf(patch(60)))
+        assertEquals(listOf("p2.jpg"), pages.identities())
+        assertEquals(listOf("p1.jpg"), evicted)
+    }
+
     @Test
     fun thePageInHandIsKeptEvenWhenItAloneIsOverBudget() {
         val pages = PreparedPages(budgetBytes = 10)
