@@ -245,6 +245,8 @@ class SettingsRepository @Inject constructor(
         val customThinkingCapsAt = reg(stringPreferencesKey("customThinkingCapsAt"))
         /** Which entry the app translates with; absent means the head of the order. */
         val customSelectedId = reg(stringPreferencesKey("customSelectedId"))
+        /** The batch choice's own key pick, kept apart from [customSelectedId]. */
+        val batchCustomSelectedId = reg(stringPreferencesKey("batchCustomSelectedId"))
         /** Whether a key that fails hands over to the next one in his order. */
         val autoSwitchCustom = reg(booleanPreferencesKey("autoSwitchCustomKeys"))
         /** The language pairs last set in Settings, newest first (`JA>EN KO>EN`). */
@@ -328,6 +330,7 @@ class SettingsRepository @Inject constructor(
             customThinkingCapsAt = customThinkingCapsAtOf(p[K.customThinkingCapsAt]),
             customThinkingProfiles = stringMapOf(p[K.customThinkingProfiles]),
             customSelectedId = p[K.customSelectedId]?.takeIf { it.isNotBlank() },
+            batchCustomSelectedId = p[K.batchCustomSelectedId]?.takeIf { it.isNotBlank() },
             autoSwitchCustomKeys = p[K.autoSwitchCustom] ?: d.autoSwitchCustomKeys,
         )
     }
@@ -1161,6 +1164,8 @@ class SettingsRepository @Inject constructor(
             }
             val selected = p[K.customSelectedId]
             if (selected != null && keptNow.none { it.id == selected }) p.remove(K.customSelectedId)
+            val batchSelected = p[K.batchCustomSelectedId]
+            if (batchSelected != null && keptNow.none { it.id == batchSelected }) p.remove(K.batchCustomSelectedId)
             // Whatever the app uses after this write - the entry still selected, or the head - is the one the single
             // address of an older version describes, so a reader of that address is never left describing a deleted one.
             mirrorCustomAddress(p, keptNow, p[K.customSelectedId])
@@ -1430,6 +1435,17 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Which entry a Studio batch translates with; null puts it back at the head of his order.
+     *
+     * Its own key in the store, so a pick here never rewrites the one the reader uses.
+     */
+    suspend fun setBatchCustomSelectedKey(id: String?) {
+        dataStore.edit { p ->
+            if (id.isNullOrBlank()) p.remove(K.batchCustomSelectedId) else p[K.batchCustomSelectedId] = id
+        }
+    }
+
     /** Which entry the app translates with; null puts it back at the head of his order. */
     suspend fun setCustomSelectedKey(id: String?) {
         dataStore.edit { p ->
@@ -1614,7 +1630,7 @@ class SettingsRepository @Inject constructor(
          * back so the restore screen can say it stayed this phone's.
          */
         private val NOT_FROM_A_FILE: Set<Preferences.Key<*>> = setOf(
-            K.readerEngine, K.batchEngine, K.customBaseUrl, K.customKeys, K.customSelectedId,
+            K.readerEngine, K.batchEngine, K.customBaseUrl, K.customKeys, K.customSelectedId, K.batchCustomSelectedId,
             K.autoSwitchCustom, K.translateOnOpen, K.autoGlossary, K.adBlock, K.prefetchWifiOnly,
             K.downloadWifiOnly, K.sendImages,
         )

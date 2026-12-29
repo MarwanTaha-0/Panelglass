@@ -264,6 +264,41 @@ class SettingsRepositoryTest {
         assertEquals(EngineId.QWEN15_LOCAL, repo.current().batchEngineId, "the batch choice is not touched")
     }
 
+    /**
+     * The custom key a batch uses is its own pick, and writing it never moves the reader's.
+     *
+     * The two choices are his separately: the engines list is the batch one, and a key picked there must not change what
+     * the page he is reading translates with.
+     */
+    @Test fun theBatchCustomKeyIsStoredOnItsOwn() = runBlocking {
+        val one = CustomAiEntry("c1", "https://one.example/v1", "m-one", 1)
+        val two = CustomAiEntry("c2", "https://two.example/v1", "m-two", 2)
+        repo.setCustomKeys(listOf(one, two))
+        repo.setCustomSelectedKey("c1")
+
+        repo.setBatchCustomSelectedKey("c2")
+
+        assertEquals("the reader's key moved with the batch pick", "c1", repo.current().customKeyInUse()?.id)
+        assertEquals("the batch pick was not stored", "c2", repo.current().batchCustomKeyInUse()?.id)
+        repo.setCustomSelectedKey("c2")
+        assertEquals("the reader's pick moved the batch one", "c2", repo.current().batchCustomKeyInUse()?.id)
+        repo.setCustomSelectedKey("c1")
+        assertEquals("c2", repo.current().batchCustomKeyInUse()?.id, "the batch pick followed the reader's")
+    }
+
+    /** A key he deletes is forgotten by both choices, so neither points at an entry that has gone. */
+    @Test fun deletingTheBatchKeyClearsItsOwnPick() = runBlocking {
+        val one = CustomAiEntry("c1", "https://one.example/v1", "m-one", 1)
+        val two = CustomAiEntry("c2", "https://two.example/v1", "m-two", 2)
+        repo.setCustomKeys(listOf(one, two))
+        repo.setBatchCustomSelectedKey("c2")
+
+        repo.setCustomKeys(listOf(one))
+
+        assertEquals("a deleted entry is still the batch's pick", null, repo.current().batchCustomSelectedId)
+        assertEquals("the batch falls back to the head of his order", "c1", repo.current().batchCustomKeyInUse()?.id)
+    }
+
     /** Gloss and Overlay were removed on 2026-10-18: a saved one reads back as the default, Skip. */
     @Test fun aRemovedSoundEffectModeReadsBackAsTheDefault() = runBlocking {
         for (gone in listOf("GLOSS", "OVERLAY")) {

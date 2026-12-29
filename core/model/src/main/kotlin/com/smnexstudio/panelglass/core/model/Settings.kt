@@ -238,6 +238,14 @@ data class Settings(
     val customKeys: List<CustomAiEntry> = emptyList(),
     /** Which of [customKeys] the app translates with; null, or an entry that has since gone, means the head of the order. */
     val customSelectedId: String? = null,
+    /**
+     * Which of [customKeys] a Studio batch translates with, kept apart from [customSelectedId].
+     *
+     * Marwan's call: the two choices are his separately. Picking a key in the engines list - which is the batch choice -
+     * must not move the key the reader translates with, and the other way round. Null, or an entry that has since gone,
+     * means the head of his order, so a phone that never picked one for batches reads the same as before.
+     */
+    val batchCustomSelectedId: String? = null,
     /** Whether a key that fails hands over to the next one in his order. Off: he picks the key and a failure changes nothing. */
     val autoSwitchCustomKeys: Boolean = false,
     /**
@@ -272,6 +280,10 @@ data class Settings(
     /** The Custom AI entry the app translates with: the selected one, else the head of his order. */
     fun customKeyInUse(): CustomAiEntry? =
         customSelectedId?.let { id -> customKeys.firstOrNull { it.id == id } } ?: customKeys.firstOrNull()
+
+    /** The Custom AI entry a Studio batch translates with: its own pick, else the head of his order. */
+    fun batchCustomKeyInUse(): CustomAiEntry? =
+        batchCustomSelectedId?.let { id -> customKeys.firstOrNull { it.id == id } } ?: customKeys.firstOrNull()
 
     /** Where [id] sits in his order, 0-based; -1 when it is not in it. */
     fun customKeyIndex(id: String): Int = customKeys.indexOfFirst { it.id == id }
