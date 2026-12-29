@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.engine
 
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.engine.llm.ThinkingPolicy
+import com.smnexstudio.panelglass.core.engine.llm.ThinkingProbeResult
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineException
@@ -22,6 +23,7 @@ import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -69,6 +71,164 @@ class CustomThinkingOffTest {
 
     private fun bodyOf(request: okhttp3.mockwebserver.RecordedRequest): JsonObject =
         Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+
+    /** The probe a save runs: the entry it just wrote, its key, and its model. */
+    private suspend fun probed(): ThinkingProbeResult {
+        val e = engine()
+        val entry = settings.current().customKeys.first()
+        return e.probeThinking(entry, "sk-custom", entry.model)
+    }
+
+    /** The walk stops at the first degree that stops the thinking, and the sample is what it asks with. */
+    @Test
+    fun theProbeWalksTheLadderAndStopsAtTheFirstDegreeThatStopsThinking() = runBlocking {
+        server.enqueue(MockResponse().setBody(thoughtOk))
+        server.enqueue(MockResponse().setBody(zeroThoughtOk))
+
+        val out = probed()
+
+        assertEquals(CustomAiEntry.THINKING_CONFIRMED, out.evidence)
+        assertFalse(out.deferred, "a walk that decided was reported as deferred")
+        assertNotNull(out.degree, "the degree that stopped the thinking was not written down")
+        assertEquals(2, server.requestCount, "the walk did not stop at the degree that worked")
+        repeat(2) {
+            val body = bodyOf(server.takeRequest()).toString()
+            assertTrue(body.contains("14:47"), "the probe did not ask its own sample: $body")
+        }
+    }
+
+    /** A provider that says nothing about reasoning leaves the question open, and the field is taken as it comes. */
+    @Test
+    fun theProbeRecordsUnverifiedWhenTheProviderReportsNoReasoning() = runBlocking {
+        server.enqueue(MockResponse().setBody(ok))
+
+        val out = probed()
+
+        assertEquals(CustomAiEntry.THINKING_UNVERIFIED, out.evidence)
+        assertNotNull(out.degree)
+        assertEquals(1, server.requestCount, "a reply that said nothing about reasoning was judged twice")
+    }
+
+    /**
+     * A rate limit is no verdict at all: nothing is written, and the page's own ladder stays the fallback.
+     *
+     * The same branch answers a socket failure - the support layer types an IOException as a failure of the call, and
+     * anything that is not a 400 or a 422 defers - but a dropped socket cannot be exercised here: the plain JVM unit
+     * test has no Robolectric, and the support layer logs the failure through android.util.Log before it throws.
+     */
+    @Test
+    fun theProbeDefersOnARateLimitInsteadOfRefusing() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"rate limited"}}"""))
+
+        val out = probed()
+
+        assertTrue(out.deferred, "a network failure was written down as a verdict")
+        assertNull(out.degree)
+    }
+
+    /** Only a server that refuses every degree is a model that takes no control, and that is what is written. */
+    @Test
+    fun theProbeReportsRefusedOnlyWhenEveryDegreeIsRefused() = runBlocking {
+        repeat(12) {
+            server.enqueue(
+                MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Invalid request"}}"""),
+            )
+        }
+
+        val out = probed()
+
+        assertEquals(CustomAiEntry.THINKING_REFUSED, out.degree)
+        assertFalse(out.deferred, "a refusal was reported as deferred")
+    }
+
+    /**
+     * The probe asks an Anthropic route in its own shape.
+     *
+     * The page path builds a Messages body for that route and a Chat Completions body for every other. A probe that sent
+     * the wrong one is answered 400 by the server and would write the model down as one that refuses every control,
+     * without ever having asked it a question it understood.
+     */
+    @Test
+    fun theProbeAsksAnthropicInItsOwnShape() = runBlocking {
+        val e = engine()
+        val base = server.url("/v1").toString()
+        e.anthropicBaseForTests = base
+        server.enqueue(
+            MockResponse().setBody(
+                """{"content":[{"type":"text","text":"12:23"}],"stop_reason":"end_turn",""" +
+                    """"usage":{"output_tokens_details":{"thinking_tokens":0}}}""",
+            ),
+        )
+
+        val entry = settings.current().customKeys.first()
+        val out = e.probeThinking(entry, "sk-custom", entry.model)
+
+        val request = server.takeRequest()
+        assertTrue(
+            request.path?.endsWith("/messages") == true,
+            "the probe posted to ${request.path}, which is not the route's own endpoint",
+        )
+        val body = bodyOf(request)
+        assertNotNull(body["system"], "the probe sent a Chat Completions body to an Anthropic route")
+        assertFalse(out.deferred, "the probe of an Anthropic route decided nothing")
+    }
+
+    /** A route that documents no control for the model has nothing to ask, so it gets no verdict either. */
+    @Test
+    fun aRouteWithNothingToSendGetsNoVerdict() = runBlocking {
+        val e = engine(model = "claude-opus-5-5")
+        e.anthropicBaseForTests = server.url("/v1").toString()
+
+        val entry = settings.current().customKeys.first()
+        val out = e.probeThinking(entry, "sk-custom", entry.model)
+
+        assertTrue(out.deferred, "a model with no control to send was given a verdict")
+        assertEquals(0, server.requestCount, "a question was asked that the route documents no control for")
+    }
+
+    /** A 400 about the model is the call failing, not the field being refused: it walks nothing and writes nothing. */
+    @Test
+    fun aBadRequestAboutTheModelIsNoVerdict() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(400).setBody("""{"error":{"message":"model not found"}}"""),
+        )
+
+        val out = probed()
+
+        assertTrue(out.deferred, "a 400 about the model was written down as a refusal")
+        assertNull(out.degree)
+        assertEquals(1, server.requestCount, "the ladder was walked on a call that was wrong for another reason")
+    }
+
+    /** With a result saved for the model, a page is one request carrying that degree and nothing else. */
+    @Test
+    fun aPageWithASavedResultSendsOneRequest() = runBlocking {
+        val e = engine()
+        settings.setCustomThinkingProfile("c1", "my-model", "DISABLE|reasoning_effort=\"none\"")
+        server.enqueue(MockResponse().setBody(zeroThoughtOk))
+
+        e.translate(req)
+
+        assertEquals(1, server.requestCount, "a saved result was not used: the ladder was walked again")
+        val body = bodyOf(server.takeRequest())
+        assertEquals("none", body["reasoning_effort"]?.jsonPrimitive?.content)
+    }
+
+    /** With no result saved, the page walks the ladder once and what it finds is written for the next one. */
+    @Test
+    fun aPageWithNoSavedResultStillFallsBackToTheLadderOnce() = runBlocking {
+        val e = engine()
+        server.enqueue(MockResponse().setBody(zeroThoughtOk))
+
+        e.translate(req)
+
+        assertEquals(1, server.requestCount)
+        assertEquals(
+            "DISABLE|reasoning_effort=\"none\"",
+            settings.customThinkingProfile("c1", "my-model"),
+            "the fallback walk did not write what it found",
+        )
+    }
 
     @Test
     fun eachProviderGetsItsOwnWayOfSayingDoNotThink() {

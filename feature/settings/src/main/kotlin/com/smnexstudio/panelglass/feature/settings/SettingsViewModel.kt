@@ -1145,6 +1145,53 @@ class SettingsViewModel @Inject constructor(
                 repo.resetCustomAuth(id)
             }
             if (completesSelection) repo.setEngine(needsKeyTarget, EngineId.CUSTOM)
+            // The thinking ladder is walked here, on the key he has just saved, instead of on the first page: the walk
+            // is a few small requests, and a page pays for it once and then the cost is gone for that model. Nothing
+            // waits for this - a probe that fails, or never runs, leaves the page's own ladder as the last resort,
+            // which is where it was.
+            if (!allowThinking && stored.isNotBlank()) probeThinking(id, stored, key)
+        }
+    }
+
+    /**
+     * Asks a saved entry's model which degree stops its thinking, after the save has finished and without holding it.
+     *
+     * It runs on the app's scope, not the screen's: the sheet is usually closed before the walk is over, and a probe
+     * cancelled with it wrote nothing and left the page to pay for the ladder on its first translation.
+     *
+     * The answer is written where the page's own walk writes it: the entry's mechanism, and the per-model record. Only
+     * while the entry is still the one that was saved - a second save has its own probe, and this answer would be about
+     * an address or a model that is no longer there. A probe that could not be made writes nothing at all, so the entry
+     * keeps the page's own ladder as its fallback rather than being marked as a model that refuses every control.
+     */
+    private fun probeThinking(entryId: String, model: String, typedKey: String?) {
+        // The probe outlives this screen, so the block it runs in may not hold the view model alive: the three things it
+        // asks through are taken as values, and nothing inside reaches back through `this`.
+        val repo = this.repo
+        val registry = this.registry
+        val custom = this.custom
+        ThinkingProbes.scope.launch {
+            // A probe runs after the screen that started it is gone, so nothing it meets there - a store that closed, a
+            // key that was wiped - is worth reaching the app's uncaught handler: the page's own ladder is the fallback.
+            runCatching {
+                // The entry as the store has it now, not as the save built it: a new key resets the entry's header after
+                // the copy is made, and the probe has to ask with the header this entry will be sent with from now on.
+                val entry = repo.current().customKeys.firstOrNull { it.id == entryId } ?: return@runCatching
+                if (entry.allowThinking) return@runCatching
+                val key = typedKey?.takeIf { it.isNotBlank() }
+                    ?: runCatching { registry.customKey(entry.id) }.getOrNull()?.takeIf { it.isNotBlank() }
+                    ?: return@runCatching
+                val probe = runCatching { custom.probeThinking(entry, key, model) }.getOrNull() ?: return@runCatching
+                if (probe.deferred) return@runCatching
+                val degree = probe.degree ?: return@runCatching
+                // The entry as it is stored now, read from the repository rather than from a copy of it: a save that
+                // changed the address or the model has its own probe, and this answer is about a question nobody is
+                // asking any more.
+                val now = repo.current().customKeys.firstOrNull { it.id == entryId } ?: return@runCatching
+                if (now.allowThinking || now.baseUrl != entry.baseUrl || now.model != model) return@runCatching
+                repo.setCustomThinkingMode(entryId, degree, probe.evidence)
+                repo.setCustomThinkingProfile(entryId, model, degree)
+            }
         }
     }
 

@@ -470,7 +470,10 @@ class StudioTranslator @Inject constructor(
         chapterId: Long, redo: Boolean = false, batch: Boolean = false, legacyChoice: LegacyTranslations? = null,
         requestedPageIds: Set<Long>? = null,
     ) {
-        require(requestedPageIds == null || !redo && !batch)
+        // A page set with a batch is the series' failed-pages path: the batch runner hands the pages it is retrying to
+        // startPages, and that is a batch. What stays refused is a page set with redo, because a redo clears the
+        // chapter's translated stage for every page, not only the ones he named.
+        require(requestedPageIds == null || !redo)
         // Resolved under the run lock, after any permission dialog or wait behind another chapter. Never pick up
         // a page omitted at the tap or reprocess a page that has since been translated.
         val targetPageIds = requestedPageIds?.let { requested ->
