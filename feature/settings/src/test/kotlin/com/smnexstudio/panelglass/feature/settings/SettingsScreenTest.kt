@@ -260,6 +260,22 @@ class SettingsScreenTest {
         compose.onAllNodesWithText(s(UiR.string.theme_tag_panel_pop)).onFirst().assertExists()
     }
 
+    /**
+     * The one switch that starts a page by itself, and it is off until he turns it on.
+     *
+     * It is not a site's switch: one tap here covers every site, and a page that starts on its own spends tokens without
+     * a tap, which is why it ships closed.
+     */
+    @Test fun translatingAPageWhenItOpensIsHisToTurnOn() {
+        screen()
+        open(UiR.string.nav_sites)
+        assertFalse("a page starts translating on its own before he asked for it", current().translateOnOpen)
+        switchOf(s(UiR.string.set_translate_on_open)).performScrollTo().tap()
+        eventually { current().translateOnOpen }
+        switchOf(s(UiR.string.set_translate_on_open)).performScrollTo().tap()
+        eventually { !current().translateOnOpen }
+    }
+
     @Test fun studioRunsCanWaitForTheCharger() {
         screen()
         open(UiR.string.nav_studio)

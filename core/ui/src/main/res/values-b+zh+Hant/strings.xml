@@ -918,6 +918,8 @@
     <string name="set_lettering">嵌字</string>
     <string name="set_page_translate_section">翻譯網頁（網頁文字）</string>
     <string name="set_page_translate_into">將選單和標題翻譯成</string>
+    <string name="set_translate_on_open">開啟頁面時翻譯</string>
+    <string name="set_translate_on_open_note">開啟後，你開啟的頁面會自動開始翻譯，無需點按，並為每個開啟的頁面消耗額度。關閉時，像現在一樣按「開始」。</string>
     <string name="set_page_translate_note">閱讀器 ⋮ › 翻譯網頁，使用 ML Kit</string>
     <string name="set_block_ads_note">新網站的預設值；每個網站都可以關閉</string>
     <string name="set_block_lists">封鎖清單</string>

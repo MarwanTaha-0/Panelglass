@@ -918,6 +918,8 @@
     <string name="set_lettering">Chữ viết</string>
     <string name="set_page_translate_section">Dịch trang (văn bản web)</string>
     <string name="set_page_translate_into">Dịch menu và tiêu đề sang</string>
+    <string name="set_translate_on_open">Dịch trang khi mở</string>
+    <string name="set_translate_on_open_note">Bật: trang bạn mở sẽ tự dịch, không cần chạm, và tốn token ở mỗi trang. Tắt: bạn nhấn Bắt đầu như hiện nay.</string>
     <string name="set_page_translate_note">Trình đọc ⋮ › Dịch trang, bằng ML Kit</string>
     <string name="set_block_ads_note">Mặc định cho trang mới; từng trang có thể tắt</string>
     <string name="set_block_lists">Danh sách chặn</string>

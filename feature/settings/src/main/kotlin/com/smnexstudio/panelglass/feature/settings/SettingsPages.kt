@@ -799,6 +799,13 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         SectionLabel(stringResource(UiR.string.set_page_translate_section))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             ValueRow(stringResource(UiR.string.set_page_translate_into), packName(pageTarget), onClick = { sheets.pageTarget = true })
+            CardDivider()
+            // One switch for every site, off until he asks: on, a page he opens spends tokens without a tap. The site's
+            // own switch stays what it was, and either one starting a page is enough.
+            ToggleCardRow(
+                stringResource(UiR.string.set_translate_on_open), s.translateOnOpen,
+                secondary = stringResource(UiR.string.set_translate_on_open_note),
+            ) { vm.setTranslateOnOpen(it) }
         }
         PageNote(stringResource(UiR.string.set_page_translate_note))
 

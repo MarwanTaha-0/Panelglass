@@ -1016,6 +1016,8 @@
     <string name="set_lettering">الكتابة</string>
     <string name="set_page_translate_section">ترجمة الصفحة (نص الويب)</string>
     <string name="set_page_translate_into">ترجمة القوائم والعناوين إلى</string>
+    <string name="set_translate_on_open">ترجمة الصفحة عند فتحها</string>
+    <string name="set_translate_on_open_note">مفتوح: الصفحة التي تفتحها تبدأ الترجمة وحدها بلا ضغطة، وتستهلك رموزًا في كل صفحة تفتحها. مغلق: تضغط «ابدأ» كما تفعل الآن.</string>
     <string name="set_page_translate_note">القارئ ⋮ › ترجمة الصفحة، باستخدام ML Kit</string>
     <string name="set_block_ads_note">الافتراضي للمواقع الجديدة؛ ويمكن إيقافه لكل موقع</string>
     <string name="set_block_lists">قوائم الحظر</string>

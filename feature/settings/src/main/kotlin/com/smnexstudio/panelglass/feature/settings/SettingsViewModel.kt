@@ -594,6 +594,9 @@ class SettingsViewModel @Inject constructor(
     /** Prepare-ahead over Wi-Fi only, or on whatever the phone is on. Never touches the page on screen. */
     fun setPrefetchWifiOnly(v: Boolean) = viewModelScope.launch { repo.setPrefetchWifiOnly(v) }
 
+    /** Every page he opens starts translating by itself; off unless he asks for it. */
+    fun setTranslateOnOpen(v: Boolean) = viewModelScope.launch { repo.setTranslateOnOpen(v) }
+
     /**
      * Settings › Engine: send a vision engine pictures instead of text. One switch for both paths - the reader's pages
      * and a Studio batch read it from the same place - so a choice made once applies to a whole run.

@@ -564,6 +564,13 @@ class SettingsRepository @Inject constructor(
     suspend fun setPrefetchWifiOnly(v: Boolean) { dataStore.edit { it[K.prefetchWifiOnly] = v } }
 
     /**
+     * Whether a page he opens starts translating by itself, for every site rather than one at a time.
+     *
+     * Off unless he turns it on: on, a page spends tokens the moment it is opened, which is a cost he has to ask for.
+     */
+    suspend fun setTranslateOnOpen(v: Boolean) { dataStore.edit { it[K.translateOnOpen] = v } }
+
+    /**
      * Whether a vision engine is sent the page's pictures instead of its text ([Settings.sendImagesToEngine]).
      *
      * Off is the cheaper mode and the default: the on-device OCR reads the lettering and the engine is sent the lines.

@@ -918,6 +918,8 @@
     <string name="set_lettering">Huruf</string>
     <string name="set_page_translate_section">Terjemahkan halaman (teks web)</string>
     <string name="set_page_translate_into">Terjemahkan menu dan judul ke</string>
+    <string name="set_translate_on_open">Terjemahkan halaman saat dibuka</string>
+    <string name="set_translate_on_open_note">Aktif: halaman yang Anda buka mulai diterjemahkan sendiri, tanpa ketuk, dan memakai token di setiap halaman. Nonaktif: Anda menekan Start seperti sekarang.</string>
     <string name="set_page_translate_note">Pembaca ⋮ › Terjemahkan halaman, dengan ML Kit</string>
     <string name="set_block_ads_note">Bawaan untuk situs baru; tiap situs bisa mematikannya</string>
     <string name="set_block_lists">Daftar blokir</string>

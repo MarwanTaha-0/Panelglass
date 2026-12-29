@@ -138,7 +138,12 @@ data class Settings(
      * is not evidence for this one.
      */
     val prefetchChecks: Set<String> = emptySet(),
-    // Read by the reader, but no screen changes it: unexposed on purpose, by the owner's call.
+    /**
+     * Whether a page he opens starts translating by itself, for every site at once (Settings › Reader).
+     *
+     * Off by default, and his to turn on: a page that starts on its own spends tokens without a tap, so it is a cost he
+     * has to ask for. A site's own switch is separate and either one is enough.
+     */
     val translateOnOpen: Boolean = false,
     val blockListUpdatedAt: Long = 0L,
     val appTheme: AppTheme = AppTheme.DEFAULT,

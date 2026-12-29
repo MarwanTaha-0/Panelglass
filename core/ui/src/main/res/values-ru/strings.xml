@@ -966,6 +966,8 @@
     <string name="set_lettering">Леттеринг</string>
     <string name="set_page_translate_section">Перевод страницы (текст сайта)</string>
     <string name="set_page_translate_into">Переводить меню и заголовки на</string>
+    <string name="set_translate_on_open">Переводить страницу при открытии</string>
+    <string name="set_translate_on_open_note">Вкл.: открытая страница начинает переводиться сама, без нажатия, и тратит токены на каждой странице. Выкл.: вы нажимаете «Старт», как сейчас.</string>
     <string name="set_page_translate_note">Читалка ⋮ › Перевести страницу, через ML Kit</string>
     <string name="set_block_ads_note">По умолчанию для новых сайтов; для каждого сайта можно выключить</string>
     <string name="set_block_lists">Списки блокировки</string>

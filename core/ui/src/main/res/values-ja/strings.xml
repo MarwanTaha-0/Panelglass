@@ -918,6 +918,8 @@
     <string name="set_lettering">写植</string>
     <string name="set_page_translate_section">ページを翻訳（ウェブの文字）</string>
     <string name="set_page_translate_into">メニューとタイトルの翻訳先</string>
+    <string name="set_translate_on_open">ページを開いたときに翻訳</string>
+    <string name="set_translate_on_open_note">オン：開いたページはタップなしで自動的に翻訳が始まり、開くページごとにトークンを消費します。オフ：今までどおり「開始」を押します。</string>
     <string name="set_page_translate_note">リーダー ⋮ › ページを翻訳（ML Kit）</string>
     <string name="set_block_ads_note">新しいサイトの初期設定。サイトごとにオフにできます</string>
     <string name="set_block_lists">ブロックリスト</string>

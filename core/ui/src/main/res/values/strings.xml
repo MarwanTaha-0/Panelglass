@@ -1059,6 +1059,8 @@
     <string name="set_lettering">Lettering</string>
     <string name="set_page_translate_section">Translate page (web text)</string>
     <string name="set_page_translate_into">Translate menus and titles into</string>
+    <string name="set_translate_on_open">Translate a page when it opens</string>
+    <string name="set_translate_on_open_note">On, a page you open starts translating by itself, without a tap, and spends tokens on every page you open. Off, you press Start as you do now.</string>
     <string name="set_page_translate_note">Reader ⋮ › Translate page, with ML Kit</string>
     <string name="set_block_ads_note">Default for new sites; each site can turn it off</string>
     <string name="set_block_lists">Block lists</string>
