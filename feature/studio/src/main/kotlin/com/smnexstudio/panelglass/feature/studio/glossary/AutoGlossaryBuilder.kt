@@ -30,8 +30,8 @@ sealed interface GlossaryBuildResult {
  * The series' automatic glossary: the names and terms its own finished translations keep repeating, found by asking the
  * engine once over the pairs the app itself produced.
  *
- * It runs when he asks for it, and by itself once a series has three translated chapters and has gained one since the
- * last build - the record of that build ([GlossaryRepository.lastBuild]) is what keeps a series from being asked again
+ * It runs when he asks for it, and by itself once a series has [AutoGlossary.MIN_CHAPTERS] translated chapters and has
+ * gained one since the last build - the record of that build ([GlossaryRepository.lastBuild]) is what keeps a series from being asked again
  * for the same chapters, so a library left alone costs nothing.
  *
  * What it may write is [AutoGlossary.plan]'s decision, not this class's: a term he wrote keeps his rendering, the other
@@ -45,12 +45,14 @@ class AutoGlossaryBuilder @Inject constructor(
     private val settings: SettingsRepository,
 ) {
     /**
-     * Whether a build would have anything new to read: the series has [MIN_CHAPTERS] translated chapters and more of
-     * them than the last build saw. The automatic run asks this first, so it never spends a call on a quiet library.
+     * Whether a build would have anything new to read: the series has [AutoGlossary.MIN_CHAPTERS] translated chapters and
+     * more of them than the last build saw. The automatic run asks this first, so it never spends a call on a quiet
+     * library - and never on one whose build is known to be empty, which is what a build after a single chapter is: every
+     * term it could write has to come back in a second chapter, so the call can only answer with nothing.
      */
     suspend fun worthBuilding(mangaId: Long): Boolean {
         val chapters = repo.glossaryLineChapters(mangaId)
-        if (chapters < MIN_CHAPTERS) return false
+        if (!AutoGlossary.enoughChapters(chapters)) return false
         val last = glossary.lastBuild(GlossaryEntry.studioKey(mangaId)) ?: return true
         return chapters > last.chapters
     }
@@ -61,8 +63,10 @@ class AutoGlossaryBuilder @Inject constructor(
         // The chapters that filed their lines, not the ones still holding pages: a saved chapter's working copy is
         // deleted, and its lines are what the series has left to read.
         val chapters = repo.glossaryLineChapters(mangaId)
-        if (chapters < MIN_CHAPTERS) {
-            if (!automatic) RunLog.add("glossary: skipped, $chapters chapter(s) translated of $MIN_CHAPTERS")
+        if (!AutoGlossary.enoughChapters(chapters)) {
+            if (!automatic) {
+                RunLog.add("glossary: skipped, $chapters chapter(s) translated of ${AutoGlossary.MIN_CHAPTERS}")
+            }
             return GlossaryBuildResult.Skipped(chapters)
         }
         val seriesKey = GlossaryEntry.studioKey(mangaId)
@@ -128,14 +132,6 @@ class AutoGlossaryBuilder @Inject constructor(
     }
 
     companion object {
-        /**
-         * How many translated chapters a series needs before its own wording is worth reading back.
-         *
-         * One: Marwan's call. The first finished chapter is enough for a first glossary, and the build still asks
-         * [worthBuilding] first, so a series is read once per new chapter and never twice for the same ones.
-         */
-        const val MIN_CHAPTERS = 1
-
         /** The screen's word for a build that had nothing to ask: no chat model behind the Studio's engine. */
         const val NOT_A_CHAT_MODEL = "needs-a-chat-model"
 

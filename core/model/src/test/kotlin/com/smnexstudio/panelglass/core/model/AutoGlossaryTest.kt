@@ -618,4 +618,19 @@ class AutoGlossaryTest {
         assertTrue(system.contains("at least ${AutoGlossary.MIN_COUNT} times"), system)
         assertTrue(system.contains(Lang.AR.displayName), system)
     }
+
+    /**
+     * A build needs two chapters, and the automatic run asks before it spends a call.
+     *
+     * Every term a build may write has to come back in a second chapter, so a build after one chapter can only answer
+     * with nothing - and it used to be asked anyway, on a threshold of its own that said one was enough.
+     */
+    @Test fun aBuildWaitsForTwoChapters() {
+        assertEquals(2, AutoGlossary.MIN_CHAPTERS)
+        assertFalse(AutoGlossary.enoughChapters(1), "one chapter cannot produce a row")
+        assertFalse(AutoGlossary.enoughChapters(0))
+        assertTrue(AutoGlossary.enoughChapters(2))
+        assertTrue(AutoGlossary.enoughChapters(9))
+    }
+
 }

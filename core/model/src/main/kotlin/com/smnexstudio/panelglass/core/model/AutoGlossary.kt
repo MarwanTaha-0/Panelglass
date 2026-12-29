@@ -36,6 +36,14 @@ object AutoGlossary {
      */
     const val MIN_CHAPTERS = 2
 
+    /**
+     * Whether a series has as many translated chapters as a build needs before it can write a single row.
+     *
+     * Every term a build may write has to come back in a second chapter, so a build over one chapter can only answer
+     * with nothing: the automatic run asks this before it spends a call, and the build itself refuses the same way.
+     */
+    fun enoughChapters(chapters: Int): Boolean = chapters >= MIN_CHAPTERS
+
     /** Most terms one build may add: a page carries the page's own terms, and this bounds what a series may pile up. */
     const val MAX_TERMS = 40
 
