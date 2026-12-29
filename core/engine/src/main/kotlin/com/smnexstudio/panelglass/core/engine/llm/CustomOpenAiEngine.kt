@@ -457,7 +457,8 @@ class CustomOpenAiEngine @Inject constructor(
      * chat endpoint and refuses any system message, so that route is not asked this way.
      */
     override suspend fun askText(system: String, user: String, maxOutputTokens: Int): String =
-        CustomKeyRing(settings, keys).withKey(id, req.customEntryId) { entry, key ->
+        // No request here, and no entry to name: the glossary's own call goes through the selection the app keeps.
+        CustomKeyRing(settings, keys).withKey(id) { entry, key ->
             complete(
                 Credential(key, entry.baseUrl, modelOf(entry), entry.allowThinking, entry.id, entry.thinkingMode, entry.contract, entry.auth),
                 system,
