@@ -91,6 +91,13 @@ abstract class PanelglassDb : RoomDatabase() {
  * Both additive and defaulted. A row written before this has no dissent to attribute, and no build has failed to find
  * it, so both start at nothing rather than at a guess. No table is rebuilt and no row is touched.
  */
+val MIGRATION_14_15 = object : Migration(14, 15) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `glossary` ADD COLUMN `pronounDissentValue` TEXT")
+        db.execSQL("ALTER TABLE `glossary` ADD COLUMN `uncertain` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 /**
  * 15 -> 16: how many builds have read a different rendering for an automatic row's translation.
  *
@@ -101,13 +108,6 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `glossary` ADD COLUMN `targetDissent` INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE `glossary` ADD COLUMN `targetDissentValue` TEXT")
-    }
-}
-
-val MIGRATION_14_15 = object : Migration(14, 15) {
-    override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE `glossary` ADD COLUMN `pronounDissentValue` TEXT")
-        db.execSQL("ALTER TABLE `glossary` ADD COLUMN `uncertain` INTEGER NOT NULL DEFAULT 0")
     }
 }
 

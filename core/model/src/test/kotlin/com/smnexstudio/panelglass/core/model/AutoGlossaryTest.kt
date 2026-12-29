@@ -464,14 +464,28 @@ class AutoGlossaryTest {
         assertFalse(plan.add.single().uncertain, "a term the build found stayed out of the prompt")
     }
 
-    /** The app's own row follows the series: a rendering that changed is written again, not left as it was. */
+    /**
+     * The app's own row follows the series: a rendering that keeps coming back is written, not left as it was.
+     *
+     * Not on the first build that reads it - one chapter's phrasing is not the series' word - so the row keeps what it
+     * has until [AutoGlossary.TARGET_CORROBORATION] builds have read the other rendering.
+     */
     @Test
     fun theAppsOwnTermFollowsANewRendering() {
-        val already = listOf(entry(21, "王都", "the capital", auto = true))
+        var rows = listOf(entry(21, "王都", "the capital", auto = true))
+        val found = listOf(AutoGlossary.Term("王都", "the royal capital", 5))
 
-        val plan = AutoGlossary.plan(
-            series, already, listOf(AutoGlossary.Term("王都", "the royal capital", 5)), lines("王都" to "the royal capital"),
-        )
+        repeat(AutoGlossary.TARGET_CORROBORATION - 1) {
+            val plan = AutoGlossary.plan(series, rows, found, lines("王都" to "the royal capital"))
+            rows = plan.add
+            assertEquals(
+                listOf("the capital"),
+                rows.map { it.target },
+                "the row followed a rendering before the builds stood behind it",
+            )
+        }
+
+        val plan = AutoGlossary.plan(series, rows, found, lines("王都" to "the royal capital"))
 
         assertEquals(listOf("the royal capital"), plan.add.map { it.target })
     }
@@ -498,7 +512,8 @@ class AutoGlossaryTest {
      *
      * The pronoun rules are about the character, not about the spelling of the name: a build that says the row is now
      * "Meena" and that she is a woman is one build, and one build does not overrule two. It is written as a dissent
-     * instead, and the pronoun moves only when a second build over a chapter nobody read before agrees.
+     * instead, and the pronoun moves only when a second build over a chapter nobody read before agrees. The rendering it
+     * read waits for [AutoGlossary.TARGET_CORROBORATION] builds, so the row keeps "Mina" while the pronoun moves.
      */
     @Test
     fun aNewRenderingDoesNotHandTheRowAGenderFromOneBuild() {
@@ -513,7 +528,8 @@ class AutoGlossaryTest {
         )
 
         val row = plan.add.single()
-        assertEquals("Meena", row.target, "the row did not follow the series' new rendering")
+        assertEquals("Mina", row.target, "one build's rendering replaced the row's")
+        assertEquals(1, row.targetDissent, "the rendering the build read was not counted")
         assertEquals(Pronoun.HE, row.pronoun, "one build handed the row its gender")
         assertEquals(1, row.pronounDissent, "the dissent was not counted")
         assertEquals(Pronoun.SHE, row.pronounDissentValue)
@@ -527,6 +543,9 @@ class AutoGlossaryTest {
         val moved = second.add.single()
         assertEquals(Pronoun.SHE, moved.pronoun, "two builds agreeing did not move the pronoun")
         assertEquals(0, moved.pronounDissent, "a count was left chasing the pronoun it never agreed to")
+        // The rendering is the other count: two builds of four, so the row still carries its own.
+        assertEquals("Mina", moved.target, "two builds' rendering replaced the row's")
+        assertEquals(2, moved.targetDissent)
     }
 
     /** An empty or malformed reply marks nothing: it is not a series that stopped saying every name it ever said. */
