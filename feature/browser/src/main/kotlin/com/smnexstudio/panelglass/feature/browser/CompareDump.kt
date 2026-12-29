@@ -37,8 +37,13 @@ object CompareDump {
      * opens it again when an ordinary one is attached, so every write path asks this one flag rather than each call site
      * deciding for itself.
      */
+    // A private var with a public getter, not a public var: the generated setter of a var would be setEnabled(Z), the
+    // same JVM signature as [setEnabled] below, and the two cannot both exist.
     @Volatile
-    var enabled: Boolean = true
+    private var dumpEnabled: Boolean = true
+
+    /** Whether a dump may be written at all; see [setEnabled]. */
+    val enabled: Boolean get() = dumpEnabled
 
     /**
      * Opens or closes the dump.
@@ -47,7 +52,7 @@ object CompareDump {
      * window closed must not carry the URL and the text of a page read inside it.
      */
     fun setEnabled(value: Boolean) {
-        enabled = value
+        dumpEnabled = value
         if (value) return
         close()
         lastMeta = ""
