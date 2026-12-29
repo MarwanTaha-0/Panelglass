@@ -309,12 +309,9 @@ class AppBackup @Inject constructor(
      */
     suspend fun restore(backup: BackupFile, stop: StopSignal? = null): BackupSummary {
         // The entries as they are now, before the file's are written: what a key was typed for is only knowable from
-        // the entry the phone held a moment ago. The keys an entry's new address must not inherit are dropped here,
-        // before the write, and not after it: the key store is a different file from the settings, so the two cannot be
-        // one transaction, and of the two orders only this one is safe - a crash between them leaves an entry asking for
-        // a key it has to enter again, never a new address holding the key typed for the old one.
+        // the entry the phone held a moment ago. The keys themselves are dropped further in, where the restore can no
+        // longer be stopped or fail - see the last stop check below.
         val keysBefore = settings.current().customKeys
-        settings.customKeysIn(backup.settings)?.let { incoming -> keys.forget(keysToForget(keysBefore, incoming)) }
         var sites = 0
         var terms = 0
         var pending = emptyList<RestoredFont>()
@@ -379,6 +376,15 @@ class AppBackup @Inject constructor(
             // In the transaction, and last: a restore leaves the app with the file's notes and its rows, or with
             // neither. The preferences write cannot be rolled back, so it goes as late as possible - a failure before
             // it takes the whole transaction with it, and a failure after it has nothing left to undo.
+            // The keys a moved entry must not inherit go here: inside the transaction, after every way this restore can
+            // still be stopped, and only once the file's entry list is one the write will take - a list too long for its
+            // setting is refused, and dropping keys for addresses that are never written would cost them for nothing.
+            // The key store is a different file from the settings, so the two cannot be one transaction; of the two
+            // orders only this one is safe, and this is the latest it can be made: a crash between them leaves an entry
+            // asking for a key it has to enter again, never a new address holding the key typed for the old one.
+            if (settings.acceptsCustomKeys(backup.settings)) {
+                keys.forget(keysToForget(keysBefore, settings.customKeysIn(backup.settings).orEmpty()))
+            }
             backup.translationNotes?.let { settings.setTranslationNotes(it) }
             // The settings, last for the same reason the notes are: a preferences write cannot be rolled back, so it
             // goes where a failure before it takes the whole transaction with it. A version 1 file has none, which

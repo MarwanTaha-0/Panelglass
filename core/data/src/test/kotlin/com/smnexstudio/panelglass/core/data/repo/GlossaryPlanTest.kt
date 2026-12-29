@@ -126,9 +126,12 @@ class GlossaryPlanTest {
         assertEquals("Meena", only.target)
     }
 
-    /** A term the build no longer finds leaves with it: an automatic glossary is what the series says now, not a pile. */
+    /**
+     * A term the build no longer finds is kept and marked, and it is out of the prompt until a build finds it again: one
+     * reply missing a term - malformed, or read over a window that moved - is not the series dropping it.
+     */
     @Test
-    fun aTermTheBuildNoLongerFindsIsDeleted() = runBlocking {
+    fun aTermTheBuildNoLongerFindsIsMarkedAndLeavesThePrompt() = runBlocking {
         repo.applyPlan(
             series,
             AutoGlossary.plan(
@@ -145,9 +148,11 @@ class GlossaryPlanTest {
             AutoGlossary.plan(series, repo.entries(series), listOf(AutoGlossary.Term("王都", "the capital", 5)), lines("王都" to "the capital")),
         )
 
-        val terms = repo.entries(series).map { it.source }
-        assertEquals(setOf("ミナ", "王都"), terms.toSet())
-        assertTrue("his term was deleted with the app's own", terms.contains("ミナ"))
+        val terms = repo.entries(series)
+        assertEquals(setOf("ミナ", "王都", "ギルド"), terms.map { it.source }.toSet(), "a term was deleted")
+        assertTrue("his term was marked with the app's own", terms.single { it.source == "ミナ" }.uncertain == false)
+        // Out of what the engines are told, until a build finds it again.
+        assertEquals(setOf("ミナ", "王都"), repo.forSeries(series).keys)
     }
 
     /** The same term with the same rendering, built twice, is one row and not two. */

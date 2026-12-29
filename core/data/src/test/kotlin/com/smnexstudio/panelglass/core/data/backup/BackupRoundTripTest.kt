@@ -88,8 +88,16 @@ class BackupRoundTripTest {
         seed(before)
         val phoneA = AppBackup(db(), SettingsRepository(before), Extras("ar", setOf("one.example", "two.example")), fonts = Bundled())
         val settingsA = SettingsRepository(before).backupSettings()
-        // The file carries every key this test seeded: a setting added to the export without a value here fails below.
-        assertEquals(STRINGS.keys + INTS.keys + BOOLS.keys, settingsA.keys - setOf(ExtraSettings.APP_LANGUAGE, ExtraSettings.ALLOWED_HOSTS))
+        // The file carries every key this test seeded except the ones a file may not carry - everything that points the
+        // app's traffic somewhere or widens what it may do - so a setting added to the export without a value here still
+        // fails below.
+        assertEquals(
+            STRINGS.keys + INTS.keys + BOOLS.keys - NOT_CARRIED,
+            settingsA.keys - setOf(ExtraSettings.APP_LANGUAGE, ExtraSettings.ALLOWED_HOSTS),
+        )
+        for (name in NOT_CARRIED) {
+            assertTrue("$name travelled in a file", name !in settingsA)
+        }
 
         val file = phoneA.create("0.8.2", mihonFolder = "Mihon", saveFolder = "Downloads")
         val bytes = ByteArrayOutputStream().also { phoneA.write(file, it) }.toByteArray()
@@ -144,6 +152,15 @@ class BackupRoundTripTest {
     }
 
     private companion object {
+        /**
+         * What a file may not carry: the engine, its address and its key, the switch that moves between keys, and the
+         * three answers about what the app may do with the phone's network.
+         */
+        val NOT_CARRIED = setOf(
+            "readerEngineId", "batchEngineId", "customBaseUrl", "autoSwitchCustom",
+            "translateOnOpen", "adBlockDefault", "prefetchWifiOnly", "downloadWifiOnly",
+        )
+
         val STRINGS = mapOf(
             "defaultSourceLang" to "KO",
             "defaultTargetLang" to "FR",

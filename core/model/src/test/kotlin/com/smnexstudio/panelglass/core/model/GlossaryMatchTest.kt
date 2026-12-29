@@ -49,6 +49,28 @@ class GlossaryMatchTest {
         assertFalse(GlossaryMatch.used("진우", "김진우가 왔다"), "a name inside a longer Korean name matched")
     }
 
+    /** Korean glues the particle on whole: 진우님 and 진우랑 are the name, 진우리 is another word. */
+    @Test
+    fun aKoreanNameIsMatchedWithAWholeParticleAfterIt() {
+        assertTrue(GlossaryMatch.used("진우", "진우님"))
+        assertTrue(GlossaryMatch.used("진우", "진우랑 왔다"))
+        assertTrue(GlossaryMatch.used("진우", "진우에서는"))
+        assertFalse(GlossaryMatch.used("진우", "진우가방"), "a word that only begins with the particle was read as it")
+        assertEquals("진우", GlossaryMatch.withoutParticle("진우가"))
+        assertEquals("진우", GlossaryMatch.withoutParticle("진우님"))
+        assertEquals("진우리", GlossaryMatch.withoutParticle("진우리"))
+    }
+
+    /** Arabic writes its prepositions and its possessives onto the word: وجينو, الجينو and جينوه are all the name. */
+    @Test
+    fun anArabicNameIsMatchedWithWhatArabicGluesOntoIt() {
+        assertTrue(GlossaryMatch.used("جينو", "وجينو"))
+        assertTrue(GlossaryMatch.used("جينو", "الجينو"))
+        assertTrue(GlossaryMatch.used("جينو", "جينوه"))
+        assertTrue(GlossaryMatch.used("جينو", "قال جينو إنه قادم"))
+        assertFalse(GlossaryMatch.used("جينو", "جينونو"), "a word that is not the name was read as it")
+    }
+
     /** The count a build ranks by is the same rule, counted. */
     @Test
     fun aTermIsCountedOverTheText() {

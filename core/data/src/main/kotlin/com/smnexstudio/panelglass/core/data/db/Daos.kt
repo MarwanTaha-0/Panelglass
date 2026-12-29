@@ -169,6 +169,15 @@ interface GlossaryDao {
     @Delete
     suspend fun delete(entry: GlossaryEntry)
 
+    /**
+     * Marks one of the app's own terms as one a build did not find, rather than deleting it.
+     *
+     * A term leaves the prompt until a build finds it again, and keeps its pronoun and its count while it waits: a reply
+     * that came back malformed, or one read over a window that moved, used to erase the row and everything it carried.
+     */
+    @Query("UPDATE glossary SET uncertain = 1 WHERE id = :id AND auto = 1")
+    suspend fun markUncertain(id: Long)
+
     /** The terms the app found by itself, replaced whole on each build; the ones he wrote are never touched. */
     @Query("DELETE FROM glossary WHERE seriesKey = :seriesKey AND auto = 1")
     suspend fun deleteAuto(seriesKey: String)
@@ -222,12 +231,20 @@ interface SeriesLineDao {
     @Query("SELECT COUNT(DISTINCT chapterId) FROM series_line WHERE seriesKey = :seriesKey")
     suspend fun chapters(seriesKey: String): Int
 
-    /** Keeps the newest [keep] lines of one series, so a long series cannot grow this table without end. */
+    /**
+     * Keeps the newest [keep] lines of one series, and [opening] of its opening chapter, so a long series cannot grow
+     * this table without end and still keeps the chapter that introduced its cast.
+     *
+     * The newest lines alone were what it kept, and a series of more than [keep] lines lost chapter one: the build's
+     * opening share then pointed at whatever chapter happened to be the oldest survivor, and moved as the window slid.
+     */
     @Query(
         "DELETE FROM series_line WHERE seriesKey = :seriesKey AND id NOT IN " +
-            "(SELECT id FROM series_line WHERE seriesKey = :seriesKey ORDER BY id DESC LIMIT :keep)",
+            "(SELECT id FROM series_line WHERE seriesKey = :seriesKey ORDER BY id DESC LIMIT :keep) AND id NOT IN " +
+            "(SELECT id FROM series_line WHERE seriesKey = :seriesKey AND chapterId = " +
+            "(SELECT MIN(chapterId) FROM series_line WHERE seriesKey = :seriesKey) ORDER BY id LIMIT :opening)",
     )
-    suspend fun trim(seriesKey: String, keep: Int)
+    suspend fun trim(seriesKey: String, keep: Int, opening: Int)
 }
 
 /** When each series' automatic glossary was last built, and how many translated chapters it had read by then. */

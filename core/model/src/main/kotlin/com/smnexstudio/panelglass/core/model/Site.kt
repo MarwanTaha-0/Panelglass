@@ -155,6 +155,23 @@ data class GlossaryEntry(
      * this back to zero. A pronoun he set by hand is never counted here: his row is his, and no build touches it.
      */
     @ColumnInfo(defaultValue = "0") val pronounDissent: Int = 0,
+    /**
+     * The gender those builds answered, when it is not the one stored.
+     *
+     * The count alone could not tell two builds that agreed from two that disagreed differently: a build saying SHE and
+     * the next saying THEY both counted, and the stored HE became THEY on the second. The count is only a count of the
+     * same answer, so the answer is kept beside it, and a different one starts the count again at one.
+     */
+    val pronounDissentValue: Pronoun? = null,
+    /**
+     * True for an automatic term a build did not find, which is kept rather than deleted.
+     *
+     * A term leaves the glossary when the series has stopped saying it, and that takes more than one reply missing it:
+     * a reply that came back malformed, or one read over a window that moved, would otherwise erase a term - and the
+     * pronoun and the count it carries - in one build. An uncertain row is not sent to the engine until a build finds it
+     * again.
+     */
+    @ColumnInfo(defaultValue = "0") val uncertain: Boolean = false,
 ) {
     /** This entry with both sides trimmed and cut to [MAX_CHARS]. */
     fun capped(): GlossaryEntry = copy(

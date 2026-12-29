@@ -70,10 +70,12 @@ object TextCheck {
         if (text.isEmpty()) return text
         val allowed = allowedScripts(tgt)
         if (text.codePoints().noneMatch { isStray(it, allowed) }) return text
-        // A line with not one letter of the target's own script is not a translation: it is the source, and the
-        // stray-script sweep after this is what takes it. Transliterating it here would letter a whole sentence of the
-        // original into the bubble, which is the thing this file exists to stop.
-        if (text.codePoints().noneMatch { Character.isLetter(it) && Character.UnicodeScript.of(it) in allowed }) return text
+        // A line with not one letter of the target's own script is not a translation - unless it is a name the series
+        // knows, which is a bubble that is only a name and is lettered from the glossary. Anything else is the source,
+        // and the stray-script sweep after this is what takes it: transliterating a whole sentence of the original into
+        // the bubble is the thing this file exists to stop.
+        val hasTargetLetter = text.codePoints().anyMatch { Character.isLetter(it) && Character.UnicodeScript.of(it) in allowed }
+        if (!hasTargetLetter && glossary.none { (source, _) -> GlossaryMatch.used(source, text) }) return text
         val out = StringBuilder(text.length)
         var i = 0
         while (i < text.length) {
@@ -96,9 +98,12 @@ object TextCheck {
             out.append(
                 held ?: when {
                     // A name is short. A longer run is a sentence the model did not translate, and the sweep takes it.
-                    // The letters are the target's own: an Arabic bubble gets جينو, not a Latin romanisation of it.
-                    Hangul.holds(name) && name.length <= MAX_NAME_CHARS ->
-                        if (tgt == Lang.AR) Hangul.arabic(name) else Hangul.romanize(name)
+                    // The letters are the target's own - an Arabic bubble gets جينو, not a Latin romanisation of it -
+                    // and the particle Korean glues onto the name goes with the grammar, not with the name.
+                    Hangul.holds(name) && name.length <= MAX_NAME_CHARS -> {
+                        val bare = GlossaryMatch.withoutParticle(name)
+                        if (tgt == Lang.AR) Hangul.arabic(bare) else Hangul.romanize(bare)
+                    }
                     else -> name
                 },
             )

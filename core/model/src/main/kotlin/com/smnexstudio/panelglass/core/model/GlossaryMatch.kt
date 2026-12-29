@@ -8,10 +8,14 @@ package com.smnexstudio.panelglass.core.model
  * the raw characters, so a page that wrote a name in capitals carried none of the glossary that named it, and a series
  * could hold the same character twice under two spellings - two rows, two renderings, and whichever the page matched.
  *
- * Japanese is the exception: it is written without spaces and glues its particles onto a name (`ミナと先輩`), so a term
- * of Chinese characters or kana is looked for inside the text. Every other script matches as a whole token - and Korean,
- * which puts spaces between its words but writes the particle onto the name, matches a token that is the term or the term
- * with one of its particles glued on: `진우는` is `진우` said as the topic of the sentence.
+ * Each script writes its words its own way, and the comparison follows it:
+ * - **Japanese** writes no spaces and glues its particles onto a name (`ミナと先輩`), so a term of Chinese characters or
+ *   kana is looked for inside the text.
+ * - **Korean** writes spaces between its words but glues the particle onto the name (`진우는`), so a term is a whole
+ *   token, or a token that is the term with one of those particles after it - a whole particle, ending the token.
+ * - **Arabic** glues its prepositions and its possessives on (`وجينو`, `الجينو`, `جينوه`), so a term is a token, a token
+ *   with one of those prefixes before it, or one with one of those suffixes after it.
+ * - **Every other script** matches as a whole token.
  */
 object GlossaryMatch {
     /** Everything that is not a letter or a digit separates words: `Jin-Woo` and `Jin Woo` are the same two words. */
@@ -22,14 +26,12 @@ object GlossaryMatch {
 
     /**
      * Whether [page] uses the term [source]: anywhere in the text for a term of Chinese characters or kana, and as a
-     * whole token - in any case or spacing - for every other script.
+     * whole word - in any case or spacing, with what that script glues onto a word - for every other script.
      */
     fun used(source: String, page: String): Boolean = count(source, page) > 0
 
     /**
-     * How many times [page] says the term [source], by the rule [used] describes: every occurrence for a term of Chinese
-     * characters or kana, and every whole-word occurrence - with a Korean particle allowed after it - for every other
-     * script.
+     * How many times [page] says the term [source], by the rule [used] describes.
      *
      * This is the count the automatic glossary is built on. The model's own count used to be believed, and a model that
      * overstates fills a glossary with words the series said twice; the lines are what can be counted.
@@ -41,27 +43,13 @@ object GlossaryMatch {
         if (text.isEmpty()) return 0
         if (term.any { isJapanese(it) }) return occurrences(text, term)
         val korean = term.any { isHangul(it) }
+        val arabic = term.any { isArabic(it) }
         var total = 0
         var at = text.indexOf(term)
         while (at >= 0) {
-            val before = if (at == 0) ' ' else text[at - 1]
             val end = at + term.length
-            val after = if (end >= text.length) ' ' else text[end]
-            // A name is not part of a longer word - `Mina` is not `Minato`, `진우` is not `김진우` - and Korean glues its
-            // particle onto the name, so a Hangul term followed by one of them is still that term.
-            if (before == ' ' && (after == ' ' || (korean && after in PARTICLES))) total++
+            if (startsAt(text, at, arabic) && endsAt(text, end, korean, arabic)) total++
             at = text.indexOf(term, at + 1)
-        }
-        return total
-    }
-
-    /** Non-overlapping occurrences of [term] in [text], which is already normalised. */
-    private fun occurrences(text: String, term: String): Int {
-        var total = 0
-        var at = text.indexOf(term)
-        while (at >= 0) {
-            total++
-            at = text.indexOf(term, at + term.length)
         }
         return total
     }
@@ -79,24 +67,87 @@ object GlossaryMatch {
         if (term.isEmpty() || whole.isEmpty()) return false
         if (whole == term) return true
         if (!whole.startsWith(term)) return false
-        val rest = whole.substring(term.length).trim()
-        if (rest.isEmpty() || rest.length > 3) return false
-        return when {
-            rest.all { isHangul(it) } -> rest.first() in PARTICLES
-            rest.all { isKana(it) } -> rest.first() in KANA_PARTICLES
-            else -> false
-        }
+        val rest = whole.substring(term.length)
+        return rest in KOREAN_PARTICLES || rest in KANA_PARTICLES
     }
 
     /**
-     * The particles Korean writes onto a name with no space: the topic and subject markers, the object marker, and the
-     * handful of case particles that follow a person's name in ordinary prose. One of these after a Hangul name is that
-     * name, and anything else after it is the name going on into a longer word.
+     * [text] without the particle Korean glues onto a name, or [text] itself when it carries none.
+     *
+     * For the one path that has no glossary to ask ([TextCheck.withNamesFrom]): an unknown Korean name arrives with its
+     * particle attached, and transliterating the particle as part of the name gives جينوغا for 진우가.
      */
-    private val PARTICLES = "은는이가을를에의도만과와로로서께한부까처보마조야여".toSet()
+    fun withoutParticle(text: String): String {
+        for (particle in KOREAN_PARTICLES) {
+            if (text.length > particle.length && text.endsWith(particle)) return text.dropLast(particle.length)
+        }
+        return text
+    }
+
+    /** Whether a match at [at] starts a word: the text starts there, or one of Arabic's prefixes is in front of it. */
+    private fun startsAt(text: String, at: Int, arabic: Boolean): Boolean {
+        if (at == 0 || text[at - 1] == ' ') return true
+        if (!arabic) return false
+        // The token the match sits in, up to the match: `وجينو` starts the word و + جينو, and nothing else does.
+        val start = text.lastIndexOf(' ', at - 1) + 1
+        return text.substring(start, at) in ARABIC_PREFIXES
+    }
+
+    /** Whether a match ending at [end] ends a word, with what its script may glue on after it. */
+    private fun endsAt(text: String, end: Int, korean: Boolean, arabic: Boolean): Boolean {
+        if (end >= text.length || text[end] == ' ') return true
+        if (korean && particleEndsAt(text, end)) return true
+        // Arabic's possessive or plural ending is the rest of the token and nothing else: جينو + ه.
+        if (arabic) return text.substring(end).substringBefore(' ') in ARABIC_SUFFIXES
+        return false
+    }
+
+    /**
+     * Whether one of Korean's particles starts at [from] and the token ends right after it - or after a second one
+     * stacked on it, which Korean does too: 진우 + 에서 + 는.
+     */
+    private fun particleEndsAt(text: String, from: Int): Boolean {
+        for (particle in KOREAN_PARTICLES) {
+            if (!text.startsWith(particle, from)) continue
+            val next = from + particle.length
+            if (next >= text.length || text[next] == ' ') return true
+            if (particleEndsAt(text, next)) return true
+        }
+        return false
+    }
+
+    /** Non-overlapping occurrences of [term] in [text], which is already normalised. */
+    private fun occurrences(text: String, term: String): Int {
+        var total = 0
+        var at = text.indexOf(term)
+        while (at >= 0) {
+            total++
+            at = text.indexOf(term, at + term.length)
+        }
+        return total
+    }
+
+    /**
+     * The particles Korean writes onto a name with no space: the topic and subject markers, the object marker, the case
+     * particles, the honorific 님, and the handful that follow a person's name in ordinary prose.
+     */
+    private val KOREAN_PARTICLES = setOf(
+        "은", "는", "이", "가", "을", "를", "에", "의", "도", "만", "과", "와", "로", "으로", "로서", "으로서",
+        "로써", "으로써", "에서", "에게", "에게서", "한테", "께", "께서", "부터", "까지", "처럼", "보다", "마다",
+        "조차", "마저", "밖에", "이나", "나", "이랑", "랑", "하고", "야", "아", "여", "이여", "님", "씨",
+    )
 
     /** The particles Japanese glues onto a name: ミナは, ミナと, ミナの. */
-    private val KANA_PARTICLES = "はがをにでとものへやかねよなだわぞぜさ".toSet()
+    private val KANA_PARTICLES = setOf(
+        "は", "が", "を", "に", "で", "と", "も", "の", "へ", "や", "か", "ね", "よ", "な", "だ", "わ", "ぞ", "ぜ",
+        "さ", "から", "まで", "より", "だけ", "しか", "など", "って", "ばかり",
+    )
+
+    /** Arabic's prepositions and its article, written onto the word they belong to: وجينو, الجينو, بجينو, لجينو. */
+    private val ARABIC_PREFIXES = setOf("و", "ال", "ب", "ل", "لل", "ف", "وب", "وال", "بال", "كال", "ولل")
+
+    /** Arabic's possessives and its plural endings, written onto the name: جينوه, جينوها, جينوهم. */
+    private val ARABIC_SUFFIXES = setOf("ه", "ها", "هم", "هما", "هن", "كم", "كن", "نا", "ي", "ة", "ات", "ين", "ون", "ان")
 
     /** Whether [c] is a Chinese character, a hiragana or a katakana: the scripts written without spaces. */
     fun isJapanese(c: Char): Boolean =
@@ -108,4 +159,9 @@ object GlossaryMatch {
     /** Whether [c] is a Hangul letter: the script a particle is glued onto a name with. */
     fun isHangul(c: Char): Boolean =
         c in '\uAC00'..'\uD7A3' || c in '\u1100'..'\u11FF' || c in '\u3130'..'\u318F'
+
+    /** Whether [c] is an Arabic letter, the script whose prepositions and possessives are written onto the word. */
+    fun isArabic(c: Char): Boolean =
+        c in '\u0600'..'\u06FF' || c in '\u0750'..'\u077F' || c in '\u08A0'..'\u08FF' ||
+            c in '\uFB50'..'\uFDFF' || c in '\uFE70'..'\uFEFF'
 }

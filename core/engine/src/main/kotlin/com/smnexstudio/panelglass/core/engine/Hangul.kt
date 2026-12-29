@@ -32,7 +32,7 @@ object Hangul {
 
     /** The same nineteen initials, in the letters Arabic writes those sounds with. Silent ㅇ is no letter at all. */
     private val ARABIC_INITIALS = listOf(
-        "غ", "ك", "ن", "د", "ت", "ر", "م", "ب", "ب", "س", "س", "", "ج", "ج", "تش", "خ", "ت", "ف", "ه",
+        "ك", "كّ", "ن", "د", "تّ", "ر", "م", "ب", "بّ", "س", "سّ", "", "ج", "جّ", "تش", "ك", "ت", "ف", "ه",
     )
 
     /** The same twenty-one vowels, as the long vowel Arabic writes them with. */

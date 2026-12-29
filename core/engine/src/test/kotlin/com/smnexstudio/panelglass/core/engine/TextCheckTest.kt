@@ -60,6 +60,24 @@ class TextCheckTest {
         assertEquals(listOf("I saw jinu there"), tidy("진우" to "I saw 진우 there", tgt = Lang.EN))
     }
 
+    /** The particle Korean glues onto a name is grammar, not part of the name: 진우가 is 진우. */
+    @Test
+    fun theParticleIsNotTransliteratedAsPartOfTheName() {
+        assertEquals(listOf("جينو قال إنه قادم"), tidy("진우가 말했다" to "진우가 قال إنه قادم", tgt = Lang.AR))
+        assertEquals(listOf("جينو قال إنه قادم"), tidy("진우는 말했다" to "진우는 قال إنه قادم", tgt = Lang.AR))
+        // And the initial ㄱ is the letter Arabic writes it with, not غ: 김 is كيم.
+        assertEquals(listOf("كيم قال إنه قادم"), tidy("김 말했다" to "김 قال إنه قادم", tgt = Lang.AR))
+    }
+
+    /** A bubble that is only a name the series knows is lettered from the glossary, not dropped for having no Arabic. */
+    @Test
+    fun aBubbleThatIsOnlyAGlossaryNameIsLettered() {
+        assertEquals(
+            listOf("جينو"),
+            tidy("진우" to "진우", tgt = Lang.AR, glossary = mapOf("진우" to "جينو")),
+        )
+    }
+
     /** A word that only begins with a name is not that name: the glossary answers for whole terms, not for prefixes. */
     @Test
     fun aLongerKoreanWordIsNotAnsweredByTheNameItStartsWith() {

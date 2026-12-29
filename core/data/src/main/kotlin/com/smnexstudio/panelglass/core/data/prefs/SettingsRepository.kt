@@ -392,6 +392,13 @@ class SettingsRepository @Inject constructor(
      */
     fun customKeysIn(values: Map<String, String>): List<CustomAiEntry>? = values[K.customKeys.name]?.let { customKeysOf(it) }
 
+    /**
+     * Whether a restore would write the Custom AI entry list this file carries: a list too long for its setting is
+     * refused rather than cut, and the addresses it names would then not change at all.
+     */
+    fun acceptsCustomKeys(values: Map<String, String>): Boolean =
+        (values[K.customKeys.name]?.length ?: return false) <= MAX_LONG_SETTING_CHARS
+
     private fun customKeysOf(raw: String?): List<CustomAiEntry> {
         if (raw.isNullOrBlank()) return emptyList()
         return runCatching { CustomAiEntry.numbered(customKeysJson.decodeFromString<List<CustomAiEntry>>(raw)) }
@@ -1509,10 +1516,12 @@ class SettingsRepository @Inject constructor(
     suspend fun backupSettings(): Map<String, String> {
         val p = dataStore.data.first()
         val out = LinkedHashMap<String, String>()
-        for (key in BACKUP_STRINGS) p[key]?.let { out[key.name] = it }
-        for (key in BACKUP_INTS) p[key]?.let { out[key.name] = it.toString() }
-        for (key in BACKUP_BOOLS) p[key]?.let { out[key.name] = it.toString() }
-        for (key in BACKUP_CLAMPED) p[key]?.let { out[key.name] = it.toString() }
+        // Nothing that points the app's traffic somewhere, or widens what it may do, is written into a file: a backup
+        // describes a phone, and these are answers about this one (see [NOT_FROM_A_FILE]).
+        for (key in BACKUP_STRINGS.filter { it !in NOT_FROM_A_FILE }) p[key]?.let { out[key.name] = it }
+        for (key in BACKUP_INTS.filter { it !in NOT_FROM_A_FILE }) p[key]?.let { out[key.name] = it.toString() }
+        for (key in BACKUP_BOOLS.filter { it !in NOT_FROM_A_FILE }) p[key]?.let { out[key.name] = it.toString() }
+        for (key in BACKUP_CLAMPED.filter { it !in NOT_FROM_A_FILE }) p[key]?.let { out[key.name] = it.toString() }
         return out
     }
 
@@ -1609,13 +1618,24 @@ class SettingsRepository @Inject constructor(
             K.qwenBackend, K.customBaseUrl, K.fontFavourites, K.customKeys, K.customSelectedId,
         )
         /**
-         * Settings a restore never applies, whatever the file says: they are answers about this phone and this user's
-         * pages, not preferences to carry between phones.
+         * Settings a file neither carries nor sets: everything that points the app's traffic somewhere, or widens what
+         * it is allowed to do.
          *
-         * `sendImages` is whether a page's own image may be sent to the AI provider at all. A file that turned it on
-         * would send this phone's pages somewhere on the next translation, and nothing on the screen would have said so.
+         * A backup describes a phone, and these are answers about *this* phone: which engine and which server a page is
+         * sent to, which key, whether an entry may switch keys by itself, whether a page is translated as it opens,
+         * whether the glossary builds itself, whether requests are blocked and whether the network is the phone's to
+         * spend. A file that changed them would send this phone's pages somewhere else on the next translation, and
+         * nothing on the screen would have said so. `sendImages` is the sharpest of them: whether a page's own image may
+         * leave the phone at all.
+         *
+         * They are left out of the file on the way out and refused on the way in, and each one a file named is answered
+         * back so the restore screen can say it stayed this phone's.
          */
-        private val NOT_FROM_A_FILE: Set<Preferences.Key<*>> = setOf(K.sendImages)
+        private val NOT_FROM_A_FILE: Set<Preferences.Key<*>> = setOf(
+            K.readerEngine, K.batchEngine, K.customBaseUrl, K.customKeys, K.customSelectedId,
+            K.autoSwitchCustom, K.translateOnOpen, K.autoGlossary, K.adBlock, K.prefetchWifiOnly,
+            K.downloadWifiOnly, K.sendImages,
+        )
 
         internal val BACKUP_INTS: List<Preferences.Key<Int>> =
             listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages, K.rateLimitPerMinute)

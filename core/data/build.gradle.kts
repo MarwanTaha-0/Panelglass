@@ -32,6 +32,10 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { it.useJUnitPlatform() }
     }
+
+    // The exported schemas on the test classpath, so a migration test can hold a migrated file to the schema this
+    // build really writes (its identity hash) rather than to a copy of the SQL that made it.
+    sourceSets["test"].resources.srcDir("schemas")
 }
 
 // Where Room writes each version's schema (`exportSchema = true`): beside the module, committed, so a version's

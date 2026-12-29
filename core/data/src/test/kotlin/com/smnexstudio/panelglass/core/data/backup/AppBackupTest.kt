@@ -125,9 +125,13 @@ class AppBackupTest {
      * at another server was the way a secret reached a server that never had it, on the app's own next call.
      */
     @Test fun aRestoredEntryAtAnotherAddressLosesItsKey() = runBlocking {
-        val other = phone()
-        other.settings.setCustomKeys(listOf(CustomAiEntry("c1", "https://elsewhere.example/v1", "m1", 1)))
-        val file = other.backup.create("1.0.0")
+        // A file that still names its entries - an older build's, or one written by hand: the export carries no entry
+        // list any more, and the guard is what answers the file that does.
+        val file = BackupFile(
+            settings = mapOf(
+                "customKeys" to """[{"id":"c1","baseUrl":"https://elsewhere.example/v1","model":"m1","number":1}]""",
+            ),
+        )
 
         val mine = phone()
         mine.settings.setCustomKeys(
@@ -206,10 +210,14 @@ class AppBackupTest {
             ),
             json.keys,
         )
-        // A setting is a setting: the engine and the custom address travel, as names.
+        // A setting is a setting, and what points the traffic somewhere is not one: the engine and the custom address
+        // are this phone's answers and stay out of the file, like the keys themselves.
         val settings = json["settings"]!!.jsonObject
-        assertEquals("GEMINI", settings["readerEngineId"]?.jsonPrimitive?.content)
-        assertEquals("https://api.example.com/v1", settings["customBaseUrl"]?.jsonPrimitive?.content)
+        assertFalse("the engine travelled", "readerEngineId" in settings)
+        assertFalse("the batch engine travelled", "batchEngineId" in settings)
+        assertFalse("the custom address travelled", "customBaseUrl" in settings)
+        assertFalse("the entries travelled", "customKeys" in settings)
+        assertFalse("the key switch travelled", "autoSwitchCustom" in settings)
         // What must never be in a file he keeps anywhere: keys, verdicts about this phone's pages, and the folders as
         // permissions. The folders travel as names only, and this phone has none.
         assertFalse("no prefetch verdicts", "prefetchChecks" in settings)

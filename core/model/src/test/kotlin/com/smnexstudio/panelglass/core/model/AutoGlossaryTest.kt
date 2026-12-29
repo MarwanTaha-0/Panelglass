@@ -28,7 +28,7 @@ class AutoGlossaryTest {
         said.flatMap { (source, target) -> List(count) { "$source が来た" to "ثم $target" } } +
             List(others) { "静かな部屋" to "غرفة هادئة" }
 
-    /** A term said twice is not a term: the screen says three, and the reading holds it to that. */
+    /** A term said twice is not a term: the screen says three, and the lines are what holds it to that. */
     @Test
     fun aTermSaidLessThanThreeTimesIsNotTaken() {
         val reply = """
@@ -39,10 +39,16 @@ class AutoGlossaryTest {
             ]
         """.trimIndent()
 
+        // The reply is read whole: its own count is not evidence, so nothing is dropped here on it.
         val found = AutoGlossary.parse(reply)
+        assertEquals(listOf("ミナ", "王都", "先輩"), found.map { it.source })
 
-        assertEquals(listOf("ミナ", "王都"), found.map { it.source }, "the term said twice was taken")
-        assertEquals(listOf(9, 3), found.map { it.count }, "the strongest terms come first")
+        // And the build counts the lines: the term said twice in them is not a term.
+        val plan = AutoGlossary.plan(
+            series, emptyList(), found,
+            lines("ミナ" to "Mina", "王都" to "the capital") + List(2) { "先輩 が来た" to "ثم Senpai" },
+        )
+        assertEquals(listOf("ミナ", "王都"), plan.add.map { it.source }, "a term the lines said twice was taken")
     }
 
     /** A reply is read leniently - a fence, a sentence before it - but an entry missing a field is not invented. */
@@ -316,9 +322,9 @@ class AutoGlossaryTest {
         assertEquals(listOf("王都"), plan.keep)
     }
 
-    /** A term the series stopped saying is not held by the next build, which is how the write learns to delete it. */
+    /** A term the build no longer finds is marked, not deleted: it keeps its row, its pronoun and its count. */
     @Test
-    fun aTermTheBuildNoLongerFindsIsNotKept() {
+    fun aTermTheBuildNoLongerFindsIsMarkedRatherThanDeleted() {
         val already = listOf(entry(21, "王都", "the capital", auto = true), entry(22, "ギルド", "the guild", auto = true))
 
         val plan = AutoGlossary.plan(
@@ -327,6 +333,19 @@ class AutoGlossaryTest {
 
         assertEquals(listOf("王都"), plan.keep)
         assertTrue(plan.add.isEmpty())
+        assertEquals(listOf(22L), plan.uncertain, "the term the build did not find was not marked")
+    }
+
+    /** A term found again comes back into the prompt: the mark it carried is cleared. */
+    @Test
+    fun aTermFoundAgainIsNoLongerUncertain() {
+        val marked = listOf(GlossaryEntry(id = 21, seriesKey = series, source = "王都", target = "the capital", auto = true, uncertain = true))
+
+        val plan = AutoGlossary.plan(
+            series, marked, listOf(AutoGlossary.Term("王都", "the capital", 5)), lines("王都" to "the capital"),
+        )
+
+        assertFalse(plan.add.single().uncertain, "a term the build found stayed out of the prompt")
     }
 
     /** The app's own row follows the series: a rendering that changed is written again, not left as it was. */

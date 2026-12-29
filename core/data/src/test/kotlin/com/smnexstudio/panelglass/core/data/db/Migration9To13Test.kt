@@ -164,6 +164,59 @@ class Migration9To13Test {
         }
     }
 
+    @Test fun version14KeepsHisTermsAndGainsTheDissentValueAndTheQuietMark() = runBlocking<Unit> {
+        writeFile(14)
+        val db = open()
+        try {
+            // 14 → 15: no row has a dissent to attribute, and no build has failed to find it, so both start at nothing.
+            val term = db.glossary().forSeries("studio/7").single()
+            assertEquals("بوم", term.target)
+            assertEquals(Pronoun.SHE, term.pronoun)
+            assertNull(term.pronounDissentValue)
+            assertEquals(0, term.pronounDissent)
+            assertFalse(term.uncertain)
+            // And a row written now carries both, so a build can record them.
+            db.glossary().upsert(term.copy(id = 0, source = "バン", pronounDissent = 1, pronounDissentValue = Pronoun.HE))
+            db.glossary().markUncertain(db.glossary().forSeries("studio/7").single { it.source == "バン" }.id)
+            val moved = db.glossary().forSeries("studio/7").single { it.source == "バン" }
+            assertEquals(Pronoun.HE, moved.pronounDissentValue)
+            assertTrue("a term a build did not find was not marked", moved.uncertain)
+        } finally {
+            db.close()
+        }
+    }
+
+    /**
+     * The file a migration leaves is the file this build would have created: Room's own identity hash for the schema it
+     * exports is written into `room_master_table` when a migrated file is opened, and it has to be the exported one.
+     *
+     * The old schemas here are hand-written SQL, which can only prove the steps agree with each other. This proves they
+     * agree with the schema the build really ships.
+     */
+    @Test fun everyMigratedFileMatchesTheExportedSchema() = runBlocking<Unit> {
+        val expected = exportedIdentityHash(PanelglassDb.VERSION)
+        assertTrue("the build did not export a schema for version ${PanelglassDb.VERSION}", expected != null)
+        for (from in listOf(9, 12, 13, 14)) {
+            writeFile(from)
+            val db = open()
+            try {
+                val hash = db.openHelper.readableDatabase
+                    .query("SELECT identity_hash FROM room_master_table")
+                    .use { c -> if (c.moveToFirst()) c.getString(0) else null }
+                assertEquals("a file from version $from migrated to something else", expected, hash)
+            } finally {
+                db.close()
+            }
+        }
+    }
+
+    /** The identity hash the build exported for [version], read from the schema on the test classpath. */
+    private fun exportedIdentityHash(version: Int): String? {
+        val path = "com.smnexstudio.panelglass.core.data.db.PanelglassDb/$version.json"
+        val text = javaClass.classLoader?.getResourceAsStream(path)?.bufferedReader()?.use { it.readText() } ?: return null
+        return Regex("\"identityHash\":\\s*\"([0-9a-f]+)\"").find(text)?.groupValues?.get(1)
+    }
+
     /** One number out of the file itself, for the tables no DAO reads back. */
     private fun count(db: PanelglassDb, sql: String): Int =
         db.openHelper.readableDatabase.query(sql).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
@@ -231,6 +284,10 @@ class Migration9To13Test {
             ),
             listOf(
                 "ALTER TABLE `glossary` ADD COLUMN `pronounDissent` INTEGER NOT NULL DEFAULT 0",
+            ),
+            listOf(
+                "ALTER TABLE `glossary` ADD COLUMN `pronounDissentValue` TEXT",
+                "ALTER TABLE `glossary` ADD COLUMN `uncertain` INTEGER NOT NULL DEFAULT 0",
             ),
         )
     }

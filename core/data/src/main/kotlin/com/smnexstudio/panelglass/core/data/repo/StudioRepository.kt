@@ -150,7 +150,7 @@ class StudioRepository @Inject constructor(
                     )
                 },
             )
-            db.seriesLines().trim(seriesKey, AutoGlossary.MAX_LINES)
+            db.seriesLines().trim(seriesKey, AutoGlossary.MAX_LINES, AutoGlossary.MAX_OPENING_LINES)
         }
         return pairs.size
     }

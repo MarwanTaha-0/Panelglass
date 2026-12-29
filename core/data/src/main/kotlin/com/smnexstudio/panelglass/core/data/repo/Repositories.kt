@@ -161,8 +161,14 @@ class GlossaryRepository @Inject constructor(private val db: PanelglassDb) {
     /** Every series' glossary counted together, as it changes. */
     fun observeSummary(): Flow<com.smnexstudio.panelglass.core.data.db.GlossarySummary> = db.glossary().observeSummary()
     // Read capped too: a term saved before GlossaryEntry.MAX_CHARS existed reaches the engines no longer than that.
+    /**
+     * The terms the engines are told, by source: a term a build has not found is left out until one finds it again.
+     *
+     * The row is kept rather than deleted, so its pronoun and its count survive a reply that came back malformed; it
+     * simply does not ride on every page of the series while it waits.
+     */
     suspend fun forSeries(seriesKey: String): Map<String, String> =
-        entries(seriesKey).associate { it.source to it.target }
+        entries(seriesKey).filter { !it.uncertain }.associate { it.source to it.target }
     suspend fun entries(seriesKey: String): List<GlossaryEntry> = db.glossary().forSeries(seriesKey).map { it.capped() }
     suspend fun upsert(entry: GlossaryEntry) = db.glossary().upsert(entry.capped())
     suspend fun delete(entry: GlossaryEntry) = db.glossary().delete(entry)
@@ -170,16 +176,18 @@ class GlossaryRepository @Inject constructor(private val db: PanelglassDb) {
     /**
      * Writes what a glossary build decided ([com.smnexstudio.panelglass.core.model.AutoGlossary.plan]).
      *
-     * The app's own terms this build no longer finds go, and the ones it still holds stay where they are: a build over
-     * the same chapters writes nothing and deletes nothing, and a term the series has stopped using leaves with the build
-     * that stopped finding it. A term he wrote is never deleted or written by this, and the proposals on his rows are
-     * cleared before the new ones are offered.
+     * The app's own terms this build found are written back, the ones it did not are marked uncertain, and a build over
+     * the same chapters writes nothing at all. Nothing is deleted: a reply that came back malformed is not the series
+     * dropping a term. A term he wrote is never written or marked by this, and the proposals on his rows are cleared
+     * before the new ones are offered.
      */
     suspend fun applyPlan(seriesKey: String, plan: com.smnexstudio.panelglass.core.model.AutoGlossary.Plan) {
         db.withTransaction {
-            if (plan.keep.isEmpty()) db.glossary().deleteAuto(seriesKey) else db.glossary().deleteAutoExcept(seriesKey, plan.keep)
             db.glossary().clearSuggestions(seriesKey)
             for (entry in plan.add) db.glossary().upsert(entry.capped())
+            // A term this build did not find is marked, not deleted: it leaves the prompt until a build finds it again,
+            // and keeps its pronoun and its count while it waits.
+            for (id in plan.uncertain) db.glossary().markUncertain(id)
             for (suggestion in plan.suggest) db.glossary().setSuggestion(suggestion.id, suggestion.target.take(GlossaryEntry.MAX_CHARS))
         }
     }
