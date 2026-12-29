@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.engine
 
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.engine.llm.ThinkingPolicy
+import com.smnexstudio.panelglass.core.engine.llm.ThinkingProbeResult
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineException
@@ -18,10 +19,12 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.mockwebserver.MockResponse
+import okhttp3.mockwebserver.SocketPolicy
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertThrows
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -69,6 +72,99 @@ class CustomThinkingOffTest {
 
     private fun bodyOf(request: okhttp3.mockwebserver.RecordedRequest): JsonObject =
         Json.parseToJsonElement(request.body.readUtf8()).jsonObject
+
+    /** The probe a save runs: the entry it just wrote, its key, and its model. */
+    private suspend fun probed(): ThinkingProbeResult {
+        val e = engine()
+        val entry = settings.current().customKeys.first()
+        return e.probeThinking(entry, "sk-custom", entry.model)
+    }
+
+    /** The walk stops at the first degree that stops the thinking, and the sample is what it asks with. */
+    @Test
+    fun theProbeWalksTheLadderAndStopsAtTheFirstDegreeThatStopsThinking() = runBlocking {
+        server.enqueue(MockResponse().setBody(thoughtOk))
+        server.enqueue(MockResponse().setBody(zeroThoughtOk))
+
+        val out = probed()
+
+        assertEquals(CustomAiEntry.THINKING_CONFIRMED, out.evidence)
+        assertFalse(out.deferred, "a walk that decided was reported as deferred")
+        assertNotNull(out.degree, "the degree that stopped the thinking was not written down")
+        assertEquals(2, server.requestCount, "the walk did not stop at the degree that worked")
+        repeat(2) {
+            val body = bodyOf(server.takeRequest()).toString()
+            assertTrue(body.contains("14:47"), "the probe did not ask its own sample: $body")
+        }
+    }
+
+    /** A provider that says nothing about reasoning leaves the question open, and the field is taken as it comes. */
+    @Test
+    fun theProbeRecordsUnverifiedWhenTheProviderReportsNoReasoning() = runBlocking {
+        server.enqueue(MockResponse().setBody(ok))
+
+        val out = probed()
+
+        assertEquals(CustomAiEntry.THINKING_UNVERIFIED, out.evidence)
+        assertNotNull(out.degree)
+        assertEquals(1, server.requestCount, "a reply that said nothing about reasoning was judged twice")
+    }
+
+    /** A network failure is no verdict at all: nothing is written, and the page's own ladder stays the fallback. */
+    @Test
+    fun theProbeDefersOnANetworkFailureInsteadOfRefusing() = runBlocking {
+        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+
+        val out = probed()
+
+        assertTrue(out.deferred, "a network failure was written down as a verdict")
+        assertNull(out.degree)
+    }
+
+    /** Only a server that refuses every degree is a model that takes no control, and that is what is written. */
+    @Test
+    fun theProbeReportsRefusedOnlyWhenEveryDegreeIsRefused() = runBlocking {
+        repeat(12) {
+            server.enqueue(
+                MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Invalid request"}}"""),
+            )
+        }
+
+        val out = probed()
+
+        assertEquals(CustomAiEntry.THINKING_REFUSED, out.degree)
+        assertFalse(out.deferred, "a refusal was reported as deferred")
+    }
+
+    /** With a result saved for the model, a page is one request carrying that degree and nothing else. */
+    @Test
+    fun aPageWithASavedResultSendsOneRequest() = runBlocking {
+        val e = engine()
+        settings.setCustomThinkingProfile("c1", "my-model", "DISABLE|reasoning_effort=\"none\"")
+        server.enqueue(MockResponse().setBody(zeroThoughtOk))
+
+        e.translate(req)
+
+        assertEquals(1, server.requestCount, "a saved result was not used: the ladder was walked again")
+        val body = bodyOf(server.takeRequest())
+        assertEquals("none", body["reasoning_effort"]?.jsonPrimitive?.content)
+    }
+
+    /** With no result saved, the page walks the ladder once and what it finds is written for the next one. */
+    @Test
+    fun aPageWithNoSavedResultStillFallsBackToTheLadderOnce() = runBlocking {
+        val e = engine()
+        server.enqueue(MockResponse().setBody(zeroThoughtOk))
+
+        e.translate(req)
+
+        assertEquals(1, server.requestCount)
+        assertEquals(
+            "DISABLE|reasoning_effort=\"none\"",
+            settings.customThinkingProfile("c1", "my-model"),
+            "the fallback walk did not write what it found",
+        )
+    }
 
     @Test
     fun eachProviderGetsItsOwnWayOfSayingDoNotThink() {

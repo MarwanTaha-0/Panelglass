@@ -755,6 +755,67 @@ class CustomOpenAiEngine @Inject constructor(
         support.warm(warmUrl)
     }
 
+    /**
+     * Walks the thinking ladder once, on a small sample, and answers what it found.
+     *
+     * The ladder is walked inside the page's own call today: the first translation of a model pays for it, and every
+     * later one is answered from what the first learned. This is that walk, taken out of the page's path and run when
+     * the key is saved, so the cost is paid at a moment he is already waiting and the page's first call is one request.
+     *
+     * The judgement is the translation path's own, not a second one: a degree that claims to stop the thinking and did
+     * not is not that degree working; zero reported reasoning confirms the field; a provider that reports nothing about
+     * reasoning leaves the question open and the field is taken as it comes. A server that refuses the field (400/422)
+     * sends the walk to the next degree, and anything else - a network failure, a timeout, a 401, 403 or 429 - is
+     * deferred, never written down as a refusal.
+     *
+     * Nothing is stored here: the caller writes the result, and only while the entry it probed is still the entry it
+     * has.
+     */
+    suspend fun probeThinking(entry: CustomAiEntry, key: String, model: String): ThinkingProbeResult {
+        val base = CustomEndpoint.normalize(entry.baseUrl.trim(), allowHttpForTests)
+        val named = model.trim()
+        if (base == null || key.isBlank() || named.isBlank()) return ThinkingProbeResult(deferred = true)
+        val anthropic = isAnthropic(base)
+        val url = if (anthropic) base.trimEnd('/') + "/messages" else CustomEndpoint.completionsUrl(base)
+        val headers = if (anthropic) anthropicHeaders(key)
+        else authHeader(entry.auth, key) + ("Content-Type" to "application/json")
+        val ladder = ThinkingPolicy.ladder(
+            CustomProvider.of(base), anthropic, named, settings.customThinkingCap(entry.id, named),
+        )
+        val turns = listOf(Turn("user", PROBE_SAMPLE))
+        var thinkingUnder: Attempt? = null
+        for (ask in ladder) {
+            val field = ask.fields.firstOrNull() ?: continue
+            val attempt = Attempt(field, withTemperature = true, state = ask.state, judged = ask.judged)
+            val got = try {
+                support.post(id, url, headers, body(named, PROBE_SYSTEM, turns, PROBE_TOKENS, attempt))
+            } catch (e: EngineException) {
+                val refused = e.failure as? EngineFailure.Unavailable
+                val refusedField = refused != null &&
+                    (refused.reason.startsWith("HTTP 400") || refused.reason.startsWith("HTTP 422"))
+                // A field the server will not take is the next degree's turn. Anything else is the call failing, and a
+                // deferred result leaves the page's own ladder where it was.
+                if (refusedField) continue
+                return ThinkingProbeResult(deferred = true)
+            }
+            val thought = thoughtTokens(got)
+            if (ask.judged && ask.state == ThinkingState.DISABLE && thought != null && thought > 0) {
+                // A degree the server accepted and the model thought under anyway: the next one is tried, and this one
+                // is kept as the field to write down if none of them stops it.
+                if (thinkingUnder == null) thinkingUnder = attempt
+                continue
+            }
+            return ThinkingProbeResult(
+                "${ask.state}|${field.first}=${field.second}",
+                if (thought == 0) CustomAiEntry.THINKING_CONFIRMED else CustomAiEntry.THINKING_UNVERIFIED,
+            )
+        }
+        // Every degree was refused, or every judged one went on thinking: the first that answered is the field this
+        // model accepts, written the way the page's own path writes it, and the model is not recorded as refused.
+        thinkingUnder?.let { return ThinkingProbeResult(stillThinking(it), CustomAiEntry.THINKING_UNVERIFIED) }
+        return ThinkingProbeResult(CustomAiEntry.THINKING_REFUSED)
+    }
+
     override suspend fun complete(c: Credential, system: String, turns: List<Turn>, maxOutputTokens: Int): String {
         // The id is sent exactly as it was parsed from the list - the request never edits one. Where a path needs the
         // server's addressing prefix, the request builds it and never doubles one that is already there.
@@ -946,6 +1007,21 @@ class CustomOpenAiEngine @Inject constructor(
         private const val ONE_LINE_TOKENS = 96
 
         /** What separates a page's lines in the pair contract's one call: a token the engine leaves alone, measured. */
+
+        /**
+         * The one sample a thinking probe asks for.
+         *
+         * A question with a small amount of work in it: a model that thinks says so in its usage, and one that does not
+         * answers at once. The probe is not a translation, so the sample carries none of the page's text.
+         */
+        private const val PROBE_SAMPLE =
+            "A train leaves at 14:47 and the trip takes 96 minutes. Reply with the arrival time only, as HH:MM."
+
+        /** The probe's own instruction, short on purpose: the sample is the request and nothing else is asked of it. */
+        private const val PROBE_SYSTEM = "You answer one short question. Reply with the answer only."
+
+        /** Enough room for a model that thinks before it answers, so a degree is judged on its reply and not on a cut. */
+        private const val PROBE_TOKENS = 256
 
         /** Two characters a token, the same rough measure the JSON contract uses for its own budget. */
         private const val CHARS_PER_TOKEN = 2
@@ -1238,6 +1314,25 @@ class CustomOpenAiEngine @Inject constructor(
  * came back was not a translation, did not keep the shape it was asked for, had the wrong number of lines, or no shape
  * worked at all. The prefix keeps them apart from a provider's own sentence, which is never translated.
  */
+/**
+ * What a thinking probe found, before the caller decides whether to write it down.
+ *
+ * [degree] is the value the entry stores for a degree that worked: the state and the field, in the same form the
+ * translation path writes it, or [CustomAiEntry.THINKING_REFUSED] when the model takes none of the controls the app
+ * knows, or the "still thinking" form for a model that accepts one and thinks under it anyway. [evidence] is how the
+ * reply judged it: [CustomAiEntry.THINKING_CONFIRMED] when the provider reported zero reasoning, and
+ * [CustomAiEntry.THINKING_UNVERIFIED] when it reported nothing about reasoning at all.
+ *
+ * [deferred] is the third answer and not a verdict: the probe could not be made - no network, a timeout, a key the server
+ * would not take, a rate limit - so nothing is written and the entry keeps no result. Its next translation walks the
+ * ladder as the last resort, exactly as an entry that was never probed does.
+ */
+data class ThinkingProbeResult(
+    val degree: String? = null,
+    val evidence: String? = null,
+    val deferred: Boolean = false,
+)
+
 internal const val REASON_NOT_A_TRANSLATION = "contract:not-a-translation"
 internal const val REASON_SHAPE_NOT_KEPT = "contract:shape-not-kept"
 internal const val REASON_LINE_COUNT = "contract:line-count"

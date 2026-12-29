@@ -1145,6 +1145,37 @@ class SettingsViewModel @Inject constructor(
                 repo.resetCustomAuth(id)
             }
             if (completesSelection) repo.setEngine(needsKeyTarget, EngineId.CUSTOM)
+            // The thinking ladder is walked here, on the key he has just saved, instead of on the first page: the walk
+            // is a few small requests, and a page pays for it once and then the cost is gone for that model. Nothing
+            // waits for this - a probe that fails, or never runs, leaves the page's own ladder as the last resort,
+            // which is where it was.
+            if (!allowThinking && stored.isNotBlank()) probeThinking(id, address, stored, key)
+        }
+    }
+
+    /**
+     * Asks a saved entry's model which degree stops its thinking, after the save has finished and without holding it.
+     *
+     * The answer is written where the page's own walk writes it: the entry's mechanism, and the per-model record. Only
+     * while the entry is still the one that was saved - a second save has its own probe, and this answer would be about
+     * an address or a model that is no longer there. A probe that could not be made writes nothing at all, so the entry
+     * keeps the page's own ladder as its fallback rather than being marked as a model that refuses every control.
+     */
+    private fun probeThinking(entryId: String, baseUrl: String, model: String, typedKey: String?) {
+        viewModelScope.launch {
+            val saved = settings.value.customKeys.firstOrNull { it.id == entryId } ?: return@launch
+            if (saved.allowThinking) return@launch
+            val key = typedKey?.takeIf { it.isNotBlank() }
+                ?: runCatching { registry.customKey(entryId) }.getOrNull()?.takeIf { it.isNotBlank() }
+                ?: return@launch
+            val probe = runCatching { custom.probeThinking(saved, key, model) }.getOrNull() ?: return@launch
+            if (probe.deferred) return@launch
+            val degree = probe.degree ?: return@launch
+            // The entry as it is now, not as it was when the probe started: what a newer save changed has its own probe.
+            val now = settings.value.customKeys.firstOrNull { it.id == entryId } ?: return@launch
+            if (now.allowThinking || now.baseUrl != baseUrl || now.model != model) return@launch
+            repo.setCustomThinkingMode(entryId, degree, probe.evidence)
+            repo.setCustomThinkingProfile(entryId, model, degree)
         }
     }
 
