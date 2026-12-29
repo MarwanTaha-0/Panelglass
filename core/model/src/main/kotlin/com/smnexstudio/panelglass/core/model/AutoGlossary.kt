@@ -280,6 +280,10 @@ object AutoGlossary {
         val suggest = ArrayList<Suggestion>()
         val keep = ArrayList<String>()
         val written = HashSet<String>()
+        // Every term the reply named, whether or not it became a row: one it named and this build did not write - the
+        // ceiling reached, the share rule, a length - is still a term the series says, and marking it uncertain would
+        // take it out of the prompt for a reason that has nothing to do with the series.
+        val named = found.mapTo(HashSet()) { key(it.source.trim()) }
         // Ranked by what the lines say, not by what the reply claimed: a term the series said nine times leads, whatever
         // number came with it, and one it said twice is gone before ranking.
         // Counted per pair, not on two lists: a term the series said three times counts only where the pair says it -
@@ -338,7 +342,7 @@ object AutoGlossary {
         // it knew is a reply that read a window that moved, and marking all of it would empty the prompt on that word.
         // What is left is marked by the builds after it, one step at a time.
         val uncertain = if (written.isEmpty()) emptyList()
-        else mine.values.filter { key(it.source) !in written && !it.uncertain }
+        else mine.values.filter { key(it.source) !in named && !it.uncertain }
             .sortedBy { it.id }
             .take((mine.size / 2).coerceAtLeast(1))
             .map { it.id }

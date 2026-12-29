@@ -423,6 +423,23 @@ class AutoGlossaryTest {
         assertTrue(plan.add.isEmpty())
     }
 
+    /** A term the reply named is not marked uncertain for not being written: the ceiling is not the series' word. */
+    @Test
+    fun aTermTheCeilingLeftOutIsNotMarkedUncertain() {
+        val many = (1..AutoGlossary.MAX_TERMS).map { AutoGlossary.Term("王都$it", "capital$it", 5) }
+        val named = many + AutoGlossary.Term("ギルド", "the guild", 4)
+        val pairs = many.flatMap { t -> List(AutoGlossary.MIN_COUNT) { t.source to t.target } } +
+            List(AutoGlossary.MIN_COUNT) { "ギルド" to "the guild" }
+
+        val plan = AutoGlossary.plan(series, listOf(entry(21, "ギルド", "the guild", auto = true)), named, pairs)
+
+        assertEquals(AutoGlossary.MAX_TERMS, plan.add.size, "the ceiling did not stop the build")
+        assertTrue(
+            "a term the reply named was marked uncertain for not being written: ${plan.uncertain}",
+            plan.uncertain.isEmpty(),
+        )
+    }
+
     /** One build may not empty the prompt: what it marks is bounded, and the builds after it mark the rest. */
     @Test
     fun oneBuildMarksAtMostHalfOfTheRows() {

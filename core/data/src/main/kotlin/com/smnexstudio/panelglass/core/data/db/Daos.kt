@@ -178,14 +178,6 @@ interface GlossaryDao {
     @Query("UPDATE glossary SET uncertain = 1 WHERE id = :id AND auto = 1")
     suspend fun markUncertain(id: Long)
 
-    /** The terms the app found by itself, replaced whole on each build; the ones he wrote are never touched. */
-    @Query("DELETE FROM glossary WHERE seriesKey = :seriesKey AND auto = 1")
-    suspend fun deleteAuto(seriesKey: String)
-
-    /** The app's own terms this build no longer finds: the ones it still holds are left where they are. */
-    @Query("DELETE FROM glossary WHERE seriesKey = :seriesKey AND auto = 1 AND source NOT IN (:keep)")
-    suspend fun deleteAutoExcept(seriesKey: String, keep: List<String>)
-
     /** The proposals on his own rows, cleared before a build writes the new ones. */
     @Query("UPDATE glossary SET suggestion = NULL WHERE seriesKey = :seriesKey")
     suspend fun clearSuggestions(seriesKey: String)
