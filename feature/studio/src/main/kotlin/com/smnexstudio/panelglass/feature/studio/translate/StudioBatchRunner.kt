@@ -1175,7 +1175,7 @@ class StudioBatchRunner @Inject constructor(
                 // holding this chapter as work to do. Left that way, the drive would find no chapter in the Studio to
                 // run - this save wrote it and released its copy - and copy it in from the source tree again, translating
                 // it a second time from page one.
-                settleWaiting(chapterId, statusOf(saved))
+                settleWaiting(chapterId, saved)
                 // What this save created is remembered against the chapter while it is still the same chapter: a
                 // cancel that removes may take back this batch's own writing, and needs to know which entries those are.
                 if (saved is ChapterSave.Saved && saved.wrote != null) q = q.withWrote(index, saved.wrote)
@@ -1524,10 +1524,12 @@ class StudioBatchRunner @Inject constructor(
      * Files a chapter's answer in the batches waiting their turn, so work a press has done is not run again by one of them.
      *
      * Only a chapter that was written settles: one that failed is still that batch's to try, and its working copy is
-     * where the next attempt carries on from.
+     * where the next attempt carries on from. A save with no folder picked does not settle either, though this batch is
+     * finished: the chapter is translated and kept in the Studio only, so the batch waiting on it still has it to do,
+     * and filing it done there skipped a chapter the library never got.
      */
-    private fun settleWaiting(chapterId: Long, status: BatchStatus) {
-        if (status != BatchStatus.DONE) return
+    private fun settleWaiting(chapterId: Long, saved: ChapterSave) {
+        if (!aSaveSettlesTheWaitingBatches(saved)) return
         var changed = false
         _waiting.update { list ->
             list.map { waiting ->
@@ -1664,3 +1666,12 @@ class StudioBatchRunner @Inject constructor(
  */
 internal fun buildsGlossaryAutomatically(autoGlossary: Boolean, worthBuilding: Boolean): Boolean =
     autoGlossary && worthBuilding
+
+/**
+ * Whether a save's answer settles that chapter in the batches waiting their turn.
+ *
+ * Only a chapter written into the library settles one. [ChapterSave.NotChosen] finishes the batch that saved it - there
+ * is nothing more to do there - but it leaves the chapter out of the library, and a batch that was waiting on it has not
+ * got it, so filing it done there skipped a chapter the library never got.
+ */
+internal fun aSaveSettlesTheWaitingBatches(save: ChapterSave): Boolean = save is ChapterSave.Saved
