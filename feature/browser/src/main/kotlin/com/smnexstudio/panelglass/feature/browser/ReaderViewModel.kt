@@ -79,6 +79,7 @@ import com.smnexstudio.panelglass.core.model.PrefetchRecord
 import com.smnexstudio.panelglass.core.model.PrefetchVerdict
 import com.smnexstudio.panelglass.core.model.prefetchCannotFetch
 import com.smnexstudio.panelglass.core.model.prefetchScaleKey
+import com.smnexstudio.panelglass.core.model.prefetchZoomKey
 import com.smnexstudio.panelglass.core.model.StoredPrefetchRecord
 import okhttp3.OkHttpClient
 import com.smnexstudio.panelglass.core.model.PageResult
@@ -899,7 +900,8 @@ class ReaderViewModel @Inject constructor(
             return
         }
         val engine = cfg.engineId.name
-        val scaleKey = prefetchScaleKey(scale)
+        // The proof's own zoom, not its band: a pinch inside the band still means the capture it started from is stale.
+        val scaleKey = prefetchZoomKey(scale)
         val key = hiddenWindowKey(host, engine, scale)
         val identity = prefetchRecord.verdict(host, engine, scale)
         val noFetch = prefetchCannotFetch(settings.value.prefetchChecks, host, engine, scale)
@@ -911,7 +913,7 @@ class ReaderViewModel @Inject constructor(
             prefetchSample = PrefetchSample(chapter, cfg, current, scale, viewportText, centreRect, centreRegions)
         }
         fun stillHere() = web === view && _ui.value.url == chapter && _ui.value.config == cfg &&
-            prefetchScaleKey(_zoom.value) == scaleKey && _screen.value.active && !pageText.hidden.value
+            prefetchZoomKey(_zoom.value) == scaleKey && _screen.value.active && !pageText.hidden.value
 
         if (prefetchProof?.isActive == true) {
             prefetchWork.value = PrefetchWhy.CHECK_PENDING
@@ -1648,7 +1650,7 @@ class ReaderViewModel @Inject constructor(
                 prefetchWork.value = PrefetchWhy.CHECK_PENDING
                 val sample = prefetchSample?.takeIf {
                     it.chapter == _ui.value.url && it.cfg == _ui.value.config &&
-                        prefetchScaleKey(it.scale) == prefetchScaleKey(_zoom.value)
+                        prefetchZoomKey(it.scale) == prefetchZoomKey(_zoom.value)
                 }
                 if (sample != null) prepareAfterViewport(sample.cfg, sample.identity, sample.scale, sample.text)
                 else if (_screen.value.active && capture != null) {

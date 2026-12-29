@@ -5,8 +5,28 @@ import java.util.Locale
 /** Whether a site's pages may be prepared ahead by image identity, or must keep today's viewport translation. */
 enum class PrefetchVerdict { UNCHECKED, TRUSTED, REJECTED }
 
-/** The zoom a check is filed under, to two places: a check at 1.0 says nothing about 1.4. */
-fun prefetchScaleKey(scale: Float): String = String.format(Locale.ROOT, "%.2f", scale)
+/**
+ * The zoom a check is filed under: a band, not the number.
+ *
+ * Marwan's call: a site proven at one zoom is proven for the zooms around it, so a pinch inside a band asks for no new
+ * check and a site's answer accumulates in the band instead of a record per hundredth. Three bands - below 1, from 1 up
+ * to and including 2, and above 2 - so 1.0 and 2.0 themselves belong to the middle one, and 0.99 and 2.01 are each in a
+ * band of their own. The band is what a verdict is filed under; the zoom's own number is still what a running proof
+ * compares against, see [prefetchZoomKey].
+ */
+fun prefetchScaleKey(scale: Float): String = when {
+    scale < 1f -> "zoom-lt1"
+    scale <= 2f -> "zoom-1to2"
+    else -> "zoom-gt2"
+}
+
+/**
+ * The zoom as its own number, to two places.
+ *
+ * For comparing two readings of the same screen - the zoom a proof started at against the zoom now, a stored sample's
+ * scale against the screen's - where a change inside one band still means the capture no longer matches.
+ */
+fun prefetchZoomKey(scale: Float): String = String.format(Locale.ROOT, "%.2f", scale)
 
 /**
  * One recorded check, as it is stored: site, the engine it ran on, the zoom, and whether it agreed.
