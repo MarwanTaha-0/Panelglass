@@ -71,7 +71,7 @@ internal object GlossaryFilter {
         // in the wrong script is not a translation of this series at all.
         val letters = text.filter { it.isLetter() }
         if (letters.isEmpty()) return false
-        return letters.count { letter -> inScript(letter, lang) } * 2 > letters.size
+        return letters.count { letter -> inScript(letter, lang) } * 2 > letters.length
     }
 
     private fun inScript(letter: Char, lang: Lang): Boolean =
