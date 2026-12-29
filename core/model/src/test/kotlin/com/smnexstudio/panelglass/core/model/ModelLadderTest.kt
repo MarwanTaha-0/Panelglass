@@ -29,7 +29,7 @@ class ModelLadderTest {
         // a, then b, then back to a: a is tried, and going back is the point of the step.
         var ladder = ModelLadder(order, current = "a").step()!!
         assertEquals("b", ladder.current)
-        assertTrue("a was tried", "a" in ladder.tried)
+        assertTrue("a" in ladder.tried, "a was tried")
         ladder = ladder.step()!!
         assertEquals("a", ladder.current, "the step back lands on the model that was tried")
     }
@@ -40,13 +40,13 @@ class ModelLadderTest {
         assertEquals("a", ladder.current)
         ladder = ladder.step()!!
         assertEquals("c", ladder.current)
-        assertTrue("c was not tried before", "c" !in setOf("a", "b"))
+        assertTrue("c" !in setOf("a", "b"), "c was not tried before")
     }
 
     @Test fun theFirstModelHasNothingBehindItSoItsFailureStepsForward() {
         val ladder = ModelLadder(order, current = "a").step()!!
         assertEquals("b", ladder.current, "there is no step back from the first model")
-        assertTrue("and the next failure is the step back", ladder.steppingBack)
+        assertTrue(ladder.steppingBack, "and the next failure is the step back")
     }
 
     @Test fun aPageThatTranslatesPutsTheLadderBackAtTheTop() {
@@ -78,7 +78,7 @@ class ModelLadderTest {
             ladder = ladder.step()
         }
         assertEquals(listOf("a", "b", "a"), seen, "a, then b, then back to a, and that is all of them")
-        assertTrue("and then it stops", ladder == null)
+        assertTrue(ladder == null, "and then it stops")
     }
 
     @Test fun aModelThatIsNotInTheOrderIsStillWhereTheBatchIs() {
