@@ -476,7 +476,7 @@ class AutoGlossaryTest {
         val found = listOf(AutoGlossary.Term("王都", "the royal capital", 5))
 
         repeat(AutoGlossary.TARGET_CORROBORATION - 1) {
-            val plan = AutoGlossary.plan(series, rows, found, lines("王都" to "the royal capital"))
+            val plan = AutoGlossary.plan(series, rows, found, lines("王都" to "the royal capital"), fresh = true)
             rows = plan.add
             assertEquals(
                 listOf("the capital"),
@@ -485,7 +485,7 @@ class AutoGlossaryTest {
             )
         }
 
-        val plan = AutoGlossary.plan(series, rows, found, lines("王都" to "the royal capital"))
+        val plan = AutoGlossary.plan(series, rows, found, lines("王都" to "the royal capital"), fresh = true)
 
         assertEquals(listOf("the royal capital"), plan.add.map { it.target })
     }
@@ -670,17 +670,45 @@ class AutoGlossaryTest {
 
         // Three builds read the other rendering: the row keeps the one the app wrote, and counts towards the change.
         for (build in 1..3) {
-            val written = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR).add.single()
+            val written = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR, fresh = true).add.single()
             assertEquals("مينة", written.target, "the row was replaced on build " + build)
             assertEquals(build, written.targetDissent)
             row = written
         }
         // The fourth: it is the series' word now, and the count starts again.
-        val changed = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR).add.single()
+        val changed = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR, fresh = true).add.single()
 
         assertEquals("مينه", changed.target, "four builds that read it did not replace the stored rendering")
         assertEquals(0, changed.targetDissent)
         assertNull(changed.targetDissentValue)
+    }
+
+    /**
+     * A rebuild with no chapter behind it counts nothing, however many times it runs.
+     *
+     * A build over the same chapters reads the same lines and answers the same way, so four manual rebuilds are one
+     * reading repeated. Only a chapter finished since the last build is evidence, and the count it fills is what may
+     * replace the row.
+     */
+    @Test fun aRebuildWithoutANewChapterDoesNotCountTowardsTheRendering() {
+        var row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
+        val pairs = List(3) { "ミナ が来た" to "ثم مينه" }
+        val found = listOf(AutoGlossary.Term("ミナ", "مينه", 3))
+
+        repeat(AutoGlossary.TARGET_CORROBORATION * 2) {
+            val plan = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR)
+            assertTrue(plan.add.isEmpty(), "a build with no new chapter wrote a rendering: " + plan.add.map { it.target })
+            assertEquals(listOf("ミナ"), plan.keep)
+        }
+
+        // A chapter finished: the count starts there, and four of those builds are what it takes.
+        repeat(AutoGlossary.TARGET_CORROBORATION - 1) {
+            row = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR, fresh = true).add.single()
+            assertEquals("مينة", row.target, "the row followed the rendering before four builds read it")
+        }
+        val changed = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR, fresh = true).add.single()
+
+        assertEquals("مينه", changed.target, "four builds with a chapter behind them did not replace the stored rendering")
     }
 
     /** A build that reads the stored rendering again forgets what was counting towards another one. */

@@ -377,8 +377,14 @@ object AutoGlossary {
                 // A new rendering is not the row's until the series has read it [TARGET_CORROBORATION] times: one build
                 // that reads another is a chapter's phrasing, not the series changing its word. The count lives on the
                 // row, so it adds up across builds, and only the same rendering counts towards it.
-                val rendering = if (same) {
-                    // The stored rendering again: whatever was counting towards another one is forgotten.
+                //
+                // And only a chapter finished since the last build is evidence: a build over the same chapters reads the
+                // same lines and answers the same way, so counting it would let four manual rebuilds - no chapter between
+                // them - replace the row on the strength of one reading. A build with nothing new counts nothing, and
+                // clears what was counting, because it did not stand behind it.
+                val rendering = if (same || !fresh) {
+                    // The stored rendering again, or a build with no chapter behind it: nothing counts, and whatever was
+                    // counting towards another rendering is forgotten.
                     mineOwn.copy(targetDissent = 0, targetDissentValue = null)
                 } else {
                     val seen = mineOwn.targetDissentValue?.let { key(it) == key(target) } == true
@@ -566,7 +572,8 @@ object AutoGlossary {
      *
      * Four: Marwan's call. The app wrote the translation the row has, and the first build that reads another one is a
      * chapter's phrasing rather than the series changing its word. Counted on the row ([GlossaryEntry.targetDissent]) so
-     * it adds up across builds, and only the same rendering counts towards it.
+     * it adds up across builds, and only the same rendering counts towards it - and only a build that read a chapter
+     * finished since the last one, because a rebuild over the same chapters answers the same way.
      */
     const val TARGET_CORROBORATION = 4
 }
