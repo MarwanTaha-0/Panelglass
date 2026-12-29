@@ -251,7 +251,14 @@ class ChapterViewModel @Inject constructor(
         viewModelScope.launch {
             settings.ignoreStudioPages(chapterId, ids)
             settings.dropProblem { it.chapterId == chapterId || chapterId in it.chapterIds }
-            runner.retry(listOf(chapterId), now = true)
+            // A chapter whose run is still going needs no run of its own: the run reads the accepted pages again before
+            // it decides how the chapter ended, so the page he just accepted stops being a failed page and the chapter
+            // finishes and is written. Starting one here stopped that run at its next page boundary and ran the whole
+            // chapter again - and the batch that stood aside ran it a second time, from page one, after the first had
+            // already written it.
+            if (needsRunAfterIgnore(translator.runs.value[chapterId]?.active == true)) {
+                runner.retry(listOf(chapterId), now = true)
+            }
         }
     }
 

@@ -590,9 +590,12 @@ class StudioTranslator @Inject constructor(
         // just saved are what both of them filter on, and neither pass changes the other's filter.
         val pages = repo.pageList(chapterId)
         // The pages he has accepted as they are: a page in here is not a page that failed, so a chapter whose only bad
-        // pages are these finishes, and a finished chapter is the only kind that is written out. Read once for the run:
-        // an ignore he adds while a run is going belongs to the next run, not to this one.
-        val ignored = settings.studioIgnoredPages().of(chapterId)
+        // pages are these finishes, and a finished chapter is the only kind that is written out. Read again as the run
+        // goes - before each page, before the pass that writes pages, and before the ending is decided - because an
+        // ignore he adds while the run is going is his answer about a page of this chapter. Read once, it belonged to the
+        // next run, and a chapter he had answered for was left unfinished: the app then ran the whole chapter again to
+        // write it, from page one.
+        var ignored = settings.studioIgnoredPages().of(chapterId)
         val toTranslate = pages.count { selected(it) && StudioStage.TRANSLATED !in it.stages }
         // A page he has accepted as it is is left exactly as it is, in this pass too: cleaning it would rewrite the very
         // image he said to keep, and a clean that cannot be made for a page with nothing translated would stop the run
@@ -662,6 +665,9 @@ class StudioTranslator @Inject constructor(
                 place++
                 continue
             }
+            // Read again for this page: an ignore that lands while the run is going is his answer about it, honoured
+            // where the run stands instead of leaving the chapter to be run again to pick it up.
+            ignored = settings.studioIgnoredPages().of(chapterId)
             // A page he has accepted as it is is not attempted at all: accepting a page must not pay for it a second
             // time, and the engine's answer about it is the one he has already given.
             if (page.id in ignored) {
@@ -791,9 +797,12 @@ class StudioTranslator @Inject constructor(
         }
         // ---- clean: every read page in scope whose clean layer is missing or out of date -----------------------
         // For a page retry, use its just-saved row: a translated sound effect may have invalidated its old layer.
-        val toClean = chapterClean ?: repo.pageList(chapterId).filter {
+        // Read again before the pass that writes pages: an ignore that landed while the chapter was translating is his
+        // answer about a page this pass has not cleaned yet, and cleaning it would rewrite the very page he kept.
+        ignored = settings.studioIgnoredPages().of(chapterId)
+        val toClean = (chapterClean ?: repo.pageList(chapterId).filter {
             it.id !in ignored && selected(it) && StudioStage.DETECTED in it.stages && needsCurrentClean(it)
-        }
+        }).filter { it.id !in ignored }
         try {
             for ((i, page) in toClean.withIndex()) {
                 ready(ChapterRun(chapterId, RunPhase.CLEANING, i, toClean.size, last, failedPages), at = placeOf.getValue(page.id))
@@ -824,6 +833,11 @@ class StudioTranslator @Inject constructor(
             // Whatever ended the pass, the inpainter it loaded is let go: a stop part-way must not keep it in memory.
             if (toClean.isNotEmpty()) stages.cleaningDone()
         }
+        // The pages he accepted while the run was going are not pages that failed: read once more before the chapter's
+        // ending is decided, so a page accepted mid-run does not keep a finished chapter out of the library - which is
+        // what made the app run the whole chapter again, from page one, just to write it.
+        ignored = settings.studioIgnoredPages().of(chapterId)
+        if (failedIds.isNotEmpty() && failedIds.removeAll { it in ignored }) failedPages = failedIds.size
         val chapterLine =
             "chapter $chapterId pages=${pages.size} read=${readMs}ms translate=${translateMs}ms clean=${cleanMs}ms " +
                 "work=${workedMs}ms worked=$worked failed=$failedPages cached=$cachedPages"

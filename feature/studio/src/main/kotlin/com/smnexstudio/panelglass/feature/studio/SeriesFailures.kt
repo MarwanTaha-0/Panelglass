@@ -36,6 +36,16 @@ data class UnfinishedPage(
 }
 
 /**
+ * Whether accepting pages needs a run of its own.
+ *
+ * A chapter whose run is still going needs none: the run reads the accepted pages again before it decides how the chapter
+ * ended, so the page he accepted stops being a failed page and the chapter finishes and is written. A chapter whose run
+ * has ended needs one - that run is what writes a finished chapter - and it is one run, because its pages already carry
+ * their stages.
+ */
+internal fun needsRunAfterIgnore(runActive: Boolean): Boolean = !runActive
+
+/**
  * The ticked pages that are still unfinished.
  *
  * A page that translated on a later run, or that he accepted, is not a failed page any more: it leaves the sheet, and
