@@ -138,6 +138,24 @@ class PrefetchCheckTest {
         )
     }
 
+    /**
+     * A hidden render that failed once does not stop the ordinary path from filing its answer.
+     *
+     * The render's failure is written where the bar's detail line lives, and a fetch that works does not clear that line:
+     * read on the ordinary path, a stale "render-failed" made a comparison that ran and agreed file nothing, and the site
+     * was paid for again on the next page.
+     */
+    @Test fun aStaleRenderFailureDoesNotStopTheOrdinaryPath() {
+        assertEquals(
+            PrefetchFiling.AGREEMENT,
+            prefetchFiling("compared", 0, false, hidden = false, renderFailed = true),
+        )
+        assertEquals(
+            PrefetchFiling.NOTHING,
+            prefetchFiling("compared", 0, false, hidden = true, renderFailed = true),
+        )
+    }
+
     /** And the answers that are about the site still file one, so the rule cannot quietly stop writing verdicts. */
     @Test fun anAnswerAboutTheSiteStillFilesAVerdict() {
         assertEquals(PrefetchFiling.AGREEMENT, prefetchFiling("compared", 0, false, hidden = false, renderFailed = false))

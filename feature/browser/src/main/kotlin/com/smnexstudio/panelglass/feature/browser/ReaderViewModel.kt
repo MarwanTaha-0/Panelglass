@@ -1008,7 +1008,7 @@ class ReaderViewModel @Inject constructor(
                     when (
                         prefetchFiling(
                             proof.reason, pending, lastWholeCauseIsFault, hiddenRequested,
-                            renderFailed = prefetchDetail.value == "render-failed",
+                            renderFailed = hiddenRequested && prefetchDetail.value == "render-failed",
                         )
                     ) {
                         PrefetchFiling.OFFSCREEN -> {

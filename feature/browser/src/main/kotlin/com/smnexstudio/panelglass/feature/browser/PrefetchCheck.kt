@@ -110,7 +110,11 @@ internal fun prefetchFiling(
         // still arriving, an engine that could not translate, a render that never finished. None of them may file a
         // refusal about the site, on the hidden window's path or the ordinary one - a verdict outlives the page it was
         // measured on, and nothing here was measured.
-        renderFailed || unmeasured != null || reason == "centre-empty" -> PrefetchFiling.NOTHING
+        // A hidden render's own failure is the hidden path's answer to give: the flag is read off the bar's detail line,
+        // which a fetch that works does not clear, so read on the ordinary path it made a comparison that ran and agreed
+        // file nothing - and the site paid for it again on the next page.
+        hidden && renderFailed -> PrefetchFiling.NOTHING
+        unmeasured != null || reason == "centre-empty" -> PrefetchFiling.NOTHING
         hidden -> PrefetchFiling.OFFSCREEN
         // Only a page whose images had finished says anything about the site.
         (reason == "no-image" || reason == "fetch-failed") && pending == 0 -> PrefetchFiling.NO_FETCH
