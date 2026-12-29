@@ -72,14 +72,6 @@ jobs:
           done
           exit 1
 
-      # TEMPORARY: the Room schemas this build generated, so they can be committed beside the entities.
-      - name: Room schemas
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: room-schemas
-          path: core/data/schemas
-          if-no-files-found: warn
   apk:
     needs: compile
     runs-on: ubuntu-latest
