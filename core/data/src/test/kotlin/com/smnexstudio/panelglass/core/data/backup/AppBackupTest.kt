@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.FontSlot
@@ -53,8 +54,19 @@ class AppBackupTest {
         override fun size(id: String) = sizes[id] ?: 0
     }
 
-    private class Phone(val db: PanelglassDb, val settings: SettingsRepository, val fonts: Fonts = Fonts()) {
-        val backup = AppBackup(db, settings, fonts = fonts).apply { now = { 1_700_000_000_000 } }
+    /** The key store as a restore sees it: the ids it was told to forget. */
+    private class Keys : KeyBinding {
+        val forgotten = mutableSetOf<String>()
+        override suspend fun forget(ids: Collection<String>) { forgotten += ids }
+    }
+
+    private class Phone(
+        val db: PanelglassDb,
+        val settings: SettingsRepository,
+        val fonts: Fonts = Fonts(),
+        val keys: Keys = Keys(),
+    ) {
+        val backup = AppBackup(db, settings, fonts = fonts, keys = keys).apply { now = { 1_700_000_000_000 } }
     }
 
     private fun phone(): Phone {
@@ -96,6 +108,44 @@ class AppBackupTest {
         assertEquals("Mina", term.target); assertEquals(Pronoun.SHE, term.pronoun)
         assertEquals("Mina is the narrator.", new.db.seriesNotes().get("one.example/series"))
         assertEquals("Keep it short.", new.settings.current().translationNotes)
+    }
+
+    /**
+     * A file that names an entry at another address does not hand it the key typed for the old one.
+     *
+     * The key is not in the file - it never is - it is on the phone, filed under the entry's id. So a file naming `c1`
+     * at another server was the way a secret reached a server that never had it, on the app's own next call.
+     */
+    @Test fun aRestoredEntryAtAnotherAddressLosesItsKey() = runBlocking {
+        val other = phone()
+        other.settings.setCustomKeys(listOf(CustomAiEntry("c1", "https://elsewhere.example/v1", "m1", 1)))
+        val file = other.backup.create("1.0.0")
+
+        val mine = phone()
+        mine.settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m1", 1),
+                CustomAiEntry("c2", "https://two.example/v1", "m2", 2),
+            ),
+        )
+        mine.backup.restore(mine.backup.read(ByteArrayInputStream(bytes(other, file))))
+
+        // c1 moved to another server, and c2 is not in the file at all: both keys would have had no entry left to use.
+        assertEquals(setOf("c1", "c2"), mine.keys.forgotten)
+        assertEquals("https://elsewhere.example/v1", mine.settings.current().customKeys.single().baseUrl)
+    }
+
+    /** An entry the file left as it was keeps its key: a restore does not ask for what was never in question. */
+    @Test fun aRestoredEntryTheFileDidNotMoveKeepsItsKey() = runBlocking {
+        val other = phone()
+        other.settings.setCustomKeys(listOf(CustomAiEntry("c1", "https://one.example/v1/", "m1", 1)))
+        val file = other.backup.create("1.0.0")
+
+        val mine = phone()
+        mine.settings.setCustomKeys(listOf(CustomAiEntry("c1", "https://one.example/v1", "m1", 1)))
+        mine.backup.restore(mine.backup.read(ByteArrayInputStream(bytes(other, file))))
+
+        assertTrue(mine.keys.forgotten.isEmpty(), "an unchanged entry was made to ask for its key again: ${mine.keys.forgotten}")
     }
 
     @Test fun theFileHoldsItsPartsAndTheSettings() = runBlocking {
