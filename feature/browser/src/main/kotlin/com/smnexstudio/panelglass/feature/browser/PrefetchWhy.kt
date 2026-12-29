@@ -76,6 +76,20 @@ internal fun prefetchWhyWhileBusy(scanRunning: Boolean, textHidden: Boolean, onS
     if (onScreen && (scanRunning || textHidden)) PrefetchWhy.SCANNING else null
 
 /**
+ * What a capture leaves: whether prepare-ahead waits it at all, and the line the bar is told when it does.
+ *
+ * [waits] and [why] are separate answers on purpose. The wait is the reader's, and it holds whether or not the page is on
+ * screen - nothing is prepared for a page that is being scanned or has been left. The line is the bar's, and it is only
+ * claimed while the page is on screen: a page he has left is not being read in front of him.
+ */
+internal class BusyGate(val waits: Boolean, val why: PrefetchWhy?)
+
+internal fun busyGate(scanRunning: Boolean, textHidden: Boolean, onScreen: Boolean): BusyGate = BusyGate(
+    waits = scanRunning || textHidden,
+    why = prefetchWhyWhileBusy(scanRunning, textHidden, onScreen),
+)
+
+/**
  * The line a prepare-ahead plan leaves when it stopped before it could decide one.
  *
  * [PrefetchWhy.READING_CHAPTER] is written while the chapter's page list is being read, and every early return left it

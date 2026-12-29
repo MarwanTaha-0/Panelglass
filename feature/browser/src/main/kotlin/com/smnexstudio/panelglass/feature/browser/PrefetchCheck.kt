@@ -78,6 +78,18 @@ internal fun stripReadIsFault(moved: Boolean, translated: Boolean, blank: Boolea
     moved || !translated || (blank && cached)
 
 /**
+ * Whether the strip read had a window the patch cache replayed, which keeps no text.
+ *
+ * [hits] of [read] windows came from the cache. One is enough: the words of that window were never read, so a blank
+ * result is not a reading of the page. The reader asks this rather than counting for itself, so the rule the tests hold
+ * is the rule the reader runs.
+ */
+internal fun readFromCache(hits: Int, read: Int): Boolean = read > 0 && hits > 0
+
+/** Whether every window the strip read came from the patch cache: the engine was never asked about this page. */
+internal fun readOnlyFromCache(hits: Int, read: Int): Boolean = read > 0 && hits == read
+
+/**
  * What one check may write down about the site: its own answer, or nothing because the answer was this second's.
  *
  * [NOTHING] is the whole point of the rule. Naming the filing here rather than in four branches of the reader is what

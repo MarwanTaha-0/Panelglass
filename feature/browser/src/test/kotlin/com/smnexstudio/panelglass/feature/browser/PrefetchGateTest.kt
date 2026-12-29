@@ -150,12 +150,29 @@ class PrefetchGateTest {
             "a cache-only read never asked the engine",
             stripReadIsFault(moved = false, translated = true, blank = true, cached = true),
         )
-        // One window from a cache that keeps no text is enough: the other windows' words do not make the page measured,
-        // and a blank read with a cached window in it used to file a verdict about a site it had half read.
-        assertTrue(
-            "a read with one window from the cache was called a measurement",
-            stripReadIsFault(moved = false, translated = true, blank = true, cached = true),
-        )
         assertFalse(stripReadIsFault(moved = false, translated = true, blank = false, cached = false))
+    }
+
+    /**
+     * A mixed read is one window from the cache out of three, and that is what the reader's own line answers.
+     *
+     * The fault flag's tests above take `cached` as a given; this is the number behind it. The reader used to ask
+     * whether *every* window came from the cache, so a strip of three with one replayed from it - no text in that one -
+     * was a full measurement and filed a verdict about the site from a page it had half read.
+     */
+    @Test fun oneWindowFromTheCacheIsEnoughToMakeTheReadNoMeasurement() {
+        assertTrue("a mixed read was called no cached read at all", readFromCache(hits = 1, read = 3))
+        assertFalse("a mixed read was called a cache-only read", readOnlyFromCache(hits = 1, read = 3))
+        assertTrue(readFromCache(hits = 3, read = 3))
+        assertTrue(readOnlyFromCache(hits = 3, read = 3))
+        assertFalse(readFromCache(hits = 0, read = 3))
+        assertFalse(readOnlyFromCache(hits = 0, read = 3))
+        // Nothing read is not a cached read: there was no window to replay.
+        assertFalse(readFromCache(hits = 0, read = 0))
+        assertFalse(readOnlyFromCache(hits = 0, read = 0))
+        assertTrue(
+            "a blank mixed read was called a measurement of the site",
+            stripReadIsFault(moved = false, translated = true, blank = true, cached = readFromCache(hits = 1, read = 3)),
+        )
     }
 }

@@ -517,6 +517,16 @@ class ReaderViewModel @Inject constructor(
      * silent or stuck reader can be read back rather than inferred. Nothing else is written.
      */
     /** Publish a prepare-ahead state only when it changes. Scroll itself does not publish a work state. */
+    /**
+     * This capture's busy gate, from the reader's own two facts: the scan, and whether the page is in front of him.
+     *
+     * Read here rather than at the call site so the reader's own answer about the screen is what the gate is given, and
+     * so a test can ask the reader itself rather than a copy of its inputs.
+     */
+    @VisibleForTesting
+    internal fun busyGateNow(scanRunning: Boolean): BusyGate =
+        busyGate(scanRunning, pageText.hidden.value, _screen.value.active)
+
     private fun setGate(next: PrefetchWhy) {
         prefetchWork.value = next
     }
@@ -890,10 +900,10 @@ class ReaderViewModel @Inject constructor(
         // The reader is reading the chapter for its text, or its page is off screen: prepare-ahead waits, and the bar is
         // told so rather than left with the last thing it said. The line is only said while the page is on screen: it
         // reads "reading the chapter now", which is not true of a page he has left.
-        val busy = scanRunning || pageText.hidden.value
-        if (busy) {
+        val busy = busyGateNow(scanRunning)
+        if (busy.waits) {
             noteGate("gate SKIPPED scan=$scanRunning pageText=${pageText.hidden.value} onScreen=${_screen.value.active}")
-            prefetchWhyWhileBusy(scanRunning, pageText.hidden.value, _screen.value.active)?.let { setGate(it) }
+            busy.why?.let { setGate(it) }
             return
         }
         refreshPrefetchNetwork()
@@ -1510,8 +1520,8 @@ class ReaderViewModel @Inject constructor(
         val blank = sources.none { it.isNotBlank() }
         // A window the cache replayed kept no text, so a blank read that had one is a page the check only half read: not
         // a measurement of the site, whether every window came from the cache or only some of them.
-        val cached = read > 0 && hits > 0
-        val cacheOnly = blank && read > 0 && hits == read
+        val cached = readFromCache(hits, read)
+        val cacheOnly = blank && readOnlyFromCache(hits, read)
         lastWholeCause = when {
             moved -> "the reader moved; paused after $read full-width windows"
             !translated -> "the full-width strip read stopped at window ${firstVisible + read + 1}"

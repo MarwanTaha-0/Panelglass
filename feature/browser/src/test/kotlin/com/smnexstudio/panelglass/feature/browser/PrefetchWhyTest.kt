@@ -126,8 +126,39 @@ class PrefetchWhyTest {
             "the bar claimed a scan of a page that is off screen",
             prefetchWhyWhileBusy(scanRunning = true, textHidden = false, onScreen = false),
         )
+        // The page's own text translation went to the background: the same wait, and the same silence about it.
+        assertNull(
+            "the bar claimed a reading of a hidden page that is off screen",
+            prefetchWhyWhileBusy(scanRunning = false, textHidden = true, onScreen = false),
+        )
         // Work in progress, not a stop: the bar does not offer to ask again over it.
         assertFalse(offersCheckAgain(PrefetchWhy.SCANNING))
+    }
+
+    /**
+     * The wait and the line are two answers: the wait holds off screen, the line does not.
+     *
+     * A page that is being scanned or has been left is not prepared for, on screen or off it. The bar is told why only
+     * while the page is in front of him, because that is the only time he can see it and the only time the words are
+     * true.
+     */
+    @Test
+    fun theWaitHoldsOffScreenAndTheLineDoesNot() {
+        val scanning = busyGate(scanRunning = true, textHidden = false, onScreen = false)
+        assertTrue("a scan off screen stopped being a wait", scanning.waits)
+        assertNull("the bar claimed a scan off screen", scanning.why)
+
+        val hiddenOffScreen = busyGate(scanRunning = false, textHidden = true, onScreen = false)
+        assertTrue(hiddenOffScreen.waits)
+        assertNull(hiddenOffScreen.why)
+
+        val scanningOnScreen = busyGate(scanRunning = true, textHidden = false, onScreen = true)
+        assertTrue(scanningOnScreen.waits)
+        assertEquals(PrefetchWhy.SCANNING, scanningOnScreen.why)
+
+        val idle = busyGate(scanRunning = false, textHidden = false, onScreen = true)
+        assertFalse("an idle reader was called a wait", idle.waits)
+        assertNull(idle.why)
     }
 
     /** Every state has words of its own, so the bar can never show one state's line for another. */
