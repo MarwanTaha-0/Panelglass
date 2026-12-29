@@ -94,6 +94,25 @@ data class TextRegion(
         )
     }
 
+    /**
+     * Whether this bubble is too short to be worth a request: fewer than three characters once its spaces are taken
+     * off, or not one letter among them at all.
+     *
+     * Marwan's rule, and it holds for the reader and for a batch alike: a bubble of one or two characters is left
+     * exactly as the page drew it and never sent to an engine, and so is a bubble that is only digits, punctuation or
+     * symbols however long it runs. What counts as a character here is any character that is not a space, so "ab " is
+     * two and is short, and "abc" is three and is asked; digits and symbols are characters for the count but are not
+     * letters, which is why "12:34" and "!!!" are short and "12" is short twice over.
+     *
+     * A region the engine has to read from its picture has no text of its own, so it is never judged here: the crop is
+     * what is asked about, and a picture is not short.
+     */
+    fun tooShortToAsk(): Boolean {
+        if (unread) return false
+        val trimmed = text.trim()
+        return trimmed.count { !it.isWhitespace() } < 3 || trimmed.none { it.isLetter() }
+    }
+
     val fontSizePx: Float
         get() {
             val hinted = lines.mapNotNull { it.fontSizePx }

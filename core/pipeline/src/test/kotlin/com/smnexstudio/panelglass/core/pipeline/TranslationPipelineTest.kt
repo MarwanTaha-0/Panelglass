@@ -277,6 +277,51 @@ class TranslationPipelineTest {
         assertEquals(1, detector.calls)
     }
 
+    /**
+     * A bubble too short to be worth a request is left exactly as the page drew it, and nothing is sent for it.
+     *
+     * Marwan's rule: one or two characters, or a bubble with no letter in it at all, is not a question worth paying
+     * for. This is the reader's own path through [TextRegion.tooShortToAsk].
+     */
+    @Test fun aBubbleTooShortToAskIsNeverSent() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        detector.text = "ab"
+        val (r, patches) = run()
+        val page = r.getOrThrow()
+        assertEquals("a request went out for a two-character bubble", 0, runner.calls)
+        assertEquals("a bubble too short to ask about was drawn over", 0, page.patchCount)
+        assertTrue("a bubble too short to ask about was patched", patches.isEmpty())
+        assertEquals("the bubble stopped being a bubble", 1, page.regionCount)
+    }
+
+    /** Three characters is the first length that is asked about, and it is asked about once. */
+    @Test fun aThreeCharacterBubbleIsAsked() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        detector.text = "abc"
+        val (_, patches) = run()
+        assertEquals("a three-character bubble was not asked about", 1, runner.calls)
+        assertTrue("a three-character bubble was not drawn over", patches.isNotEmpty())
+    }
+
+    /**
+     * The rule itself, on the shapes a bubble comes in: what counts is the characters that are not spaces, and a bubble
+     * with no letter in it is short however long it runs.
+     */
+    @Test fun theShortBubbleRuleCountsCharactersAndWantsALetter() {
+        fun region(text: String) = TextRegion(bbox = IntRect(0, 0, 10, 10), kind = RegionKind.ENCLOSED, text = text)
+        assertTrue("one character was asked about", region("a").tooShortToAsk())
+        assertTrue("two characters were asked about", region("ab").tooShortToAsk())
+        assertTrue("a bubble of spaces only was asked about", region("   ").tooShortToAsk())
+        assertTrue("digits and symbols alone were asked about", region("12:34").tooShortToAsk())
+        assertTrue("symbols alone were asked about", region("!!!").tooShortToAsk())
+        assertFalse("three characters were not asked about", region("abc").tooShortToAsk())
+        assertFalse("a padded three-character bubble was not asked about", region("  abc ").tooShortToAsk())
+        assertFalse(
+            "a bubble the engine reads from its picture was not asked about",
+            TextRegion.unread(IntRect(0, 0, 10, 10), RegionKind.ENCLOSED).tooShortToAsk(),
+        )
+    }
+
     @Test fun cacheNamesTheDrawnFaceBeforeAndAfterTheDownload() = runBlocking {
         val oldDir = StudioFonts.catalogueDir
         val oldRoleFonts = StudioFonts.roleFonts

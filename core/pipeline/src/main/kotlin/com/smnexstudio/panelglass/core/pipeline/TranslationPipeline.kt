@@ -493,7 +493,13 @@ class TranslationPipeline @Inject constructor(
         pageId: String = "",
         onGroup: suspend (group: List<Int>, translated: Array<String?>) -> Unit,
     ): GroupsOutcome {
+        // A bubble too short to be worth a request is not put in front of the engine at all: it keeps its null in
+        // [translated], which is the same answer a bubble nothing legible came back for gets, and the renderer reads
+        // that as "leave this region as the page drew it". The rule is [TextRegion.tooShortToAsk], one place for the
+        // reader and for a batch.
         val groups = regionGroups(cfg.engineId, regions.size)
+            .map { group -> group.filterNot { regions[it].tooShortToAsk() } }
+            .filter { it.isNotEmpty() }
         val translated = arrayOfNulls<String>(regions.size)
         var context = priorContext
         var translateStart = -1L; var translateMs = 0L
