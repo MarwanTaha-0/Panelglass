@@ -105,6 +105,15 @@ class PrefetchGateTest {
         val rects = mapOf("strip.jpg" to strip, "page.jpg" to page)
 
         assertEquals("page.jpg", imageAtCentre(rects, scrollY = 0, viewportHeight = 2000, scale = 1f))
+
+        // Two over the same band of the screen: the wider one holds more of it, and the narrow strip beside the page is
+        // not the page. Height alone weighed them the same.
+        val wide = IntRect(0, 900, 800, 1100)
+        val narrow = IntRect(0, 900, 100, 1100)
+        assertEquals(
+            "wide.jpg",
+            imageAtCentre(mapOf("narrow.jpg" to narrow, "wide.jpg" to wide), scrollY = 0, viewportHeight = 2000, scale = 1f),
+        )
     }
 
     @Test fun aDrawnRenderOfARealPageIsUsed() {

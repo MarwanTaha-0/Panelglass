@@ -141,7 +141,10 @@ internal fun imageAtCentre(
         // larger part of the visible page wins, and two of the same size go to the one whose own middle is nearer.
         val top = scrollY / scale
         val bottom = (scrollY + viewportHeight) / scale
-        fun held(r: IntRect): Float = minOf(r.bottom.toFloat(), bottom) - maxOf(r.top.toFloat(), top)
+        // How much of the screen it holds: its visible height times its width. Height alone called a narrow strip and the
+        // page it sits on equal where they crossed the middle together, and the strip is not what he is reading.
+        fun held(r: IntRect): Float =
+            (minOf(r.bottom.toFloat(), bottom) - maxOf(r.top.toFloat(), top)) * r.width
         return covering.entries
             .sortedWith(
                 compareByDescending<Map.Entry<String, IntRect>> { held(it.value) }
