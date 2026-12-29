@@ -397,8 +397,8 @@ class AutoGlossaryTest {
 
         val row = plan.add.single()
         assertEquals("Meena", row.target, "the row did not follow the series' new rendering")
-        assertEquals("one build handed the row its gender", Pronoun.HE, row.pronoun)
-        assertEquals("the dissent was not counted", 1, row.pronounDissent)
+        assertEquals(Pronoun.HE, row.pronoun, "one build handed the row its gender")
+        assertEquals(1, row.pronounDissent, "the dissent was not counted")
         assertEquals(Pronoun.SHE, row.pronounDissentValue)
 
         // The second build, over a chapter the first did not read, agrees: the pronoun moves and the count is cleared.
@@ -435,8 +435,8 @@ class AutoGlossaryTest {
 
         assertEquals(AutoGlossary.MAX_TERMS, plan.add.size, "the ceiling did not stop the build")
         assertTrue(
-            "a term the reply named was marked uncertain for not being written: ${plan.uncertain}",
             plan.uncertain.isEmpty(),
+            "a term the reply named was marked uncertain for not being written: ${plan.uncertain}",
         )
     }
 

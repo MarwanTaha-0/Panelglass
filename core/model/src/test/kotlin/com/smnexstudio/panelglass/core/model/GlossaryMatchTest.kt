@@ -61,8 +61,6 @@ class GlossaryMatchTest {
         assertEquals("진우리", GlossaryMatch.withoutParticle("진우리"))
     }
 
-    /** Arabic writes its prepositions and its possessives onto the word: وجينو, الجينو and جينوه are all the name. */
-    @Test
     /**
      * A name that ends in a particle's syllable is a name: 미나 is مينا, not 미 with 나 taken off.
      *
@@ -90,6 +88,8 @@ class GlossaryMatchTest {
         assertTrue(GlossaryMatch.used("جينو", "جينوني"))
     }
 
+    /** Arabic writes its prepositions and its possessives onto the word: وجينو, الجينو and جينوه are all the name. */
+    @Test
     fun anArabicNameIsMatchedWithWhatArabicGluesOntoIt() {
         assertTrue(GlossaryMatch.used("جينو", "وجينو"))
         assertTrue(GlossaryMatch.used("جينو", "الجينو"))
