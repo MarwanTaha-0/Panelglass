@@ -146,9 +146,22 @@ class StudioRepository @Inject constructor(
         return pairs.size
     }
 
-    /** What the glossary build reads: the series' filed lines, oldest first, and how many chapters filed them. */
-    suspend fun glossaryLines(mangaId: Long, limit: Int): List<SeriesLine> =
-        db.seriesLines().forSeries(GlossaryEntry.studioKey(mangaId), limit)
+    /**
+     * What the glossary build reads: the series' opening chapter and its newest lines, oldest first.
+     *
+     * Both ends, because the glossary is for the whole series and each end alone answers half of it. The opening chapter
+     * carries the cast as the series introduced it, and the newest lines carry what the series says now - a character
+     * who first appears in chapter twenty is in the newest lines and nowhere else. A quarter of the room goes to the
+     * opening, the rest to the newest: a name has to be introduced once and repeated often, so the recent end is where
+     * the repetition that makes a term is.
+     */
+    suspend fun glossaryLines(mangaId: Long, limit: Int): List<SeriesLine> {
+        val key = GlossaryEntry.studioKey(mangaId)
+        val opening = db.seriesLines().firstChapter(key).take((limit / 4).coerceAtLeast(1))
+        val already = opening.mapTo(HashSet()) { it.id }
+        val newest = db.seriesLines().newest(key, limit).filter { it.id !in already }.take(limit - opening.size)
+        return (opening + newest).sortedBy { it.id }
+    }
 
     suspend fun glossaryLineChapters(mangaId: Long): Int = db.seriesLines().chapters(GlossaryEntry.studioKey(mangaId))
 

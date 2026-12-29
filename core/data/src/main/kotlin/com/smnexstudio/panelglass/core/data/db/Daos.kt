@@ -201,9 +201,22 @@ interface SeriesLineDao {
     @Query("DELETE FROM series_line WHERE seriesKey = :seriesKey")
     suspend fun deleteSeries(seriesKey: String)
 
-    /** What the build reads: the series' lines, oldest first, up to [limit] of them. */
-    @Query("SELECT * FROM series_line WHERE seriesKey = :seriesKey ORDER BY id LIMIT :limit")
-    suspend fun forSeries(seriesKey: String, limit: Int): List<SeriesLine>
+    /**
+     * The series' newest lines, up to [limit] of them, newest first.
+     *
+     * The oldest ones were read before this, and they were the wrong end: past [limit] lines the series was asked about
+     * its first chapters for ever, and a character who first appeared later never entered the glossary however often
+     * she came back.
+     */
+    @Query("SELECT * FROM series_line WHERE seriesKey = :seriesKey ORDER BY id DESC LIMIT :limit")
+    suspend fun newest(seriesKey: String, limit: Int): List<SeriesLine>
+
+    /** The lines of the series' first filed chapter: the cast as the series introduced it, oldest first. */
+    @Query(
+        "SELECT * FROM series_line WHERE seriesKey = :seriesKey AND chapterId = " +
+            "(SELECT MIN(chapterId) FROM series_line WHERE seriesKey = :seriesKey) ORDER BY id",
+    )
+    suspend fun firstChapter(seriesKey: String): List<SeriesLine>
 
     /** How many chapters of the series have filed lines: what "three chapters" is measured in. */
     @Query("SELECT COUNT(DISTINCT chapterId) FROM series_line WHERE seriesKey = :seriesKey")
