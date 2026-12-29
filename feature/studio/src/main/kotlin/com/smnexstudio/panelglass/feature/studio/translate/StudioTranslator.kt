@@ -635,12 +635,15 @@ class StudioTranslator @Inject constructor(
         var rewound = false
         // The pass's place is a variable, not the for's: a move between models walks back over the pages that failed.
         var place = 0
-        fun askThemAgain() {
-            for (back in runOfFailures) {
+        // [uncounted] is how many of the run's last pages this pass has not counted as walked yet: the page that
+        // triggers the move is counted after the loop it is in, so it is one of them. Counting it out here would take
+        // the chapter's count one below what it holds, which is a number about the wrong thing.
+        fun askThemAgain(uncounted: Int = 0) {
+            for ((i, back) in runOfFailures.withIndex()) {
                 if (failedIds.remove(pages[back].id)) failedPages--
                 // Counted as walked by this pass, and walked again now: the chapter's count says how many of its
                 // pages are done, so a page asked twice is not two pages.
-                done--
+                if (i < runOfFailures.size - uncounted) done--
             }
             place = runOfFailures.firstOrNull() ?: place
             runOfFailures.clear()
@@ -756,8 +759,9 @@ class StudioTranslator @Inject constructor(
                         // wait for him, as they did before there was a ladder.
                         if (moveOn()) {
                             // All three that failed in a row, asked again at the model the batch moved to, in their
-                            // order: the page that moved it is not the only page the model broke.
-                            askThemAgain()
+                            // order: the page that moved it is not the only page the model broke. That page is the
+                            // one this pass has not counted yet.
+                            askThemAgain(uncounted = 1)
                             askedAgain = false
                             break
                         }
