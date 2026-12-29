@@ -37,7 +37,10 @@ object DbSchema {
         TokenUsageRow::class, TokenUsageHidden::class, SeriesGlossaryBuild::class, SeriesLine::class,
     ],
     version = DbSchema.VERSION,
-    exportSchema = false,
+    // Room writes the schema of every version beside the entities (`core/data/schemas`) and refuses a build whose
+    // schema changed without a version bump: a column added and not migrated used to be a crash on a phone and nothing
+    // here. The files are the record a migration test can be checked against, and the diff of a version in review.
+    exportSchema = true,
 )
 @TypeConverters(StudioConverters::class)
 abstract class PanelglassDb : RoomDatabase() {

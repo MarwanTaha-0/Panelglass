@@ -8,9 +8,9 @@ import java.io.File
  *
  * Nothing in the app rebuilds a database on its own. The destructive fallback used to be the answer to a file this
  * build could not read, and it emptied the library: every series, chapter, page and its lettering, on the first launch
- * after a version mistake. `exportSchema = false` means Room has no schema on disk to compare against, and the
- * migrations are only proven by the tests that replay them, so a file this build cannot read is a real possibility
- * rather than a theoretical one. When it is known that this build cannot read the file, the app says so and stops: no
+ * after a version mistake. The migrations are proven by the schemas committed beside the entities and by the tests
+ * that replay each one, which is every path this build knows: a file from a newer build, or from a version with no
+ * migration, is a real possibility rather than a theoretical one. When it is known that this build cannot read the file, the app says so and stops: no
  * import, no export, no delete, and the file is left exactly as it was for the build that can read it.
  *
  * The version is asked of SQLite ([DatabaseFile.userVersionOf]) and not read out of page one, because this database
