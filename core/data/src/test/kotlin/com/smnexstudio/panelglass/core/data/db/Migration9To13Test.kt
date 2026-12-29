@@ -4,7 +4,9 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.LegacyTranslations
+import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.SeriesGlossaryBuild
 import com.smnexstudio.panelglass.core.model.SeriesLine
 import com.smnexstudio.panelglass.core.model.TranslationOwner
@@ -77,9 +79,10 @@ class Migration9To13Test {
             assertEquals(TranslationOwner.LEGACY, kept.translationOwner)
             assertFalse(kept.sourceFromCrop)
             assertEquals(LegacyTranslations.ASK, dao.chapter(1)?.legacyTranslations)
-            // A bubble written from now on is the app's own.
+            // A bubble written from now on is the app's own: built the way the app builds one, so the model's own
+            // default is what the file's column default has to agree with.
             val fresh = dao.insertBubbles(
-                listOf(kept.copy(id = 0, pageId = 1, order = 1, translatedText = "")),
+                listOf(Bubble(pageId = 1, order = 1, kind = RegionKind.ENCLOSED, polygon = emptyList())),
             ).single()
             assertEquals(TranslationOwner.AUTO, dao.bubble(fresh)?.translationOwner)
         } finally {
