@@ -143,6 +143,52 @@ class StudioTranslatorTest {
      * batch runner waits for a chapter to settle (`.first { it != null && !it.active }`), so one deleted chapter left the
      * whole queue waiting on a row nothing would ever finish.
      */
+    /**
+     * A page set inside a batch translates those pages and nothing else.
+     *
+     * This is the series' failed-pages path: the batch runner hands the pages it is retrying to `startPages`, which
+     * queues them as a batch, and the guard refused a page set with a batch outright - so a retry of failed pages fell
+     * over before a page was translated.
+     */
+    @Test fun aPageSetInsideABatchTranslatesOnlyTheNamedPages() = runBlocking {
+        val ch = chapter(3)
+        val ps = pages(ch)
+        val t = translator()
+        t.run(ch, batch = true, requestedPageIds = setOf(ps[1].id))
+
+        assertEquals(RunPhase.DONE, t.runs.value.getValue(ch).phase)
+        val after = pages(ch)
+        assertTrue("the page that was named was not translated", after[1].stages.contains(StudioStage.TRANSLATED))
+        assertFalse("a page outside the set was translated", after[0].stages.contains(StudioStage.TRANSLATED))
+        assertFalse("a page outside the set was translated", after[2].stages.contains(StudioStage.TRANSLATED))
+    }
+
+    /** A redo with a page set is still refused: a redo clears the chapter, so the set could not be honoured. */
+    @Test fun aRedoWithAPageSetIsStillRefused() = runBlocking {
+        val ch = chapter(1)
+        val page = pages(ch).single()
+
+        val thrown = runCatching { translator().run(ch, redo = true, requestedPageIds = setOf(page.id)) }
+            .exceptionOrNull()
+
+        assertTrue("a redo with a page set was accepted", thrown is IllegalArgumentException)
+    }
+
+    /** A set whose pages are translated already finishes done, and the engine is not asked again. */
+    @Test fun aSetOfAlreadyTranslatedPagesFinishesDone() = runBlocking {
+        val ch = chapter(2)
+        translator().run(ch)
+        val ps = pages(ch)
+        assertTrue("the fixture did not translate the page", ps[0].stages.contains(StudioStage.TRANSLATED))
+        val calls = stages.log.size
+
+        val t = translator()
+        t.run(ch, batch = true, requestedPageIds = setOf(ps[0].id))
+
+        assertEquals(RunPhase.DONE, t.runs.value.getValue(ch).phase)
+        assertEquals("an already translated page was translated again", calls, stages.log.size)
+    }
+
     @Test fun aChapterDeletedBeforeItsRunStartsEndsTheRun() = runBlocking {
         val ch = chapter(2)
         repo.deleteChapter(repo.getChapter(ch)!!, forGood = true)
