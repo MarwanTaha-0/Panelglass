@@ -44,8 +44,7 @@ class PrefetchCheckTest {
         val proof = PrefetchCheck(
             fetch = { answered = moved; true },
             translateWhole = { emptyList() },
-            fetchedUrl = { answered },
-        ).run(host = "site.example", identity = page, viewportText = viewport)
+        ).run(host = "site.example", identity = page, viewportText = viewport, fetchedUrl = { answered })
 
         assertEquals("no-text", proof.reason)
         assertEquals(moved, proof.fetchedUrl)
