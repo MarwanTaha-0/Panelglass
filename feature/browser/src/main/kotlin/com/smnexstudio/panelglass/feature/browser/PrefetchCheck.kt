@@ -39,7 +39,8 @@ class PrefetchCheckResult(
      *
      * The identity is the page's own name for the image and the key a site's answer is filed under; the fetch follows
      * redirects, so the address that answered can be another host's. Kept beside the identity so a report can tell a
-     * verdict about this page from a verdict about wherever the fetch ended up.
+     * verdict about this page from a verdict about wherever the fetch ended up, and kept on every answer that came after
+     * a fetch - a page that read no text is still a page whose bytes arrived from somewhere.
      */
     val fetchedUrl: String? = null,
 )
@@ -147,7 +148,7 @@ class PrefetchCheck(
         rect: IntRect? = null,
         regions: Int = -1,
         /** The address the bytes came from, when the caller followed the fetch: see [PrefetchCheckResult.fetchedUrl]. */
-        fetchedUrl: String? = null,
+        fetchedUrl: () -> String? = { null },
     ): PrefetchCheckResult {
         // Nothing of the viewport lies on the page image the check is aimed at: the middle of the screen is on a logo,
         // a credits strip or the gap between two slices. That is not a comparison and not a pass - a 0 of 0 would read
@@ -174,18 +175,23 @@ class PrefetchCheck(
         if (!fetched) {
             return PrefetchCheckResult(host, identity, agrees = false, agreement = 0f, reason = "fetch-failed")
         }
+        // Asked straight after this check's own fetch, and only then: the address that answered belongs to this fetch, and
+        // a trace read before the check started named whatever had been fetched last - possibly another page's.
+        val from = runCatching { fetchedUrl() }.getOrNull()
         val lines = try {
             translateWhole(identity)
         } catch (e: CancellationException) {
             throw e
         } catch (e: Exception) {
-            return PrefetchCheckResult(host, identity, false, 0f, "translate-failed")
+            return PrefetchCheckResult(host, identity, false, 0f, "translate-failed", fetchedUrl = from)
         }
         if (lines == null) {
             // The engine could not translate the page image at all. Named as its own reason, never as a page that read
             // nothing: the first files no verdict, and the second is the site's own answer.
             log("compare host=$host engine could not translate the page image")
-            return PrefetchCheckResult(host, identity, agrees = false, agreement = 0f, reason = "translate-failed")
+            return PrefetchCheckResult(
+                host, identity, agrees = false, agreement = 0f, reason = "translate-failed", fetchedUrl = from,
+            )
         }
         val whole = lines.joinToString(" ")
         if (whole.isBlank()) {
@@ -193,6 +199,7 @@ class PrefetchCheck(
             log("compare host=$host no-text cause=${cause ?: "none"}")
             return PrefetchCheckResult(
                 host, identity, agrees = false, agreement = 0f, reason = "no-text", noTextCause = cause,
+                fetchedUrl = from,
             )
         }
         val agreement = containment(viewportText, whole)
@@ -206,7 +213,7 @@ class PrefetchCheck(
         return PrefetchCheckResult(
             host, identity, agrees = prefetchContains(viewportText, whole), agreement = agreement, reason = "compared",
             visibleWords = visible, matchedWords = matched, rect = rect, regions = regions, hiddenWords = hidden,
-            hiddenSample = whole.split(Regex("\\s+")).take(12).joinToString(" "), fetchedUrl = fetchedUrl,
+            hiddenSample = whole.split(Regex("\\s+")).take(12).joinToString(" "), fetchedUrl = from,
         )
     }
 }

@@ -24,11 +24,31 @@ class PrefetchCheckTest {
             host = "site.example",
             identity = page,
             viewportText = viewport,
-            fetchedUrl = "https://cdn.example/moved/003.jpg",
+            fetchedUrl = { "https://cdn.example/moved/003.jpg" },
         )
 
         assertEquals(page, proof.identity)
         assertEquals("https://cdn.example/moved/003.jpg", proof.fetchedUrl)
+    }
+
+    /**
+     * The address is this check's own, and it stays on an answer that is not a comparison.
+     *
+     * Read before the check ran, it named whatever had been fetched last - another page's address, or none - and kept only
+     * on a compared result it was missing from every other answer, so a page that read no text lost the one fact that says
+     * where its bytes came from.
+     */
+    @Test fun theAddressIsThisFetchesOwnAndStaysOnAnAnswerWithNoText() = runBlocking {
+        var answered: String? = "https://cdn.example/previous-page.jpg"
+        val moved = "https://cdn.example/moved/003.jpg"
+        val proof = PrefetchCheck(
+            fetch = { answered = moved; true },
+            translateWhole = { emptyList() },
+            fetchedUrl = { answered },
+        ).run(host = "site.example", identity = page, viewportText = viewport)
+
+        assertEquals("no-text", proof.reason)
+        assertEquals(moved, proof.fetchedUrl)
     }
 
     /**

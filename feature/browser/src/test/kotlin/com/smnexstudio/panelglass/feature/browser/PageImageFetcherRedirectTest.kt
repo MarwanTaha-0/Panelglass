@@ -83,9 +83,31 @@ class PageImageFetcherRedirectTest {
         assertFalse(logged, logged.contains("secret-series"))
     }
 
+    /**
+     * The trace names the address that answered, not only the one that was asked for.
+     *
+     * A redirect moves the bytes to another host, and a report that printed the address the page asked for would name the
+     * wrong place for what it read - worse than naming none.
+     */
     @Test
-    fun aRedirectOnTheSameOriginKeepsTheCookie() {
+    fun theTraceNamesTheAddressThatAnswered() {
+        val other = server()
+        other.enqueue(MockResponse().setBody(okio.Buffer().write(PNG_BYTES)).addHeader("Content-Type", "image/png"))
         val site = server()
+        site.enqueue(
+            MockResponse().setResponseCode(302)
+                .addHeader("Location", other.url("/page.png").toString()),
+        )
+        val fetcher = fetcher()
+
+        runBlocking { fetcher.fetch(site.url("/page.png").toString()) }
+
+        assertEquals(site.url("/page.png").toString(), fetcher.lastTrace?.url)
+        assertEquals(other.url("/page.png").toString(), fetcher.lastTrace?.finalUrl)
+    }
+
+    @Test
+    fun aRedirectOnTheSameOriginKeepsTheCookie() {        val site = server()
         site.enqueue(
             MockResponse().setResponseCode(302)
                 .addHeader("Location", site.url("/moved.png").toString()),

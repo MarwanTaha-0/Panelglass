@@ -89,6 +89,14 @@ class PageImageFetcher(
         val naturalWidth: Int = 0,
         val naturalHeight: Int = 0,
         val sample: Int = 0,
+        /**
+         * The address that answered, which a redirect can make another host's.
+         *
+         * [url] is what the page asked for and what the fetch was aimed at; this is where the bytes actually came from.
+         * They differ whenever a CDN moves a page's image, and a report that named the first for bytes the second sent
+         * would be about the wrong page.
+         */
+        val finalUrl: String = url,
     )
 
     @Volatile
@@ -190,6 +198,7 @@ class PageImageFetcher(
                     refusal = "HTTP ${response.code}"
                     lastTrace = FetchTrace(
                         url, response.code, response.body?.contentType()?.toString().orEmpty(), 0, 0, 0, 0, 0, refusal,
+                        finalUrl = target.toString(),
                     )
                     Log.i(PREFETCH_LOG_TAG, "prefetch image status=${response.code}")
                     // What a refusal actually was: the status, the type and whatever body came with it, kept so a site
@@ -222,6 +231,7 @@ class PageImageFetcher(
                 lastTrace = FetchTrace(
                     url, response.code, type, bytes.size, fetchMs, decodeMs,
                     decoded?.width ?: 0, decoded?.height ?: 0, refusal, naturalWidth, naturalHeight, sample,
+                    finalUrl = target.toString(),
                 )
                 return decoded?.let { FetchedImage(it, bytes) }
             }

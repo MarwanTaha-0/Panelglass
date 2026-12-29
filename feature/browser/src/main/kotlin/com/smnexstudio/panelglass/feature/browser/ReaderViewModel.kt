@@ -981,9 +981,10 @@ class ReaderViewModel @Inject constructor(
                         noTextCause = { lastWholeCause },
                     ).run(
                         host, current, viewportText, rect = centreRect, regions = centreRegions,
-                        // The address the bytes came from, which a redirect can make another host's: kept beside the
-                        // identity in the comparison dump, so a report can say which page it is about.
-                        fetchedUrl = pageImages.lastTrace?.url,
+                        // The address the bytes came from, which a redirect can make another host's: asked after the check's
+                        // own fetch, so it names this page and not whatever was fetched before it. A hidden render
+                        // fetches nothing, so it has no address to name.
+                        fetchedUrl = { if (hiddenRequested) null else pageImages.lastTrace?.finalUrl },
                     ) }
                     if (scrollTicks.value != proofTick) return@launch
                     lastProof = proof
