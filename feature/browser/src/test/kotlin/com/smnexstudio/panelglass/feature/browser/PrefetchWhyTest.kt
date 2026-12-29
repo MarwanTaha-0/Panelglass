@@ -1,8 +1,10 @@
 package com.smnexstudio.panelglass.feature.browser
 
 import com.smnexstudio.panelglass.core.model.PrefetchVerdict
+import com.smnexstudio.panelglass.core.ui.UiR
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -102,5 +104,29 @@ class PrefetchWhyTest {
         assertEquals(PrefetchWhy.OFF_IN_SETTINGS, prefetchWhyAfterPlan(prepareAheadOn = false, networkAllowed = true))
         assertEquals(PrefetchWhy.NETWORK, prefetchWhyAfterPlan(prepareAheadOn = true, networkAllowed = false))
         assertEquals(PrefetchWhy.IDLE, prefetchWhyAfterPlan(prepareAheadOn = true, networkAllowed = true))
+    }
+
+    /**
+     * Reading the chapter for its text is a state of its own, and it is not a question the bar offers to ask again.
+     *
+     * The gate wrote a phone-log line and left the bar with the last thing it said, so a reader whose chapter was being
+     * read looked like one whose prepare-ahead was doing nothing. It stops being that state the moment the scan is over:
+     * nothing here remembers it, so the next capture's own gate decides.
+     */
+    @Test
+    fun readingTheChapterIsAStateOfItsOwn() {
+        assertEquals(PrefetchWhy.SCANNING, prefetchWhyWhileBusy(scanRunning = true, textHidden = false))
+        assertEquals(PrefetchWhy.SCANNING, prefetchWhyWhileBusy(scanRunning = false, textHidden = true))
+        assertNull("nothing is being read", prefetchWhyWhileBusy(scanRunning = false, textHidden = false))
+        // Work in progress, not a stop: the bar does not offer to ask again over it.
+        assertFalse(offersCheckAgain(PrefetchWhy.SCANNING))
+    }
+
+    /** Every state has words of its own, so the bar can never show one state's line for another. */
+    @Test
+    fun everyStateHasItsOwnWords() {
+        val ids = PrefetchWhy.entries.map { prefetchWhyText(it) }
+        assertEquals("two states share one line", ids.size, ids.toSet().size)
+        assertEquals(UiR.string.prefetch_live_scanning, prefetchWhyText(PrefetchWhy.SCANNING))
     }
 }

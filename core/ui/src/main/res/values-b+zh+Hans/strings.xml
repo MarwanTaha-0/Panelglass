@@ -1042,6 +1042,8 @@
     <string name="prefetch_live_start">开始翻译后即可提前准备页面。</string>
     <string name="prefetch_live_check">正在检查此网站能否提前准备…</string>
     <string name="prefetch_live_read">正在查找本章页面…</string>
+
+    <string name="prefetch_live_scanning">正在读取整章…</string>
     <string name="prefetch_live_no_images">未找到可准备的章节图片。</string>
     <string name="prefetch_live_no_current">无法识别当前页面的图片。</string>
     <string name="prefetch_live_end">本章没有更多后续页面。</string>

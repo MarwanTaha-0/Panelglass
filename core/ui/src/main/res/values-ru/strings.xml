@@ -1090,6 +1090,8 @@
     <string name="prefetch_live_start">Запустите перевод, чтобы подготовить следующие страницы.</string>
     <string name="prefetch_live_check">Проверяем возможность подготовки на этом сайте…</string>
     <string name="prefetch_live_read">Ищем страницы этой главы…</string>
+
+    <string name="prefetch_live_scanning">Читается вся глава…</string>
     <string name="prefetch_live_no_images">В главе не найдены изображения для подготовки.</string>
     <string name="prefetch_live_no_current">Не удалось определить изображение текущей страницы.</string>
     <string name="prefetch_live_end">В этой главе больше нет страниц.</string>

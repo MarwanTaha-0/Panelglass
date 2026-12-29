@@ -1042,6 +1042,8 @@
     <string name="prefetch_live_start">次のページを準備するには翻訳を開始してください。</string>
     <string name="prefetch_live_check">このサイトで先読み準備ができるか確認中…</string>
     <string name="prefetch_live_read">この章のページを検索中…</string>
+
+    <string name="prefetch_live_scanning">章全体を読み取り中…</string>
     <string name="prefetch_live_no_images">準備できる章の画像が見つかりません。</string>
     <string name="prefetch_live_no_current">現在のページ画像を特定できませんでした。</string>
     <string name="prefetch_live_end">この章には次のページがありません。</string>

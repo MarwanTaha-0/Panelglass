@@ -1191,6 +1191,8 @@
     <string name="prefetch_live_start">Start translation to prepare pages ahead.</string>
     <string name="prefetch_live_check">Checking prepare-ahead for this site…</string>
     <string name="prefetch_live_read">Finding this chapter’s pages…</string>
+
+    <string name="prefetch_live_scanning">Reading the whole chapter now…</string>
     <string name="prefetch_live_no_images">No chapter images found to prepare.</string>
     <string name="prefetch_live_no_current">Could not identify the current page image.</string>
     <string name="prefetch_live_end">No more pages ahead in this chapter.</string>

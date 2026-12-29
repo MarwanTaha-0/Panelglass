@@ -1042,6 +1042,8 @@
     <string name="prefetch_live_start">เริ่มแปลเพื่อเตรียมหน้าถัดไป</string>
     <string name="prefetch_live_check">กำลังตรวจสอบการเตรียมล่วงหน้าสำหรับเว็บไซต์นี้…</string>
     <string name="prefetch_live_read">กำลังค้นหาหน้าของบทนี้…</string>
+
+    <string name="prefetch_live_scanning">กำลังอ่านทั้งตอน…</string>
     <string name="prefetch_live_no_images">ไม่พบรูปภาพของบทนี้ให้เตรียม</string>
     <string name="prefetch_live_no_current">ระบุรูปภาพของหน้าปัจจุบันไม่ได้</string>
     <string name="prefetch_live_end">ไม่มีหน้าเหลือในบทนี้</string>

@@ -883,10 +883,11 @@ class ReaderViewModel @Inject constructor(
         centreRect: IntRect? = null,
         centreRegions: Int = -1,
     ) {
-        // The two gates that leave the line as it was, said out loud: a reader that prepares nothing and explains
-        // nothing has to be answerable from a phone log, and these are the only two ways in that say nothing.
-        if (scanRunning || pageText.hidden.value) {
+        // The reader is reading the chapter for its text, or its page is off screen: prepare-ahead waits, and the bar is
+        // told so rather than left with the last thing it said.
+        prefetchWhyWhileBusy(scanRunning, pageText.hidden.value)?.let { busy ->
             noteGate("gate SKIPPED scan=$scanRunning pageText=${pageText.hidden.value}")
+            setGate(busy)
             return
         }
         refreshPrefetchNetwork()

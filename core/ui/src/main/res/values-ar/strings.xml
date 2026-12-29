@@ -1148,6 +1148,8 @@
     <string name="prefetch_live_start">ابدأ الترجمة لتحضير الصفحات التالية.</string>
     <string name="prefetch_live_check">جارٍ التحقق من التحضير المسبق لهذا الموقع…</string>
     <string name="prefetch_live_read">جارٍ البحث عن صفحات هذا الفصل…</string>
+
+    <string name="prefetch_live_scanning">جارٍ قراءة الفصل كله الآن…</string>
     <string name="prefetch_live_no_images">لم يُعثر على صور لهذا الفصل لتحضيرها.</string>
     <string name="prefetch_live_no_current">تعذّر تحديد صورة الصفحة الحالية.</string>
     <string name="prefetch_live_end">لا توجد صفحات أخرى بعد هذه الصفحة في الفصل.</string>

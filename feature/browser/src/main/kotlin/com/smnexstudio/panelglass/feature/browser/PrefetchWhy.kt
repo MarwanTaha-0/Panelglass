@@ -12,7 +12,13 @@ import com.smnexstudio.panelglass.core.model.PrefetchVerdict
  */
 enum class PrefetchWhy {
     PREPARING, OFF_IN_SETTINGS, NETWORK, UNCHECKED, REJECTED, CANNOT_FETCH,
-    START_TRANSLATION, CHECK_PENDING, READING_CHAPTER, NO_CHAPTER_IMAGES, NO_CURRENT_IMAGE,
+    START_TRANSLATION, CHECK_PENDING, READING_CHAPTER,
+    /**
+     * The reader is reading the whole chapter for its text, or its page is off screen: prepare-ahead waits, and the bar
+     * says why instead of leaving the last line standing.
+     */
+    SCANNING,
+    NO_CHAPTER_IMAGES, NO_CURRENT_IMAGE,
     NO_PAGES_LEFT, HIDDEN_FAILED, PAGE_FAILED, READY,
     /** Pages are queued for preparation and none of them has come back yet. Not the same as preparing one. */
     QUEUED,
@@ -54,6 +60,16 @@ internal fun prefetchReason(
     verdict == PrefetchVerdict.UNCHECKED -> PrefetchWhy.UNCHECKED
     else -> PrefetchWhy.PREPARING
 }
+
+/**
+ * The state a capture leaves when the reader is busy with something that is not preparing ahead.
+ *
+ * A whole-page scan, and a page that is off screen, both stop prepare-ahead before any page is looked at. They used to
+ * write a phone-log line and leave the bar saying whatever it last said, so a reader reading the chapter looked like a
+ * reader with prepare-ahead doing nothing. Null when neither is the case, which leaves the caller's own gates to decide.
+ */
+internal fun prefetchWhyWhileBusy(scanRunning: Boolean, textHidden: Boolean): PrefetchWhy? =
+    if (scanRunning || textHidden) PrefetchWhy.SCANNING else null
 
 /**
  * The line a prepare-ahead plan leaves when it stopped before it could decide one.

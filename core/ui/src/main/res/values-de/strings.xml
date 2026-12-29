@@ -1058,6 +1058,8 @@
     <string name="prefetch_live_start">Starte die Übersetzung, um weitere Seiten vorzubereiten.</string>
     <string name="prefetch_live_check">Vorbereitung für diese Website wird geprüft…</string>
     <string name="prefetch_live_read">Kapitelseiten werden gesucht…</string>
+
+    <string name="prefetch_live_scanning">Das ganze Kapitel wird jetzt gelesen…</string>
     <string name="prefetch_live_no_images">Keine Kapitelbilder zum Vorbereiten gefunden.</string>
     <string name="prefetch_live_no_current">Das aktuelle Seitenbild konnte nicht erkannt werden.</string>
     <string name="prefetch_live_end">In diesem Kapitel folgen keine weiteren Seiten.</string>

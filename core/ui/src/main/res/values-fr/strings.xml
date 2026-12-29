@@ -1058,6 +1058,8 @@
     <string name="prefetch_live_start">Lance la traduction pour préparer les pages suivantes.</string>
     <string name="prefetch_live_check">Vérification de la préparation sur ce site…</string>
     <string name="prefetch_live_read">Recherche des pages de ce chapitre…</string>
+
+    <string name="prefetch_live_scanning">Lecture du chapitre entier en cours…</string>
     <string name="prefetch_live_no_images">Aucune image de chapitre trouvée à préparer.</string>
     <string name="prefetch_live_no_current">Impossible de reconnaître l’image de la page actuelle.</string>
     <string name="prefetch_live_end">Il ne reste plus de pages dans ce chapitre.</string>

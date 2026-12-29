@@ -1058,6 +1058,8 @@
     <string name="prefetch_live_start">Avvia la traduzione per preparare le pagine successive.</string>
     <string name="prefetch_live_check">Verifica della preparazione su questo sito…</string>
     <string name="prefetch_live_read">Ricerca delle pagine del capitolo…</string>
+
+    <string name="prefetch_live_scanning">Lettura dell'intero capitolo in corso…</string>
     <string name="prefetch_live_no_images">Nessuna immagine del capitolo da preparare.</string>
     <string name="prefetch_live_no_current">Impossibile identificare l’immagine della pagina attuale.</string>
     <string name="prefetch_live_end">Non ci sono altre pagine in questo capitolo.</string>

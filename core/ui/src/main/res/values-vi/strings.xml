@@ -1042,6 +1042,8 @@
     <string name="prefetch_live_start">Bắt đầu dịch để chuẩn bị các trang tiếp theo.</string>
     <string name="prefetch_live_check">Đang kiểm tra khả năng chuẩn bị trước trên trang web này…</string>
     <string name="prefetch_live_read">Đang tìm các trang của chương này…</string>
+
+    <string name="prefetch_live_scanning">Đang đọc toàn bộ chương…</string>
     <string name="prefetch_live_no_images">Không tìm thấy ảnh của chương để chuẩn bị.</string>
     <string name="prefetch_live_no_current">Không nhận diện được ảnh của trang hiện tại.</string>
     <string name="prefetch_live_end">Chương này không còn trang nào phía sau.</string>

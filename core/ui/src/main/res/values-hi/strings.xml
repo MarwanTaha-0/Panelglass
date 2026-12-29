@@ -1058,6 +1058,8 @@
     <string name="prefetch_live_start">आगे के पन्ने तैयार करने के लिए अनुवाद शुरू करें।</string>
     <string name="prefetch_live_check">इस साइट के लिए अग्रिम तैयारी की जाँच हो रही है…</string>
     <string name="prefetch_live_read">इस अध्याय के पन्ने खोजे जा रहे हैं…</string>
+
+    <string name="prefetch_live_scanning">पूरा चैप्टर अभी पढ़ा जा रहा है…</string>
     <string name="prefetch_live_no_images">तैयारी के लिए अध्याय की कोई तस्वीर नहीं मिली।</string>
     <string name="prefetch_live_no_current">मौजूदा पन्ने की तस्वीर पहचानी नहीं जा सकी।</string>
     <string name="prefetch_live_end">इस अध्याय में आगे कोई पन्ना नहीं है।</string>

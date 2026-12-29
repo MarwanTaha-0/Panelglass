@@ -1042,6 +1042,8 @@
     <string name="prefetch_live_start">Mulai terjemahan untuk menyiapkan halaman berikutnya.</string>
     <string name="prefetch_live_check">Memeriksa persiapan halaman di situs ini…</string>
     <string name="prefetch_live_read">Mencari halaman bab ini…</string>
+
+    <string name="prefetch_live_scanning">Membaca seluruh bab sekarang…</string>
     <string name="prefetch_live_no_images">Tidak ada gambar bab yang dapat disiapkan.</string>
     <string name="prefetch_live_no_current">Gambar halaman saat ini tidak dapat dikenali.</string>
     <string name="prefetch_live_end">Tidak ada halaman lagi dalam bab ini.</string>
