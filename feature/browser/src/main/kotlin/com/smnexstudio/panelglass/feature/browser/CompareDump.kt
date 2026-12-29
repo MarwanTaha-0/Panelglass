@@ -29,6 +29,31 @@ object CompareDump {
     /** The zip written only when he taps share, and removed by the next capture or once it has been shared. */
     private const val ZIP = "capture.zip"
 
+    /**
+     * Whether a dump may be written at all.
+     *
+     * A private window promises that nothing about what he reads is left on the phone, and a dump writes a screenshot,
+     * the fetched bytes, a URL and the page's own text. The reader closes the dump for the length of such a window and
+     * opens it again when an ordinary one is attached, so every write path asks this one flag rather than each call site
+     * deciding for itself.
+     */
+    @Volatile
+    var enabled: Boolean = true
+
+    /**
+     * Opens or closes the dump.
+     *
+     * Closing it also drops the folder handle and what the last fetch left in memory: a report written after the private
+     * window closed must not carry the URL and the text of a page read inside it.
+     */
+    fun setEnabled(value: Boolean) {
+        enabled = value
+        if (value) return
+        close()
+        lastMeta = ""
+        lastSample = ""
+    }
+
     /** The folder the next capture writes into, or null when dumping is off. */
     @Volatile
     var target: File? = null
@@ -38,6 +63,7 @@ object CompareDump {
      * dump on disk is always the newest one and nothing accumulates.
      */
     fun open(base: File): File? {
+        if (!enabled) return null
         val root = File(base, ROOT).apply { mkdirs() }
         val dir = File(root, CURRENT).apply { mkdirs() }
         dir.listFiles()?.forEach { it.deleteRecursively() }
@@ -66,6 +92,7 @@ object CompareDump {
 
     /** The bytes a fetch received, whatever they are: an image, an error page, or nothing at all. */
     fun fetched(bytes: ByteArray?, meta: String) {
+        if (!enabled) return
         lastMeta = meta.replace("\n", " ").trim()
         lastSample = if (looksLikeImage(bytes)) "" else sampleOf(bytes)
         val dir = target ?: return
@@ -107,6 +134,7 @@ object CompareDump {
     private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     fun capture(bitmap: Bitmap, name: String = "capture.png") {
+        if (!enabled) return
         val dir = target ?: return
         // The capture is recycled as soon as the frame is done, so the copy has to be taken here; the encode, which is
         // the expensive part, runs on the writer thread and the copy is released there.
@@ -126,6 +154,7 @@ object CompareDump {
 
     /** The folder as one zip, written beside it and removed again on the next capture or after the share. */
     fun zipForShare(base: File): File? {
+        if (!enabled) return null
         val dir = File(File(base, ROOT), CURRENT)
         val files = dir.listFiles()?.filter { it.isFile && it.name != ZIP } ?: return null
         if (files.isEmpty()) return null
@@ -147,6 +176,7 @@ object CompareDump {
     }
 
     fun numbers(body: String) {
+        if (!enabled) return
         val dir = target ?: return
         runCatching { File(dir, "numbers.txt").writeText(body) }
     }

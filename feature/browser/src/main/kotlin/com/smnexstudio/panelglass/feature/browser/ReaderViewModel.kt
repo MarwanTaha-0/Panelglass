@@ -556,8 +556,16 @@ class ReaderViewModel @Inject constructor(
     private var cookieSource: (String) -> String? =
         { url -> runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull() }
 
+    /**
+     * The private window's profile while one is open, so the prepare-ahead render draws on it rather than on the app's.
+     *
+     * Set from the same call that points image fetching at that store, and null again for an ordinary window.
+     */
+    private var privateStore: PrivateBrowserStore? = null
+
     /** Points image fetching at [store]'s cookies, or back at the app's jar when there is no private window. */
     internal fun useStoreCookies(store: PrivateBrowserStore?) {
+        privateStore = store
         cookieSource = cookieSourceForWindow(store) { url ->
             runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
         }
@@ -701,6 +709,8 @@ class ReaderViewModel @Inject constructor(
             blockList = client.blockList,
             // A private window writes no prepare-ahead line at all: the log outlives the window.
             log = !privateWindow,
+            // And it draws on its own profile: a render on the app's would leave the session behind the window.
+            store = privateStore,
         )
     }
 
@@ -2933,6 +2943,10 @@ class ReaderViewModel @Inject constructor(
         privateWindow: Boolean = false,
     ) {
         this.privateWindow = privateWindow
+        // The dump writes a screenshot, the fetched bytes, a URL and the page's own text, so it is closed for the length
+        // of a private window and opened again by the next ordinary one: this line runs for every attach, and an
+        // ordinary window is the only thing that turns it back on.
+        CompareDump.setEnabled(!privateWindow)
         // A private window files its checks in its own record, which is this object and nothing else: it prepares like
         // any window and leaves nothing behind when it closes.
         if (privateWindow) privateRecord = MemoryPrefetchRecord()
