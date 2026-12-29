@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.settings
 
 import android.content.Context
+import android.os.Looper
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.CustomEndpoint
 import org.junit.After
@@ -11,6 +12,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.Shadows.shadowOf
 
 /**
  * Saving a Custom AI key walks the thinking ladder then and there, not on the first page.
@@ -38,13 +40,21 @@ class SaveCustomEntryThinkingProbeTest {
 
     private fun now() = kotlinx.coroutines.runBlocking { rig.settings.current() }
 
+    /**
+     * Waits for [until], running the main looper as it waits.
+     *
+     * The save and the probe it launches are coroutines on the view model's scope, which resumes on the main looper: a
+     * Robolectric test owns that looper, so without this the save stops at its first suspension - the entry is written
+     * by the IO dispatcher and the probe after it is never reached.
+     */
     private fun await(what: String, until: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 5_000
         while (System.currentTimeMillis() < deadline) {
+            shadowOf(Looper.getMainLooper()).idle()
             if (until()) return
             Thread.sleep(10)
         }
-        throw AssertionError("timed out waiting for $what")
+        throw AssertionError("timed out waiting for $what (requests=${rig.attempted}, entry=${now().customKeys.singleOrNull()})")
     }
 
     @Test
