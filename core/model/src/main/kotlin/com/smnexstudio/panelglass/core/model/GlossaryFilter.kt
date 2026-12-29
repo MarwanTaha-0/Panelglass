@@ -59,13 +59,22 @@ internal object GlossaryFilter {
     }
 
     /**
-     * Whether [text] is written in [lang]'s own script at all: one letter of it is enough.
+     * Whether [text] is written in [lang]'s own script: most of its letters are.
      *
      * A rendering the app files as a translation has to be in the language it was translated into. A term whose
      * rendering is the original string again, or a row of Latin letters in an Arabic series, is not a translation of
      * anything: it teaches the model nothing, and it takes a line of every prompt the series makes.
      */
-    fun inScript(text: String, lang: Lang): Boolean = text.any { letter ->
+    fun inScript(text: String, lang: Lang): Boolean {
+        // Counted over the letters, and most of them have to be in the script: one letter was enough before, so a
+        // rendering that is mostly Latin with a single Arabic character in it passed as an Arabic one - and a rendering
+        // in the wrong script is not a translation of this series at all.
+        val letters = text.filter { it.isLetter() }
+        if (letters.isEmpty()) return false
+        return letters.count { letter -> inScript(letter, lang) } * 2 > letters.size
+    }
+
+    private fun inScript(letter: Char, lang: Lang): Boolean =
         when (lang) {
             Lang.AR -> letter in '\u0600'..'\u06FF' || letter in '\u0750'..'\u077F' ||
                 letter in '\uFB50'..'\uFDFF' || letter in '\uFE70'..'\uFEFF'
@@ -78,9 +87,13 @@ internal object GlossaryFilter {
             // The Latin-script targets, accents included.
             else -> letter in 'a'..'z' || letter in 'A'..'Z' || letter in '\u00C0'..'\u024F'
         }
-    }
 
-    /** The articles a term may be written with: English's "the" and Arabic's "ال" ([AutoGlossary.key] takes them off). */
+    /**
+     * The articles a word may be written with, for the judgement below: English's "the" and Arabic's "ال".
+     *
+     * They are dropped to judge a source phrase, never to name a term - [AutoGlossary.key] takes off the English one
+     * only, because «ال» is the first two letters of a name as often as it is an article.
+     */
     private val ARTICLES = setOf("the", "ال")
 
     /** Whether a character is written in Chinese, Japanese or Korean, where two characters are an ordinary name. */

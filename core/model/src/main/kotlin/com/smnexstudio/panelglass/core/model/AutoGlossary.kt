@@ -506,8 +506,14 @@ object AutoGlossary {
      */
     fun key(source: String): String = withoutArticle(GlossaryMatch.key(source))
 
-    /** The articles a term is written with, longest first: English's "the" and Arabic's "ال". */
-    private val ARTICLES = listOf("the ", "ال")
+    /**
+     * The article a term is written with: English's "the", and nothing else.
+     *
+     * Arabic's "ال" was taken off here too, and it is not an article a name is written with - it is the first two letters
+     * of «الياس» and «الين», which the key then read as «ياس» and «ين»: two different names filed as one, and a row
+     * written for neither. The article that has to come off to make "The Crow" and "Crow" one term is the English one.
+     */
+    private val ARTICLES = listOf("the ")
 
     /** [key] with the article taken off the front, and nothing else touched. */
     private fun withoutArticle(key: String): String {
