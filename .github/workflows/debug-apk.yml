@@ -688,7 +688,10 @@ jobs:
             if run tools/fonts/build_catalogue.py --verify && run tools/fonts/check_previews.py; then
               exit 0
             fi
-            if ! grep -qiE "URLError|Temporary failure|Connection reset|timed out|status code 429|Remote end closed|SSL|HTTP Error 50[23]|Bad Gateway|Backend[.]max_conn" /tmp/fonts.log; then
+            # "HTTP Error 429" is what urllib raises when a download is rate-limited: the list named the 5xx form and
+            # "status code 429" but not this one, so a rate-limited run failed on its first attempt instead of asking
+            # again (run 52543685645).
+            if ! grep -qiE "URLError|Temporary failure|Connection reset|timed out|status code 429|HTTP Error 429|Remote end closed|SSL|HTTP Error 50[23]|Bad Gateway|Backend[.]max_conn" /tmp/fonts.log; then
               exit 1
             fi
             echo "attempt $attempt lost a fetch, not a preview: asking again"
