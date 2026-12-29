@@ -925,6 +925,15 @@ class StudioBatchRunner @Inject constructor(
             // Only a chapter whose work is over loses its copy: one already in the library, and one the user stopped.
             // Anything else is work in progress, and dropping it would make the next attempt start from page one.
             if (item.status != BatchStatus.DONE && item.status != BatchStatus.CANCELLED) return@forEach
+            // A chapter the batch was stopped on that still holds translated pages is work he paid for: its copy is
+            // what the next attempt carries on from, so it stays whether the record calls it done or stopped. Only one
+            // chapter used to be kept - the one the record was on - and a stop that landed between two chapters left
+            // the others holding pages that the next open deleted.
+            if (item.status == BatchStatus.CANCELLED &&
+                repo.pageList(item.chapterId).any { StudioStage.TRANSLATED in it.stages }
+            ) {
+                return@forEach
+            }
             // The record names the entry a save created only when the save itself created it, and only then is the save
             // folder known to hold this chapter. A chapter it names no entry for keeps the old path - through the trash,
             // where it can be put back: it may be one that finished with no save folder picked, and then these pages are
@@ -1169,12 +1178,18 @@ class StudioBatchRunner @Inject constructor(
                 // there records no entry, and a batch that finished with no save folder picked records neither. Only this
                 // can tell "written" from "nothing was written anywhere".
                 if (saved is ChapterSave.Saved) q = q.withWritten(index, true)
-                // The save folder holds this chapter now, so the working copy goes: the app keeps no second copy of a
-                // chapter it has already written out. It goes before the queue says the chapter is done, so "done" is
-                // only ever read once the copy is actually gone. A chapter that finished with no save folder picked
-                // keeps its pages, because there they are the only copy, not a duplicate of anything.
-                if (saved is ChapterSave.Saved) release(chapterId, forGood = true)
+                // The record says the chapter is done before its working copy goes. A copy dropped while the record
+                // still called the chapter unfinished was a chapter the next attempt copied in from the source tree and
+                // translated from page one, paid for twice - the chapter that looked like it started over.
                 write(q)
+                // The save folder holds this chapter now, so the working copy goes: the app keeps no second copy of a
+                // chapter it has already written out. Only when the record really holds DONE: a stop pressed while the
+                // chapter was being saved writes the queue it wants, and a copy that goes under a record that does not
+                // say done is that same chapter paid for again. A chapter that finished with no save folder picked keeps
+                // its pages, because there they are the only copy, not a duplicate of anything.
+                if (saved is ChapterSave.Saved && mayRelease(_queue.value?.items?.getOrNull(index)?.status)) {
+                    release(chapterId, forGood = true)
+                }
                 // A chapter that could not be written is recorded and the batch carries on: the user asked for the rest
                 // of the series, and one chapter he has to deal with should not cost him the others. The record stays
                 // until he opens it, which is why it is kept apart from the queue that a finished batch drops.
@@ -1511,9 +1526,7 @@ class StudioBatchRunner @Inject constructor(
             // A closed or replaced batch is no longer ours. For the same batch, finalize the live record:
             // a cancel-and-remove can have cleared its saved entries while the driver was finishing.
             if (current == null || current.startedAt != q.startedAt) current
-            else current.items.indices.fold(current) { acc, i ->
-                if (acc.items[i].status == BatchStatus.QUEUED) acc.withStatus(i, BatchStatus.CANCELLED) else acc
-            }.copy(paused = false, updatedAt = finishedAt)
+            else closedAtEnd(current).copy(paused = false, updatedAt = finishedAt)
         }
         if (previous?.startedAt != q.startedAt) return
         publishHold()
@@ -1526,6 +1539,24 @@ class StudioBatchRunner @Inject constructor(
         // copied in again as work still to do. This predicate was its own copy of the rule and left that chapter out.
         writeRecordSoon { _queue.value?.takeIf { it.active } }
     }
+
+    /**
+     * The record a drive leaves behind: every chapter it never finished is closed, whether it was waiting or being
+     * worked on.
+     *
+     * A RUNNING item left in the record keeps the batch reading as one still going ([BatchQueue.active]), so the next
+     * app open offers to carry on a batch that has nothing behind it, and the chapter it was on is run again over pages
+     * it already paid for. What was done or failed is left exactly as it is: those are answers, not a stop.
+     */
+    internal fun closedAtEnd(queue: BatchQueue): BatchQueue = queue.items.indices.fold(queue) { acc, i ->
+        when (acc.items[i].status) {
+            BatchStatus.QUEUED, BatchStatus.RUNNING -> acc.withStatus(i, BatchStatus.CANCELLED)
+            else -> acc
+        }
+    }
+
+    /** Whether a saved chapter's working copy may go: only while the record still says that chapter is done. */
+    internal fun mayRelease(status: BatchStatus?): Boolean = status == BatchStatus.DONE
 
     /** The pages the chapters after [index] still hold, so the batch's total is known from its first chapter on. */
     private suspend fun pagesAfter(q: BatchQueue, index: Int): Int =

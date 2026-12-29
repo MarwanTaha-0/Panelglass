@@ -1016,6 +1016,69 @@ class StudioBatchRunnerTest {
         assertEquals("the pages it already held were not paid for again", firstPageAsks, stages.log.count { it == "translate p1" })
     }
 
+    /**
+     * A chapter the batch was stopped on that already holds translated pages keeps its copy.
+     *
+     * The sweep runs on the Studio's first open, and it only ever kept the one chapter the record was on. A stop that
+     * landed between two chapters left the others marked stopped with pages already paid for, and the next open deleted
+     * them: the attempt that followed translated the whole chapter again.
+     */
+    @Test fun aStoppedChapterThatHoldsTranslatedPagesKeepsItsCopy() = runBlocking<Unit> {
+        val worked = chapter(2)
+        val waiting = chapter(1)
+        // One page of it is translated: the run stops over the other.
+        stages.failOn += "p2"
+        translator().run(worked)
+        stages.failOn.clear()
+        assertEquals(
+            "one page of it is translated",
+            1,
+            repo.pageList(worked).count { StudioStage.TRANSLATED in it.stages },
+        )
+
+        settings.setStudioBatch(
+            BatchQueue.of(listOf(worked, waiting), 1L).copy(current = 1)
+                .withStatus(0, BatchStatus.CANCELLED)
+                .withStatus(1, BatchStatus.CANCELLED),
+        )
+        val runner = runnerFor(translator())
+
+        runner.sweepWorkingCopies()
+
+        assertNotNull("the pages it paid for are still there to carry on from", repo.getChapter(worked))
+    }
+
+    /** The record a drive leaves behind closes every chapter it never finished, and keeps the answers it got. */
+    @Test fun theRecordADriveLeavesBehindClosesEveryChapterItNeverFinished() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val third = chapter(1)
+        val fourth = chapter(1)
+        val runner = runnerFor(translator())
+        val queue = BatchQueue.of(listOf(first, second, third, fourth), 1L)
+            .withStatus(0, BatchStatus.DONE)
+            .withStatus(1, BatchStatus.RUNNING)
+            .withStatus(2, BatchStatus.FAILED)
+            .withStatus(3, BatchStatus.QUEUED)
+
+        val closed = runner.closedAtEnd(queue)
+
+        assertEquals(
+            listOf(BatchStatus.DONE, BatchStatus.CANCELLED, BatchStatus.FAILED, BatchStatus.CANCELLED),
+            closed.items.map { it.status },
+        )
+        assertFalse("a batch with nothing left to run does not read as one still going", closed.active)
+    }
+
+    /** A saved chapter's copy goes only while the record still says the chapter is done. */
+    @Test fun aSavedChaptersCopyGoesOnlyWhileTheRecordSaysDone() = runBlocking<Unit> {
+        val runner = runnerFor(translator())
+        assertTrue("done: the save folder holds it", runner.mayRelease(BatchStatus.DONE))
+        assertFalse("a stop pressed during the save: its copy is all there is", runner.mayRelease(BatchStatus.CANCELLED))
+        assertFalse("running, not finished", runner.mayRelease(BatchStatus.RUNNING))
+        assertFalse("no record at all", runner.mayRelease(null))
+    }
+
     /** A chapter no batch holds is not the batch's to write: there is no folder for it to be written into. */
     @Test fun aChapterNoBatchHoldsIsNotTheBatchesToWrite() = runBlocking<Unit> {
         val runner = runnerFor(translator())
