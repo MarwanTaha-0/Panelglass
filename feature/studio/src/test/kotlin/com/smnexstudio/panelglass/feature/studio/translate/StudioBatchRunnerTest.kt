@@ -992,6 +992,9 @@ class StudioBatchRunnerTest {
 
         assertEquals("the chapter is not done", BatchStatus.FAILED, runner.queue.value!!.items.single().status)
         assertTrue("and nothing was written for it", saver.folders.isEmpty())
+        // The status is published before the row is written, so the test waits for the row rather than reading the
+        // list the moment the queue goes quiet.
+        withTimeout(5_000) { while (settings.studioProblems().isEmpty()) delay(10) }
         val row = settings.studioProblems().first { it.kind == ProblemKind.PAGES_FAILED }
         assertEquals("one page is named", 1, row.pages)
         assertTrue("and the row says which page it is: ${row.detail}", row.detail.startsWith("page 2"))
@@ -1315,9 +1318,9 @@ class StudioBatchRunnerTest {
         val stopped = settings.studioProblems().single()
         assertEquals(ProblemKind.RUN_STOPPED, stopped.kind)
         assertEquals(listOf(broken, good), stopped.chapterIds)
-        // Only the pages up to the third were paid for.
+        // Only the pages up to the third were paid for, each asked twice: once, and once more inside the pass.
         assertEquals(
-            StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP,
+            StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP * 2,
             stages.log.count { it.startsWith("translate ") },
         )
     }
@@ -1422,7 +1425,8 @@ class StudioBatchRunnerTest {
         withTimeout(5_000) { while (settings.studioProblems().isEmpty()) delay(10) }
         val problem = settings.studioProblems().single()
         assertEquals(ProblemKind.PAGES_FAILED, problem.kind)
-        assertEquals("the engine's own reason", "Watchdog: translate 50s", problem.detail)
+        assertTrue("the row names the page it is: ${problem.detail}", problem.detail.startsWith("page 1: "))
+        assertTrue("the engine's own reason is on it: ${problem.detail}", problem.detail.endsWith("Watchdog: translate 50s"))
     }
 
     @Test fun aRowNamesAChapterByItsSourceAndNeverByItsId() = runBlocking<Unit> {

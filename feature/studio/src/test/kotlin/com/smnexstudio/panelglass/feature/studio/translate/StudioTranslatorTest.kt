@@ -458,7 +458,8 @@ class StudioTranslatorTest {
         assertTrue("the batch has to hold the rest of the series", StudioTranslator.stopsTheRun(failure))
         assertFalse("and not as the phone's own room", StudioTranslator.outOfRoom(failure))
         // The pages after the third were never paid for.
-        assertEquals(StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP, stages.log.count { it.startsWith("translate ") })
+        // Each of the three is asked twice: once, and once more inside the same pass before it counts as failed.
+        assertEquals(StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP * 2, stages.log.count { it.startsWith("translate ") })
     }
 
     /** Failures with a translated page between them are each page's own: the run carries on to the end. */
@@ -470,7 +471,8 @@ class StudioTranslatorTest {
         t.run(ch)
         val run = t.runs.value.getValue(ch)
         assertEquals(2, run.failedPages)
-        assertEquals(5, stages.log.count { it.startsWith("translate ") })
+        // Five pages, and the two that failed were asked once more each.
+        assertEquals(7, stages.log.count { it.startsWith("translate ") })
         assertTrue("the page after the last failure is still translated", StudioStage.TRANSLATED in pages(ch)[4].stages)
     }
 

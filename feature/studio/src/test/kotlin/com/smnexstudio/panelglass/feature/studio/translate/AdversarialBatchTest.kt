@@ -119,7 +119,9 @@ class AdversarialBatchTest {
         t.run(ch)
 
         assertEquals("the page after the timeout is still translated", listOf(true, false, true), translated(ch))
-        assertEquals("and it was paid for once, not retried", 3, stages.log.count { it.startsWith("translate ") })
+        // Three pages and one more ask for the one that failed: a page that fails is asked again inside the same
+        // pass, and never a third time.
+        assertEquals("and it was paid for twice, not more", 4, stages.log.count { it.startsWith("translate ") })
         val run = t.runs.value.getValue(ch)
         assertEquals(1, run.failedPages)
         assertFalse("a timeout is not a reason to hold the rest of the series", StudioTranslator.stopsTheRun(run.failure!!))
