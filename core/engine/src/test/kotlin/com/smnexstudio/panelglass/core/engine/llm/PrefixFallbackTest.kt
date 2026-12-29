@@ -126,12 +126,12 @@ class PrefixFallbackTest {
             }
             assertEquals(2, asked.size, "the refusal was not asked again: $asked")
             assertTrue(
-                "the fallback took the reader's entry's segment: ${asked.last()}",
                 asked.last().contains("\"beta\""),
+                "the fallback took the reader's entry's segment: ${asked.last()}",
             )
             assertTrue(
-                "the reader's model was asked on the batch's server: ${asked.last()}",
                 !asked.last().contains("alpha"),
+                "the reader's model was asked on the batch's server: ${asked.last()}",
             )
             assertEquals(0, readers.requestCount, "the batch's page was sent to the reader's entry")
         } finally {
