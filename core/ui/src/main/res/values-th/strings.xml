@@ -328,6 +328,7 @@
     <string name="studio_status_cancelled">ยกเลิกแล้ว</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">หยุดแล้ว</string>
+    <string name="studio_chapter_missing_page">หน้า %1$d</string>
     <string name="studio_page_ignore">ข้าม</string>
     <string name="studio_page_ignore_rest">ข้ามที่เหลือ</string>
     <string name="studio_ignored">ข้ามแล้ว</string>

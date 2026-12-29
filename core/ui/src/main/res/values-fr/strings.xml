@@ -333,6 +333,7 @@
     <string name="studio_status_cancelled">Arrêté</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">Arrêté</string>
+    <string name="studio_chapter_missing_page">Page %1$d</string>
     <string name="studio_page_ignore">Ignorer</string>
     <string name="studio_page_ignore_rest">Ignorer le reste</string>
     <string name="studio_ignored">Ignoré</string>

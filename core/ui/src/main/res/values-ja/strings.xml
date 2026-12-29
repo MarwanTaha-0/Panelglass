@@ -328,6 +328,7 @@
     <string name="studio_status_cancelled">打ち切り</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">停止</string>
+    <string name="studio_chapter_missing_page">%1$d ページ</string>
     <string name="studio_page_ignore">無視</string>
     <string name="studio_page_ignore_rest">残りを無視</string>
     <string name="studio_ignored">無視済み</string>

@@ -1234,11 +1234,19 @@ class StudioBatchRunner @Inject constructor(
                 }
                 if (end.failedPages > 0) {
                     // With no engine failure behind it, the pages are what could not be read: that is the one case where
-                    // "try again" cannot help, so the record keeps the difference for the row to act on.
+                    // "try again" cannot help, so the record keeps the difference for the row to act on. The pages are
+                    // named by their number on the chapter, which is what he is looking for when he opens the row.
                     val cause = if (failure == null) PageFailure.SOURCE else PageFailure.ENGINE
+                    val numbers = chapterPages.filter { it.id in end.failedPageIds }.map { it.index + 1 }.sorted()
+                    val where = when {
+                        numbers.isEmpty() -> ""
+                        numbers.size == 1 -> "page ${numbers.first()}"
+                        else -> "pages " + numbers.joinToString(", ")
+                    }
+                    val why = reasonOf(failure)
                     record(
                         chapterId, ProblemKind.PAGES_FAILED, pages = end.failedPages, pageFailure = cause,
-                        detail = reasonOf(failure),
+                        detail = listOf(where, why).filter { it.isNotEmpty() }.joinToString(": "),
                     )
                 } else {
                     // The chapter stopped with no page counted as failed: the run's own last failure is what says why,

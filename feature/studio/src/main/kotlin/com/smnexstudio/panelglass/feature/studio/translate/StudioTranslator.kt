@@ -88,6 +88,8 @@ data class ChapterRun(
     val cachedPages: Int = 0,
     /** A remaining-page action owns only these pages. Null is a chapter or batch run. */
     val targetPageIds: Set<Long>? = null,
+    /** The pages of this pass the engine could not translate: written out as the source had them. */
+    val failedPageIds: Set<Long> = emptySet(),
 ) {
     val active: Boolean get() = phase == RunPhase.QUEUED || phase == RunPhase.READING || phase == RunPhase.TRANSLATING ||
         phase == RunPhase.CLEANING
@@ -584,6 +586,9 @@ class StudioTranslator @Inject constructor(
         var context = emptyList<ContextPair>()
         var done = 0
         var failedPages = 0
+        // The pages the engine could not translate, by id: the chapter is written out with them as the source had them
+        // and the problem list names them, instead of the whole chapter being held back over one page.
+        val failedIds = mutableSetOf<Long>()
         var cachedPages = 0
         var last: EngineFailure? = null
         // Pages that failed one after another, with none translated in between: an engine that has stopped answering
@@ -605,7 +610,10 @@ class StudioTranslator @Inject constructor(
             // and stays unmarked, so the next run tries it again and the chapter is left unsaved rather than half-done.
             if (StudioStage.DETECTED !in page.stages) {
                 // Ignored, it is one of the pages he decided to keep as it is, so it does not hold the chapter back.
-                if (page.id !in ignored) failedPages++
+                if (page.id !in ignored) {
+                    failedPages++
+                    failedIds += page.id
+                }
                 continue
             }
             // A connection that goes away under a page is the one failure the run can wait out: [ready] holds the run
@@ -663,6 +671,7 @@ class StudioTranslator @Inject constructor(
                     // failures that stops the chapter: it is the answer he gave, not the engine's behaviour.
                     if (page.id !in ignored) {
                         failedPages++
+                        failedIds += page.id
                         last = f
                     }
                     // One page that cannot be read is that page's: it is recorded and the chapter carries on. A run of
@@ -708,6 +717,7 @@ class StudioTranslator @Inject constructor(
                     }
                     if (page.id !in ignored) {
                         failedPages++
+                        failedIds += page.id
                         last = failure
                     }
                 }
@@ -722,10 +732,14 @@ class StudioTranslator @Inject constructor(
         Log.i(TAG, chapterLine)
         // And where the settings screen can reach it: this is the line a run is read by.
         RunLog.add(chapterLine)
+        // A chapter is not finished over a page it could not translate: it stays out of the library, and the pages it
+        // failed on go with the run so the row can name them by number. What changed is that the chapter is not run
+        // again by itself - a failed chapter is not where [BatchQueue.resumeIndex] starts - and a retry asks only for
+        // the pages that are missing, which is where [failedIds] is read next.
         publish(
             ChapterRun(
                 chapterId, if (failedPages > 0) RunPhase.FAILED else RunPhase.DONE, done, toTranslate, last, failedPages,
-                workPages = worked, workMs = workedMs,
+                workPages = worked, workMs = workedMs, failedPageIds = failedIds,
             ),
         )
     }

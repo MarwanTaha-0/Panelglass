@@ -333,6 +333,7 @@
     <string name="studio_status_cancelled">रद्द</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">रुका हुआ</string>
+    <string name="studio_chapter_missing_page">पेज %1$d</string>
     <string name="studio_page_ignore">छोड़ें</string>
     <string name="studio_page_ignore_rest">बाकी छोड़ें</string>
     <string name="studio_ignored">छोड़ा गया</string>

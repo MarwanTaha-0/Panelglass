@@ -612,6 +612,11 @@ fun MangaScreen(
     val chapters by vm.chapters.collectAsStateWithLifecycle()
     val stopped by vm.stoppedChapters.collectAsStateWithLifecycle()
     val failed by vm.seriesFailures.collectAsStateWithLifecycle()
+    // The first page each chapter is still missing, by chapter: the row says which page a chapter is waiting for, so
+    // the chapter that did not finish is found without opening it.
+    val missingPage = remember(failed) {
+        failed.pages.groupBy { it.chapterId }.mapValues { (_, pages) -> pages.minOf { it.index + 1 } }
+    }
     val cover by vm.cover.collectAsStateWithLifecycle()
     val coverFailed by vm.coverFailed.collectAsStateWithLifecycle()
     val gone by vm.gone.collectAsStateWithLifecycle()
@@ -741,7 +746,10 @@ fun MangaScreen(
             }
             items(chapters, key = { it.chapter.id }) { c ->
                 Box(reorder.itemModifier(c.chapter.id)) {
-                    ChapterRow(c, vm::file, stopped = c.chapter.id in stopped, onOpen = { onOpenChapter(c.chapter.id) }, onMenu = { menuFor = c.chapter })
+                    ChapterRow(
+                        c, vm::file, stopped = c.chapter.id in stopped, missingPage = missingPage[c.chapter.id],
+                        onOpen = { onOpenChapter(c.chapter.id) }, onMenu = { menuFor = c.chapter },
+                    )
                 }
             }
         }
@@ -1277,6 +1285,8 @@ internal fun ChapterRow(
     file: (String) -> File,
     /** Whether the last batch was stopped on this chapter: the row says so, so he can find it again. */
     stopped: Boolean = false,
+    /** The first page of this chapter a run left unfinished, numbered as the chapter screen numbers it; null when none. */
+    missingPage: Int? = null,
     onOpen: () -> Unit,
     onMenu: () -> Unit,
 ) {
@@ -1302,6 +1312,16 @@ internal fun ChapterRow(
                     Spacer(Modifier.width(6.dp))
                     Text(
                         stringResource(UiR.string.studio_chapter_stopped),
+                        fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp, color = Tokens.Error,
+                        modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Tokens.Error.copy(alpha = 0.12f)).padding(horizontal = 6.dp, vertical = 2.dp),
+                    )
+                }
+                // A chapter a run could not finish says which page it is waiting for: the batch is not going to run it
+                // again by itself, so this is how he finds it and what the row to press is about.
+                if (missingPage != null) {
+                    Spacer(Modifier.width(6.dp))
+                    Text(
+                        numberedString(UiR.string.studio_chapter_missing_page, missingPage),
                         fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 11.sp, color = Tokens.Error,
                         modifier = Modifier.clip(RoundedCornerShape(6.dp)).background(Tokens.Error.copy(alpha = 0.12f)).padding(horizontal = 6.dp, vertical = 2.dp),
                     )

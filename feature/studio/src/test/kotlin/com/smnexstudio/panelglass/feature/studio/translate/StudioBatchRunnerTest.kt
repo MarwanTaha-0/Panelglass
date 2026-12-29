@@ -974,6 +974,45 @@ class StudioBatchRunnerTest {
         assertEquals("the counter starts where the chapter is, not at zero", 2, shown)
     }
 
+    /**
+     * A chapter that keeps failing on a page waits for that page, and is not run again by itself.
+     *
+     * The chapter is not done and not written - a chapter of 77 pages is not finished over one it could not translate -
+     * and the row names the page by its number. What it does not do is come back on its own: a failed chapter is not
+     * where a resumed batch starts, so the batch goes on to the chapter behind it and this one waits for the fix.
+     */
+    @Test fun aChapterWithAPageThatKeepsFailingWaitsAndIsNotRunAgainByItself() = runBlocking<Unit> {
+        val ch = chapter(3)
+        val saver = KeepingSaver(own = setOf(ch))
+        val runner = runnerFor(translator(), saver)
+        stages.failOn += "p2"
+        runner.start(listOf(ch), folder = "M trans")
+
+        withTimeout(60_000) { runner.queue.first { q -> q != null && !q.active } }
+
+        assertEquals("the chapter is not done", BatchStatus.FAILED, runner.queue.value!!.items.single().status)
+        assertTrue("and nothing was written for it", saver.folders.isEmpty())
+        val row = settings.studioProblems().first { it.kind == ProblemKind.PAGES_FAILED }
+        assertEquals("one page is named", 1, row.pages)
+        assertTrue("and the row says which page it is: ${row.detail}", row.detail.startsWith("page 2"))
+
+        // Nothing starts it again by itself: the batch is not going, and no page was asked for a second time.
+        delay(500)
+        assertFalse("the batch is not going", runner.queue.value!!.active)
+        assertEquals("and no page was asked for again", 2, stages.log.count { it == "translate p2" })
+
+        // His retry, once the page can be read: only the page that is missing is asked for, and the chapter is written.
+        val firstPageAsks = stages.log.count { it == "translate p1" }
+        stages.failOn.clear()
+        runner.retry(listOf(ch))
+        withTimeout(60_000) {
+            runner.queue.first { q -> q != null && !q.active && q.items.all { item -> item.status == BatchStatus.DONE } }
+        }
+
+        assertEquals("the chapter was written", listOf("M trans"), saver.folders.toList())
+        assertEquals("the pages it already held were not paid for again", firstPageAsks, stages.log.count { it == "translate p1" })
+    }
+
     /** A chapter no batch holds is not the batch's to write: there is no folder for it to be written into. */
     @Test fun aChapterNoBatchHoldsIsNotTheBatchesToWrite() = runBlocking<Unit> {
         val runner = runnerFor(translator())

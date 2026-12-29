@@ -362,6 +362,7 @@
     <string name="studio_status_cancelled">ملغاة</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">متوقف</string>
+    <string name="studio_chapter_missing_page">صفحة %1$d</string>
     <string name="studio_page_ignore">تجاهل</string>
     <string name="studio_page_ignore_rest">تجاهل الباقي</string>
     <string name="studio_ignored">متجاهل</string>

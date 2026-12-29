@@ -328,6 +328,7 @@
     <string name="studio_status_cancelled">Đã hủy</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">Đã dừng</string>
+    <string name="studio_chapter_missing_page">Trang %1$d</string>
     <string name="studio_page_ignore">Bỏ qua</string>
     <string name="studio_page_ignore_rest">Bỏ qua phần còn lại</string>
     <string name="studio_ignored">Đã bỏ qua</string>
