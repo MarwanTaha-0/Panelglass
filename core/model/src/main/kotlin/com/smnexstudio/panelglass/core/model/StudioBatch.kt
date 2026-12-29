@@ -244,6 +244,20 @@ data class BatchQueue(
         if (index !in items.indices) this
         else copy(items = items.toMutableList().also { it[index] = it[index].copy(chapterId = chapterId, wrote = null) })
 
+    /**
+     * This record with [chapterId] filed as done, for a batch that was waiting on a chapter something else wrote.
+     *
+     * A press runs a chapter a running batch is still holding as its current item. That batch kept it as work to do, so
+     * when the room came back the drive looked for the chapter in the Studio, found nothing - the press had written it and
+     * its working copy was gone - and copied it in from the source tree again: the chapter translated a second time, from
+     * page one, after it was already in the library. Filed as done here, [resumeIndex] moves past it and the batch carries
+     * on with the chapter behind it.
+     */
+    fun settledChapter(chapterId: Long): BatchQueue {
+        val at = items.indexOfFirst { it.chapterId == chapterId && it.status != BatchStatus.DONE }
+        return if (at < 0) this else withStatus(at, BatchStatus.DONE)
+    }
+
     /** The first chapter still to be done: where a resumed batch starts, and where one waiting to be copied again does. */
     fun resumeIndex(): Int? = items
         .indexOfFirst { it.status == BatchStatus.QUEUED || it.status == BatchStatus.RUNNING || it.status == BatchStatus.NEEDS_COPY }

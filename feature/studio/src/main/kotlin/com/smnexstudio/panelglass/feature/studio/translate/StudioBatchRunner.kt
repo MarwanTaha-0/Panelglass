@@ -1171,6 +1171,11 @@ class StudioBatchRunner @Inject constructor(
                     sourceChapter = source?.uri,
                 )
                 q = q.withStatus(index, statusOf(saved))
+                // The batches waiting their turn are told too: one of them was stood aside for this press and is still
+                // holding this chapter as work to do. Left that way, the drive would find no chapter in the Studio to
+                // run - this save wrote it and released its copy - and copy it in from the source tree again, translating
+                // it a second time from page one.
+                settleWaiting(chapterId, statusOf(saved))
                 // What this save created is remembered against the chapter while it is still the same chapter: a
                 // cancel that removes may take back this batch's own writing, and needs to know which entries those are.
                 if (saved is ChapterSave.Saved && saved.wrote != null) q = q.withWrote(index, saved.wrote)
@@ -1513,6 +1518,25 @@ class StudioBatchRunner @Inject constructor(
             // log keeps the rest.
             runCatching { record(chapterId, ProblemKind.CHAPTER_FAILED, detail = StudioTranslator.UNKNOWN_ERROR) }
         }
+    }
+
+    /**
+     * Files a chapter's answer in the batches waiting their turn, so work a press has done is not run again by one of them.
+     *
+     * Only a chapter that was written settles: one that failed is still that batch's to try, and its working copy is
+     * where the next attempt carries on from.
+     */
+    private fun settleWaiting(chapterId: Long, status: BatchStatus) {
+        if (status != BatchStatus.DONE) return
+        var changed = false
+        _waiting.update { list ->
+            list.map { waiting ->
+                val settled = waiting.settledChapter(chapterId)
+                if (settled !== waiting) changed = true
+                settled
+            }
+        }
+        if (changed) writeWaiting()
     }
 
     /** A save's outcome as the batch records it: written or nothing to write into is done, a failure is a failure. */
