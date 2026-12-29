@@ -1070,13 +1070,13 @@ class StudioBatchRunnerTest {
         assertFalse("a batch with nothing left to run does not read as one still going", closed.active)
     }
 
-    /** A saved chapter's copy goes only while the record still says the chapter is done. */
-    @Test fun aSavedChaptersCopyGoesOnlyWhileTheRecordSaysDone() = runBlocking<Unit> {
+    /** A saved chapter's copy goes unless the batch was stopped while it was being saved. */
+    @Test fun aSavedChaptersCopyGoesUnlessTheBatchWasStoppedMeanwhile() = runBlocking<Unit> {
         val runner = runnerFor(translator())
-        assertTrue("done: the save folder holds it", runner.mayRelease(BatchStatus.DONE))
-        assertFalse("a stop pressed during the save: its copy is all there is", runner.mayRelease(BatchStatus.CANCELLED))
-        assertFalse("running, not finished", runner.mayRelease(BatchStatus.RUNNING))
-        assertFalse("no record at all", runner.mayRelease(null))
+        assertTrue("done: the save folder holds it", runner.stillWanted(BatchStatus.DONE))
+        assertTrue("the queue still reads running until the copy is gone", runner.stillWanted(BatchStatus.RUNNING))
+        assertFalse("a stop pressed during the save: its copy is all there is", runner.stillWanted(BatchStatus.CANCELLED))
+        assertTrue("no queue to ask", runner.stillWanted(null))
     }
 
     /** A chapter no batch holds is not the batch's to write: there is no folder for it to be written into. */
