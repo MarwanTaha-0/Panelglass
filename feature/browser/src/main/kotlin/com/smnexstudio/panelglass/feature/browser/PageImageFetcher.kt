@@ -139,34 +139,34 @@ class PageImageFetcher(
         var credentialed = true
         repeat(MAX_REDIRECTS + 1) {
             val request = Request.Builder().url(target).apply {
+                val sent = ArrayList<String>()
+                // What a browser sends on an image request, on every hop. Only the cookie belongs to an origin; the rest
+                // describe the request, and a CDN on another origin that hotlink-protects its art still checks them -
+                // dropped there, the hop is refused as somebody else's request and the page image is lost.
+                refererFor()?.takeIf { it.isNotBlank() }?.let {
+                    header("Referer", it)
+                    sent += "referer"
+                }
+                userAgent()?.takeIf { it.isNotBlank() }?.let {
+                    header("User-Agent", it)
+                    sent += "user-agent"
+                }
+                header("Accept", IMAGE_ACCEPT)
+                sent += "accept"
+                header("Accept-Language", "en-US,en;q=0.9")
+                sent += "accept-language"
+                header("Sec-Fetch-Dest", "image")
+                header("Sec-Fetch-Mode", "no-cors")
+                header("Sec-Fetch-Site", "same-site")
+                sent += "sec-fetch"
+                // The one header that is this site's, and it goes only to the origin it was read for.
                 if (credentialed) {
-                    val sent = ArrayList<String>()
                     cookiesFor(target.toString())?.takeIf { it.isNotBlank() }?.let {
                         header("Cookie", it)
                         sent += "cookie(redacted)"
                     }
-                    // What the page's own browser sends, and what a hotlink-protected image host checks before it serves
-                    // a page of art. Without them the request reads as somebody else's, and the answer is a refusal.
-                    refererFor()?.takeIf { it.isNotBlank() }?.let {
-                        header("Referer", it)
-                        sent += "referer"
-                    }
-                    userAgent()?.takeIf { it.isNotBlank() }?.let {
-                        header("User-Agent", it)
-                        sent += "user-agent"
-                    }
-                    // The rest of what a browser puts on an image request. A CDN that picks a variant by what the client
-                    // says it takes is asked the same question the WebView asks it, instead of a plainer one.
-                    header("Accept", IMAGE_ACCEPT)
-                    sent += "accept"
-                    header("Accept-Language", "en-US,en;q=0.9")
-                    sent += "accept-language"
-                    header("Sec-Fetch-Dest", "image")
-                    header("Sec-Fetch-Mode", "no-cors")
-                    header("Sec-Fetch-Site", "same-site")
-                    sent += "sec-fetch"
-                    lastHeaders = sent
                 }
+                lastHeaders = sent
             }.build()
             client.newCall(request).execute().use { response ->
                 if (response.isRedirect) {

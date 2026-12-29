@@ -38,6 +38,8 @@ class PageImageFetcherRedirectTest {
     private fun fetcher() = PageImageFetcher(
         client = OkHttpClient(),
         cookiesFor = { cookie },
+        refererFor = { "https://site.example/ch1/3" },
+        userAgent = { "PanelglassTest/1.0" },
     )
 
     @Test
@@ -55,7 +57,17 @@ class PageImageFetcherRedirectTest {
         // The first hop is the site's own, so it carries the cookies.
         assertEquals(cookie, site.takeRequest().getHeader("Cookie"))
         // The hop that left the site does not, which is the whole point.
-        assertNull(other.takeRequest().getHeader("Cookie"))
+        val arrived = other.takeRequest()
+        assertNull(arrived.getHeader("Cookie"))
+        // Everything that describes the request still goes with it: a hotlink-protected CDN on another origin checks
+        // these before it serves a page of art, and without them the hop is refused as somebody else's request.
+        assertEquals("https://site.example/ch1/3", arrived.getHeader("Referer"))
+        assertEquals("PanelglassTest/1.0", arrived.getHeader("User-Agent"))
+        assertTrue(
+            "the accept header did not travel: ${arrived.getHeader("Accept")}",
+            arrived.getHeader("Accept")?.contains("image/webp") == true,
+        )
+        assertEquals("image", arrived.getHeader("Sec-Fetch-Dest"))
     }
 
     /**
