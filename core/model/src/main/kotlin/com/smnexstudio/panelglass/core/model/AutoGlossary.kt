@@ -382,11 +382,13 @@ object AutoGlossary {
                 // same lines and answers the same way, so counting it would let four manual rebuilds - no chapter between
                 // them - replace the row on the strength of one reading. Such a build is not evidence against the count
                 // either: it neither adds to it nor clears it, which is what the pronoun count does in the same place.
+                // And the count is the term's own evidence, not the series': a rendering said in one chapter is that
+                // chapter's phrasing, so it never replaces the row however many builds read it.
                 val rendering = if (same) {
                     // The stored rendering again: whatever was counting towards another one is forgotten.
                     mineOwn.copy(targetDissent = 0, targetDissentValue = null)
-                } else if (!fresh) {
-                    // Nothing new was read: the row stands exactly as it is.
+                } else if (!fresh || chaptersOf(source, target, pairs, chapterOf) < TARGET_CHAPTERS) {
+                    // Nothing new read, or nothing new read of this term: the row stands exactly as it is.
                     mineOwn
                 } else {
                     val seen = mineOwn.targetDissentValue?.let { key(it) == key(target) } == true
@@ -579,4 +581,13 @@ object AutoGlossary {
      */
     const val TARGET_CORROBORATION = 4
 
+    /**
+     * How many chapters of the series have to say a rendering before it may count towards replacing the stored one.
+     *
+     * Two, and it is the term's own evidence rather than the series': [TARGET_CORROBORATION] builds over the same old
+     * lines are one chapter's phrasing read four times, and a series that finished four chapters without ever saying the
+     * term has said nothing about it. A rendering the series really uses is said in more than the one chapter it was
+     * first seen in, and that is what the count is allowed to grow on.
+     */
+    const val TARGET_CHAPTERS = 2
 }
