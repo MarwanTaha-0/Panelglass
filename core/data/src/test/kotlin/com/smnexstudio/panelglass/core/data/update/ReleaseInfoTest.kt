@@ -8,7 +8,7 @@ import org.junit.jupiter.api.Test
 
 class ReleaseInfoTest {
     // The repository the build reads its updates from, not an owner written into the test: a fork passes its own.
-    private val base = "https://github.com/${AppUpdates.REPO}/releases/download/v0.3.0/"
+    private val base = "https://github.com/${ReleaseInfo.REPO}/releases/download/v0.3.0/"
 
     /** The shape of GitHub's `releases/latest` reply, as release.yml publishes it (APK + .sha256). */
     private fun reply(
