@@ -69,6 +69,28 @@ class CompareDumpPrivateTest {
         assertFalse("the files an ordinary session wrote survived the window closing", folder.exists())
     }
 
+    /**
+     * The close removes the dump's folder and nothing beside it.
+     *
+     * The folder it removes is found after a plain close too, so it is remembered separately from the handle a write
+     * goes through. What is remembered is the dump's own root: removing the parent of whichever handle was still set
+     * would reach the app's files directory and take every other file the app keeps.
+     */
+    @Test fun theCloseRemovesTheDumpAndNothingBesideIt() {
+        val sibling = File(base, "kept.txt").apply { writeText("not the dump") }
+        CompareDump.setEnabled(true)
+        CompareDump.open(base)
+        CompareDump.fetched("not an image".toByteArray(), "url=https://example.test/secret")
+        CompareDump.close()
+
+        CompareDump.setEnabled(false)
+
+        assertFalse("the dump survived a close that dropped its handle", folder.exists())
+        assertTrue("a file beside the dump was removed with it", sibling.exists())
+        assertEquals("a file beside the dump was emptied", "not the dump", sibling.readText())
+        assertTrue("the folder holding the dump was removed", base.exists())
+    }
+
     @Test fun anOpenDumpStillWrites() {
         CompareDump.setEnabled(true)
 

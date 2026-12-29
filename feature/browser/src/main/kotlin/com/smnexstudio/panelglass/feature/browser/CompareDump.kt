@@ -74,13 +74,16 @@ object CompareDump {
         synchronized(gate) {
             dumpEnabled = value
             if (value) return
-            val dir = target ?: folder
+            // The dump's own root, whichever handle is left: [folder] is that root and [target] is a folder inside it.
+            // Not the parent of whichever one is still set - the parent of the root is the app's files directory, and a
+            // close that deleted that would take every other file the app keeps with it.
+            val root = folder ?: target?.parentFile
             close()
             lastMeta = ""
             lastSample = ""
             // The files an ordinary session already wrote are the same record a private window promises not to leave:
             // the folder goes with the flag, not only the handle to it.
-            if (dir != null) (dir.parentFile ?: dir).deleteRecursively()
+            if (root != null) root.deleteRecursively()
         }
     }
 
