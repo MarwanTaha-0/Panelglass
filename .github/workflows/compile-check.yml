@@ -7,6 +7,10 @@
 name: Compile check
 
 on:
+  # Every branch a change is pushed to, but not the two the app is released from: there the full run is the gate, and
+  # this one is meant to catch a branch push before the full run is even dispatched.
+  push:
+    branches-ignore: [main, mihon-batch]
   workflow_dispatch:
 
 permissions:
