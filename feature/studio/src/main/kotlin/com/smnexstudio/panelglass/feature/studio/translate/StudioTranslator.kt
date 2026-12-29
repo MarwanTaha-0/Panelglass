@@ -612,6 +612,11 @@ class StudioTranslator @Inject constructor(
             // while the phone is offline (PauseReason.OFFLINE), and the page is asked for again when it is back, before
             // it counts as a page that failed. Anything else that stops a run stops it on the first page, as before.
             var dropped = 0
+            // One more ask for a page that failed on its own answer, inside the same chapter pass. A page that failed
+            // once used to end the chapter there: it was not written, it went back to the batch, and every page of it
+            // was walked again behind a counter that started at the top - the chapter starting over that he reported.
+            // One call is cheaper than that pass, and it is bounded to one per page.
+            var askedAgain = false
             while (true) {
                 try {
                     pageWork {
@@ -632,11 +637,28 @@ class StudioTranslator @Inject constructor(
                         ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages, cachedPages = cachedPages), at = place, gap = false)
                         continue
                     }
-                    repo.recordPageFailure(page.id, encode(f))
+                    // A failure that stops the whole run is never asked again: a missing key, an empty quota or a
+                    // language pack that is not there answers the same way the second time, and the batch stops on it.
                     if (stopsTheRun(f)) {
+                        repo.recordPageFailure(page.id, encode(f))
                         publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, f, failedPages + 1))
                         return
                     }
+                    // The page's own trouble, asked once more before it is recorded as a page that failed: the
+                    // chapter's pass is what a single bad answer used to cost, and it is the same page either way.
+                    if (!askedAgain) {
+                        askedAgain = true
+                        ready(
+                            ChapterRun(
+                                chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages,
+                                cachedPages = cachedPages,
+                            ),
+                            at = place,
+                            gap = false,
+                        )
+                        continue
+                    }
+                    repo.recordPageFailure(page.id, encode(f))
                     // A page he has accepted as it is does not count as a failure and does not count towards the run of
                     // failures that stops the chapter: it is the answer he gave, not the engine's behaviour.
                     if (page.id !in ignored) {
