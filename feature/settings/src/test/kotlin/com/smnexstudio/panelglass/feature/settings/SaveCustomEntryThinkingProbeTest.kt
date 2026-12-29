@@ -10,6 +10,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
+import kotlinx.coroutines.CompletableDeferred
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
@@ -43,9 +44,9 @@ class SaveCustomEntryThinkingProbeTest {
     /**
      * Waits for [until], running the main looper as it waits.
      *
-     * The save and the probe it launches are coroutines on the view model's scope, which resumes on the main looper: a
-     * Robolectric test owns that looper, so without this the save stops at its first suspension - the entry is written
-     * by the IO dispatcher and the probe after it is never reached.
+     * The save is a coroutine on the view model's scope, which resumes on the main looper: a Robolectric test owns that
+     * looper, so without this the save stops at its first suspension - the entry is written by the IO dispatcher and the
+     * probe after it is never reached. The probe itself runs on the app's scope and needs no looper, only time.
      */
     private fun await(what: String, until: () -> Boolean) {
         val deadline = System.currentTimeMillis() + 5_000
@@ -73,6 +74,35 @@ class SaveCustomEntryThinkingProbeTest {
         assertEquals("the entry was not stored as it was typed", "alpha", now().customKeys.single().model)
         await("the probe to write what it found") { now().customKeys.single().thinkingMode != null }
         assertTrue("nothing reached the server at all", rig.attempted.isNotEmpty())
+    }
+
+    /**
+     * The probe belongs to the app, not to the sheet.
+     *
+     * Save closes the sheet, and the walk it starts is a handful of requests that outlive it. Tied to the view model's
+     * scope the probe was cancelled with the screen and wrote nothing, so the next page paid for the ladder again. Here
+     * the view model is cleared while the probe's own request is still in flight, and the answer still lands.
+     */
+    @Test
+    fun theProbeFinishesAndWritesAfterTheScreenIsGone() {
+        val vm = rig.vm()
+        val hold = CompletableDeferred<Unit>()
+        rig.replies += 200 to zeroThought
+        rig.holdRequests = hold
+
+        vm.saveCustomEntry(null, "k", "alpha", route)
+        await("the entry to be saved") { now().customKeys.isNotEmpty() }
+        await("the probe's request to be in flight") {
+            synchronized(rig.attempted) { rig.attempted.isNotEmpty() }
+        }
+
+        // The sheet is gone: the store clears every view model it handed out, which cancels their scopes.
+        rig.cancelViewModels()
+        hold.complete(Unit)
+
+        await("the probe to write what it found after the screen was gone") {
+            now().customKeys.singleOrNull()?.thinkingMode != null
+        }
     }
 
     /**
