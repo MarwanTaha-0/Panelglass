@@ -39,6 +39,13 @@ data class TranslateConfig(
      * engine is sent a crop per bubble - Settings › Engine › the images switch, which is Gemini's alone.
      */
     val imageInput: Boolean = false,
+    /**
+     * The Custom AI entry this work must go through, when the caller has one in mind.
+     *
+     * A Studio batch picks its own entry, and its pages belong to that entry rather than to whatever the reader last
+     * chose. Null leaves the choice to the ring, which reads the one selection the app keeps for reading.
+     */
+    val customEntryId: String? = null,
 ) {
     /** Whether this request's lettering is read by the engine from crops, rather than by the on-device OCR. */
     val readsCrops: Boolean get() = imageInput && engineId.readsCrops
@@ -134,6 +141,11 @@ class TranslateRequest(
     val sourceAgnostic: Boolean = false,
     /** How many of [priorContext] a prompt shows; 0 sends no context block at all ([Settings.CONTEXT_LINES]). */
     val contextLines: Int = Settings.CONTEXT_LINES_DEFAULT,
+    /**
+     * The Custom AI entry this request must go through; null leaves it to the ring, which reads the selection the app
+     * keeps for reading (see [TranslateConfig.customEntryId]).
+     */
+    val customEntryId: String? = null,
 ) {
     /** Subset request for retries/fallbacks. The montage is dropped: its cell numbering would no longer match. */
     fun withItems(subset: List<RegionItem>): TranslateRequest {

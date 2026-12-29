@@ -16,7 +16,9 @@ import com.smnexstudio.panelglass.core.model.BrushMode
 import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.Pt
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.StageRules
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.model.ContextPair
@@ -109,6 +111,10 @@ class StudioTranslatorTest {
     }
 
     @Before fun setUp() {
+        // The run's own log is one buffer for the whole app, so it is emptied here: a line a test wrote would
+        // otherwise be read by the next test in this class, which is how a test that moved a batch between models
+        // failed the test that says a chapter he started by hand never moves.
+        RunLog.clear()
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         root = File(context.filesDir, "translator-test").apply { deleteRecursively(); mkdirs() }
         repo = StudioRepository(db, StudioFiles(File(root, "studio")))
@@ -134,6 +140,52 @@ class StudioTranslatorTest {
 
     private suspend fun pages(ch: Long) = repo.pageList(ch)
     private suspend fun bubbles(p: StudioPage) = repo.bubbleList(p.id)
+
+    /**
+     * A page set inside a batch translates those pages and nothing else.
+     *
+     * This is the series' failed-pages path: the batch runner hands the pages it is retrying to `startPages`, which
+     * queues them as a batch, and the guard refused a page set with a batch outright - so a retry of failed pages fell
+     * over before a page was translated.
+     */
+    @Test fun aPageSetInsideABatchTranslatesOnlyTheNamedPages() = runBlocking {
+        val ch = chapter(3)
+        val ps = pages(ch)
+        val t = translator()
+        t.run(ch, batch = true, requestedPageIds = setOf(ps[1].id))
+
+        assertEquals(RunPhase.DONE, t.runs.value.getValue(ch).phase)
+        val after = pages(ch)
+        assertTrue("the page that was named was not translated", after[1].stages.contains(StudioStage.TRANSLATED))
+        assertFalse("a page outside the set was translated", after[0].stages.contains(StudioStage.TRANSLATED))
+        assertFalse("a page outside the set was translated", after[2].stages.contains(StudioStage.TRANSLATED))
+    }
+
+    /** A redo with a page set is still refused: a redo clears the chapter, so the set could not be honoured. */
+    @Test fun aRedoWithAPageSetIsStillRefused() = runBlocking {
+        val ch = chapter(1)
+        val page = pages(ch).single()
+
+        val thrown = runCatching { translator().run(ch, redo = true, requestedPageIds = setOf(page.id)) }
+            .exceptionOrNull()
+
+        assertTrue("a redo with a page set was accepted", thrown is IllegalArgumentException)
+    }
+
+    /** A set whose pages are translated already finishes done, and the engine is not asked again. */
+    @Test fun aSetOfAlreadyTranslatedPagesFinishesDone() = runBlocking {
+        val ch = chapter(2)
+        translator().run(ch)
+        val ps = pages(ch)
+        assertTrue("the fixture did not translate the page", ps[0].stages.contains(StudioStage.TRANSLATED))
+        val calls = stages.log.size
+
+        val t = translator()
+        t.run(ch, batch = true, requestedPageIds = setOf(ps[0].id))
+
+        assertEquals(RunPhase.DONE, t.runs.value.getValue(ch).phase)
+        assertEquals("an already translated page was translated again", calls, stages.log.size)
+    }
 
     /**
      * A chapter deleted before its run takes the run slot ends that run instead of leaving it queued for ever.
@@ -354,6 +406,152 @@ class StudioTranslatorTest {
         assertTrue(StudioStage.TRANSLATED in ps[2].stages)
     }
 
+    /**
+     * A spent quota at one of his own models moves the batch to the next one, and the chapter finishes there.
+     *
+     * A spent key or a spent quota is that model's answer, not the chapter's: the batch steps down his own order
+     * instead of stopping the chapter over it, and the page it happened on is asked again at the model it moved to.
+     */
+    @Test fun aSpentQuotaMovesTheBatchToTheNextModel() = runBlocking {
+        val ch = chapter(4)
+        settings.setBatchEngine(EngineId.CUSTOM)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setBatchCustomSelectedKey("c1")
+        stages.failOnEntry += "c1"
+        val t = translator()
+
+        t.run(ch, batch = true)
+
+        val run = t.runs.value.getValue(ch)
+        assertEquals("the chapter finished on the model it moved to", RunPhase.DONE, run.phase)
+        assertTrue(
+            "the run's own log says it moved: ${RunLog.snapshot().takeLast(3)}",
+            RunLog.snapshot().any { it.contains("model moved: c1 -> c2") },
+        )
+        assertEquals("the batch's own pick was not rewritten", "c1", settings.current().batchCustomSelectedId)
+        assertEquals(
+            "the model that spent its quota was asked about one page, and the batch moved off it",
+            listOf("p1"),
+            stages.askedAt.filter { it.second == "c1" }.map { it.first },
+        )
+        assertEquals(
+            "the model it moved to translated the chapter from the page it stopped on",
+            listOf("p1", "p2", "p3", "p4"),
+            stages.askedAt.filter { it.second == "c2" }.map { it.first },
+        )
+        assertEquals("every page of the chapter is translated", 4, run.done)
+    }
+
+    /**
+     * A rate limit that outlived its waits moves the batch from the page it landed on, not after three of them.
+     *
+     * The move is not only the three-pages rule: a spent key, a spent quota, a rate limit and an overloaded provider all
+     * stop a run where they land, and every one of them is the model's answer rather than the page's. The batch moves to
+     * the model before the one that failed first - the direction is his rule - and finishes there.
+     */
+    @Test fun aRateLimitMovesTheBatchFromThePageItLandedOn() = runBlocking {
+        val ch = chapter(4)
+        settings.setBatchEngine(EngineId.CUSTOM)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setBatchCustomSelectedKey("c1")
+        stages.failOnEntry += "c1"
+        stages.failOnEntryWith = EngineFailure.RateLimited(EngineId.CUSTOM)
+        val t = translator()
+
+        t.run(ch, batch = true)
+
+        val run = t.runs.value.getValue(ch)
+        assertEquals("the chapter did not finish on the model it moved to", RunPhase.DONE, run.phase)
+        assertEquals(
+            "the model that was rate limited was asked about one page, and the batch moved off it",
+            listOf("p1"),
+            stages.askedAt.filter { it.second == "c1" }.map { it.first },
+        )
+        assertEquals(
+            "the model it moved to translated the chapter from that page",
+            listOf("p1", "p2", "p3", "p4"),
+            stages.askedAt.filter { it.second == "c2" }.map { it.first },
+        )
+    }
+
+    /**
+     * Three pages in a row at one of his own models moves the batch on, and all three are asked again there.
+     *
+     * His rule: three pages in a row is the model, not the page - so the pages that failed at it are not left behind
+     * and are not skipped. The batch moves down his order and asks every one of the three again, in their order,
+     * before it carries on past them.
+     */
+    @Test fun threePagesInARowMoveTheBatchToTheNextModelAndAskThemAgain() = runBlocking {
+        val ch = chapter(4)
+        settings.setBatchEngine(EngineId.CUSTOM)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setBatchCustomSelectedKey("c1")
+        stages.failOnEntry += "c1"
+        // A model that has stopped answering without saying so: each page's own failure, three in a row.
+        stages.failOnEntryWith = EngineFailure.Unavailable(EngineId.CUSTOM, "Watchdog: translate 45s")
+        val t = translator()
+
+        t.run(ch, batch = true)
+
+        val run = t.runs.value.getValue(ch)
+        assertEquals("the chapter finished on the model it moved to", RunPhase.DONE, run.phase)
+        assertTrue(
+            "the run's own log says it moved: ${RunLog.snapshot().takeLast(3)}",
+            RunLog.snapshot().any { it.contains("model moved: c1 -> c2") },
+        )
+        assertEquals(
+            "the batch moved on the third page that failed in a row, not before it",
+            listOf("p1", "p2", "p3"),
+            stages.askedAt.filter { it.second == "c1" }.map { it.first }.distinct(),
+        )
+        assertEquals(
+            "all three that failed were asked again at the model it moved to, in their order, before the page after them",
+            listOf("p1", "p2", "p3", "p4"),
+            stages.askedAt.filter { it.second == "c2" }.map { it.first },
+        )
+        assertEquals("no page of the chapter is left as a page that failed", 0, run.failedPages)
+        assertEquals("every page of the chapter is translated", 4, run.done)
+        assertTrue(
+            "every page is translated in the library too",
+            pages(ch).all { StudioStage.TRANSLATED in it.stages },
+        )
+    }
+
+    /** A chapter he started by hand keeps the rule it had: one model, and three pages in a row stop it. */
+    @Test fun aChapterStartedByHandDoesNotMoveBetweenModels() = runBlocking {
+        val ch = chapter(4)
+        settings.setBatchEngine(EngineId.CUSTOM)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setBatchCustomSelectedKey("c1")
+        stages.failOnEntry += "c1"
+        val t = translator()
+
+        t.run(ch)
+
+        assertEquals(RunPhase.FAILED, t.runs.value.getValue(ch).phase)
+        assertTrue("nothing moved", RunLog.snapshot().none { it.contains("model moved") })
+    }
+
     @Test fun continuingSelectedPagesCannotRedoOrCleanAnyOtherPage() = runBlocking<Unit> {
         val ch = chapter(4)
         settings.setBatchEngine(EngineId.QWEN15_LOCAL)
@@ -412,7 +610,8 @@ class StudioTranslatorTest {
         assertTrue("the batch has to hold the rest of the series", StudioTranslator.stopsTheRun(failure))
         assertFalse("and not as the phone's own room", StudioTranslator.outOfRoom(failure))
         // The pages after the third were never paid for.
-        assertEquals(StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP, stages.log.count { it.startsWith("translate ") })
+        // Each of the three is asked twice: once, and once more inside the same pass before it counts as failed.
+        assertEquals(StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP * 2, stages.log.count { it.startsWith("translate ") })
     }
 
     /** Failures with a translated page between them are each page's own: the run carries on to the end. */
@@ -424,7 +623,8 @@ class StudioTranslatorTest {
         t.run(ch)
         val run = t.runs.value.getValue(ch)
         assertEquals(2, run.failedPages)
-        assertEquals(5, stages.log.count { it.startsWith("translate ") })
+        // Five pages, and the two that failed were asked once more each.
+        assertEquals(7, stages.log.count { it.startsWith("translate ") })
         assertTrue("the page after the last failure is still translated", StudioStage.TRANSLATED in pages(ch)[4].stages)
     }
 
@@ -995,6 +1195,10 @@ class StudioTranslatorTest {
 
     /** Pages are told apart by the number the loader writes into the bitmap's density. */
     private class ScriptedStages : StudioStages {
+        /** Custom AI entries that have stopped answering: every page fails while the run is on one of them. */
+        val failOnEntry = mutableSetOf<String>()
+        /** What such an entry answers with, when a test needs a failure that is the page's and not the run's. */
+        var failOnEntryWith: EngineFailure? = null
         val log = mutableListOf<String>()
         val priors = mutableListOf<List<ContextPair>>()
         val readFlags = mutableListOf<Boolean>()
@@ -1006,6 +1210,8 @@ class StudioTranslatorTest {
 
         /** Every config a stage was called with, so a test can pin what a run actually used. */
         val configs = mutableListOf<TranslateConfig>()
+        /** Each page's name with the Custom entry it was asked at, in the order the pass asked them. */
+        val askedAt = mutableListOf<Pair<String, String?>>()
 
         private fun name(b: Bitmap) = "p${b.density}"
 
@@ -1041,9 +1247,14 @@ class StudioTranslatorTest {
         ): TranslationPipeline.StudioTranslation {
             val n = name(bitmap)
             log += "translate $n"
+            askedAt += n to cfg.customEntryId
             priors += prior
             translationModes += cfg.sfxMode
             failOn[n]?.let { throw EngineException(it) }
+            // A model that has stopped answering: every page fails while the run is on this entry.
+            if (cfg.customEntryId != null && cfg.customEntryId in failOnEntry) {
+                throw EngineException(failOnEntryWith ?: EngineFailure.QuotaExceeded(EngineId.CUSTOM))
+            }
             val read = regions.mapIndexed { i, r -> if (r.unread) r.copy(text = "read $n-$i", state = ReadState.READ) else r }
             val out = read.map { if (blankTranslation) " " else translationPrefix + it.text }
             beforeReply()

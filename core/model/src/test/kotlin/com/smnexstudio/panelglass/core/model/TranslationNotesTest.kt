@@ -47,16 +47,20 @@ class TranslationNotesTest {
         assertEquals(term("ミナ", "Mina"), term("ミナ", "Mina").capped())
     }
 
-    /** The shipped default has to fit the field it is stored in. */
+    /** The shipped default has to fit the field it is stored in, and it is the text Marwan approved, character for character. */
     @Test
     fun theDefaultFitsTheCap() {
+        assertEquals(488, TranslationNotes.DEFAULT.length, "the default is ${TranslationNotes.DEFAULT.length} chars")
         assertTrue(TranslationNotes.DEFAULT.length <= TranslationNotes.MAX_CHARS, "the default is ${TranslationNotes.DEFAULT.length} chars")
+        assertEquals(500, TranslationNotes.MAX_CHARS)
     }
 
     /** A phone that stored a default this app wrote is moved to the current one, whichever one it stored. */
     @Test
     fun aStoredRetiredDefaultReadsAsTheCurrentOne() {
         assertEquals(TranslationNotes.DEFAULT, TranslationNotes.current(null))
+        assertEquals(TranslationNotes.DEFAULT, TranslationNotes.current(TranslationNotes.AGREEMENT_DEFAULT))
+        assertEquals(TranslationNotes.DEFAULT, TranslationNotes.current(TranslationNotes.GENDER_FROM_ART_DEFAULT))
         assertEquals(TranslationNotes.DEFAULT, TranslationNotes.current(TranslationNotes.PREVIOUS_DEFAULT))
         assertEquals(TranslationNotes.DEFAULT, TranslationNotes.current(TranslationNotes.EARLIER_DEFAULT))
     }

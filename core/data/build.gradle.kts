@@ -15,7 +15,9 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // The GitHub repository in-app updates come from (`owner/name`): `-PupdateRepo=…`, so a fork's own releases
         // update its builds. Release builds pass the repository they are built in.
-        val updateRepo = providers.gradleProperty("updateRepo").getOrElse("smnexstudio/Panelglass")
+        // Default: the repository these builds come from. It used to default to `smnexstudio/Panelglass`, the project
+        // this app grew out of, so a build made without the property asked that repository for its updates.
+        val updateRepo = providers.gradleProperty("updateRepo").getOrElse("MarwanTaha-0/Panelglass")
         require(Regex("[A-Za-z0-9-]+/[A-Za-z0-9._-]+").matches(updateRepo)) { "updateRepo must be owner/name, got '$updateRepo'" }
         buildConfigField("String", "UPDATE_REPO", "\"$updateRepo\"")
     }
@@ -30,6 +32,16 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.all { it.useJUnitPlatform() }
     }
+
+    // The exported schemas on the test classpath, so a migration test can hold a migrated file to the schema this
+    // build really writes (its identity hash) rather than to a copy of the SQL that made it.
+    sourceSets["test"].resources.srcDir("schemas")
+}
+
+// Where Room writes each version's schema (`exportSchema = true`): beside the module, committed, so a version's
+// schema is in the repository rather than in a build directory that is thrown away.
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 dependencies {

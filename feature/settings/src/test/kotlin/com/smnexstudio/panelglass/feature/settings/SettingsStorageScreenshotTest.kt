@@ -523,6 +523,7 @@ class SettingsStorageScreenshotTest {
     fun thirtyCustomKeysAreDrawnInArabic() = customKeys("custom-keys-full-ar", expect = UiR.string.set_custom_full, expectArg = CustomAiEntry.MAX, scrollToEnd = true) { rig ->
         rig.settings.setCustomKeys((1..30).map { CustomAiEntry("c$it", "https://api.deepseek.com/v1", "deepseek-chat") })
         rig.settings.setCustomSelectedKey("c30")
+        rig.settings.setBatchCustomSelectedKey("c30")
         (1..30).forEach { rig.registry.setCustomKey("c$it", "sk-test-$it") }
     }
 
@@ -532,6 +533,7 @@ class SettingsStorageScreenshotTest {
     fun thirtyCustomKeysAreDrawnInEnglish() = customKeys("custom-keys-full-en", expect = UiR.string.set_custom_full, expectArg = CustomAiEntry.MAX, scrollToEnd = true) { rig ->
         rig.settings.setCustomKeys((1..30).map { CustomAiEntry("c$it", "https://api.deepseek.com/v1", "deepseek-chat") })
         rig.settings.setCustomSelectedKey("c30")
+        rig.settings.setBatchCustomSelectedKey("c30")
         (1..30).forEach { rig.registry.setCustomKey("c$it", "sk-test-$it") }
     }
 
@@ -616,7 +618,12 @@ class SettingsStorageScreenshotTest {
         )
         // Auto-switch on puts the pointer at the head; the selection after it is what a switch would have written.
         if (auto) rig.settings.setAutoSwitchCustomKeys(true)
-        if (selected != null) rig.settings.setCustomSelectedKey(selected)
+        // Both pointers: the tick on this list is the entry a batch translates with, and the muted note under a row
+        // names the entry the app would translate with while another engine is chosen.
+        if (selected != null) {
+            rig.settings.setCustomSelectedKey(selected)
+            rig.settings.setBatchCustomSelectedKey(selected)
+        }
         keyed.forEach { rig.registry.setCustomKey(it, "sk-test-$it") }
     }
 
@@ -1162,8 +1169,8 @@ class SettingsStorageScreenshotTest {
         "custom-list-three-ar", check = { assertListShape(3, chosen = "Custom AI 3"); showTheTail() },
     ) { rig ->
         threeEntries(rig, auto = false, selected = "c3")
-        // A chosen entry is Custom AI chosen with that key, so Custom AI is the engine on the page.
-        rig.settings.setReaderEngine(EngineId.CUSTOM)
+        // A chosen entry is Custom AI chosen with that key, so Custom AI is the batch engine the list marks.
+        rig.settings.setBatchEngine(EngineId.CUSTOM)
     }
 
     /** The same in English. */
@@ -1173,8 +1180,8 @@ class SettingsStorageScreenshotTest {
         "custom-list-three-en", check = { assertListShape(3, chosen = "Custom AI 3"); showTheTail() },
     ) { rig ->
         threeEntries(rig, auto = false, selected = "c3")
-        // A chosen entry is Custom AI chosen with that key, so Custom AI is the engine on the page.
-        rig.settings.setReaderEngine(EngineId.CUSTOM)
+        // A chosen entry is Custom AI chosen with that key, so Custom AI is the batch engine the list marks.
+        rig.settings.setBatchEngine(EngineId.CUSTOM)
     }
 
     /** The full thirty: the cap is reached, so the add row says why it cannot be used instead of offering itself. */
@@ -1219,6 +1226,7 @@ class SettingsStorageScreenshotTest {
         )
         rig.settings.setAutoSwitchCustomKeys(false)
         rig.settings.setCustomSelectedKey("c2")
+        rig.settings.setBatchCustomSelectedKey("c2")
         rig.registry.setCustomKey("c1", "sk-test-1")
     }
 
@@ -1264,6 +1272,7 @@ class SettingsStorageScreenshotTest {
         )
         rig.settings.setAutoSwitchCustomKeys(false)
         rig.settings.setCustomSelectedKey("c1")
+        rig.settings.setBatchCustomSelectedKey("c1")
         rig.registry.setCustomKey("c1", "sk-test-1")
     }
 
@@ -1329,6 +1338,7 @@ class SettingsStorageScreenshotTest {
         )
         rig.settings.setAutoSwitchCustomKeys(false)
         rig.settings.setCustomSelectedKey("c1")
+        rig.settings.setBatchCustomSelectedKey("c1")
         rig.registry.setCustomKey("c1", "sk-test-1")
     }
 
@@ -1593,6 +1603,7 @@ class SettingsStorageScreenshotTest {
         rig.settings.setCustomKeys((1..12).map { CustomAiEntry("c$it", "https://api.openai.com/v1", longModel) })
         rig.settings.setAutoSwitchCustomKeys(false)
         rig.settings.setCustomSelectedKey("c2")
+        rig.settings.setBatchCustomSelectedKey("c2")
         (1..12).forEach { rig.registry.setCustomKey("c$it", "sk-test-$it") }
     }
 
@@ -1645,7 +1656,8 @@ class SettingsStorageScreenshotTest {
         val vm = rig.vm()
         runBlocking {
             threeEntries(rig, auto = false, selected = "c2")
-            rig.settings.setReaderEngine(engine)
+            // The list's ticks are the batch choice: what the page marks is what a batch would translate with.
+            rig.settings.setBatchEngine(engine)
         }
         compose.setContent {
             val arabic = LocalConfiguration.current.locales[0].language == "ar"

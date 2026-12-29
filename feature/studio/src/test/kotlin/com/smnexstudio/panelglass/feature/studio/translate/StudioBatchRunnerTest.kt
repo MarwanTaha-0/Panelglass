@@ -902,8 +902,7 @@ class StudioBatchRunnerTest {
     }
 
     /** The same chapter accepted instead of retried: Ignore writes it out too, which is what he saw working. */
-    @Test fun aPageIgnoredEndsWithTheChapterInTheSaveFolder() = runBlocking<Unit> {
-        val ch = chapter(3)
+    @Test fun aPageIgnoredEndsWithTheChapterInTheSaveFolder() = runBlocking<Unit> {        val ch = chapter(3)
         val saver = KeepingSaver(own = setOf(ch))
         val runner = runnerFor(translator(), saver)
         stages.failOn += "p2"
@@ -919,6 +918,165 @@ class StudioBatchRunnerTest {
             runner.queue.first { q -> q != null && !q.active && q.items.all { item -> item.status == BatchStatus.DONE } }
         }
         assertEquals("the chapter was written into the batch's own folder", listOf("M trans"), saver.folders.toList())
+    }
+
+    /**
+     * A page that answers on the second ask leaves the chapter whole in one pass.
+     *
+     * His own log: chapters 73 and 74 each ended a pass with two pages failed, were not written, and were run again
+     * behind a counter that started at the top - the chapter starting over that he reported. A bad answer that is the
+     * moment's, and not the page's, is asked once more inside the same pass now, and the chapter finishes there.
+     */
+    @Test fun aPageThatAnswersOnTheSecondAskDoesNotCostTheChapterItsPass() = runBlocking<Unit> {
+        val ch = chapter(3)
+        val saver = KeepingSaver(own = setOf(ch))
+        val runner = runnerFor(translator(), saver)
+        stages.failOnceOn += "p2"
+        runner.start(listOf(ch), folder = "M trans")
+
+        withTimeout(60_000) { runner.queue.first { q -> q != null && !q.active } }
+
+        assertEquals("the chapter was written in its own pass", listOf("M trans"), saver.folders.toList())
+        assertEquals("and the page was asked twice", 2, stages.log.count { it == "translate p2" })
+        assertEquals(
+            "the chapter ends done, not failed over the page",
+            BatchStatus.DONE,
+            runner.queue.value!!.items.single().status,
+        )
+    }
+
+    /**
+     * A chapter picked up again shows the pages it already holds, not page one of the pass.
+     *
+     * The sheet's counter is the chapter's own progress. It used to be the run's, so a chapter of three pages with two
+     * of them translated read as "page 1 of 3" when it was picked up - a chapter that looked like it was starting over.
+     */
+    @Test fun aChapterPickedUpAgainCountsThePagesItAlreadyHolds() = runBlocking<Unit> {
+        val ch = chapter(3)
+        val runner = runnerFor(translator())
+        // The last page fails, so the chapter ends with two of its three pages translated and nothing written.
+        stages.failOn += "p3"
+        runner.start(listOf(ch), folder = "M trans")
+        withTimeout(30_000) { runner.queue.first { q -> q != null && !q.active } }
+        assertEquals("two of the three pages are in the chapter", 2, repo.pageList(ch).count { StudioStage.TRANSLATED in it.stages })
+
+        // Picked up again, held on the page that is left: what the sheet shows is the two pages the chapter holds.
+        stages.failOn.clear()
+        val hold = CompletableDeferred<Unit>()
+        stages.hold = hold
+        stages.holdChapters = setOf(ch)
+        runner.carryOn(retry = listOf(ch))
+        withTimeout(30_000) { stages.held.first { it } }
+        val shown = runner.queue.value!!.pagesInCurrent
+        hold.complete(Unit)
+        withTimeout(60_000) { runner.queue.first { q -> q != null && !q.active } }
+
+        assertEquals("the counter starts where the chapter is, not at zero", 2, shown)
+    }
+
+    /**
+     * A chapter that keeps failing on a page waits for that page, and is not run again by itself.
+     *
+     * The chapter is not done and not written - a chapter of 77 pages is not finished over one it could not translate -
+     * and the row names the page by its number. What it does not do is come back on its own: a failed chapter is not
+     * where a resumed batch starts, so the batch goes on to the chapter behind it and this one waits for the fix.
+     */
+    @Test fun aChapterWithAPageThatKeepsFailingWaitsAndIsNotRunAgainByItself() = runBlocking<Unit> {
+        val ch = chapter(3)
+        val saver = KeepingSaver(own = setOf(ch))
+        val runner = runnerFor(translator(), saver)
+        stages.failOn += "p2"
+        runner.start(listOf(ch), folder = "M trans")
+
+        withTimeout(60_000) { runner.queue.first { q -> q != null && !q.active } }
+
+        assertEquals("the chapter is not done", BatchStatus.FAILED, runner.queue.value!!.items.single().status)
+        assertTrue("and nothing was written for it", saver.folders.isEmpty())
+        // The status is published before the row is written, so the test waits for the row rather than reading the
+        // list the moment the queue goes quiet.
+        withTimeout(5_000) { while (settings.studioProblems().isEmpty()) delay(10) }
+        val row = settings.studioProblems().first { it.kind == ProblemKind.PAGES_FAILED }
+        assertEquals("one page is named", 1, row.pages)
+        assertTrue("and the row says which page it is: ${row.detail}", row.detail.startsWith("page 2"))
+
+        // Nothing starts it again by itself: the batch is not going, and no page was asked for a second time.
+        delay(500)
+        assertFalse("the batch is not going", runner.queue.value!!.active)
+        assertEquals("and no page was asked for again", 2, stages.log.count { it == "translate p2" })
+
+        // His retry, once the page can be read: only the page that is missing is asked for, and the chapter is written.
+        val firstPageAsks = stages.log.count { it == "translate p1" }
+        stages.failOn.clear()
+        runner.retry(listOf(ch))
+        withTimeout(60_000) {
+            runner.queue.first { q -> q != null && !q.active && q.items.all { item -> item.status == BatchStatus.DONE } }
+        }
+
+        assertEquals("the chapter was written", listOf("M trans"), saver.folders.toList())
+        assertEquals("the pages it already held were not paid for again", firstPageAsks, stages.log.count { it == "translate p1" })
+    }
+
+    /**
+     * A chapter the batch was stopped on that already holds translated pages keeps its copy.
+     *
+     * The sweep runs on the Studio's first open, and it only ever kept the one chapter the record was on. A stop that
+     * landed between two chapters left the others marked stopped with pages already paid for, and the next open deleted
+     * them: the attempt that followed translated the whole chapter again.
+     */
+    @Test fun aStoppedChapterThatHoldsTranslatedPagesKeepsItsCopy() = runBlocking<Unit> {
+        val worked = chapter(2)
+        val waiting = chapter(1)
+        // One page of it is translated: the run stops over the other.
+        stages.failOn += "p2"
+        translator().run(worked)
+        stages.failOn.clear()
+        assertEquals(
+            "one page of it is translated",
+            1,
+            repo.pageList(worked).count { StudioStage.TRANSLATED in it.stages },
+        )
+
+        settings.setStudioBatch(
+            BatchQueue.of(listOf(worked, waiting), 1L).copy(current = 1)
+                .withStatus(0, BatchStatus.CANCELLED)
+                .withStatus(1, BatchStatus.CANCELLED),
+        )
+        val runner = runnerFor(translator())
+
+        runner.sweepWorkingCopies()
+
+        assertNotNull("the pages it paid for are still there to carry on from", repo.getChapter(worked))
+    }
+
+    /** The record a drive leaves behind closes every chapter it never finished, and keeps the answers it got. */
+    @Test fun theRecordADriveLeavesBehindClosesEveryChapterItNeverFinished() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val third = chapter(1)
+        val fourth = chapter(1)
+        val runner = runnerFor(translator())
+        val queue = BatchQueue.of(listOf(first, second, third, fourth), 1L)
+            .withStatus(0, BatchStatus.DONE)
+            .withStatus(1, BatchStatus.RUNNING)
+            .withStatus(2, BatchStatus.FAILED)
+            .withStatus(3, BatchStatus.QUEUED)
+
+        val closed = runner.closedAtEnd(queue)
+
+        assertEquals(
+            listOf(BatchStatus.DONE, BatchStatus.CANCELLED, BatchStatus.FAILED, BatchStatus.CANCELLED),
+            closed.items.map { it.status },
+        )
+        assertFalse("a batch with nothing left to run does not read as one still going", closed.active)
+    }
+
+    /** A saved chapter's copy goes unless the batch was stopped while it was being saved. */
+    @Test fun aSavedChaptersCopyGoesUnlessTheBatchWasStoppedMeanwhile() = runBlocking<Unit> {
+        val runner = runnerFor(translator())
+        assertTrue("done: the save folder holds it", runner.stillWanted(BatchStatus.DONE))
+        assertTrue("the queue still reads running until the copy is gone", runner.stillWanted(BatchStatus.RUNNING))
+        assertFalse("a stop pressed during the save: its copy is all there is", runner.stillWanted(BatchStatus.CANCELLED))
+        assertTrue("no queue to ask", runner.stillWanted(null))
     }
 
     /** A chapter no batch holds is not the batch's to write: there is no folder for it to be written into. */
@@ -1223,9 +1381,9 @@ class StudioBatchRunnerTest {
         val stopped = settings.studioProblems().single()
         assertEquals(ProblemKind.RUN_STOPPED, stopped.kind)
         assertEquals(listOf(broken, good), stopped.chapterIds)
-        // Only the pages up to the third were paid for.
+        // Only the pages up to the third were paid for, each asked twice: once, and once more inside the pass.
         assertEquals(
-            StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP,
+            StudioTranslator.PAGES_IN_A_ROW_BEFORE_STOP * 2,
             stages.log.count { it.startsWith("translate ") },
         )
     }
@@ -1330,7 +1488,8 @@ class StudioBatchRunnerTest {
         withTimeout(5_000) { while (settings.studioProblems().isEmpty()) delay(10) }
         val problem = settings.studioProblems().single()
         assertEquals(ProblemKind.PAGES_FAILED, problem.kind)
-        assertEquals("the engine's own reason", "Watchdog: translate 50s", problem.detail)
+        assertTrue("the row names the page it is: ${problem.detail}", problem.detail.startsWith("page 1: "))
+        assertTrue("the engine's own reason is on it: ${problem.detail}", problem.detail.endsWith("Watchdog: translate 50s"))
     }
 
     @Test fun aRowNamesAChapterByItsSourceAndNeverByItsId() = runBlocking<Unit> {
@@ -1599,6 +1758,15 @@ class StudioBatchRunnerTest {
         /** Pages whose translation throws, so a chapter can fail on its own content the way a bad page does. */
         val failOn = mutableSetOf<String>()
 
+        /**
+         * Pages that throw once and answer the next time: a bad answer that was the moment's, not the page's.
+         *
+         * The run asks such a page again inside the same chapter pass. Before that, one of these cost the chapter its
+         * pass: it was not written, it went back to the batch, and the whole chapter was walked again behind a counter
+         * that started at the top - chapter 73 and 74 in his own log, two pages each.
+         */
+        val failOnceOn = mutableSetOf<String>()
+
         /** A failure every page throws, for the ones that are the phone's own state rather than a page's content. */
         var throwInstead: EngineFailure? = null
         private fun name(b: Bitmap) = "p${b.density}"
@@ -1644,6 +1812,7 @@ class StudioBatchRunnerTest {
                     throw EngineException(EngineFailure.Unavailable(EngineId.GOOGLE, "Watchdog: translate 50s"))
                 }
                 if (n in failOn) throw EngineException(EngineFailure.Unavailable(EngineId.GOOGLE, "Watchdog: translate 50s"))
+                if (failOnceOn.remove(n)) throw EngineException(EngineFailure.Unavailable(EngineId.GOOGLE, "Watchdog: translate 50s"))
                 val out = regions.map { "EN:" + it.text }
                 return TranslationPipeline.StudioTranslation(
                     regions, out, regions.zip(out) { r, t -> ContextPair(r.text, t) }.takeLast(2),

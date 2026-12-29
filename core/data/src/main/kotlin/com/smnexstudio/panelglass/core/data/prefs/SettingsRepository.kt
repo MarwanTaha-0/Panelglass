@@ -175,6 +175,7 @@ class SettingsRepository @Inject constructor(
         val translateOnOpen = reg(booleanPreferencesKey("translateOnOpen"))
         /** Send a vision engine the page's pictures instead of its text; off unless he turns it on. */
         val sendImages = reg(booleanPreferencesKey("sendImagesToEngine"))
+        val autoGlossary = reg(booleanPreferencesKey("autoGlossary"))
         val blockListUpdatedAt = reg(longPreferencesKey("blockListUpdatedAt"))
         val contextMode = reg(stringPreferencesKey("contextMode"))
         /** How many lines before a page a prompt carries; [Settings.CONTEXT_LINES]. */
@@ -239,9 +240,13 @@ class SettingsRepository @Inject constructor(
         /** The addressing segment each route puts in front of its model ids, keyed by the normalised address. */
         val customRoutePrefixes = reg(stringPreferencesKey("customRoutePrefixes"))
         val customThinkingCaps = reg(stringPreferencesKey("customThinkingCaps"))
+        /** What each entry learned about one model's thinking field: "<entry id>|<model id>" to the field that worked. */
+        val customThinkingProfiles = reg(stringPreferencesKey("customThinkingProfiles"))
         val customThinkingCapsAt = reg(stringPreferencesKey("customThinkingCapsAt"))
         /** Which entry the app translates with; absent means the head of the order. */
         val customSelectedId = reg(stringPreferencesKey("customSelectedId"))
+        /** The batch choice's own key pick, kept apart from [customSelectedId]. */
+        val batchCustomSelectedId = reg(stringPreferencesKey("batchCustomSelectedId"))
         /** Whether a key that fails hands over to the next one in his order. */
         val autoSwitchCustom = reg(booleanPreferencesKey("autoSwitchCustomKeys"))
         /** The language pairs last set in Settings, newest first (`JA>EN KO>EN`). */
@@ -294,6 +299,7 @@ class SettingsRepository @Inject constructor(
             prefetchChecks = p[K.prefetchChecks] ?: d.prefetchChecks,
             translateOnOpen = p[K.translateOnOpen] ?: d.translateOnOpen,
             sendImagesToEngine = p[K.sendImages] ?: d.sendImagesToEngine,
+            autoGlossary = p[K.autoGlossary] ?: d.autoGlossary,
             blockListUpdatedAt = p[K.blockListUpdatedAt] ?: d.blockListUpdatedAt,
             appTheme = p[K.theme]?.let { AppTheme.fromId(it) } ?: d.appTheme,
             privateWindowTint = p[K.privateTint]?.let { PrivateWindowTint.fromId(it) } ?: d.privateWindowTint,
@@ -322,7 +328,9 @@ class SettingsRepository @Inject constructor(
             customThinkingCaps = customThinkingCapsOf(p[K.customThinkingCaps]),
             customRoutePrefixes = customRoutePrefixesOf(p[K.customRoutePrefixes]),
             customThinkingCapsAt = customThinkingCapsAtOf(p[K.customThinkingCapsAt]),
+            customThinkingProfiles = stringMapOf(p[K.customThinkingProfiles]),
             customSelectedId = p[K.customSelectedId]?.takeIf { it.isNotBlank() },
+            batchCustomSelectedId = p[K.batchCustomSelectedId]?.takeIf { it.isNotBlank() },
             autoSwitchCustomKeys = p[K.autoSwitchCustom] ?: d.autoSwitchCustomKeys,
         )
     }
@@ -559,11 +567,26 @@ class SettingsRepository @Inject constructor(
     suspend fun setPrefetchWifiOnly(v: Boolean) { dataStore.edit { it[K.prefetchWifiOnly] = v } }
 
     /**
+     * Whether a page he opens starts translating by itself, for every site rather than one at a time.
+     *
+     * Off unless he turns it on: on, a page spends tokens the moment it is opened, which is a cost he has to ask for.
+     */
+    suspend fun setTranslateOnOpen(v: Boolean) { dataStore.edit { it[K.translateOnOpen] = v } }
+
+    /**
      * Whether a vision engine is sent the page's pictures instead of its text ([Settings.sendImagesToEngine]).
      *
      * Off is the cheaper mode and the default: the on-device OCR reads the lettering and the engine is sent the lines.
      */
     suspend fun setSendImagesToEngine(v: Boolean) { dataStore.edit { it[K.sendImages] = v } }
+
+    /**
+     * Whether the automatic glossary build runs after a finished chapter ([Settings.autoGlossary]).
+     *
+     * Off stops the run and nothing else: the terms already stored stay, an entry he wrote stays his, and the Studio's
+     * own build is a press he makes and is never gated by this.
+     */
+    suspend fun setAutoGlossary(v: Boolean) { dataStore.edit { it[K.autoGlossary] = v } }
 
     /**
      * Records what the prepare-ahead check found for [host] on [engineId] at [scale], replacing any earlier record for
@@ -1141,6 +1164,8 @@ class SettingsRepository @Inject constructor(
             }
             val selected = p[K.customSelectedId]
             if (selected != null && keptNow.none { it.id == selected }) p.remove(K.customSelectedId)
+            val batchSelected = p[K.batchCustomSelectedId]
+            if (batchSelected != null && keptNow.none { it.id == batchSelected }) p.remove(K.batchCustomSelectedId)
             // Whatever the app uses after this write - the entry still selected, or the head - is the one the single
             // address of an older version describes, so a reader of that address is never left describing a deleted one.
             mirrorCustomAddress(p, keptNow, p[K.customSelectedId])
@@ -1190,6 +1215,34 @@ class SettingsRepository @Inject constructor(
         val at = s.customThinkingCapsAt[entryId] ?: return null
         if (System.currentTimeMillis() - at > THINKING_CAPS_TTL_MS) return null
         return s.customThinkingCaps[entryId]?.get(model)
+    }
+
+    /**
+     * What this entry learned about this model's thinking control, or null when it learned nothing yet: the field that
+     * worked, or [com.smnexstudio.panelglass.core.model.CustomAiEntry.THINKING_REFUSED].
+     */
+    suspend fun customThinkingProfile(entryId: String, model: String): String? {
+        if (entryId.isBlank() || model.isBlank()) return null
+        return current().customThinkingProfiles[profileKey(entryId, model)]
+    }
+
+    /** Writes what this entry learned about this model, or forgets it when [value] is null. */
+    suspend fun setCustomThinkingProfile(entryId: String, model: String, value: String?) {
+        if (entryId.isBlank() || model.isBlank()) return
+        val key = profileKey(entryId, model)
+        dataStore.edit { p ->
+            val all = stringMapOf(p[K.customThinkingProfiles]).toMutableMap()
+            if (value == null) all.remove(key) else all[key] = value
+            if (all.isEmpty()) p.remove(K.customThinkingProfiles) else p[K.customThinkingProfiles] = customThinkingCapsJson.encodeToString(all)
+        }
+    }
+
+    private fun profileKey(entryId: String, model: String) = entryId + "|" + model
+
+    /** A stored map of plain strings; a value this version cannot read is no map, never a crash. */
+    private fun stringMapOf(raw: String?): Map<String, String> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return runCatching { customThinkingCapsJson.decodeFromString<Map<String, String>>(raw) }.getOrDefault(emptyMap())
     }
 
     /** Forgets one entry's list, for a delete: nothing about an entry outlives the entry. */
@@ -1249,6 +1302,66 @@ class SettingsRepository @Inject constructor(
             if (current.authLocked == locked && current.auth == auth) return@edit
             p[K.customKeys] = customKeysJson.encodeToString(
                 list.map { if (it.id == entryId) it.copy(auth = auth, authLocked = locked) else it },
+            )
+        }
+    }
+
+    /**
+     * Forgets what the app learned about turning this entry's model's thinking off.
+     *
+     * The degree that worked, the verdict that came with it, and the mark that every degree was refused all go, for the
+     * entry and for every model on it: Marwan's call is that saving an entry means "start over on think-off", and the
+     * extra first page that costs is fine. What it must never leave behind is the state that sends no field - a cleared
+     * entry is the "no result yet" state, which walks the ladder and learns from its own answer.
+     *
+     * Only what the app found goes: the locks, the shape and the marker between a page's lines are his answers, not the
+     * app's findings, and they stay.
+     */
+    suspend fun clearCustomThinking(entryId: String) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            val current = list.firstOrNull { it.id == entryId }
+            if (current != null &&
+                (current.thinkingMode != null || current.thinkingEvidence != null || current.thinkingRefused)
+            ) {
+                p[K.customKeys] = customKeysJson.encodeToString(
+                    list.map {
+                        if (it.id == entryId) {
+                            it.copy(thinkingMode = null, thinkingEvidence = null, thinkingRefused = false)
+                        } else {
+                            it
+                        }
+                    },
+                )
+            }
+            val all = stringMapOf(p[K.customThinkingProfiles]).toMutableMap()
+            val before = all.size
+            all.keys.removeAll { it.startsWith(entryId + "|") }
+            if (all.size != before) {
+                if (all.isEmpty()) p.remove(K.customThinkingProfiles)
+                else p[K.customThinkingProfiles] = customThinkingCapsJson.encodeToString(all)
+            }
+        }
+    }
+
+    /**
+     * Puts the header back to the default and opens its lock.
+     *
+     * A new key can be a different account or a different gateway, so what the old one took the key in says nothing
+     * about this one - and the lock was his answer about that key, not about the entry: it goes with it, and the next
+     * test call learns the header again from Bearer. Nothing else on the entry is touched.
+     */
+    suspend fun resetCustomAuth(entryId: String) {
+        if (entryId.isBlank()) return
+        dataStore.edit { p ->
+            val list = customKeysOf(p[K.customKeys])
+            val current = list.firstOrNull { it.id == entryId } ?: return@edit
+            if (!current.authLocked && current.auth == CustomAuth.BEARER && !current.authManual) return@edit
+            p[K.customKeys] = customKeysJson.encodeToString(
+                list.map {
+                    if (it.id == entryId) it.copy(auth = CustomAuth.BEARER, authManual = false, authLocked = false) else it
+                },
             )
         }
     }
@@ -1319,6 +1432,17 @@ class SettingsRepository @Inject constructor(
             val list = customKeysOf(p[K.customKeys])
             if (list.none { it.id == entryId && it.pairSeparator != separator }) return@edit
             p[K.customKeys] = customKeysJson.encodeToString(list.map { if (it.id == entryId) it.copy(pairSeparator = separator) else it })
+        }
+    }
+
+    /**
+     * Which entry a Studio batch translates with; null puts it back at the head of his order.
+     *
+     * Its own key in the store, so a pick here never rewrites the one the reader uses.
+     */
+    suspend fun setBatchCustomSelectedKey(id: String?) {
+        dataStore.edit { p ->
+            if (id.isNullOrBlank()) p.remove(K.batchCustomSelectedId) else p[K.batchCustomSelectedId] = id
         }
     }
 
@@ -1400,10 +1524,12 @@ class SettingsRepository @Inject constructor(
     suspend fun backupSettings(): Map<String, String> {
         val p = dataStore.data.first()
         val out = LinkedHashMap<String, String>()
-        for (key in BACKUP_STRINGS) p[key]?.let { out[key.name] = it }
-        for (key in BACKUP_INTS) p[key]?.let { out[key.name] = it.toString() }
-        for (key in BACKUP_BOOLS) p[key]?.let { out[key.name] = it.toString() }
-        for (key in BACKUP_CLAMPED) p[key]?.let { out[key.name] = it.toString() }
+        // Nothing that points the app's traffic somewhere, or widens what it may do, is written into a file: a backup
+        // describes a phone, and these are answers about this one (see [NOT_FROM_A_FILE]).
+        for (key in BACKUP_STRINGS.filter { it !in NOT_FROM_A_FILE }) p[key]?.let { out[key.name] = it }
+        for (key in BACKUP_INTS.filter { it !in NOT_FROM_A_FILE }) p[key]?.let { out[key.name] = it.toString() }
+        for (key in BACKUP_BOOLS.filter { it !in NOT_FROM_A_FILE }) p[key]?.let { out[key.name] = it.toString() }
+        for (key in BACKUP_CLAMPED.filter { it !in NOT_FROM_A_FILE }) p[key]?.let { out[key.name] = it.toString() }
         return out
     }
 
@@ -1420,17 +1546,23 @@ class SettingsRepository @Inject constructor(
         // A value too long for its setting is refused, not cut: a truncated JSON list of his servers is not a shorter
         // list, it is a broken one that reads back as no servers at all. What was refused is answered to the caller so
         // the restore can say so, which is the only way he finds out anything did not come back.
+        //
+        // A privacy setting is this phone's, not a file's: whether page images leave the phone for a provider is the
+        // user's answer about his own pages, and a file from another phone - or one he was sent - must not give it
+        // silently. It is taken out of the file's values here, whatever its type, and named back with the settings that
+        // could not be used.
         val refused = ArrayList<String>()
+        val kept = values.filterKeys { name -> NOT_FROM_A_FILE.none { it.name == name } }
+        refused += values.keys.filter { name -> NOT_FROM_A_FILE.any { it.name == name } }
         dataStore.edit { p ->
-            for (key in BACKUP_STRINGS) values[key.name]?.let {
-                val cap = if (key in LONG_STRINGS) MAX_LONG_SETTING_CHARS else MAX_SETTING_CHARS
-                if (it.length > cap) refused += key.name else p[key] = it
+            for (key in BACKUP_STRINGS) kept[key.name]?.let {
+                if (it.length > MAX_SETTING_CHARS) refused += key.name else p[key] = it
             }
             // Every number comes back inside the range its own setting allows, the way its setter writes it: a file
             // from another phone, or one written by a version with a wider range, must not leave a value behind that no
             // screen could have set. A thread count that is not one this app offers comes back as Automatic, which is
             // how the setter stores "no choice" and how the reader reads one.
-            for (key in BACKUP_INTS + BACKUP_CLAMPED) values[key.name]?.toIntOrNull()?.let { v ->
+            for (key in BACKUP_INTS + BACKUP_CLAMPED) kept[key.name]?.toIntOrNull()?.let { v ->
                 val range = INT_RANGES[key] ?: return@let
                 if (key == K.localCpuThreads) {
                     val count = CpuThreads.stored(v)
@@ -1439,7 +1571,7 @@ class SettingsRepository @Inject constructor(
                     p[key] = v.coerceIn(range)
                 }
             }
-            for (key in BACKUP_BOOLS) values[key.name]?.toBooleanStrictOrNull()?.let { p[key] = it }
+            for (key in BACKUP_BOOLS) kept[key.name]?.toBooleanStrictOrNull()?.let { p[key] = it }
         }
         return refused
     }
@@ -1473,15 +1605,6 @@ class SettingsRepository @Inject constructor(
         const val MAX_SETTING_CHARS = 512
 
         /**
-         * The settings that are lists written as one JSON string, and so are longer than a single address by nature: the
-         * servers he added are one entry each with an address, a model and an id.
-         */
-        private val LONG_STRINGS: Set<Preferences.Key<String>> = setOf(K.customKeys)
-
-        /** The ceiling those may reach. A backup of a hundred servers is a few tens of kilobytes, never more. */
-        const val MAX_LONG_SETTING_CHARS = 64 * 1024
-
-        /**
          * What a backup carries, by type, because a value has to be written back as the type its setting is stored as.
          * The settings with a range of their own are handled apart from [BACKUP_INTS] so restore can clamp them.
          */
@@ -1492,11 +1615,32 @@ class SettingsRepository @Inject constructor(
             K.studioExportFormat, K.studioExportQuality, K.studioExportContent, K.studioSaveFormat,
             K.qwenBackend, K.customBaseUrl, K.fontFavourites, K.customKeys, K.customSelectedId,
         )
+        /**
+         * Settings a file neither carries nor sets: everything that points the app's traffic somewhere, or widens what
+         * it is allowed to do.
+         *
+         * A backup describes a phone, and these are answers about *this* phone: which engine and which server a page is
+         * sent to, which key, whether an entry may switch keys by itself, whether a page is translated as it opens,
+         * whether the glossary builds itself, whether requests are blocked and whether the network is the phone's to
+         * spend. A file that changed them would send this phone's pages somewhere else on the next translation, and
+         * nothing on the screen would have said so. `sendImages` is the sharpest of them: whether a page's own image may
+         * leave the phone at all.
+         *
+         * They are left out of the file on the way out and refused on the way in, and each one a file named is answered
+         * back so the restore screen can say it stayed this phone's.
+         */
+        private val NOT_FROM_A_FILE: Set<Preferences.Key<*>> = setOf(
+            K.readerEngine, K.batchEngine, K.customBaseUrl, K.customKeys, K.customSelectedId, K.batchCustomSelectedId,
+            K.autoSwitchCustom, K.translateOnOpen, K.autoGlossary, K.adBlock, K.prefetchWifiOnly,
+            K.downloadWifiOnly, K.sendImages,
+        )
+
         internal val BACKUP_INTS: List<Preferences.Key<Int>> =
             listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages, K.rateLimitPerMinute)
         private val BACKUP_BOOLS: List<Preferences.Key<Boolean>> = listOf(
             K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.sendImages, K.autoUpdateCheck,
             K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause, K.rateLimitPerMinuteOn, K.autoSwitchCustom,
+            K.autoGlossary,
         )
         /** The ones with a range of their own: written back through the same clamp each setting's own setter applies. */
         internal val BACKUP_CLAMPED: List<Preferences.Key<Int>> =
@@ -1533,10 +1677,12 @@ class SettingsRepository @Inject constructor(
             "engineId" to "the one engine the app had before it was split in two; read only while the reader's and the batch's choice are unset, then migrated into them",
             "bubbleFont" to "the font name from before the Studio's fonts; read only while the reader's font is unset, and it names a font this phone has",
             "prefetchChecks" to "what this phone's pages answered when they were checked for prepare-ahead: evidence, not a preference",
+            "batchCustomSelectedId" to "which of his own Custom AI entries the Studio's batches translate with: an answer about this phone's keys, left out and refused on the way in like the reader's own pick",
             "customRoutePrefixes" to "the addressing segment each server puts in front of its model ids: learned from that server's own list and cheap to learn again, so a file from another phone must not carry one",
             "customModelLists" to "the last model list each of his own Custom AI servers answered with: a cache the sheet opens on, fetched again on demand and never a source of truth",
             "customThinkingCaps" to "what those model lists said about turning thinking off, per model: read from the same reply as the list, expired after a week, and never a source of truth",
             "customThinkingCapsAt" to "when those facts were read, so they can expire; bookkeeping",
+            "customThinkingProfiles" to "what the app found about one entry's model's thinking-off field: a finding of its own, re-learned on the next page after a restore or a save",
             "blockListUpdatedAt" to "when the block lists were last fetched; bookkeeping",
             "automaticPacksDone" to "a one-time first-run flag for the language packs",
             "automaticModelsDone" to "a one-time first-run flag for the models",

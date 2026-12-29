@@ -113,6 +113,9 @@
     <string name="key_title">%1$s 金鑰</string>
     <string name="key_hint">API 金鑰</string>
     <string name="key_hint_saved">API 金鑰（已儲存 · 留空則保留）</string>
+    <!-- Beside the key field: the key goes to the clipboard and is never shown. -->
+    <string name="key_copy">複製金鑰</string>
+    <string name="key_copied">已複製</string>
     <string name="key_model">模型</string>
     <string name="key_model_shape_unknown">此伺服器尚未給出其模型 ID 的格式，因此清單按原樣顯示；ID 本身按你輸入的原樣儲存並傳送。</string>
     <string name="key_model_not_for_chat">不適用於翻譯</string>
@@ -325,6 +328,7 @@
     <string name="studio_status_cancelled">已腰斬</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">已停止</string>
+    <string name="studio_chapter_missing_page">第 %1$d 頁</string>
     <string name="studio_page_ignore">忽略</string>
     <string name="studio_page_ignore_rest">忽略其餘</string>
     <string name="studio_ignored">已忽略</string>
@@ -804,6 +808,9 @@
     <string name="set_engine_batches">批次首選引擎</string>
     <string name="set_engine_send_images">傳送圖片而非文字</string>
     <string name="set_engine_send_images_note">關閉時，手機讀取頁面文字，只傳送文字。開啟時，每個對話框的圖片都會傳給引擎，由引擎自行辨識文字，每頁會消耗多得多的權杖。</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">自動建立術語表</string>
+    <string name="set_auto_glossary_note">每章完成後自動建立該系列的術語表。關閉不會刪除任何已儲存的詞條，Studio 裡的手動建立照常可用。</string>
     <string name="set_page_languages">語言、備註與音效</string>
     <string name="set_page_languages_short">語言與備註</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 音效：%3$s</string>
@@ -838,7 +845,7 @@
     <string name="backup_note">備份是存放在你所選位置的檔案。它不含 API 金鑰、其他設定、已下載的模型或工作室檔案。</string>
     <string name="backup_pick_folders">請在這台手機上重新選擇這些資料夾：%1$s。</string>
     <string name="backup_fonts_missing">此備份中有 %1$d 個字型選擇在本機上沒有。開啟「來自備份的字型」以下載它們，或保留自動。</string>
-    <string name="backup_settings_refused">此備份中有 %1$s 項設定超出本版本的長度，未予還原。沒有任何內容被截斷。</string>
+    <string name="backup_settings_refused">備份中的這些設定留在了製作它的手機上，本機保留自己的設定：%1$s</string>
     <string name="backup_fonts_done">完成</string>
     <string name="backup_fonts_retry">重試</string>
     <string name="backup_fonts_downloading">正在下載…</string>
@@ -912,6 +919,8 @@
     <string name="set_lettering">嵌字</string>
     <string name="set_page_translate_section">翻譯網頁（網頁文字）</string>
     <string name="set_page_translate_into">將選單和標題翻譯成</string>
+    <string name="set_translate_on_open">開啟頁面時翻譯</string>
+    <string name="set_translate_on_open_note">開啟後，你開啟的頁面會自動開始翻譯，無需點按，並為每個開啟的頁面消耗額度。關閉時，像現在一樣按「開始」。</string>
     <string name="set_page_translate_note">閱讀器 ⋮ › 翻譯網頁，使用 ML Kit</string>
     <string name="set_block_ads_note">新網站的預設值；每個網站都可以關閉</string>
     <string name="set_block_lists">封鎖清單</string>

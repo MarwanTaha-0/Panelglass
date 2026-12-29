@@ -25,6 +25,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.ModelLadder
 import com.smnexstudio.panelglass.core.model.NetworkKind
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionItem
@@ -88,6 +89,8 @@ data class ChapterRun(
     val cachedPages: Int = 0,
     /** A remaining-page action owns only these pages. Null is a chapter or batch run. */
     val targetPageIds: Set<Long>? = null,
+    /** The pages of this pass the engine could not translate: written out as the source had them. */
+    val failedPageIds: Set<Long> = emptySet(),
 ) {
     val active: Boolean get() = phase == RunPhase.QUEUED || phase == RunPhase.READING || phase == RunPhase.TRANSLATING ||
         phase == RunPhase.CLEANING
@@ -314,6 +317,9 @@ class StudioTranslator @Inject constructor(
             notes = s.translationNotes,
             // The same switch the reader reads: one choice, both paths. Off sends the on-device OCR's text.
             imageInput = s.sendImagesToEngine,
+            // The batch's own key, not the one the reader is on: the engines list in Settings is the batch's choice, and
+            // a key picked there must not follow the reader's last pick (or be moved by it).
+            customEntryId = s.batchCustomKeyInUse()?.id,
         )
         // A pair with one language on both sides is not a translation: the engine is asked to turn Arabic into Arabic,
         // it hands the source back, and that source is lettered onto the page in the app's own font and written out as
@@ -357,6 +363,7 @@ class StudioTranslator @Inject constructor(
                 src = manga.srcLang,
                 tgt = tgt,
                 notes = s.translationNotes,
+                customEntryId = s.batchCustomKeyInUse()?.id,
             )
             engine.translate(request).firstOrNull { it.i == 0 }?.text?.trim().orEmpty()
         }.mapCatching { out -> out.ifEmpty { throw IllegalStateException("the engine answered with nothing") } }
@@ -470,7 +477,10 @@ class StudioTranslator @Inject constructor(
         chapterId: Long, redo: Boolean = false, batch: Boolean = false, legacyChoice: LegacyTranslations? = null,
         requestedPageIds: Set<Long>? = null,
     ) {
-        require(requestedPageIds == null || !redo && !batch)
+        // A page set with a batch is the series' failed-pages path: the batch runner hands the pages it is retrying to
+        // startPages, and that is a batch. What stays refused is a page set with redo, because a redo clears the
+        // chapter's translated stage for every page, not only the ones he named.
+        require(requestedPageIds == null || !redo)
         // Resolved under the run lock, after any permission dialog or wait behind another chapter. Never pick up
         // a page omitted at the tap or reprocess a page that has since been translated.
         val targetPageIds = requestedPageIds?.let { requested ->
@@ -492,7 +502,7 @@ class StudioTranslator @Inject constructor(
             repo.chooseLegacyTranslations(chapterId, legacyChoice)
         }
         val setup = setup(chapterId)
-        val cfg = when (setup) {
+        var cfg = when (setup) {
             is Setup.Ready -> setup.cfg
             is Setup.Refused -> { publish(ChapterRun(chapterId, RunPhase.FAILED, failure = setup.failure)); return }
             // The chapter, or the manga it belongs to, is gone: deleted while this run waited for the one run slot.
@@ -500,6 +510,19 @@ class StudioTranslator @Inject constructor(
             // settle - so one chapter deleted mid-batch stopped the whole queue on a row nothing would ever finish.
             null -> { publish(ChapterRun(chapterId, RunPhase.CANCELLED)); return }
         }
+        // The models this chapter may move between, in his order, and where it is on them. A batch that keeps failing
+        // at one of his own Custom entries moves down this ladder instead of stopping the chapter over it: three pages
+        // in a row at one model is the point where the model, not the page, is the trouble. A chapter he started by
+        // hand, and every engine that is not his own list, keeps the rule it had.
+        val ladder = settings.current().let { s ->
+            val order = s.customKeys.map { it.id }
+            if (batch && cfg.engineId == EngineId.CUSTOM && order.isNotEmpty()) {
+                ModelLadder(order, current = cfg.customEntryId ?: order.first())
+            } else {
+                null
+            }
+        }
+        var models = ladder
         // Re-translate only the words. The existing regions, clean layer and review are still the user's work;
         // clearing this one stage also lets an ordinary run finish any pages left by an interrupted re-translate.
         if (redo) repo.clearStages(chapterId, setOf(StudioStage.TRANSLATED))
@@ -581,20 +604,70 @@ class StudioTranslator @Inject constructor(
         var context = emptyList<ContextPair>()
         var done = 0
         var failedPages = 0
+        // The pages the engine could not translate, by id: the chapter is written out with them as the source had them
+        // and the problem list names them, instead of the whole chapter being held back over one page.
+        val failedIds = mutableSetOf<Long>()
         var cachedPages = 0
         var last: EngineFailure? = null
         // Pages that failed one after another, with none translated in between: an engine that has stopped answering
         // properly fails every page the same way, and a batch would pay for each one and a repair call behind it.
         var inARow = 0
-        for ((place, page) in pages.withIndex()) {
+        // Where the run goes when the model it is on has stopped working: the model **before** the one that failed first
+        // on his order, and if that one fails too the first model he has that has not been tried at all. False when every
+        // model has been tried. The direction is his rule, and it is not "down": a step back is what a model that has
+        // stopped answering sends the batch to, because the model in front of it is the one that was just refused.
+        fun moveOn(): Boolean {
+            val next = models?.step() ?: return false
+            val from = cfg.customEntryId
+            models = next
+            cfg = cfg.copy(customEntryId = next.current)
+            inARow = 0
+            // Said in the run's own log: the sheet shows the chapter's state, and this is the one line that says the
+            // batch moved off a model by itself, and which model it moved to.
+            val line = "model moved: $from -> ${next.current} (${next.tried.size} tried)"
+            Log.i(TAG, line)
+            RunLog.add(line)
+            return true
+        }
+        // The pages that failed since the last page that translated, by their place in this pass. A move between models
+        // is not a reason to leave them behind: they were asked at a model that had stopped answering, so they are
+        // asked again at the one the batch moved to, in their order, and the pass carries on from where it was. None of
+        // them is a page of the chapter that failed until it has failed at a model that works for the pages around it.
+        val runOfFailures = mutableListOf<Int>()
+        var rewound = false
+        // The pass's place is a variable, not the for's: a move between models walks back over the pages that failed.
+        var place = 0
+        // [uncounted] is how many of the run's last pages this pass has not counted as walked yet: the page that
+        // triggers the move is counted after the loop it is in, so it is one of them. Counting it out here would take
+        // the chapter's count one below what it holds, which is a number about the wrong thing.
+        fun askThemAgain(uncounted: Int = 0) {
+            for ((i, back) in runOfFailures.withIndex()) {
+                if (failedIds.remove(pages[back].id)) failedPages--
+                // Counted as walked by this pass, and walked again now: the chapter's count says how many of its
+                // pages are done, so a page asked twice is not two pages.
+                if (i < runOfFailures.size - uncounted) done--
+            }
+            place = runOfFailures.firstOrNull() ?: place
+            runOfFailures.clear()
+            rewound = true
+        }
+        while (place < pages.size) {
+            val page = pages[place]
             if (StudioStage.TRANSLATED in page.stages) {
                 context = contextOf(skipped[page.id].orEmpty())
+                place++
                 continue
             }
-            if (!selected(page)) continue
+            if (!selected(page)) {
+                place++
+                continue
+            }
             // A page he has accepted as it is is not attempted at all: accepting a page must not pay for it a second
             // time, and the engine's answer about it is the one he has already given.
-            if (page.id in ignored) continue
+            if (page.id in ignored) {
+                place++
+                continue
+            }
             ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, last, failedPages, cachedPages = cachedPages), at = place)
             // A page the read pass could not decode carries no detected regions at all, so translating it would do
             // nothing but mark it translated: the chapter would read as finished with an untranslated page inside it,
@@ -602,13 +675,22 @@ class StudioTranslator @Inject constructor(
             // and stays unmarked, so the next run tries it again and the chapter is left unsaved rather than half-done.
             if (StudioStage.DETECTED !in page.stages) {
                 // Ignored, it is one of the pages he decided to keep as it is, so it does not hold the chapter back.
-                if (page.id !in ignored) failedPages++
+                if (page.id !in ignored) {
+                    failedPages++
+                    failedIds += page.id
+                }
+                place++
                 continue
             }
             // A connection that goes away under a page is the one failure the run can wait out: [ready] holds the run
             // while the phone is offline (PauseReason.OFFLINE), and the page is asked for again when it is back, before
             // it counts as a page that failed. Anything else that stops a run stops it on the first page, as before.
             var dropped = 0
+            // One more ask for a page that failed on its own answer, inside the same chapter pass. A page that failed
+            // once used to end the chapter there: it was not written, it went back to the batch, and every page of it
+            // was walked again behind a counter that started at the top - the chapter starting over that he reported.
+            // One call is cheaper than that pass, and it is bounded to one per page.
+            var askedAgain = false
             while (true) {
                 try {
                     pageWork {
@@ -619,7 +701,10 @@ class StudioTranslator @Inject constructor(
                         if (pageResult.second) cachedPages++
                     }
                     // The page was translated: whatever failed before it was this page's own trouble, not the engine's.
+                    // And the model it worked at is the one the batch is on, with what failed before it forgotten.
                     inARow = 0
+                    runOfFailures.clear()
+                    models?.let { on -> models = on.succeeded(cfg.customEntryId ?: on.current) }
                     break
                 } catch (e: EngineException) {
                     val f = e.failure
@@ -629,21 +714,63 @@ class StudioTranslator @Inject constructor(
                         ready(ChapterRun(chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages, cachedPages = cachedPages), at = place, gap = false)
                         continue
                     }
-                    repo.recordPageFailure(page.id, encode(f))
+                    // A failure that stops the whole run is never asked again: a missing key, an empty quota or a
+                    // language pack that is not there answers the same way the second time. What it does instead is move
+                    // on his ladder, because every one of these is this model's answer and not the chapter's: a spent
+                    // key, a spent quota, a rate limit that outlived its waits, an overloaded provider. It moves from the
+                    // page it landed on, not after three of them - three pages is what a model that answers badly costs
+                    // before the batch moves, and these say it in one. A network failure is the phone's, and never moves
+                    // him.
                     if (stopsTheRun(f)) {
+                        if (f !is EngineFailure.Network && moveOn()) {
+                            // This page, and the pages that failed before it at the model the batch just left.
+                            askThemAgain()
+                            askedAgain = false
+                            break
+                        }
+                        repo.recordPageFailure(page.id, encode(f))
                         publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, f, failedPages + 1))
                         return
                     }
+                    // The page's own trouble, asked once more before it is recorded as a page that failed: the
+                    // chapter's pass is what a single bad answer used to cost, and it is the same page either way.
+                    if (!askedAgain) {
+                        askedAgain = true
+                        ready(
+                            ChapterRun(
+                                chapterId, RunPhase.TRANSLATING, done, toTranslate, f, failedPages,
+                                cachedPages = cachedPages,
+                            ),
+                            at = place,
+                            gap = false,
+                        )
+                        continue
+                    }
+                    repo.recordPageFailure(page.id, encode(f))
                     // A page he has accepted as it is does not count as a failure and does not count towards the run of
                     // failures that stops the chapter: it is the answer he gave, not the engine's behaviour.
                     if (page.id !in ignored) {
                         failedPages++
+                        failedIds += page.id
+                        runOfFailures += place
                         last = f
                     }
                     // One page that cannot be read is that page's: it is recorded and the chapter carries on. A run of
                     // them is the engine, so the run stops on a failure the batch stops on, and the chapters behind
                     // this one are held for the user instead of being paid for one at a time.
                     if (page.id !in ignored && ++inARow >= PAGES_IN_A_ROW_BEFORE_STOP) {
+                        // Three pages in a row is the model, not the page: the batch moves to the model before the one it
+                        // is on - and then to the first it has never tried - and the pages are asked again there. With
+                        // nowhere left to move it stops, and the chapters behind this one wait for him, as they did
+                        // before there was a ladder.
+                        if (moveOn()) {
+                            // All three that failed in a row, asked again at the model the batch moved to, in their
+                            // order: the page that moved it is not the only page the model broke. That page is the
+                            // one this pass has not counted yet.
+                            askThemAgain(uncounted = 1)
+                            askedAgain = false
+                            break
+                        }
                         publish(
                             ChapterRun(
                                 chapterId, RunPhase.FAILED, done, toTranslate,
@@ -655,7 +782,12 @@ class StudioTranslator @Inject constructor(
                     break
                 }
             }
-            done++
+            if (rewound) {
+                rewound = false
+            } else {
+                done++
+                place++
+            }
         }
         // ---- clean: every read page in scope whose clean layer is missing or out of date -----------------------
         // For a page retry, use its just-saved row: a translated sound effect may have invalidated its old layer.
@@ -683,6 +815,7 @@ class StudioTranslator @Inject constructor(
                     }
                     if (page.id !in ignored) {
                         failedPages++
+                        failedIds += page.id
                         last = failure
                     }
                 }
@@ -697,10 +830,14 @@ class StudioTranslator @Inject constructor(
         Log.i(TAG, chapterLine)
         // And where the settings screen can reach it: this is the line a run is read by.
         RunLog.add(chapterLine)
+        // A chapter is not finished over a page it could not translate: it stays out of the library, and the pages it
+        // failed on go with the run so the row can name them by number. What changed is that the chapter is not run
+        // again by itself - a failed chapter is not where [BatchQueue.resumeIndex] starts - and a retry asks only for
+        // the pages that are missing, which is where [failedIds] is read next.
         publish(
             ChapterRun(
                 chapterId, if (failedPages > 0) RunPhase.FAILED else RunPhase.DONE, done, toTranslate, last, failedPages,
-                workPages = worked, workMs = workedMs,
+                workPages = worked, workMs = workedMs, failedPageIds = failedIds,
             ),
         )
     }

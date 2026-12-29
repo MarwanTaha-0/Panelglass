@@ -115,6 +115,9 @@
     <string name="key_title">%1$s-Schlüssel</string>
     <string name="key_hint">API-Schlüssel</string>
     <string name="key_hint_saved">API-Schlüssel (gespeichert · leer lassen, um ihn zu behalten)</string>
+    <!-- Beside the key field: the key goes to the clipboard and is never shown. -->
+    <string name="key_copy">Schlüssel kopieren</string>
+    <string name="key_copied">Kopiert</string>
     <string name="key_model">Modell</string>
     <string name="key_model_shape_unknown">Dieser Server hat die Form seiner Modell-IDs noch nicht verraten, deshalb zeigt die Liste sie wie gegeben. Die ID selbst wird genau so gespeichert und gesendet, wie du sie eingibst.</string>
     <string name="key_model_not_for_chat">nicht zum Übersetzen</string>
@@ -330,6 +333,7 @@
     <string name="studio_status_cancelled">Abgebrochen</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">Angehalten</string>
+    <string name="studio_chapter_missing_page">Seite %1$d</string>
     <string name="studio_page_ignore">Ignorieren</string>
     <string name="studio_page_ignore_rest">Rest ignorieren</string>
     <string name="studio_ignored">Ignoriert</string>
@@ -820,6 +824,9 @@
     <string name="set_engine_batches">Bevorzugte Engine für Läufe</string>
     <string name="set_engine_send_images">Bilder statt Text senden</string>
     <string name="set_engine_send_images_note">Aus: Das Telefon liest den Text der Seite, es werden nur Wörter gesendet. An: Pro Sprechblase geht ein Bild an die Engine, die die Schrift selbst liest. Das kostet je Seite viel mehr Token.</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">Glossar automatisch aufbauen</string>
+    <string name="set_auto_glossary_note">Baut das Glossar jeder Serie nach einem fertigen Kapitel von selbst auf. Ausschalten löscht nichts: gespeicherte Begriffe bleiben, und der Aufbau im Studio funktioniert weiter.</string>
     <string name="set_page_languages">Sprachen, Hinweise &amp; Soundeffekte</string>
     <string name="set_page_languages_short">Sprachen &amp; Hinweise</string>
     <string name="set_page_languages_sub">%1$s → %2$s · Soundeffekte: %3$s</string>
@@ -854,7 +861,7 @@
     <string name="backup_note">Eine Sicherung ist eine Datei, die du aufbewahrst, wo du willst. Sie enthält nie API-Schlüssel, andere Einstellungen, heruntergeladene Modelle oder Studio-Dateien.</string>
     <string name="backup_pick_folders">Wähle diese Ordner auf diesem Telefon erneut: %1$s.</string>
     <string name="backup_fonts_missing">%1$d Schriftauswahlen aus dieser Sicherung fehlen auf diesem Gerät. Öffne „Schriften aus deiner Sicherung“, um sie herunterzuladen, oder behalte Auto.</string>
-    <string name="backup_settings_refused">%1$s Einstellungen in dieser Sicherung waren zu lang für diese Version und wurden nicht wiederhergestellt. Es wurde nichts abgeschnitten.</string>
+    <string name="backup_settings_refused">Diese Einstellungen der Sicherung blieben auf dem Telefon, das sie erstellt hat – dieses Telefon behielt seine eigenen: %1$s</string>
     <string name="backup_fonts_done">Fertig</string>
     <string name="backup_fonts_retry">Erneut versuchen</string>
     <string name="backup_fonts_downloading">Wird heruntergeladen…</string>
@@ -928,6 +935,8 @@
     <string name="set_lettering">Lettering</string>
     <string name="set_page_translate_section">Seite übersetzen (Webtext)</string>
     <string name="set_page_translate_into">Menüs und Titel übersetzen in</string>
+    <string name="set_translate_on_open">Seite beim Öffnen übersetzen</string>
+    <string name="set_translate_on_open_note">An: Eine geöffnete Seite beginnt von selbst zu übersetzen, ohne Tippen, und verbraucht Tokens auf jeder Seite. Aus: Du tippst wie bisher auf Start.</string>
     <string name="set_page_translate_note">Reader ⋮ › Seite übersetzen, mit ML Kit</string>
     <string name="set_block_ads_note">Standard für neue Websites; jede Website kann es abschalten</string>
     <string name="set_block_lists">Sperrlisten</string>

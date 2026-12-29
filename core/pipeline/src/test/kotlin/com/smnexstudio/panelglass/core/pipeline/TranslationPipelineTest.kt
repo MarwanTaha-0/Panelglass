@@ -70,6 +70,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -168,6 +169,8 @@ class TranslationPipelineTest {
         var text = "kou otsu hei"
         /** Scripts one large sound effect instead of the balloon: the reader must leave it as drawn. */
         var sfx = false
+        /** What the sound effect says: one character is short, two are enough to ask about. */
+        var sfxText = "ドン"
         override suspend fun detect(bitmap: Bitmap, lang: Lang): List<TextLine> = error("the pipeline asks for whole pages")
         override suspend fun detectPage(bitmap: Bitmap, lang: Lang): PageDetection {
             calls++
@@ -175,7 +178,7 @@ class TranslationPipelineTest {
             val s = bitmap.width / 800f
             fun sc(r: IntRect) = IntRect((r.left * s).toInt(), (r.top * s).toInt(), (r.right * s).toInt(), (r.bottom * s).toInt())
             if (sfx) return PageDetection(
-                lines = listOf(TextLine(sc(sfxBox), "ドン")),
+                lines = listOf(TextLine(sc(sfxBox), sfxText)),
                 boxes = listOf(TextBox(sc(sfxBox), BoxKind.TEXT_FREE, 0.9f)),
             )
             return PageDetection(
@@ -277,6 +280,54 @@ class TranslationPipelineTest {
         assertEquals(1, detector.calls)
     }
 
+    /**
+     * A bubble too short to be worth a request is left exactly as the page drew it, and nothing is sent for it.
+     *
+     * Marwan's rule: one or two characters, or a bubble with no letter in it at all, is not a question worth paying
+     * for. This is the reader's own path through [TextRegion.tooShortToAsk].
+     */
+    @Test fun aBubbleTooShortToAskIsNeverSent() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        detector.text = "ab"
+        val (r, patches) = run()
+        val page = r.getOrThrow()
+        assertEquals("a request went out for a two-character bubble", 0, runner.calls)
+        assertEquals("a bubble too short to ask about was drawn over", 0, page.patchCount)
+        assertTrue("a bubble too short to ask about was patched", patches.isEmpty())
+        assertEquals("the bubble stopped being a bubble", 1, page.regionCount)
+    }
+
+    /** Three characters is the first length that is asked about, and it is asked about once. */
+    @Test fun aThreeCharacterBubbleIsAsked() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        detector.text = "abc"
+        val (_, patches) = run()
+        assertEquals("a three-character bubble was not asked about", 1, runner.calls)
+        assertTrue("a three-character bubble was not drawn over", patches.isNotEmpty())
+    }
+
+    /**
+     * The rule itself, on the shapes a bubble comes in: what counts is the characters that are not spaces, and a bubble
+     * with no letter in it is short however long it runs.
+     */
+    @Test fun theShortBubbleRuleCountsCharactersAndWantsALetter() {
+        fun region(text: String) = TextRegion(bbox = IntRect(0, 0, 10, 10), kind = RegionKind.ENCLOSED, text = text)
+        assertTrue("one character was asked about", region("a").tooShortToAsk())
+        assertTrue("two characters were asked about", region("ab").tooShortToAsk())
+        assertTrue("a bubble of spaces only was asked about", region("   ").tooShortToAsk())
+        assertTrue("digits and symbols alone were asked about", region("12:34").tooShortToAsk())
+        assertTrue("symbols alone were asked about", region("!!!").tooShortToAsk())
+        assertFalse("three characters were not asked about", region("abc").tooShortToAsk())
+        assertFalse("a padded three-character bubble was not asked about", region("  abc ").tooShortToAsk())
+        assertFalse(
+            "a bubble the engine reads from its picture was not asked about",
+            TextRegion.unread(IntRect(0, 0, 10, 10), RegionKind.ENCLOSED).tooShortToAsk(),
+        )
+        fun effect(text: String) = TextRegion(bbox = IntRect(0, 0, 10, 10), kind = RegionKind.SFX, text = text)
+        assertTrue("a one-character sound effect was asked about", effect("ド").tooShortToAsk())
+        assertFalse("a two-character sound effect was not asked about", effect("ドン").tooShortToAsk())
+    }
+
     @Test fun cacheNamesTheDrawnFaceBeforeAndAfterTheDownload() = runBlocking {
         val oldDir = StudioFonts.catalogueDir
         val oldRoleFonts = StudioFonts.roleFonts
@@ -357,6 +408,21 @@ class TranslationPipelineTest {
         assertTrue("a sound effect was drawn over", patches.isEmpty())
         assertTrue("a sound effect reached the page's context", page.contextPairs.isEmpty())
         assertEquals("a private page wrote to the shared sfx table", 0, sfxRows())
+    }
+
+    /**
+     * A sound effect of one character is the shortest thing on a page and is left as drawn; two characters are enough
+     * to be worth the call, which is the floor Marwan set for effects (a bubble's is three).
+     */
+    @Test fun aOneCharacterSoundEffectIsNeverSent() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        detector.sfx = true
+        detector.sfxText = "ド"
+        val (r, patches) = run(sfxPage(), c = cfg.copy(sfxMode = SfxMode.REPLACE))
+        val page = r.getOrThrow()
+        assertEquals("the sound effect is still a region", 1, page.regionCount)
+        assertEquals("the engine was asked about a one-character sound effect", 0, runner.calls)
+        assertTrue("a one-character sound effect was drawn over", patches.isEmpty())
     }
 
     /**
@@ -472,6 +538,33 @@ class TranslationPipelineTest {
         assertTrue("the page a batch translated was paid for again", second.fromCache)
         assertEquals("the second run called the engine again", paid, runner.calls)
         assertEquals(first.translations, second.translations)
+    }
+
+    /**
+     * A page with one bubble too short to ask about is still a page the cache can answer.
+     *
+     * The short bubble is answered with null - leave it as drawn - so the rest of the page is not paid for a second
+     * time. Before, the skipped region had no reading, the entry could never match, and every run of a mixed page paid
+     * for its long bubbles again.
+     */
+    @Test fun aMixedPageIsServedFromTheCacheWithoutPayingAgain() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        val bmp = page()
+        val short = TextRegion(bbox = IntRect(200, 100, 300, 160), kind = RegionKind.ENCLOSED, text = "ab")
+        val long = TextRegion(bbox = textBox, kind = RegionKind.ENCLOSED, text = "kou otsu hei")
+        val regions = listOf(short, long)
+
+        val first = pipeline.translateRegions(bmp, regions, cfg)
+        assertFalse("the first run came from a cache it had not written", first.fromCache)
+        assertNull("a bubble too short to ask about was translated", first.translations[0])
+        pipeline.awaitCacheWrites()
+        val paid = runner.calls
+
+        val second = pipeline.translateRegions(bmp, regions, cfg)
+        assertTrue("a mixed page was paid for again", second.fromCache)
+        assertEquals("the second run called the engine again", paid, runner.calls)
+        assertNull("the cached page put text on a bubble the rule leaves as drawn", second.translations[0])
+        assertEquals("the long bubble came back different", first.translations[1], second.translations[1])
     }
 
     /**

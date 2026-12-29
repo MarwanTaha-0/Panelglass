@@ -173,8 +173,8 @@ internal fun SettingsPageContent(
  * saved key goes to a new host.
  *
  * Two engines are chosen here, each with its own row and its own picker above the list: the one the reader translates
- * pages with, and the one a Studio batch translates with. The discs below select the browsing one, which is the engine
- * a page he opens is read with; the batch choice is the second row, and nothing else sets it.
+ * pages with, and the one a Studio batch translates with. The discs below select the batch one - a list of engines is
+ * picked for a batch - and the engine a page he opens is read with moves only from its own row, by his own pick.
  */
 @Composable
 private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: (() -> Unit)?) {
@@ -207,18 +207,29 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     secondary = stringResource(UiR.string.set_engine_send_images_note),
                 ) { vm.setSendImagesToEngine(it) }
             }
+            CardDivider()
+            // The automatic glossary, on unless he turns it off. It stops the build that runs after a finished chapter
+            // and nothing else: no stored term is deleted, an entry he wrote stays his, and the Studio's own build is a
+            // press he makes and is never gated by this.
+            ToggleCardRow(
+                stringResource(UiR.string.set_auto_glossary), s.autoGlossary,
+                secondary = stringResource(UiR.string.set_auto_glossary_note),
+            ) { vm.setAutoGlossary(it) }
         }
 
+        // The discs below are the batch choice: a batch is what a list of engines is picked for, and the engine a page
+        // is read with stays where it is until he moves it in its own row above. Marwan's rule: nothing here may change
+        // the browsing engine, and no failure, migration or fallback may either.
         SectionLabel(stringResource(UiR.string.set_engines_device))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             val all = com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore.ALL_TAGS
-            EngineOption(EngineId.GOOGLE, s.readerEngineId == EngineId.GOOGLE,
-                numberedString(UiR.string.packs_count, all.count { packs.has(it) }, all.size), onSelect = { vm.selectEngine(EngineTarget.BROWSING, EngineId.GOOGLE) },
+            EngineOption(EngineId.GOOGLE, s.batchEngineId == EngineId.GOOGLE,
+                numberedString(UiR.string.packs_count, all.count { packs.has(it) }, all.size), onSelect = { vm.selectEngine(EngineTarget.BATCHES, EngineId.GOOGLE) },
                 trailing = { TextAction(stringResource(UiR.string.packs_manage)) { sheets.packs = true } })
             for (m in vm.localModels) {
                 val state by vm.modelStates.getValue(m).collectAsStateWithLifecycle()
                 CardDivider()
-                EngineOption(m.engineId, s.readerEngineId == m.engineId, localSubtitle(m, state), onSelect = { vm.selectEngine(EngineTarget.BROWSING, m.engineId) },
+                EngineOption(m.engineId, s.batchEngineId == m.engineId, localSubtitle(m, state), onSelect = { vm.selectEngine(EngineTarget.BATCHES, m.engineId) },
                     trailing = {
                         when (state) {
                             ModelState.Missing -> TextAction(stringResource(UiR.string.action_download)) { vm.downloadModel(m) }
@@ -251,7 +262,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     CustomKeyRows(vm, sheets, s)
                     return@forEachIndexed
                 }
-                val selected = s.readerEngineId == e
+                val selected = s.batchEngineId == e
                 val hasKey = e in keys
                 val open = openCloud == e
                 val toggleDetails = { openCloud = if (open) null else e }
@@ -260,7 +271,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                         EngineId.GEMINI -> stringResource(UiR.string.set_engine_gemini_sub)
                         else -> s.modelFor(e)
                     },
-                    onSelect = { vm.selectEngine(EngineTarget.BROWSING, e) },
+                    onSelect = { vm.selectEngine(EngineTarget.BATCHES, e) },
                     onOpen = toggleDetails,
                     trailing = {
                         // The mark, not the "Key saved" chip: the chip took the width the engine's own name needed and
@@ -788,6 +799,13 @@ private fun ReaderPage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         SectionLabel(stringResource(UiR.string.set_page_translate_section))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             ValueRow(stringResource(UiR.string.set_page_translate_into), packName(pageTarget), onClick = { sheets.pageTarget = true })
+            CardDivider()
+            // One switch for every site, off until he asks: on, a page he opens spends tokens without a tap. The site's
+            // own switch stays what it was, and either one starting a page is enough.
+            ToggleCardRow(
+                stringResource(UiR.string.set_translate_on_open), s.translateOnOpen,
+                secondary = stringResource(UiR.string.set_translate_on_open_note),
+            ) { vm.setTranslateOnOpen(it) }
         }
         PageNote(stringResource(UiR.string.set_page_translate_note))
 
@@ -1440,8 +1458,9 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
                 // carries no font files, so a pick naming one this phone does not have could not letter a page.
                 val fonts = if (s.summary.fontsMissing == 0) "" else
                     "\n" + numberedString(UiR.string.backup_fonts_missing, s.summary.fontsMissing)
-                // A setting too long for this version is named instead of being written as a shorter, broken value:
-                // his list of servers is one JSON string, and a cut one reads back as no servers at all.
+                // The settings a file may not set are named instead of being written: they are answers about where
+                // this phone's pages go and what it may do with them, and a file from another phone - or one he was
+                // sent - does not get to change them without a tap. Each one is answered back so he knows what stayed.
                 val refused = if (s.summary.settingsRefused.isEmpty()) "" else
                     "\n" + stringResource(UiR.string.backup_settings_refused, s.summary.settingsRefused.joinToString(", "))
                 val line = stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) + folders + fonts + refused

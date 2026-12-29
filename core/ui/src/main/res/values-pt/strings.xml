@@ -115,6 +115,9 @@
     <string name="key_title">Chave do %1$s</string>
     <string name="key_hint">Chave de API</string>
     <string name="key_hint_saved">Chave de API (salva · deixe em branco para manter)</string>
+    <!-- Beside the key field: the key goes to the clipboard and is never shown. -->
+    <string name="key_copy">Copiar chave</string>
+    <string name="key_copied">Copiado</string>
     <string name="key_model">Modelo</string>
     <string name="key_model_shape_unknown">Este servidor ainda não disse qual é a forma dos seus ids de modelo, então a lista os mostra como vieram. O id em si é salvo e enviado exatamente como você digita.</string>
     <string name="key_model_not_for_chat">não serve para tradução</string>
@@ -330,6 +333,7 @@
     <string name="studio_status_cancelled">Cancelado</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">Parado</string>
+    <string name="studio_chapter_missing_page">Página %1$d</string>
     <string name="studio_page_ignore">Ignorar</string>
     <string name="studio_page_ignore_rest">Ignorar o resto</string>
     <string name="studio_ignored">Ignorado</string>
@@ -820,6 +824,9 @@
     <string name="set_engine_batches">Motor preferido para lotes</string>
     <string name="set_engine_send_images">Enviar imagens em vez de texto</string>
     <string name="set_engine_send_images_note">Desligado: o telemóvel lê o texto da página e só palavras são enviadas. Ligado: uma imagem por balão vai para o motor, que lê as letras sozinho. Custa muitos mais tokens por página.</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">Criar o glossário automaticamente</string>
+    <string name="set_auto_glossary_note">Cria o glossário de cada série sozinho ao terminar um capítulo. Desligar não apaga nada: os termos guardados ficam, e a criação manual no Studio continua a funcionar.</string>
     <string name="set_page_languages">Idiomas, notas e efeitos sonoros</string>
     <string name="set_page_languages_short">Idiomas e notas</string>
     <string name="set_page_languages_sub">%1$s → %2$s · efeitos: %3$s</string>
@@ -854,7 +861,7 @@
     <string name="backup_note">Um backup é um arquivo que você guarda onde quiser. Ele nunca contém chaves de API, outras configurações, modelos baixados nem arquivos do Studio.</string>
     <string name="backup_pick_folders">Escolhe outra vez estas pastas neste telemóvel: %1$s.</string>
     <string name="backup_fonts_missing">%1$d escolhas de fonte deste backup não estão neste telefone. Abra «Fontes do seu backup» para as baixar, ou mantenha Automático.</string>
-    <string name="backup_settings_refused">%1$s definições desta cópia eram longas demais para esta versão e não foram restauradas. Nada foi cortado.</string>
+    <string name="backup_settings_refused">Estas definições da cópia ficaram no telefone que a criou; este telefone manteve as suas: %1$s</string>
     <string name="backup_fonts_done">Concluir</string>
     <string name="backup_fonts_retry">Tentar de novo</string>
     <string name="backup_fonts_downloading">Baixando…</string>
@@ -928,6 +935,8 @@
     <string name="set_lettering">Legendagem</string>
     <string name="set_page_translate_section">Traduzir página (texto web)</string>
     <string name="set_page_translate_into">Traduzir menus e títulos para</string>
+    <string name="set_translate_on_open">Traduzir a página ao abrir</string>
+    <string name="set_translate_on_open_note">Ligado: a página que você abre começa a traduzir sozinha, sem toque, e gasta tokens em cada página. Desligado: você toca em Iniciar como agora.</string>
     <string name="set_page_translate_note">Leitor ⋮ › Traduzir página, com ML Kit</string>
     <string name="set_block_ads_note">Predefinição para novos sites; cada site pode desativar</string>
     <string name="set_block_lists">Listas de bloqueio</string>

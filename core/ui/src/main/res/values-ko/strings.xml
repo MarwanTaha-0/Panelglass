@@ -113,6 +113,9 @@
     <string name="key_title">%1$s 키</string>
     <string name="key_hint">API 키</string>
     <string name="key_hint_saved">API 키 (저장됨 · 비워 두면 유지)</string>
+    <!-- Beside the key field: the key goes to the clipboard and is never shown. -->
+    <string name="key_copy">키 복사</string>
+    <string name="key_copied">복사됨</string>
     <string name="key_model">모델</string>
     <string name="key_model_shape_unknown">이 서버는 아직 모델 ID 형식을 알려주지 않아 목록은 그대로 보여 줍니다. ID 자체는 입력한 그대로 저장하고 보냅니다.</string>
     <string name="key_model_not_for_chat">번역에 쓸 수 없음</string>
@@ -325,6 +328,7 @@
     <string name="studio_status_cancelled">연재 중단</string>
     <!-- Studio: a chapter whose last batch was stopped on it, so he can find it again. -->
     <string name="studio_chapter_stopped">중지됨</string>
+    <string name="studio_chapter_missing_page">%1$d페이지</string>
     <string name="studio_page_ignore">무시</string>
     <string name="studio_page_ignore_rest">나머지 무시</string>
     <string name="studio_ignored">무시됨</string>
@@ -804,6 +808,9 @@
     <string name="set_engine_batches">배치용 기본 엔진</string>
     <string name="set_engine_send_images">텍스트 대신 이미지 보내기</string>
     <string name="set_engine_send_images_note">끔: 휴대폰이 페이지의 글자를 읽고 단어만 보냅니다. 켬: 말풍선마다 이미지가 엔진으로 전달되어 엔진이 글자를 직접 읽습니다. 페이지마다 토큰이 훨씬 많이 듭니다.</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">용어집 자동 만들기</string>
+    <string name="set_auto_glossary_note">챕터가 끝나면 시리즈의 용어집을 자동으로 만듭니다. 끄더라도 저장된 용어는 지워지지 않고, Studio에서 직접 만드는 기능은 그대로 작동합니다.</string>
     <string name="set_page_languages">언어, 메모 및 효과음</string>
     <string name="set_page_languages_short">언어 및 메모</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 효과음: %3$s</string>
@@ -838,7 +845,7 @@
     <string name="backup_note">백업은 원하는 곳에 보관하는 파일입니다. API 키, 다른 설정, 다운로드한 모델, 스튜디오 파일은 포함되지 않습니다.</string>
     <string name="backup_pick_folders">이 휴대전화에서 이 폴더를 다시 선택하세요: %1$s.</string>
     <string name="backup_fonts_missing">이 백업의 글꼴 선택 %1$d개가 이 기기에 없습니다. ‘백업의 글꼴’을 열어 내려받거나 자동으로 두세요.</string>
-    <string name="backup_settings_refused">이 백업의 설정 %1$s개가 이 버전에 비해 너무 길어 복원되지 않았습니다. 잘라낸 것은 없습니다.</string>
+    <string name="backup_settings_refused">백업의 이 설정들은 백업을 만든 기기에 남았고, 이 기기는 자체 설정을 유지했습니다: %1$s</string>
     <string name="backup_fonts_done">완료</string>
     <string name="backup_fonts_retry">다시 시도</string>
     <string name="backup_fonts_downloading">내려받는 중…</string>
@@ -912,6 +919,8 @@
     <string name="set_lettering">식자</string>
     <string name="set_page_translate_section">페이지 번역(웹 텍스트)</string>
     <string name="set_page_translate_into">메뉴와 제목 번역 언어</string>
+    <string name="set_translate_on_open">페이지를 열 때 번역</string>
+    <string name="set_translate_on_open_note">켜짐: 연 페이지가 탭 없이 스스로 번역을 시작하고, 여는 페이지마다 토큰을 사용합니다. 꺼짐: 지금처럼 시작을 누릅니다.</string>
     <string name="set_page_translate_note">리더 ⋮ › 페이지 번역(ML Kit)</string>
     <string name="set_block_ads_note">새 사이트의 기본값이며 사이트마다 끌 수 있습니다</string>
     <string name="set_block_lists">차단 목록</string>

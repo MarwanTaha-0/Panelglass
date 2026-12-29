@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.settings
 import android.app.ActivityManager
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.EngineId
@@ -137,6 +138,25 @@ class SettingsViewModelTest {
         vm.saveEngineConfig(EngineId.GEMINI, "invented-key", "gemini-flash-latest")
         batchEngineBecomes(EngineId.GEMINI)
         assertEquals("saving a key does not move the reader's engine", EngineId.GOOGLE, settings.current().readerEngineId)
+    }
+
+    /**
+     * The engines list is the batch's choice: picking one of his own entries there sets the entry a batch translates
+     * with, and leaves the key the reader translates with where it was. Without it the batch and its ladder always
+     * started from the head of his order, however he arranged it.
+     */
+    @Test fun pickingACustomEntryInTheListSetsTheBatchEntryAndNotTheReaders() = runBlocking<Unit> {
+        val vm = vm()
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        vm.selectCustomEntry("c2")
+        withTimeout(5_000) { while (settings.current().batchCustomSelectedId != "c2") delay(10) }
+        assertEquals("the batch translates with the entry he picked", "c2", settings.current().batchCustomKeyInUse()?.id)
+        assertNull("the key the reader translates with was not moved", settings.current().customSelectedId)
     }
 
     /** Try answers about the choice he picked last: the batch engine can be checked without changing what the reader uses. */

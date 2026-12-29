@@ -126,7 +126,9 @@ internal class SettingsSheets {
  * for Custom AI, and the engine's single key sheet for every other provider.
  */
 internal fun SettingsSheets.openKey(engine: EngineId, s: Settings) {
-    if (engine == EngineId.CUSTOM) customKeyFor = CustomKeyTarget(s.customKeyInUse()?.id) else keyFor = engine
+    // Custom AI's row is the batch's engine, so its key sheet opens the entry a batch translates with - the same entry
+    // the list marks.
+    if (engine == EngineId.CUSTOM) customKeyFor = CustomKeyTarget(s.batchCustomKeyInUse()?.id) else keyFor = engine
 }
 
 /**
@@ -282,6 +284,8 @@ private fun SettingsSheetsHost(vm: SettingsViewModel, sheets: SettingsSheets, on
             currentModel = entry?.model.orEmpty(),
             onSave = { key, model, baseUrl, think -> vm.saveCustomEntry(entry?.id, key, model, baseUrl, think) },
             onRemove = if (entry != null && entry.id in keyed) ({ vm.removeCustomEntryKey(entry.id) }) else null,
+            // His key can be copied out of the sheet without ever being shown: the saved one, or what he has typed.
+            onCopyKey = entry?.id?.let { id -> suspend { vm.savedCustomKey(id) } },
             onDismiss = { sheets.customKeyFor = null; vm.clearNeedsKey() },
             currentBaseUrl = entry?.baseUrl.orEmpty(),
             allowThinking = entry?.allowThinking == true,

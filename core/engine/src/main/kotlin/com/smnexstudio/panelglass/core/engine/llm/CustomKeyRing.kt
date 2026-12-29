@@ -25,8 +25,18 @@ import com.smnexstudio.panelglass.core.model.maySwitchKey
  */
 class CustomKeyRing(private val settings: SettingsRepository, private val keys: SecureKeyStore) {
 
-    /** Runs [attempt] with a key, walking his order when auto-switch allows it, and answers what the first success did. */
-    suspend fun <T> withKey(engine: EngineId, attempt: suspend (entry: CustomAiEntry, key: String) -> T): T {
+    /**
+     * Runs [attempt] with a key, walking his order when auto-switch allows it, and answers what the first success did.
+     *
+     * [prefer] is the entry the caller is working with - a Studio batch's own pick - and it is where the walk starts
+     * when the order still holds it. Null, or an entry that has since been deleted, falls back to the selection the app
+     * keeps for reading.
+     */
+    suspend fun <T> withKey(
+        engine: EngineId,
+        prefer: String? = null,
+        attempt: suspend (entry: CustomAiEntry, key: String) -> T,
+    ): T {
         val s = settings.current()
         val order = s.customKeys
         // Before the first start has written the list there is one address and one key, as an older version kept them.
@@ -35,9 +45,14 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
             val key = keys.get(engine) ?: throw EngineException(EngineFailure.MissingKey(engine))
             return attempt(CustomAiEntry(CustomAiEntry.FIRST_ID, s.customBaseUrl, s.modelFor(engine)), key)
         }
-        val selectedId = s.customKeyInUse()?.id
+        val selectedId = prefer?.takeIf { wanted -> order.any { it.id == wanted } } ?: s.customKeyInUse()?.id
         val start = order.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
-        val walk = if (s.autoSwitchCustomKeys) order.drop(start) + order.take(start) else listOf(order[start])
+        // A caller that names an entry is a Studio batch, and inside a batch the ladder owns which model translates: the
+        // ring walks nothing there, so a page is asked at the entry the batch is on and a refusal reaches the ladder that
+        // decides where to move. Walking here would spend the other keys under the page and hide from the ladder which
+        // model answered, and every page would start again at the entry the batch had already left.
+        val walks = s.autoSwitchCustomKeys && prefer == null
+        val walk = if (walks) order.drop(start) + order.take(start) else listOf(order[start])
 
         val troubles = mutableListOf<KeyTrouble>()
         for (entry in walk) {
@@ -45,17 +60,19 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
             val key = keys.getCustom(entry.id)
             if (key == null) {
                 val failure = EngineFailure.MissingKey(engine)
-                if (!s.autoSwitchCustomKeys) throw EngineException(failure)
+                if (!walks) throw EngineException(failure)
                 troubles += KeyTrouble(label, failure)
                 continue
             }
             try {
                 val value = attempt(entry, key)
                 // The key that answered is the one the app uses from now on, and his order is left exactly as he set it.
-                if (entry.id != selectedId) settings.setCustomSelectedKey(entry.id)
+                // Unless the caller named the entry it belongs to: a batch works through its own pick, and a batch's
+                // page is not what moves the key the reader is on.
+                if (prefer == null && entry.id != selectedId) settings.setCustomSelectedKey(entry.id)
                 return value
             } catch (e: EngineException) {
-                if (!s.autoSwitchCustomKeys || !e.failure.maySwitchKey) throw e
+                if (!walks || !e.failure.maySwitchKey) throw e
                 troubles += KeyTrouble(label, e.failure)
             }
         }

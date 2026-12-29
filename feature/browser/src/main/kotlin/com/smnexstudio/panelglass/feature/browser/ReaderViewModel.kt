@@ -79,6 +79,7 @@ import com.smnexstudio.panelglass.core.model.PrefetchRecord
 import com.smnexstudio.panelglass.core.model.PrefetchVerdict
 import com.smnexstudio.panelglass.core.model.prefetchCannotFetch
 import com.smnexstudio.panelglass.core.model.prefetchScaleKey
+import com.smnexstudio.panelglass.core.model.prefetchZoomKey
 import com.smnexstudio.panelglass.core.model.StoredPrefetchRecord
 import okhttp3.OkHttpClient
 import com.smnexstudio.panelglass.core.model.PageResult
@@ -556,8 +557,16 @@ class ReaderViewModel @Inject constructor(
     private var cookieSource: (String) -> String? =
         { url -> runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull() }
 
+    /**
+     * The private window's profile while one is open, so the prepare-ahead render draws on it rather than on the app's.
+     *
+     * Set from the same call that points image fetching at that store, and null again for an ordinary window.
+     */
+    private var privateStore: PrivateBrowserStore? = null
+
     /** Points image fetching at [store]'s cookies, or back at the app's jar when there is no private window. */
     internal fun useStoreCookies(store: PrivateBrowserStore?) {
+        privateStore = store
         cookieSource = cookieSourceForWindow(store) { url ->
             runCatching { CookieManager.getInstance().getCookie(url) }.getOrNull()
         }
@@ -701,6 +710,8 @@ class ReaderViewModel @Inject constructor(
             blockList = client.blockList,
             // A private window writes no prepare-ahead line at all: the log outlives the window.
             log = !privateWindow,
+            // And it draws on its own profile: a render on the app's would leave the session behind the window.
+            store = privateStore,
         )
     }
 
@@ -889,7 +900,8 @@ class ReaderViewModel @Inject constructor(
             return
         }
         val engine = cfg.engineId.name
-        val scaleKey = prefetchScaleKey(scale)
+        // The proof's own zoom, not its band: a pinch inside the band still means the capture it started from is stale.
+        val scaleKey = prefetchZoomKey(scale)
         val key = hiddenWindowKey(host, engine, scale)
         val identity = prefetchRecord.verdict(host, engine, scale)
         val noFetch = prefetchCannotFetch(settings.value.prefetchChecks, host, engine, scale)
@@ -901,7 +913,7 @@ class ReaderViewModel @Inject constructor(
             prefetchSample = PrefetchSample(chapter, cfg, current, scale, viewportText, centreRect, centreRegions)
         }
         fun stillHere() = web === view && _ui.value.url == chapter && _ui.value.config == cfg &&
-            prefetchScaleKey(_zoom.value) == scaleKey && _screen.value.active && !pageText.hidden.value
+            prefetchZoomKey(_zoom.value) == scaleKey && _screen.value.active && !pageText.hidden.value
 
         if (prefetchProof?.isActive == true) {
             prefetchWork.value = PrefetchWhy.CHECK_PENDING
@@ -1638,7 +1650,7 @@ class ReaderViewModel @Inject constructor(
                 prefetchWork.value = PrefetchWhy.CHECK_PENDING
                 val sample = prefetchSample?.takeIf {
                     it.chapter == _ui.value.url && it.cfg == _ui.value.config &&
-                        prefetchScaleKey(it.scale) == prefetchScaleKey(_zoom.value)
+                        prefetchZoomKey(it.scale) == prefetchZoomKey(_zoom.value)
                 }
                 if (sample != null) prepareAfterViewport(sample.cfg, sample.identity, sample.scale, sample.text)
                 else if (_screen.value.active && capture != null) {
@@ -2933,6 +2945,10 @@ class ReaderViewModel @Inject constructor(
         privateWindow: Boolean = false,
     ) {
         this.privateWindow = privateWindow
+        // The dump writes a screenshot, the fetched bytes, a URL and the page's own text, so it is closed for the length
+        // of a private window and opened again by the next ordinary one: this line runs for every attach, and an
+        // ordinary window is the only thing that turns it back on.
+        CompareDump.setEnabled(!privateWindow)
         // A private window files its checks in its own record, which is this object and nothing else: it prepares like
         // any window and leaves nothing behind when it closes.
         if (privateWindow) privateRecord = MemoryPrefetchRecord()

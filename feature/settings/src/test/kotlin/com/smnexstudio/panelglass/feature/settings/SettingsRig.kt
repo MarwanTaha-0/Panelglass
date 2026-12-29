@@ -61,6 +61,12 @@ internal class SettingsRig(private val context: Context) {
      * Empty, which is what every other test in this module wants, means the request fails at once.
      */
     val replies = mutableListOf<Pair<Int, String>>()
+
+    /**
+     * Set to hold every answered request open until it completes: the real probe is a network walk, and a fake that
+     * answers at once would finish before a test could close the screen under it.
+     */
+    var holdRequests: CompletableDeferred<Unit>? = null
     val glossary = GlossaryRepository(db)
     val patchCache = PatchCache(File(root, "patches"))
     /** Settings › Reader › Block lists › Update: answers [blockListsUpdate] and counts the calls. */
@@ -98,6 +104,9 @@ internal class SettingsRig(private val context: Context) {
                 synchronized(attempted) { attempted += chain.request().url.host }
                 val reply = synchronized(replies) { if (replies.isEmpty()) null else replies.removeAt(0) }
                     ?: throw IOException("offline")
+                // Held after the attempt is recorded and before it is answered, so a test has a request that is really
+                // running - the probe, in the settings tests - while it does what it wants to test.
+                holdRequests?.let { kotlinx.coroutines.runBlocking { it.await() } }
                 okhttp3.Response.Builder()
                     .request(chain.request()).protocol(okhttp3.Protocol.HTTP_1_1)
                     .code(reply.first).message("rig")

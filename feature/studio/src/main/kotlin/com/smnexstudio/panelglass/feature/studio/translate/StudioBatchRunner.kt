@@ -925,6 +925,15 @@ class StudioBatchRunner @Inject constructor(
             // Only a chapter whose work is over loses its copy: one already in the library, and one the user stopped.
             // Anything else is work in progress, and dropping it would make the next attempt start from page one.
             if (item.status != BatchStatus.DONE && item.status != BatchStatus.CANCELLED) return@forEach
+            // A chapter the batch was stopped on that still holds translated pages is work he paid for: its copy is
+            // what the next attempt carries on from, so it stays whether the record calls it done or stopped. Only one
+            // chapter used to be kept - the one the record was on - and a stop that landed between two chapters left
+            // the others holding pages that the next open deleted.
+            if (item.status == BatchStatus.CANCELLED &&
+                repo.pageList(item.chapterId).any { StudioStage.TRANSLATED in it.stages }
+            ) {
+                return@forEach
+            }
             // The record names the entry a save created only when the save itself created it, and only then is the save
             // folder known to hold this chapter. A chapter it names no entry for keeps the old path - through the trash,
             // where it can be put back: it may be one that finished with no save folder picked, and then these pages are
@@ -1035,7 +1044,8 @@ class StudioBatchRunner @Inject constructor(
                 q = q.withChapter(index, fresh).withStatus(index, BatchStatus.QUEUED)
                 write(q)
             }
-            val pages = repo.pageList(chapterId).size
+            val chapterPages = repo.pageList(chapterId)
+            val pages = chapterPages.size
             // A chapter that holds no page cannot be run, and must not read as one that was: nothing is read, nothing
             // is paid for, and the save would refuse it ("no pages") and say the chapter could not be *saved*, which
             // names the wrong thing and hides that there was nothing to translate at all. It goes on the problem list
@@ -1050,7 +1060,17 @@ class StudioBatchRunner @Inject constructor(
             // A chapter run for a selection counts the pages of that selection: the batch's progress is about the work
             // it was asked for, not about the pages it was told to leave alone.
             val targets = q.items.getOrNull(index)?.pageIds?.toSet()?.takeIf { it.isNotEmpty() }
-            q = q.copy(current = index, pagesInCurrent = 0, pagesInChapter = targets?.size ?: pages, updatedAt = now())
+            // What the chapter already holds before this pass starts. A chapter is picked up again when a page of it
+            // failed, and the run's own count is only what that pass did: the sheet's counter used to start at zero
+            // again, so a chapter of 77 pages with 76 of them translated read as "page 1 of 77" - the chapter starting
+            // over, which it was not.
+            val alreadyTranslated = chapterPages.count {
+                StudioStage.TRANSLATED in it.stages && (targets == null || it.id in targets)
+            }
+            q = q.copy(
+                current = index, pagesInCurrent = alreadyTranslated, pagesInChapter = targets?.size ?: pages,
+                updatedAt = now(),
+            )
                 .withStatus(index, BatchStatus.RUNNING)
             q = q.copy(pagesTotal = q.pagesBefore + pages + pagesAfter(q, index))
             write(q)
@@ -1084,8 +1104,11 @@ class StudioBatchRunner @Inject constructor(
                             // overwrote it, and the next page carried on as if nothing had been pressed.
                             q = publishProgress(q)
                         }
-                        if (run.done != q.pagesInCurrent) {
-                            q = q.copy(pagesInCurrent = run.done, updatedAt = now())
+                        // The pages this pass did, on top of the ones the chapter came in with: the counter reads the
+                        // chapter's own progress and not the pass's.
+                        val shown = alreadyTranslated + run.done
+                        if (shown != q.pagesInCurrent) {
+                            q = q.copy(pagesInCurrent = shown, updatedAt = now())
                             q = publishProgress(q)
                         }
                     }
@@ -1109,7 +1132,11 @@ class StudioBatchRunner @Inject constructor(
                 if (mangaId != null && glossaryBuild != null) {
                     scope.launch {
                         runCatching {
-                            if (glossaryBuild.worthBuilding(mangaId)) glossaryBuild.build(mangaId, automatic = true)
+                            // His switch, read at the moment the chapter ends: off means no build runs by itself. The
+                            // Studio's own press is not gated by it, and nothing already stored is touched.
+                            if (buildsGlossaryAutomatically(settings.current().autoGlossary, glossaryBuild.worthBuilding(mangaId))) {
+                                glossaryBuild.build(mangaId, automatic = true)
+                            }
                         }
                     }
                 }
@@ -1151,12 +1178,22 @@ class StudioBatchRunner @Inject constructor(
                 // there records no entry, and a batch that finished with no save folder picked records neither. Only this
                 // can tell "written" from "nothing was written anywhere".
                 if (saved is ChapterSave.Saved) q = q.withWritten(index, true)
+                // The record says the chapter is done before its working copy goes: a copy dropped under a record that
+                // still called the chapter unfinished is a chapter the next attempt copies in from the source tree and
+                // translates from page one, paid for twice. What is not done here is telling the queue: it reads as
+                // done only once the copy is actually gone, which is what the screen and the sheet have always been
+                // given, and what a test of a finished chapter waits on.
+                val settled = q.copy(paused = _queue.value?.paused ?: q.paused)
+                writeRecord { settled }
                 // The save folder holds this chapter now, so the working copy goes: the app keeps no second copy of a
-                // chapter it has already written out. It goes before the queue says the chapter is done, so "done" is
-                // only ever read once the copy is actually gone. A chapter that finished with no save folder picked
-                // keeps its pages, because there they are the only copy, not a duplicate of anything.
-                if (saved is ChapterSave.Saved) release(chapterId, forGood = true)
-                write(q)
+                // chapter it has already written out. Unless he stopped the batch while it was being saved - then the
+                // record he wants is his, and this copy is the only one left of a chapter that record does not call
+                // done. A chapter that finished with no save folder picked keeps its pages either way, because there
+                // they are the only copy, not a duplicate of anything.
+                if (saved is ChapterSave.Saved && stillWanted(_queue.value?.items?.getOrNull(index)?.status)) {
+                    release(chapterId, forGood = true)
+                }
+                publish(settled)
                 // A chapter that could not be written is recorded and the batch carries on: the user asked for the rest
                 // of the series, and one chapter he has to deal with should not cost him the others. The record stays
                 // until he opens it, which is why it is kept apart from the queue that a finished batch drops.
@@ -1216,11 +1253,19 @@ class StudioBatchRunner @Inject constructor(
                 }
                 if (end.failedPages > 0) {
                     // With no engine failure behind it, the pages are what could not be read: that is the one case where
-                    // "try again" cannot help, so the record keeps the difference for the row to act on.
+                    // "try again" cannot help, so the record keeps the difference for the row to act on. The pages are
+                    // named by their number on the chapter, which is what he is looking for when he opens the row.
                     val cause = if (failure == null) PageFailure.SOURCE else PageFailure.ENGINE
+                    val numbers = chapterPages.filter { it.id in end.failedPageIds }.map { it.index + 1 }.sorted()
+                    val where = when {
+                        numbers.isEmpty() -> ""
+                        numbers.size == 1 -> "page ${numbers.first()}"
+                        else -> "pages " + numbers.joinToString(", ")
+                    }
+                    val why = reasonOf(failure)
                     record(
                         chapterId, ProblemKind.PAGES_FAILED, pages = end.failedPages, pageFailure = cause,
-                        detail = reasonOf(failure),
+                        detail = listOf(where, why).filter { it.isNotEmpty() }.joinToString(": "),
                     )
                 } else {
                     // The chapter stopped with no page counted as failed: the run's own last failure is what says why,
@@ -1485,9 +1530,7 @@ class StudioBatchRunner @Inject constructor(
             // A closed or replaced batch is no longer ours. For the same batch, finalize the live record:
             // a cancel-and-remove can have cleared its saved entries while the driver was finishing.
             if (current == null || current.startedAt != q.startedAt) current
-            else current.items.indices.fold(current) { acc, i ->
-                if (acc.items[i].status == BatchStatus.QUEUED) acc.withStatus(i, BatchStatus.CANCELLED) else acc
-            }.copy(paused = false, updatedAt = finishedAt)
+            else closedAtEnd(current).copy(paused = false, updatedAt = finishedAt)
         }
         if (previous?.startedAt != q.startedAt) return
         publishHold()
@@ -1500,6 +1543,30 @@ class StudioBatchRunner @Inject constructor(
         // copied in again as work still to do. This predicate was its own copy of the rule and left that chapter out.
         writeRecordSoon { _queue.value?.takeIf { it.active } }
     }
+
+    /**
+     * The record a drive leaves behind: every chapter it never finished is closed, whether it was waiting or being
+     * worked on.
+     *
+     * A RUNNING item left in the record keeps the batch reading as one still going ([BatchQueue.active]), so the next
+     * app open offers to carry on a batch that has nothing behind it, and the chapter it was on is run again over pages
+     * it already paid for. What was done or failed is left exactly as it is: those are answers, not a stop.
+     */
+    internal fun closedAtEnd(queue: BatchQueue): BatchQueue = queue.items.indices.fold(queue) { acc, i ->
+        when (acc.items[i].status) {
+            BatchStatus.QUEUED, BatchStatus.RUNNING -> acc.withStatus(i, BatchStatus.CANCELLED)
+            else -> acc
+        }
+    }
+
+    /**
+     * Whether a saved chapter's working copy may go: unless the batch was stopped while that chapter was being saved.
+     *
+     * The status read here is the queue's own, which at this point still reads the chapter as running - the done is
+     * published after the copy is gone. A stop is the one answer that arrives in between, and it is the one that must
+     * keep the copy.
+     */
+    internal fun stillWanted(status: BatchStatus?): Boolean = status != BatchStatus.CANCELLED
 
     /** The pages the chapters after [index] still hold, so the batch's total is known from its first chapter on. */
     private suspend fun pagesAfter(q: BatchQueue, index: Int): Int =
@@ -1564,3 +1631,12 @@ class StudioBatchRunner @Inject constructor(
         const val TAG = "StudioBatchRunner"
     }
 }
+
+/**
+ * Whether a finished chapter builds its series' glossary by itself.
+ *
+ * Two answers, and the switch comes first: off means no call at all, whatever the build would have found. On, the build
+ * asks whether there is anything new to read, so a quiet library still costs nothing.
+ */
+internal fun buildsGlossaryAutomatically(autoGlossary: Boolean, worthBuilding: Boolean): Boolean =
+    autoGlossary && worthBuilding

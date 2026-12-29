@@ -7,7 +7,8 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 class ReleaseInfoTest {
-    private val base = "https://github.com/smnexstudio/Panelglass/releases/download/v0.3.0/"
+    // The repository the build reads its updates from, not an owner written into the test: a fork passes its own.
+    private val base = "https://github.com/${ReleaseInfo.REPO}/releases/download/v0.3.0/"
 
     /** The shape of GitHub's `releases/latest` reply, as release.yml publishes it (APK + .sha256). */
     private fun reply(

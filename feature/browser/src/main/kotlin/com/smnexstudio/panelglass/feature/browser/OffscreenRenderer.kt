@@ -62,6 +62,14 @@ class OffscreenRenderer(private val context: Context) {
         blockList: BlockList = BlockList.EMPTY,
         /** Whether this render may write a line. A private window's render writes none: the log outlives the window. */
         log: Boolean = true,
+        /**
+         * The private window's own profile, while one is open.
+         *
+         * A render in a private window used to draw on the app's ordinary profile: the page it loaded was the session
+         * the window exists to keep apart, and what it left there outlived the window. Adopted before the view reports a
+         * setting, because the platform refuses the choice after that.
+         */
+        store: PrivateBrowserStore? = null,
     ): OffscreenRender? =
         withContext(Dispatchers.Main) {
             val texture = SurfaceTexture(false)
@@ -79,6 +87,8 @@ class OffscreenRenderer(private val context: Context) {
                         val p = runCatching { Presentation(context, display.display) }.getOrNull()
                         if (p == null) { cont.resume(null); return@post }
                         val view = WebView(p.context)
+                        // Before anything else: the profile is chosen before the view loads or reports a setting.
+                        store?.adopt(view)
                         view.settings.javaScriptEnabled = true
                         web = view
                         p.setContentView(view, ViewGroup.LayoutParams(width, height))

@@ -223,6 +223,7 @@ class CustomOpenAiEngineTest {
 
         val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
         assertTrue(e.failure is EngineFailure.Unavailable)
+        // Four degrees and the two field-less attempts.
         assertEquals(6, server.requestCount)
     }
 

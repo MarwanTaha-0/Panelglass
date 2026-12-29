@@ -260,6 +260,22 @@ class SettingsScreenTest {
         compose.onAllNodesWithText(s(UiR.string.theme_tag_panel_pop)).onFirst().assertExists()
     }
 
+    /**
+     * The one switch that starts a page by itself, and it is off until he turns it on.
+     *
+     * It is not a site's switch: one tap here covers every site, and a page that starts on its own spends tokens without
+     * a tap, which is why it ships closed.
+     */
+    @Test fun translatingAPageWhenItOpensIsHisToTurnOn() {
+        screen()
+        open(UiR.string.nav_sites)
+        assertFalse("a page starts translating on its own before he asked for it", current().translateOnOpen)
+        switchOf(s(UiR.string.set_translate_on_open)).performScrollTo().tap()
+        eventually { current().translateOnOpen }
+        switchOf(s(UiR.string.set_translate_on_open)).performScrollTo().tap()
+        eventually { !current().translateOnOpen }
+    }
+
     @Test fun studioRunsCanWaitForTheCharger() {
         screen()
         open(UiR.string.nav_studio)
@@ -353,16 +369,29 @@ class SettingsScreenTest {
     }
 
     /**
-     * The list's discs are the browsing choice: only a disc selects, and the name of an engine does not. That is the
-     * engine a page he opens is read with.
+     * The list's discs are the batch choice: only a disc selects, and the name of an engine does not.
+     *
+     * Marwan's rule: the engine a page he opens is read with is not picked from this list at all. It stays where it is
+     * - the on-device engine - until he moves it himself from its own row above, so a tap in the list can only ever be
+     * about a batch.
      */
-    @Test fun theCheckDiscSelectsAnEngine() {
+    @Test fun theCheckDiscSelectsTheBatchEngine() {
         screen()
         open(UiR.string.set_page_engine)
         compose.onNodeWithText(EngineId.QWEN15_LOCAL.uiName(context)).assertHasNoClickAction()
         compose.onNodeWithContentDescription(EngineId.QWEN15_LOCAL.uiName(context)).tap()
+        eventually { current().batchEngineId == EngineId.QWEN15_LOCAL }
+        assertEquals("a disc changed the engine a page is read with", EngineId.GOOGLE, current().readerEngineId)
+    }
+
+    /** The reading choice is changed from its own row and nowhere else, and it moves nothing else. */
+    @Test fun theBrowsingRowsPickerChangesTheReaderOnly() {
+        screen()
+        open(UiR.string.set_page_engine)
+        clickableWithText(s(UiR.string.set_engine_browsing)).tap()
+        compose.onNodeWithContentDescription(s(UiR.string.cd_select_engine, EngineId.QWEN15_LOCAL.uiName(context))).tap()
         eventually { current().readerEngineId == EngineId.QWEN15_LOCAL }
-        assertEquals("a disc never sets the batch engine", EngineId.GOOGLE, current().batchEngineId)
+        assertEquals("the reader's own pick moved the batch engine too", EngineId.GOOGLE, current().batchEngineId)
     }
 
     /**

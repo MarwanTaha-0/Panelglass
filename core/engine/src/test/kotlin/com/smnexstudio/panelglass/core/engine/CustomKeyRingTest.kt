@@ -134,6 +134,62 @@ class CustomKeyRingTest {
         return CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
     }
 
+    /**
+     * Inside a batch nothing but the ladder switches: a page that names its entry is asked at that entry once.
+     *
+     * With auto-switch on, the ring used to walk his keys under the page before the batch saw the failure: the page was
+     * paid for at every key, the model that answered was invisible to the ladder, and every page after it started again
+     * at the entry the batch had already left. One entry, one call, and the refusal goes back to the ladder.
+     */
+    @Test
+    fun withAutoSwitchOnABatchPageIsAskedAtItsEntryOnly() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"Rate limit reached for requests"}}"""))
+
+        val e = assertThrows(EngineException::class.java) {
+            runBlocking { engine.translate(TranslateRequest(items, Lang.JA, Lang.EN, customEntryId = "c1")) }
+        }
+        assertTrue(e.failure is EngineFailure.RateLimited, "the batch's own failure did not reach the ladder: ${e.failure}")
+        assertEquals(1, server.requestCount, "the batch's page walked his keys under itself")
+        assertNull(settings.current().customSelectedId, "a batch page moved the reader's pointer")
+    }
+
+    /**
+     * A page that names its entry is asked at that entry in every shape, not only the JSON one.
+     *
+     * The pair contract and the plain and PLaMo calls took their key, address and model straight from the selection, so a
+     * batch that moved off a model went on asking the one it left, page after page, and the move changed nothing for
+     * those pages.
+     */
+    @Test
+    fun aContractPageIsAskedAtTheEntryTheRequestNames() = runBlocking {
+        val base = server.url("/v1").toString()
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", base, "m-one", 1, contract = "PLAMO_TRANSLATE", contractManual = true),
+                CustomAiEntry("c2", base, "m-two", 2, contract = "PLAMO_TRANSLATE", contractManual = true),
+            ),
+        )
+        keys.setCustom("c1", "k-one")
+        keys.setCustom("c2", "k-two")
+        // What the app keeps for reading is the head of his order: the page names the second entry.
+        settings.setCustomSelectedKey("c1")
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+        // PLaMo answers one line per line of the page, in order, with no separator of its own.
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"Hello\nThanks"}}]}"""))
+
+        engine.translate(TranslateRequest(items, Lang.JA, Lang.EN, customEntryId = "c2"))
+
+        val sent = server.takeRequest()
+        val body = sent.body.readUtf8()
+        assertEquals(
+            "Bearer k-two", sent.getHeader("Authorization"),
+            "the page was asked with the selected entry's key, not the named one's",
+        )
+        assertTrue(body.contains("\"m-two\""), "the page did not name the entry's own model: $body")
+    }
+
     private fun refused() = MockResponse().setResponseCode(401).setBody("""{"error":{"message":"bad key"}}""")
 
     @Test
@@ -247,6 +303,44 @@ class CustomKeyRingTest {
         assertEquals(1, server.requestCount)
         assertEquals("c2", settings.current().customSelectedId)
         assertNull(keys.getCustom("c1"))
+    }
+
+    /**
+     * A request that names its entry is sent through that entry, not through the selection the reader is on.
+     *
+     * The Studio's batches pick their own key, and a page of theirs belongs to that key: the reader's last pick is not
+     * what a batch's pages are translated with, and a batch must not move the reader's pick either.
+     */
+    @Test
+    fun aRequestThatNamesItsEntryGoesThroughIt() = runBlocking {
+        val one = server.url("/one/v1").toString()
+        val two = server.url("/two/v1").toString()
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", one, "m-one"), CustomAiEntry("c2", two, "m-two")))
+        keys.setCustom("c1", "k-one")
+        keys.setCustom("c2", "k-two")
+        settings.setCustomSelectedKey("c1")
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+
+        server.enqueue(MockResponse().setBody(ok))
+        val out = engine.translate(TranslateRequest(items, Lang.JA, Lang.EN, customEntryId = "c2"))
+
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+        assertEquals("/two/v1/chat/completions", server.takeRequest().path, "the batch's own entry answered")
+    }
+
+    /** An entry that has since been deleted is not a wall: the request falls back to the selection the app keeps. */
+    @Test
+    fun anEntryThatIsGoneFallsBackToTheSelection() = runBlocking {
+        val one = server.url("/one/v1").toString()
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", one, "m-one")))
+        keys.setCustom("c1", "k-one")
+        settings.setCustomSelectedKey("c1")
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(TranslateRequest(items, Lang.JA, Lang.EN, customEntryId = "deleted"))
+
+        assertEquals("/one/v1/chat/completions", server.takeRequest().path)
     }
 
     @Test

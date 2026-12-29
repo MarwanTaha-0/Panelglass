@@ -60,6 +60,13 @@ data class Settings(
      * Only an engine that can read a crop uses this ([EngineId.readsCrops]); for the rest it changes nothing.
      */
     val sendImagesToEngine: Boolean = false,
+    /**
+     * Whether a series' own glossary is built by itself after a finished chapter.
+     *
+     * On unless he turns it off: the build is what gives a series its names and, with them, the characters' genders. Off
+     * stops only the automatic run - the Studio's own build still works - and touches nothing already stored.
+     */
+    val autoGlossary: Boolean = true,
     val adBlockDefault: Boolean = true,
     /** Hide the boxes a page draws itself; its own switch, and [Site.hideAdBoxes] overrides it site by site. */
     val hideAdBoxesDefault: Boolean = true,
@@ -131,7 +138,12 @@ data class Settings(
      * is not evidence for this one.
      */
     val prefetchChecks: Set<String> = emptySet(),
-    // Read by the reader, but no screen changes it: unexposed on purpose, by the owner's call.
+    /**
+     * Whether a page he opens starts translating by itself, for every site at once (Settings › Reader).
+     *
+     * Off by default, and his to turn on: a page that starts on its own spends tokens without a tap, so it is a cost he
+     * has to ask for. A site's own switch is separate and either one is enough.
+     */
     val translateOnOpen: Boolean = false,
     val blockListUpdatedAt: Long = 0L,
     val appTheme: AppTheme = AppTheme.DEFAULT,
@@ -226,6 +238,14 @@ data class Settings(
     val customKeys: List<CustomAiEntry> = emptyList(),
     /** Which of [customKeys] the app translates with; null, or an entry that has since gone, means the head of the order. */
     val customSelectedId: String? = null,
+    /**
+     * Which of [customKeys] a Studio batch translates with, kept apart from [customSelectedId].
+     *
+     * Marwan's call: the two choices are his separately. Picking a key in the engines list - which is the batch choice -
+     * must not move the key the reader translates with, and the other way round. Null, or an entry that has since gone,
+     * means the head of his order, so a phone that never picked one for batches reads the same as before.
+     */
+    val batchCustomSelectedId: String? = null,
     /** Whether a key that fails hands over to the next one in his order. Off: he picks the key and a failure changes nothing. */
     val autoSwitchCustomKeys: Boolean = false,
     /**
@@ -242,6 +262,15 @@ data class Settings(
     /** When [customThinkingCaps] was written for an entry: the facts expire rather than being trusted for ever. */
     val customThinkingCapsAt: Map<String, Long> = emptyMap(),
     /**
+     * What one entry learned about one model's thinking control, keyed `"<entry id>|<model id>"`: the field that worked
+     * (the field and its value, as the engine stores it), or [CustomAiEntry.THINKING_REFUSED] when the model refused
+     * the route's own field.
+     *
+     * Per model rather than per entry because one entry holds several models, and a control that stops one is a 400 on
+     * the next: the answer a probe found for one model is not evidence about another.
+     */
+    val customThinkingProfiles: Map<String, String> = emptyMap(),
+    /**
      * The addressing segment each route puts in front of its model ids, learned from that route's own list, keyed by
      * the normalised server address. A route that has taught nothing has no entry here, and its ids are stored and sent
      * exactly as they were typed. See [RoutePrefix].
@@ -251,6 +280,10 @@ data class Settings(
     /** The Custom AI entry the app translates with: the selected one, else the head of his order. */
     fun customKeyInUse(): CustomAiEntry? =
         customSelectedId?.let { id -> customKeys.firstOrNull { it.id == id } } ?: customKeys.firstOrNull()
+
+    /** The Custom AI entry a Studio batch translates with: its own pick, else the head of his order. */
+    fun batchCustomKeyInUse(): CustomAiEntry? =
+        batchCustomSelectedId?.let { id -> customKeys.firstOrNull { it.id == id } } ?: customKeys.firstOrNull()
 
     /** Where [id] sits in his order, 0-based; -1 when it is not in it. */
     fun customKeyIndex(id: String): Int = customKeys.indexOfFirst { it.id == id }

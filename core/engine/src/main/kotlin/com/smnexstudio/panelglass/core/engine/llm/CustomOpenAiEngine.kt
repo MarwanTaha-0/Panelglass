@@ -134,10 +134,22 @@ class CustomOpenAiEngine @Inject constructor(
         return base
     }
 
+    /**
+     * The entry a call belongs to: the one the page names, while his order still holds it, else the selection.
+     *
+     * A Studio batch names the entry it is on, and every shape below takes its key, its address and its model from here -
+     * the JSON contract, the pair contract, the numbered and plain turns, and PLaMo. Without it a batch that moved off a
+     * model went on asking the one it left, in every shape but the JSON one.
+     */
+    private suspend fun entryNamed(id: String?): CustomAiEntry? {
+        val s = settings.current()
+        return id?.let { want -> s.customKeys.firstOrNull { it.id == want } } ?: s.customKeyInUse()
+    }
+
     private suspend fun translateLadder(req: TranslateRequest, budget: PageBudget): List<TranslatedItem> {
         // The shape the model is asked in. The family table answers for a model it knows; a model it does not know starts
         // on the JSON contract.
-        val entryNow = settings.current().customKeyInUse()
+        val entryNow = entryNamed(req.customEntryId)
         val first = if (entryNow?.contract == null) {
             TranslationContract.startingFor(entryNow?.model.orEmpty())
         } else {
@@ -215,7 +227,7 @@ class CustomOpenAiEngine @Inject constructor(
     /** One attempt in a given shape: the JSON contract through the key ring, the others by their own calls. */
     private suspend fun translateIn(req: TranslateRequest, contract: TranslationContract, budget: PageBudget): List<TranslatedItem> {
         if (contract != TranslationContract.NORMAL) return translateByContract(req, contract, budget)
-        return CustomKeyRing(settings, keys).withKey(id) { entry, key ->
+        return CustomKeyRing(settings, keys).withKey(id, req.customEntryId) { entry, key ->
             // The ceiling counts every request this page makes, the repair call inside the attempt included.
             translateOnce(
                 req,
@@ -301,7 +313,7 @@ class CustomOpenAiEngine @Inject constructor(
                 // marker a line of the page already carries is skipped rather than stripped: the text is sent exactly
                 // as it was read.
                 val system = "${req.src.code}-${req.tgt.code}"
-                val entryNow = settings.current().customKeyInUse()
+                val entryNow = entryNamed(req.customEntryId)
                 val model = modelOf(entryNow)
                 // A marker found on an older ladder is not used: the ladder changed, and it would otherwise win over the
                 // new default for ever. A marker found on this ladder is used as it is, with nothing probed again.
@@ -322,7 +334,7 @@ class CustomOpenAiEngine @Inject constructor(
                     // A line that already carries this marker would make the split ambiguous: the candidate is skipped
                     // for this page, not the text changed.
                     if (PairSeparator.collides(lines, separator)) continue
-                    val reply = plainCall(system, lines.joinToString(separator), numberedBudget(req), budget)
+                    val reply = plainCall(system, lines.joinToString(separator), numberedBudget(req), budget, req.customEntryId)
                     val parts = PairSeparator.unnumber(reply.split(separator).map { it.trim() })
                     if (parts.size != req.items.size) continue
                     split = parts
@@ -340,7 +352,7 @@ class CustomOpenAiEngine @Inject constructor(
                     // No marker survived on this page: it is asked line by line, which costs one request per line, and
                     // nothing is remembered from a single page.
                     for (item in req.items) {
-                        val line = plainCall(system, item.text, ONE_LINE_TOKENS, budget)
+                        val line = plainCall(system, item.text, ONE_LINE_TOKENS, budget, req.customEntryId)
                         if (TranslationGuard.refusal(line, item.text, req.tgt) != null) continue
                         out += TranslatedItem(item.i, line.trim())
                     }
@@ -355,7 +367,7 @@ class CustomOpenAiEngine @Inject constructor(
                     // One line per call, so the glossary is the terms of this line: a term the line never says would be
                     // paid for on every line of the page. The continuity lines and the notes ride in the system line,
                     // which leaves the user turn exactly the line being translated.
-                    val reply = plainCall(proseSystem(base, req, listOf(item.text)), item.text, ONE_LINE_TOKENS, budget)
+                    val reply = plainCall(proseSystem(base, req, listOf(item.text)), item.text, ONE_LINE_TOKENS, budget, req.customEntryId)
                     if (TranslationGuard.refusal(reply, item.text, req.tgt) != null) continue
                     out += TranslatedItem(item.i, reply.trim())
                 }
@@ -369,7 +381,7 @@ class CustomOpenAiEngine @Inject constructor(
                 // against, line for line.
                 val system = proseSystem(base, req, req.items.map { it.text })
                 val numbered = req.items.mapIndexed { index, item -> "${index + 1}. ${item.text}" }.joinToString("\n")
-                val reply = plainCall(system, numbered, numberedBudget(req), budget)
+                val reply = plainCall(system, numbered, numberedBudget(req), budget, req.customEntryId)
                 val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
                 if (lines.size != req.items.size) {
                     // A shape problem, not a server problem: the next shape is worth asking, and the screen says the
@@ -394,7 +406,7 @@ class CustomOpenAiEngine @Inject constructor(
                 // thing it refuses outright, so the reader's notes have no place here.
                 val lines = req.items.map { it.text }
                 val reply = plamoCall(
-                    lines, req.src, req.tgt, budget,
+                    lines, req.src, req.tgt, budget, req.customEntryId,
                     context = PromptParts.context(req.priorContext, req.contextLines).trim(),
                     glossary = PromptParts.glossaryTerms(req.glossary, lines),
                 )
@@ -434,11 +446,12 @@ class CustomOpenAiEngine @Inject constructor(
         src: Lang,
         tgt: Lang,
         budget: PageBudget,
+        entryId: String? = null,
         context: String = "",
         glossary: List<Pair<String, String>> = emptyList(),
     ): String {
         budget.spend()
-        val entry = settings.current().customKeyInUse()
+        val entry = entryNamed(entryId)
         val base = CustomEndpoint.normalize(entry?.baseUrl ?: settings.current().customBaseUrl, allowHttpForTests)
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
         val key = keys.getCustom(entry?.id.orEmpty()) ?: throw EngineException(EngineFailure.Unavailable(id, "No key"))
@@ -457,6 +470,7 @@ class CustomOpenAiEngine @Inject constructor(
      * chat endpoint and refuses any system message, so that route is not asked this way.
      */
     override suspend fun askText(system: String, user: String, maxOutputTokens: Int): String =
+        // No request here, and no entry to name: the glossary's own call goes through the selection the app keeps.
         CustomKeyRing(settings, keys).withKey(id) { entry, key ->
             complete(
                 Credential(key, entry.baseUrl, modelOf(entry), entry.allowThinking, entry.id, entry.thinkingMode, entry.contract, entry.auth),
@@ -583,9 +597,15 @@ class CustomOpenAiEngine @Inject constructor(
         return null
     }
 
-    private suspend fun plainCall(system: String, text: String, maxTokens: Int, budget: PageBudget): String {
+    private suspend fun plainCall(
+        system: String,
+        text: String,
+        maxTokens: Int,
+        budget: PageBudget,
+        entryId: String? = null,
+    ): String {
         budget.spend()
-        val entry = settings.current().customKeyInUse()
+        val entry = entryNamed(entryId)
         val base = CustomEndpoint.normalize(entry?.baseUrl ?: settings.current().customBaseUrl, allowHttpForTests)
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
         val key = keys.getCustom(entry?.id.orEmpty()) ?: throw EngineException(EngineFailure.Unavailable(id, "No key"))
@@ -755,6 +775,96 @@ class CustomOpenAiEngine @Inject constructor(
         support.warm(warmUrl)
     }
 
+    /**
+     * Walks the thinking ladder once, on a small sample, and answers what it found.
+     *
+     * The ladder is walked inside the page's own call today: the first translation of a model pays for it, and every
+     * later one is answered from what the first learned. This is that walk, taken out of the page's path and run when
+     * the key is saved, so the cost is paid at a moment he is already waiting and the page's first call is one request.
+     *
+     * The judgement is the translation path's own, not a second one: a degree that claims to stop the thinking and did
+     * not is not that degree working; zero reported reasoning confirms the field; a provider that reports nothing about
+     * reasoning leaves the question open and the field is taken as it comes. A server that refuses the field (400/422)
+     * sends the walk to the next degree, and anything else - a network failure, a timeout, a 401, 403 or 429 - is
+     * deferred, never written down as a refusal.
+     *
+     * Nothing is stored here: the caller writes the result, and only while the entry it probed is still the entry it
+     * has.
+     */
+    suspend fun probeThinking(entry: CustomAiEntry, key: String, model: String): ThinkingProbeResult {
+        val base = CustomEndpoint.normalize(entry.baseUrl.trim(), allowHttpForTests)
+        val named = model.trim()
+        if (base == null || key.isBlank() || named.isBlank()) return ThinkingProbeResult(deferred = true)
+        val anthropic = isAnthropic(base)
+        val url = if (anthropic) base.trimEnd('/') + "/messages" else CustomEndpoint.completionsUrl(base)
+        val headers = if (anthropic) anthropicHeaders(key)
+        else authHeader(entry.auth, key) + ("Content-Type" to "application/json")
+        val ladder = ThinkingPolicy.ladder(
+            CustomProvider.of(base), anthropic, named, settings.customThinkingCap(entry.id, named),
+        )
+        // Nothing to send is no verdict: a route whose ladder is empty, or whose only degree carries no field (a
+        // documented "no control at all", like Claude's no-off row or Gemma), was never asked anything, and writing it
+        // down as a model that refuses every control is a verdict about a question nobody asked. The page path sends a
+        // plain request there and writes nothing either.
+        if (ladder.none { it.fields.isNotEmpty() }) return ThinkingProbeResult(deferred = true)
+        val turns = listOf(Turn("user", PROBE_SAMPLE))
+        fun bodyFor(attempt: Attempt) = if (anthropic) {
+            anthropicBody(named, PROBE_SYSTEM, turns, PROBE_TOKENS, attempt)
+        } else {
+            body(named, PROBE_SYSTEM, turns, PROBE_TOKENS, attempt)
+        }
+        var thinkingUnder: Attempt? = null
+        for (ask in ladder) {
+            val field = ask.fields.firstOrNull() ?: continue
+            var withTemperature = true
+            while (true) {
+                val attempt = Attempt(field, withTemperature = withTemperature, state = ask.state, judged = ask.judged)
+                val got = try {
+                    support.post(id, url, headers, bodyFor(attempt))
+                } catch (e: EngineException) {
+                    val refused = e.failure as? EngineFailure.Unavailable
+                    val badRequest = refused != null &&
+                        (refused.reason.startsWith("HTTP 400") || refused.reason.startsWith("HTTP 422"))
+                    // Anything that is not a 400 or a 422 is the call failing - a network failure, a timeout, a key the
+                    // server would not take, a rate limit - and no verdict comes from it.
+                    if (!badRequest) return ThinkingProbeResult(deferred = true)
+                    val reason = refused!!.reason
+                    // The page path's rule, unchanged: the field is what the server refused when the 400 names it, or
+                    // when the request is not otherwise wrong. A 400 about the model, the key or the messages is the
+                    // call failing, and walking the ladder on it would end in a refusal nobody established.
+                    if (!(refusesField(reason, field.first) || !saysTheCallIsWrong(reason))) {
+                        return ThinkingProbeResult(deferred = true)
+                    }
+                    // A server that refused the temperature carries the same degree once more without it, the way the
+                    // page path's second attempt does.
+                    if (withTemperature && refusesField(reason, "temperature")) {
+                        withTemperature = false
+                        continue
+                    }
+                    break
+                }
+                val thought = thoughtTokens(got)
+                if (ask.judged && ask.state == ThinkingState.DISABLE && thought != null && thought > 0) {
+                    // A degree the server accepted and the model thought under anyway: the next one is tried, and this
+                    // one is kept as the field to write down if none of them stops it.
+                    if (thinkingUnder == null) thinkingUnder = attempt
+                    break
+                }
+                return ThinkingProbeResult(
+                    "${ask.state}|${field.first}=${field.second}",
+                    if (thought == 0) CustomAiEntry.THINKING_CONFIRMED else CustomAiEntry.THINKING_UNVERIFIED,
+                )
+            }
+        }
+        // Every degree was refused, or every judged one went on thinking: the first that answered is the field this
+        // model accepts, written the way the page's own path writes it, and the model is not recorded as refused.
+        thinkingUnder?.let { return ThinkingProbeResult(stillThinking(it), CustomAiEntry.THINKING_UNVERIFIED) }
+        // A refusal is written only for a ladder whose degrees the reply judges: a documented control the server turned
+        // down says nothing about whether the model keeps thinking, and the page path writes nothing for it either.
+        return if (ladder.any { it.judged }) ThinkingProbeResult(CustomAiEntry.THINKING_REFUSED)
+        else ThinkingProbeResult(deferred = true)
+    }
+
     override suspend fun complete(c: Credential, system: String, turns: List<Turn>, maxOutputTokens: Int): String {
         // The id is sent exactly as it was parsed from the list - the request never edits one. Where a path needs the
         // server's addressing prefix, the request builds it and never doubles one that is already there.
@@ -788,22 +898,30 @@ class CustomOpenAiEngine @Inject constructor(
         // another model on the same entry, and it is never probed - a documented field the server refuses is dropped
         // through the ordinary attempts below, and the entry is not written down as a model that keeps thinking.
         val cap = if (c.allowThinking || c.entryId.isBlank()) null else settings.customThinkingCap(c.entryId, c.model)
-        val ask = ThinkingPolicy.ask(provider, anthropic, c.model, cap)
-        val catalogued = ask.state != ThinkingState.UNKNOWN
-        val stored = if (c.allowThinking || catalogued) null else c.thinkingMode
-        // Probing needs an entry to remember the answer on: a call with no entry behind it gets the provider's single
-        // most likely field and nothing else, which is what it had before the mechanisms were per entry.
-        val probing = !c.allowThinking && !catalogued && stored == null && c.entryId.isNotBlank()
-        val candidates = when {
+        // The degrees this route and model can be asked for, cheapest first. All of it is data: one documented value where
+        // the provider names one, the table's row where it documents a family, the default row for an id nothing claims.
+        val ladder = if (c.allowThinking) emptyList() else ThinkingPolicy.ladder(provider, anthropic, c.model, cap)
+        // What this entry learned about this exact model: the degree that worked, or the fact that all of them were
+        // refused. Per model, because one entry holds a dozen models and a control that stops one is a 400 on the next.
+        val learnedHere = if (c.entryId.isBlank() || c.model.isBlank()) null else settings.customThinkingProfile(c.entryId, c.model)
+        // The entry-wide field is the older, coarser memory: a mechanism it names is reused, but the entry-wide "every
+        // mechanism was refused" is not - that was written when one answer covered a whole entry, and it would silence a
+        // model this version has not tried yet. A refusal is remembered per model now.
+        // A control this route documents for this exact model is not replaced by a mechanism remembered on the entry:
+        // the provider's own answer for this model is the better evidence, and the remembered field was found on another
+        // one. A result learned for this exact model still wins, because it was found on it.
+        val documentedHere = ladder.size == 1 && !ladder.first().judged
+        val remembered = learnedHere ?: c.thinkingMode?.takeIf {
+            !c.allowThinking && !documentedHere && it != CustomAiEntry.THINKING_REFUSED
+        }
+        val rungs: List<Rung> = when {
             c.allowThinking -> emptyList()
-            catalogued -> ask.fields
-            stored == CustomAiEntry.THINKING_REFUSED -> emptyList()
-            stored != null -> listOfNotNull(decodeThinking(stored))
-            probing -> ask.fields
-            else -> listOfNotNull(ask.fields.firstOrNull())
+            remembered == CustomAiEntry.THINKING_REFUSED -> emptyList()
+            remembered != null -> listOfNotNull(decodeRung(remembered))
+            else -> ladder.mapNotNull { ask -> ask.fields.firstOrNull()?.let { Rung(ask.state, it, ask.judged) } }
         }
         val attempts = buildList {
-            for (candidate in candidates) add(Attempt(candidate, withTemperature = true))
+            for (rung in rungs) add(Attempt(rung.field, withTemperature = true, state = rung.state, judged = rung.judged))
             add(Attempt(null, withTemperature = true))
             add(Attempt(null, withTemperature = false))
         }
@@ -811,26 +929,50 @@ class CustomOpenAiEngine @Inject constructor(
         var refusal: EngineException? = null
         var won: Pair<String, JsonElement>? = null
         var evidence: String? = null
+        // A reply a degree produced without stopping the thinking: it is not that degree working, but it is an answer,
+        // and it is kept while the walk goes on for one that does stop it. It is the page's answer when no degree stops
+        // it, so a translation the model already wrote is never thrown away for having thought first.
+        var candidate: Pair<Attempt, JsonElement>? = null
+        // The attempt that answered: the field it carried, if any, and what that field claimed - the difference between
+        // a control that worked and one the server dropped.
+        var used: Attempt? = null
         for ((index, attempt) in attempts.withIndex()) {
+            // With an answer in hand a field-less attempt has nothing left to rescue: it is there for a server that
+            // refused every field, and this one accepted at least one. Asking anyway would spend the page's slowest
+            // request to learn nothing.
+            if (attempt.thinking == null && candidate != null) break
             try {
                 val got = support.post(id, url, headers, request(attempt))
                 // A field the server accepted is not a field that worked: the model may have thought anyway, and the
                 // reply says so in its usage. That counts as a failure, and the next mechanism is tried.
                 val thought = thoughtTokens(got)
-                if (attempt.thinking != null && probing && thought != null && thought > 0) {
+                // A degree that claims to stop the thinking and did not is not that degree working: the next one is
+                // tried. A degree that claims less (a lower effort) is taken as it stands - it never promised off.
+                if (attempt.thinking != null && attempt.judged && attempt.state == ThinkingState.DISABLE && thought != null && thought > 0) {
+                    // Kept as the candidate before the next degree is tried: the degree failed, the reply did not. The
+                    // first one that answered is the one kept - it is the cheapest field of the ladder, and the degrees
+                    // after it add nothing once the model has thought under the first.
+                    if (candidate == null && usable(got, anthropic)) candidate = attempt to got
                     continue
                 }
-                if (attempt.thinking != null && probing) {
+                if (attempt.thinking != null) {
                     won = attempt.thinking
                     // How it was judged is part of the answer: a provider that reported zero reasoning confirmed the
                     // field worked, and one that said nothing about reasoning left the question open.
                     evidence = if (thought == 0) CustomAiEntry.THINKING_CONFIRMED else CustomAiEntry.THINKING_UNVERIFIED
                 }
+                used = attempt
                 reply = got
                 break
             } catch (e: EngineException) {
                 val refused = e.failure as? EngineFailure.Unavailable
-                if (refused == null || !refused.reason.startsWith("HTTP 400")) throw e
+                // A 400 or a 422 on a request whose only addition is the thinking field is that field being refused:
+                // servers spell "I do not take this parameter" both ways - NVIDIA answers a control it does not know
+                // with a bare 400 and a top-level enable_thinking with a 422. Anything else is the call failing, and
+                // asking again without the field would spend a request learning nothing.
+                val refusedField = refused != null &&
+                    (refused.reason.startsWith("HTTP 400") || refused.reason.startsWith("HTTP 422"))
+                if (refused == null || !refusedField) throw e
                 // Only a 400 about a field of ours is that field being refused: the next mechanism is tried, and only
                 // when every one of them is refused is the entry marked as a model that keeps thinking. A 400 about
                 // anything else - the model, the key, the messages - is the call failing, and asking again without the
@@ -839,20 +981,44 @@ class CustomOpenAiEngine @Inject constructor(
                 // With nothing left to drop the call fails as it stands, after what the probe found is written down.
                 val field = attempt.thinking?.first ?: if (attempt.withTemperature) "temperature" else null
                 if (field == null) { refusal = e; break }
-                if (!refusesField(refused.reason, field)) throw e
+                // A 400 that names the request is the server refusing a field of ours. So is a bare one on a request whose
+                // only addition is the thinking field: NVIDIA answers a control it does not take with "Invalid request"
+                // and nothing else, and a page is not worth failing over a field the app added for its own reasons.
+                val dropped = refusesField(refused.reason, field) ||
+                    (attempt.thinking != null && !saysTheCallIsWrong(refused.reason))
+                if (!dropped) throw e
                 refusal = e
             }
+        }
+        // No degree stopped the thinking, but one of them answered: that reply is the page's answer, and it is better
+        // than the field-less attempt it replaces - same page, one less request, and the model's own thinking was
+        // already paid for.
+        val kept = candidate
+        if (reply == null && kept != null) {
+            used = kept.first
+            reply = kept.second
+            evidence = CustomAiEntry.THINKING_UNVERIFIED
         }
         // What the probe found is written down before the call is allowed to fail: a server that refused every
         // mechanism is exactly the case the sheet has to say something about, and the entry must not stay blank because
         // the call threw on its way out.
-        if (probing && c.entryId.isNotBlank()) {
-            val found = won?.let { (k, v) -> "$k=$v" }
+        val learnedFromTable = rungs.any { it.judged }
+        // What was learned, as one value: the field that stopped the thinking, or the field this model accepts and
+        // thinks under anyway - a different outcome from a server that refused it, and written down as such so the next
+        // page sends that one field once instead of walking the ladder again.
+        val found = won?.let { (k, v) -> "${used?.state ?: ThinkingState.UNKNOWN}|$k=$v" }
+            ?: kept?.first?.let { stillThinking(it) }
+        if (c.entryId.isNotBlank() && learnedFromTable) {
             settings.setCustomThinkingMode(
                 c.entryId,
                 found ?: CustomAiEntry.THINKING_REFUSED,
                 if (found == null) null else evidence,
             )
+        }
+        // Per model too, so a second model on the same entry is not answered with what the first one refused.
+        if (c.entryId.isNotBlank() && c.model.isNotBlank() && learnedFromTable) {
+            val learned = found ?: if (reply != null) CustomAiEntry.THINKING_REFUSED else null
+            if (learned != null) settings.setCustomThinkingProfile(c.entryId, c.model, learned)
         }
         val answer = reply ?: throw refusal!!
         if (anthropic) {
@@ -890,6 +1056,21 @@ class CustomOpenAiEngine @Inject constructor(
         private const val ONE_LINE_TOKENS = 96
 
         /** What separates a page's lines in the pair contract's one call: a token the engine leaves alone, measured. */
+
+        /**
+         * The one sample a thinking probe asks for.
+         *
+         * A question with a small amount of work in it: a model that thinks says so in its usage, and one that does not
+         * answers at once. The probe is not a translation, so the sample carries none of the page's text.
+         */
+        private const val PROBE_SAMPLE =
+            "A train leaves at 14:47 and the trip takes 96 minutes. Reply with the arrival time only, as HH:MM."
+
+        /** The probe's own instruction, short on purpose: the sample is the request and nothing else is asked of it. */
+        private const val PROBE_SYSTEM = "You answer one short question. Reply with the answer only."
+
+        /** Enough room for a model that thinks before it answers, so a degree is judged on its reply and not on a cut. */
+        private const val PROBE_TOKENS = 256
 
         /** Two characters a token, the same rough measure the JSON contract uses for its own budget. */
         private const val CHARS_PER_TOKEN = 2
@@ -965,7 +1146,14 @@ class CustomOpenAiEngine @Inject constructor(
      * What one attempt at a call carries: the provider's thinking switch when it is being sent, and whether
      * `temperature` goes with it. A field a server refuses is dropped by trying again with a narrower one.
      */
-    private data class Attempt(val thinking: Pair<String, JsonElement>?, val withTemperature: Boolean)
+    private data class Attempt(
+        val thinking: Pair<String, JsonElement>?,
+        val withTemperature: Boolean,
+        /** What this attempt's field claims; [ThinkingState.UNKNOWN] on an attempt that carries none. */
+        val state: ThinkingState = ThinkingState.UNKNOWN,
+        /** Whether the reply decides if this attempt's degree worked: true for a table row, false for a documented one. */
+        val judged: Boolean = false,
+    )
 
     /**
      * The field that asks a provider to skip the model's own thinking for a translation call, or null when there is
@@ -1047,6 +1235,72 @@ class CustomOpenAiEngine @Inject constructor(
         ).containsMatchIn(reason)
     }
 
+    /**
+     * One degree of the ladder: what it claims ([state]), the field it is sent as, and whether the reply judges it.
+     *
+     * A degree a route documents for this exact model is taken at its word ([judged] false). A table row names a family,
+     * so its answer is read: a degree that claims to stop the thinking and did not is not that degree working.
+     */
+    internal data class Rung(
+        val state: ThinkingState,
+        val field: Pair<String, JsonElement>,
+        val judged: Boolean = false,
+        /** Whether this is the field a model accepted and thought under anyway: sent once, taken as it comes. */
+        val stillThinking: Boolean = false,
+    )
+
+    /**
+     * A remembered degree, read back from "STATE|key=<json>", or from the older "key=<json>" which carried no state.
+     *
+     * An older value reads as [ThinkingState.UNKNOWN] - taken as it stands and not judged by the reply - because that is
+     * what it meant when it was written: a field the server accepted, with nothing said about whether it worked.
+     */
+    internal fun decodeRung(stored: String): Rung? {
+        // A value written for a model that accepted the field and thought anyway carries its marker first, so it reads
+        // back as the same one field and is sent without being judged again.
+        val still = stored.startsWith(CustomAiEntry.THINKING_STILL + "|")
+        val body = if (still) stored.substring(CustomAiEntry.THINKING_STILL.length + 1) else stored
+        val bar = body.indexOf('|')
+        val state = if (bar > 0) ThinkingState.entries.firstOrNull { it.name == body.substring(0, bar) } else null
+        val field = decodeThinking(if (state != null) body.substring(bar + 1) else body) ?: return null
+        return Rung(state ?: ThinkingState.UNKNOWN, field, stillThinking = still)
+    }
+
+    /**
+     * The value written for a model that took the thinking-off field and went on thinking: the field itself, marked so
+     * it is not read as a control that worked and not as a server that refused one.
+     */
+    private fun stillThinking(attempt: Attempt): String? {
+        val field = attempt.thinking ?: return null
+        return "${CustomAiEntry.THINKING_STILL}|${attempt.state}|${field.first}=${field.second}"
+    }
+
+    /**
+     * Whether a 400 is about the call rather than about a field of ours: it names the model, the messages or the key.
+     *
+     * NVIDIA answers a control it does not take with "Invalid request" and no field named, so on a request whose only
+     * addition is the thinking field, the field is what it refused - and so is a 400 that names another field we added
+     * (temperature). A 400 that names the model or the messages is the call failing, and asking again without the field
+     * would spend a request learning nothing.
+     */
+    private fun saysTheCallIsWrong(reason: String): Boolean {
+        val said = reason.removePrefix("HTTP 400").lowercase()
+        return listOf("model", "message", "api key", "api_key", "unauthorized", "not found").any { it in said }
+    }
+
+    /**
+     * Whether a reply is an answer a page can use: it carries text, and it was not cut at the reply cap.
+     *
+     * A cut reply is not a candidate, because the text behind it is incomplete and the call must report the cut the way
+     * it always has.
+     */
+    private fun usable(reply: JsonElement, anthropic: Boolean): Boolean {
+        val cut = if (anthropic) reply.at("stop_reason")?.asString()
+        else reply.at("choices")?.at(0)?.at("finish_reason")?.asString()
+        if (cut == "length" || cut == "max_tokens") return false
+        return if (anthropic) anthropicContent(reply) != null else contentOf(reply) != null
+    }
+
     /** A remembered mechanism, read back from "key=<json>". */
     internal fun decodeThinking(stored: String): Pair<String, JsonElement>? {
         val cut = stored.indexOf('=')
@@ -1109,6 +1363,25 @@ class CustomOpenAiEngine @Inject constructor(
  * came back was not a translation, did not keep the shape it was asked for, had the wrong number of lines, or no shape
  * worked at all. The prefix keeps them apart from a provider's own sentence, which is never translated.
  */
+/**
+ * What a thinking probe found, before the caller decides whether to write it down.
+ *
+ * [degree] is the value the entry stores for a degree that worked: the state and the field, in the same form the
+ * translation path writes it, or [CustomAiEntry.THINKING_REFUSED] when the model takes none of the controls the app
+ * knows, or the "still thinking" form for a model that accepts one and thinks under it anyway. [evidence] is how the
+ * reply judged it: [CustomAiEntry.THINKING_CONFIRMED] when the provider reported zero reasoning, and
+ * [CustomAiEntry.THINKING_UNVERIFIED] when it reported nothing about reasoning at all.
+ *
+ * [deferred] is the third answer and not a verdict: the probe could not be made - no network, a timeout, a key the server
+ * would not take, a rate limit - so nothing is written and the entry keeps no result. Its next translation walks the
+ * ladder as the last resort, exactly as an entry that was never probed does.
+ */
+data class ThinkingProbeResult(
+    val degree: String? = null,
+    val evidence: String? = null,
+    val deferred: Boolean = false,
+)
+
 internal const val REASON_NOT_A_TRANSLATION = "contract:not-a-translation"
 internal const val REASON_SHAPE_NOT_KEPT = "contract:shape-not-kept"
 internal const val REASON_LINE_COUNT = "contract:line-count"

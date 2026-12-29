@@ -1,7 +1,7 @@
 package com.smnexstudio.panelglass.feature.browser
 
 import android.util.Log
-import com.smnexstudio.panelglass.core.model.prefetchScaleKey
+import com.smnexstudio.panelglass.core.model.prefetchZoomKey
 
 /**
  * How much of two translations agree, 0 to 1, counting whole words so a reordered line still counts and a changed
@@ -126,7 +126,7 @@ const val PREFETCH_LOG_TAG = "PanelglassPrefetch"
  * belongs to. Western digits always: a phone set to Arabic would otherwise write the agreement in Arabic-Indic digits.
  */
 fun prefetchLogLine(host: String, engineId: String, scale: Float, agrees: Boolean, agreement: Float, pages: Int): String =
-    "prefetch site=$host engine=$engineId scale=${prefetchScaleKey(scale)} agrees=$agrees " +
+    "prefetch site=$host engine=$engineId scale=${prefetchZoomKey(scale)} agrees=$agrees " +
         "agreement=" + String.format(java.util.Locale.ROOT, "%.3f", agreement) + " pages=$pages"
 
 /** Writes the check's result to [PREFETCH_LOG_TAG] and returns the line, so a test can assert what was logged. */

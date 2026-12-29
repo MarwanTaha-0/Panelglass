@@ -24,9 +24,9 @@ import javax.inject.Singleton
 class AndroidExtraSettings @Inject constructor(@ApplicationContext private val context: Context) : ExtraSettings {
 
     override fun read(): Map<String, String> = buildMap {
+        // The language travels; the hosts the reader may move to by itself do not. That list is a permission this phone
+        // granted, like the folder grants a file only names - see [ExtraSettings.ALLOWED_HOSTS].
         put(ExtraSettings.APP_LANGUAGE, AppLocale.current(context))
-        val hosts = NavigationAllowList.onDisk(context).hosts()
-        if (hosts.isNotEmpty()) put(ExtraSettings.ALLOWED_HOSTS, hosts.sorted().joinToString("\n"))
     }
 
     override suspend fun write(values: Map<String, String>) {

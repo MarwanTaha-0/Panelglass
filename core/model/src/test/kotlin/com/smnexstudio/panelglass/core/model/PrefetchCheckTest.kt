@@ -36,9 +36,56 @@ class PrefetchCheckTest {
         assertEquals(PrefetchVerdict.UNCHECKED, prefetchVerdict(checks, "plain.example", "MLKIT", 1f))
     }
 
-    @Test fun aCheckMadeAtAnotherZoomIsNotEvidence() {
+    @Test fun aCheckMadeInAnotherZoomBandIsNotEvidence() {
         val checks = setOf(prefetchEntry("plain.example", "MLKIT", 1f, agrees = false))
-        assertEquals(PrefetchVerdict.UNCHECKED, prefetchVerdict(checks, "plain.example", "MLKIT", 1.4f))
+        assertEquals(PrefetchVerdict.UNCHECKED, prefetchVerdict(checks, "plain.example", "MLKIT", 2.5f))
+        assertEquals(PrefetchVerdict.UNCHECKED, prefetchVerdict(checks, "plain.example", "MLKIT", 0.8f))
+    }
+
+    /**
+     * The three bands and their edges, which is Marwan's call: a check at 1.4 is evidence at 1.0 and at 2.0 (the middle
+     * band's own ends) and says nothing at 0.99 or at 2.01.
+     */
+    @Test fun aCheckCoversItsWholeBandAndStopsAtItsEdges() {
+        val checks = setOf(prefetchEntry("plain.example", "MLKIT", 1.4f, agrees = true))
+        assertEquals(PrefetchVerdict.TRUSTED, prefetchVerdict(checks, "plain.example", "MLKIT", 1f))
+        assertEquals(PrefetchVerdict.TRUSTED, prefetchVerdict(checks, "plain.example", "MLKIT", 2f))
+        assertEquals(PrefetchVerdict.TRUSTED, prefetchVerdict(checks, "plain.example", "MLKIT", 1.99f))
+        assertEquals(PrefetchVerdict.UNCHECKED, prefetchVerdict(checks, "plain.example", "MLKIT", 0.99f))
+        assertEquals(PrefetchVerdict.UNCHECKED, prefetchVerdict(checks, "plain.example", "MLKIT", 2.01f))
+    }
+
+    /** Each band is its own answer: a pass below 1 says nothing at 1.0, and one above 2 says nothing at 2.0. */
+    @Test fun theThreeBandsAreTheirOwnAnswers() {
+        val low = setOf(prefetchEntry("a.example", "MLKIT", 0.8f, agrees = true))
+        val middle = setOf(prefetchEntry("a.example", "MLKIT", 1f, agrees = true))
+        val high = setOf(prefetchEntry("a.example", "MLKIT", 2.5f, agrees = true))
+        assertEquals(PrefetchVerdict.TRUSTED, prefetchVerdict(low, "a.example", "MLKIT", 0.5f))
+        assertEquals(PrefetchVerdict.UNCHECKED, prefetchVerdict(low, "a.example", "MLKIT", 1f))
+        assertEquals(PrefetchVerdict.TRUSTED, prefetchVerdict(middle, "a.example", "MLKIT", 2f))
+        assertEquals(PrefetchVerdict.UNCHECKED, prefetchVerdict(middle, "a.example", "MLKIT", 2.5f))
+        assertEquals(PrefetchVerdict.TRUSTED, prefetchVerdict(high, "a.example", "MLKIT", 2.01f))
+        assertEquals(PrefetchVerdict.UNCHECKED, prefetchVerdict(high, "a.example", "MLKIT", 2f))
+    }
+
+    /** A pinch inside one band files no second record: the band keeps one answer, replaced as it is re-measured. */
+    @Test fun aSecondZoomInTheSameBandKeepsOneRecord() = runBlocking {
+        val entries = mutableSetOf<String>()
+        val record = StoredPrefetchRecord(
+            checks = { entries.toSet() },
+            save = { host, engine, scale, agrees ->
+                val stale = "$host|$engine|${prefetchScaleKey(scale)}|"
+                entries.removeAll { it.startsWith(stale) && it.substringAfterLast('|') in setOf("pass", "fail") }
+                entries += prefetchEntry(host, engine, scale, agrees)
+            },
+            saveOffscreen = { _, _, _, _ -> },
+            saveNoFetch = { _, _, _ -> },
+        )
+        record.record("plain.example", "MLKIT", 1.1f, agrees = true)
+        record.record("plain.example", "MLKIT", 1.9f, agrees = true)
+        assertEquals(1, entries.size, "a zoom inside the same band filed a second record")
+        record.record("plain.example", "MLKIT", 2.5f, agrees = true)
+        assertEquals(2, entries.size, "a zoom in another band did not file its own record")
     }
 
     @Test fun aSiteRejectedUnderOneModelIsCheckedAgainUnderAnother() {
@@ -121,8 +168,8 @@ class PrefetchCheckTest {
         assertEquals(PrefetchVerdict.REJECTED, offscreenVerdict(checks, "plain.example", "MLKIT", 1f))
         // A hidden window that cannot draw this site does not take away the path the site already passed.
         assertEquals(PrefetchVerdict.TRUSTED, prefetchVerdict(checks, "plain.example", "MLKIT", 1f))
-        // And another zoom is another question.
-        assertEquals(PrefetchVerdict.UNCHECKED, offscreenVerdict(checks, "plain.example", "MLKIT", 1.4f))
+        // And another band is another question: 2.5 is over the middle band's own end.
+        assertEquals(PrefetchVerdict.UNCHECKED, offscreenVerdict(checks, "plain.example", "MLKIT", 2.5f))
     }
 
     @Test fun oneVerdictLandingDoesNotClearTheOther() = runBlocking {
@@ -160,8 +207,8 @@ class PrefetchCheckTest {
         val disagreed = setOf(prefetchEntry("tiles.example", "MLKIT", 1f, agrees = false))
         assertEquals(PrefetchVerdict.REJECTED, prefetchVerdict(disagreed, "tiles.example", "MLKIT", 1f))
         assertFalse(prefetchCannotFetch(disagreed, "tiles.example", "MLKIT", 1f))
-        // And another zoom is another question.
-        assertFalse(prefetchCannotFetch(checks, "canvas.example", "MLKIT", 1.4f))
+        // And another band is another question.
+        assertFalse(prefetchCannotFetch(checks, "canvas.example", "MLKIT", 2.5f))
     }
 
     @Test fun theNewestIdentityAnswerReplacesTheOldOne() = runBlocking {

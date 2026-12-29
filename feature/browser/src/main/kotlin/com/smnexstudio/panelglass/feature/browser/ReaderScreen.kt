@@ -867,7 +867,7 @@ private fun ReaderBottomBar(
         if (privateWindow) return@LaunchedEffect
         android.util.Log.i(
             "PanelglassPrefetch",
-            "bar why=${prefetchWhy?.name ?: "null"} url=${ui.url} host=" +
+            "bar why=${prefetchWhy?.name ?: "null"} host=" +
                 (runCatching { java.net.URI(ui.url).host }.getOrNull() ?: "none") +
                 " engine=${ui.config?.engineId?.name ?: "none"} private=$privateWindow active=${screen.active}",
         )

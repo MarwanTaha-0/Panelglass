@@ -14,7 +14,8 @@ class SeriesResolver(private val glossary: GlossaryRepository) {
      */
     suspend fun resolve(cfg: TranslateConfig): TranslateConfig {
         if (cfg.seriesKey.isEmpty()) return cfg.copy(notes = TranslationNotes.compose(emptyList(), "", cfg.notes))
-        val entries = glossary.entries(cfg.seriesKey)
+        // An uncertain term - one a build has not found - is not sent until a build finds it again.
+        val entries = glossary.entries(cfg.seriesKey).filter { !it.uncertain }
         return cfg.copy(
             glossary = cfg.glossary + entries.filter { it.source.isNotBlank() }.associate { it.source to it.target },
             notes = TranslationNotes.compose(entries, glossary.notes(cfg.seriesKey), cfg.notes),
