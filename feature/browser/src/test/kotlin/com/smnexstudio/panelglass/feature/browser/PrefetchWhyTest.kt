@@ -88,5 +88,6 @@ class PrefetchWhyTest {
         assertEquals(PrefetchWhy.HIDDEN_FAILED, prefetchWhyAfterCheck("compared", hidden = true, unmeasured = null))
         assertEquals(PrefetchWhy.CANNOT_FETCH, prefetchWhyAfterCheck("no-image", hidden = false, unmeasured = null))
         assertEquals(PrefetchWhy.UNCHECKED, prefetchWhyAfterCheck("centre-empty", hidden = false, unmeasured = null))
+        assertEquals(PrefetchWhy.UNCHECKED, prefetchWhyAfterCheck("centre-empty", hidden = true, unmeasured = null))
     }
 }

@@ -150,6 +150,9 @@ class PrefetchCheckTest {
         assertEquals(PrefetchFiling.NOTHING, prefetchFiling("no-text", 0, true, hidden = true, renderFailed = false))
         assertEquals(PrefetchFiling.NOTHING, prefetchFiling("compared", 0, false, hidden = true, renderFailed = true))
         assertEquals(PrefetchFiling.NOTHING, prefetchFiling("centre-empty", 0, false, hidden = false, renderFailed = false))
+        // A middle of the screen that is not on the page image measured nothing on the hidden window's path either: it
+        // used to file a permanent offscreen refusal for it.
+        assertEquals(PrefetchFiling.NOTHING, prefetchFiling("centre-empty", 0, false, hidden = true, renderFailed = false))
     }
 
     @Test fun theSameWordsFromBothPathsPassAndReportTheirAgreement() = runBlocking {

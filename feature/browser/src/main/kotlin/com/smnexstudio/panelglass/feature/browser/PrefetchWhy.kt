@@ -65,8 +65,9 @@ internal fun prefetchReason(
  */
 internal fun prefetchWhyAfterCheck(reason: String, hidden: Boolean, unmeasured: String?): PrefetchWhy = when {
     unmeasured != null -> PrefetchWhy.UNCHECKED
+    // Nothing was compared, so there is no verdict to name: the middle of the screen was not on the page image's text.
+    reason == "centre-empty" -> PrefetchWhy.UNCHECKED
     hidden -> PrefetchWhy.HIDDEN_FAILED
     reason == "no-image" || reason == "fetch-failed" -> PrefetchWhy.CANNOT_FETCH
-    reason == "centre-empty" -> PrefetchWhy.UNCHECKED
     else -> PrefetchWhy.REJECTED
 }

@@ -96,11 +96,12 @@ internal fun prefetchFiling(
 ): PrefetchFiling {
     val unmeasured = unmeasuredReason(reason, pending, noTextIsFault)
     return when {
-        hidden -> if (renderFailed || unmeasured != null) PrefetchFiling.NOTHING else PrefetchFiling.OFFSCREEN
-        unmeasured != null -> PrefetchFiling.NOTHING
-        // The middle of the screen was not on the page image's text: a verdict here would condemn a site for where he
-        // happened to be scrolled.
-        reason == "centre-empty" -> PrefetchFiling.NOTHING
+        // Nothing compared is nothing measured: a middle of the screen that is not on the page image's text, an image
+        // still arriving, an engine that could not translate, a render that never finished. None of them may file a
+        // refusal about the site, on the hidden window's path or the ordinary one - a verdict outlives the page it was
+        // measured on, and nothing here was measured.
+        renderFailed || unmeasured != null || reason == "centre-empty" -> PrefetchFiling.NOTHING
+        hidden -> PrefetchFiling.OFFSCREEN
         // Only a page whose images had finished says anything about the site.
         (reason == "no-image" || reason == "fetch-failed") && pending == 0 -> PrefetchFiling.NO_FETCH
         else -> PrefetchFiling.AGREEMENT
