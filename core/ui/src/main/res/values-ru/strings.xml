@@ -855,6 +855,9 @@
     <string name="set_engine_batches">Предпочитаемый движок для пакетов</string>
     <string name="set_engine_send_images">Отправлять изображения вместо текста</string>
     <string name="set_engine_send_images_note">Выкл.: телефон читает текст страницы, отправляются только слова. Вкл.: на каждую реплику движку уходит картинка, и он сам читает надписи. Это стоит гораздо больше токенов на страницу.</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">Создавать глоссарий автоматически</string>
+    <string name="set_auto_glossary_note">Сам создаёт глоссарий серии после завершённой главы. Выключение ничего не удаляет: сохранённые термины остаются, а ручное создание в Studio работает как прежде.</string>
     <string name="set_page_languages">Языки, заметки и звуковые эффекты</string>
     <string name="set_page_languages_short">Языки и заметки</string>
     <string name="set_page_languages_sub">%1$s → %2$s · эффекты: %3$s</string>

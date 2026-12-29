@@ -600,6 +600,9 @@ class SettingsViewModel @Inject constructor(
      */
     fun setSendImagesToEngine(v: Boolean) = viewModelScope.launch { repo.setSendImagesToEngine(v) }
 
+    /** Settings › Translation: whether a finished chapter builds its series' glossary by itself. */
+    fun setAutoGlossary(v: Boolean) = viewModelScope.launch { repo.setAutoGlossary(v) }
+
     /** Settings › About: the installed version, and a check for a newer release (shown by the app-wide dialog). */
     /**
      * The version the About page shows, and what a release link is built from. Production reads the installed

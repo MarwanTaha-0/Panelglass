@@ -60,6 +60,13 @@ data class Settings(
      * Only an engine that can read a crop uses this ([EngineId.readsCrops]); for the rest it changes nothing.
      */
     val sendImagesToEngine: Boolean = false,
+    /**
+     * Whether a series' own glossary is built by itself after a finished chapter.
+     *
+     * On unless he turns it off: the build is what gives a series its names and, with them, the characters' genders. Off
+     * stops only the automatic run - the Studio's own build still works - and touches nothing already stored.
+     */
+    val autoGlossary: Boolean = true,
     val adBlockDefault: Boolean = true,
     /** Hide the boxes a page draws itself; its own switch, and [Site.hideAdBoxes] overrides it site by site. */
     val hideAdBoxesDefault: Boolean = true,

@@ -807,6 +807,9 @@
     <string name="set_engine_batches">Công cụ ưu tiên cho lô</string>
     <string name="set_engine_send_images">Gửi hình ảnh thay vì văn bản</string>
     <string name="set_engine_send_images_note">Tắt: điện thoại đọc chữ trên trang và chỉ gửi từ ngữ. Bật: mỗi bong bóng gửi một hình cho công cụ dịch, công cụ tự đọc chữ. Tốn nhiều token hơn hẳn mỗi trang.</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">Tự tạo bảng thuật ngữ</string>
+    <string name="set_auto_glossary_note">Tự tạo bảng thuật ngữ của mỗi bộ truyện sau khi hết một chương. Tắt đi không xoá gì: các mục đã lưu vẫn còn, và cách tạo thủ công trong Studio vẫn dùng được.</string>
     <string name="set_page_languages">Ngôn ngữ, ghi chú &amp; hiệu ứng âm thanh</string>
     <string name="set_page_languages_short">Ngôn ngữ &amp; ghi chú</string>
     <string name="set_page_languages_sub">%1$s → %2$s · hiệu ứng: %3$s</string>

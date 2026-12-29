@@ -894,6 +894,9 @@
     <string name="set_engine_batches">Preferred engine for batches</string>
     <string name="set_engine_send_images">Send images instead of text</string>
     <string name="set_engine_send_images_note">Off, the phone reads the page\'s text and only words are sent. On, one picture per bubble goes to the engine, which reads the lettering itself: many more tokens per page.</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">Build the glossary automatically</string>
+    <string name="set_auto_glossary_note">Builds the glossary of each series by itself after a finished chapter. Turning it off deletes nothing: the terms already stored stay, and the manual build in Studio still works.</string>
     <string name="set_page_languages">Languages, notes &amp; sound effects</string>
     <string name="set_page_languages_short">Languages &amp; notes</string>
     <string name="set_page_languages_sub">%1$s → %2$s · sound effects: %3$s</string>

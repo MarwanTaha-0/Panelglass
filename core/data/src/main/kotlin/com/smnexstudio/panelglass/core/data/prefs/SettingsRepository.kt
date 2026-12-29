@@ -175,6 +175,7 @@ class SettingsRepository @Inject constructor(
         val translateOnOpen = reg(booleanPreferencesKey("translateOnOpen"))
         /** Send a vision engine the page's pictures instead of its text; off unless he turns it on. */
         val sendImages = reg(booleanPreferencesKey("sendImagesToEngine"))
+        val autoGlossary = reg(booleanPreferencesKey("autoGlossary"))
         val blockListUpdatedAt = reg(longPreferencesKey("blockListUpdatedAt"))
         val contextMode = reg(stringPreferencesKey("contextMode"))
         /** How many lines before a page a prompt carries; [Settings.CONTEXT_LINES]. */
@@ -296,6 +297,7 @@ class SettingsRepository @Inject constructor(
             prefetchChecks = p[K.prefetchChecks] ?: d.prefetchChecks,
             translateOnOpen = p[K.translateOnOpen] ?: d.translateOnOpen,
             sendImagesToEngine = p[K.sendImages] ?: d.sendImagesToEngine,
+            autoGlossary = p[K.autoGlossary] ?: d.autoGlossary,
             blockListUpdatedAt = p[K.blockListUpdatedAt] ?: d.blockListUpdatedAt,
             appTheme = p[K.theme]?.let { AppTheme.fromId(it) } ?: d.appTheme,
             privateWindowTint = p[K.privateTint]?.let { PrivateWindowTint.fromId(it) } ?: d.privateWindowTint,
@@ -567,6 +569,14 @@ class SettingsRepository @Inject constructor(
      * Off is the cheaper mode and the default: the on-device OCR reads the lettering and the engine is sent the lines.
      */
     suspend fun setSendImagesToEngine(v: Boolean) { dataStore.edit { it[K.sendImages] = v } }
+
+    /**
+     * Whether the automatic glossary build runs after a finished chapter ([Settings.autoGlossary]).
+     *
+     * Off stops the run and nothing else: the terms already stored stay, an entry he wrote stays his, and the Studio's
+     * own build is a press he makes and is never gated by this.
+     */
+    suspend fun setAutoGlossary(v: Boolean) { dataStore.edit { it[K.autoGlossary] = v } }
 
     /**
      * Records what the prepare-ahead check found for [host] on [engineId] at [scale], replacing any earlier record for
@@ -1588,6 +1598,7 @@ class SettingsRepository @Inject constructor(
         private val BACKUP_BOOLS: List<Preferences.Key<Boolean>> = listOf(
             K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.sendImages, K.autoUpdateCheck,
             K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause, K.rateLimitPerMinuteOn, K.autoSwitchCustom,
+            K.autoGlossary,
         )
         /** The ones with a range of their own: written back through the same clamp each setting's own setter applies. */
         internal val BACKUP_CLAMPED: List<Preferences.Key<Int>> =

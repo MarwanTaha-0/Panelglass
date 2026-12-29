@@ -807,6 +807,9 @@
     <string name="set_engine_batches">배치용 기본 엔진</string>
     <string name="set_engine_send_images">텍스트 대신 이미지 보내기</string>
     <string name="set_engine_send_images_note">끔: 휴대폰이 페이지의 글자를 읽고 단어만 보냅니다. 켬: 말풍선마다 이미지가 엔진으로 전달되어 엔진이 글자를 직접 읽습니다. 페이지마다 토큰이 훨씬 많이 듭니다.</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">용어집 자동 만들기</string>
+    <string name="set_auto_glossary_note">챕터가 끝나면 시리즈의 용어집을 자동으로 만듭니다. 끄더라도 저장된 용어는 지워지지 않고, Studio에서 직접 만드는 기능은 그대로 작동합니다.</string>
     <string name="set_page_languages">언어, 메모 및 효과음</string>
     <string name="set_page_languages_short">언어 및 메모</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 효과음: %3$s</string>
