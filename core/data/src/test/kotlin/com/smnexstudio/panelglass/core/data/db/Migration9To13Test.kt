@@ -194,8 +194,8 @@ class Migration9To13Test {
      * agree with the schema the build really ships.
      */
     @Test fun everyMigratedFileMatchesTheExportedSchema() = runBlocking<Unit> {
-        val expected = exportedIdentityHash(PanelglassDb.VERSION)
-        assertTrue("the build did not export a schema for version ${PanelglassDb.VERSION}", expected != null)
+        val expected = exportedIdentityHash(DbSchema.VERSION)
+        assertTrue("the build did not export a schema for version ${DbSchema.VERSION}", expected != null)
         for (from in listOf(9, 12, 13, 14)) {
             writeFile(from)
             val db = open()

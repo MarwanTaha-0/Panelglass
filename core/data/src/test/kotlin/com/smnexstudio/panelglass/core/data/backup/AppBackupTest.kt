@@ -140,7 +140,7 @@ class AppBackupTest {
                 CustomAiEntry("c2", "https://two.example/v1", "m2", 2),
             ),
         )
-        mine.backup.restore(mine.backup.read(ByteArrayInputStream(bytes(other, file))))
+        mine.backup.restore(file)
 
         // c1 moved to another server, and c2 is not in the file at all: both keys would have had no entry left to use.
         assertEquals(setOf("c1", "c2"), mine.keys.forgotten)

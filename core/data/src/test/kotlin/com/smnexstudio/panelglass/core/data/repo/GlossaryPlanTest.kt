@@ -149,7 +149,7 @@ class GlossaryPlanTest {
         )
 
         val terms = repo.entries(series)
-        assertEquals(setOf("ミナ", "王都", "ギルド"), terms.map { it.source }.toSet(), "a term was deleted")
+        assertEquals("a term was deleted", setOf("ミナ", "王都", "ギルド"), terms.map { it.source }.toSet())
         assertTrue("his term was marked with the app's own", terms.single { it.source == "ミナ" }.uncertain == false)
         // Out of what the engines are told, until a build finds it again.
         assertEquals(setOf("ミナ", "王都"), repo.forSeries(series).keys)
