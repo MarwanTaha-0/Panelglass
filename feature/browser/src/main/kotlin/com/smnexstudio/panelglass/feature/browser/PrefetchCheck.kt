@@ -34,6 +34,14 @@ class PrefetchCheckResult(
      * answer, or nothing when the page really has no text. Three different facts that used to arrive as one sentence.
      */
     val noTextCause: String? = null,
+    /**
+     * The address the bytes actually came from, which is not always [identity].
+     *
+     * The identity is the page's own name for the image and the key a site's answer is filed under; the fetch follows
+     * redirects, so the address that answered can be another host's. Kept beside the identity so a report can tell a
+     * verdict about this page from a verdict about wherever the fetch ended up.
+     */
+    val fetchedUrl: String? = null,
 )
 
 /**
@@ -86,6 +94,8 @@ class PrefetchCheck(
         /** The rect of the page image the identity names, in capture coordinates, and the regions that fell on it. */
         rect: IntRect? = null,
         regions: Int = -1,
+        /** The address the bytes came from, when the caller followed the fetch: see [PrefetchCheckResult.fetchedUrl]. */
+        fetchedUrl: String? = null,
     ): PrefetchCheckResult {
         // Nothing of the viewport lies on the page image the check is aimed at: the middle of the screen is on a logo,
         // a credits strip or the gap between two slices. That is not a comparison and not a pass - a 0 of 0 would read
@@ -138,7 +148,7 @@ class PrefetchCheck(
         return PrefetchCheckResult(
             host, identity, agrees = prefetchContains(viewportText, whole), agreement = agreement, reason = "compared",
             visibleWords = visible, matchedWords = matched, rect = rect, regions = regions, hiddenWords = hidden,
-            hiddenSample = whole.split(Regex("\\s+")).take(12).joinToString(" "),
+            hiddenSample = whole.split(Regex("\\s+")).take(12).joinToString(" "), fetchedUrl = fetchedUrl,
         )
     }
 }

@@ -965,11 +965,17 @@ class ReaderViewModel @Inject constructor(
                         log = { line -> noteGate(line) },
                         // Why the hidden side read nothing, so the report names the fact instead of one sentence for three.
                         noTextCause = { lastWholeCause },
-                    ).run(host, current, viewportText, rect = centreRect, regions = centreRegions) }
+                    ).run(
+                        host, current, viewportText, rect = centreRect, regions = centreRegions,
+                        // The address the bytes came from, which a redirect can make another host's: kept beside the
+                        // identity in the comparison dump, so a report can say which page it is about.
+                        fetchedUrl = pageImages.lastTrace?.url,
+                    ) }
                     if (scrollTicks.value != proofTick) return@launch
                     lastProof = proof
                     CompareDump.numbers(
-                        "\ncontainment visible=${proof.visibleWords} matched=${proof.matchedWords} " +
+                        "\nidentity=${proof.identity}\nfetchedUrl=${proof.fetchedUrl ?: "none"}" +
+                            "\ncontainment visible=${proof.visibleWords} matched=${proof.matchedWords} " +
                             "hidden=${proof.hiddenWords} ratio=${"%.3f".format(proof.agreement)} " +
                             "reason=${proof.reason} agrees=${proof.agrees}\n" +
                             "hiddenSaid=${proof.hiddenSample}\n",

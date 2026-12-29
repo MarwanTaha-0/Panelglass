@@ -11,6 +11,27 @@ import org.junit.Test
 class PrefetchCheckTest {
 
     /**
+     * The address the bytes came from is kept beside the identity, which a redirect can part from it.
+     *
+     * The identity is the page's own name for its image and the key a site's answer is filed under; the fetch follows
+     * redirects, so the host that answered can be another one's.
+     */
+    @Test fun theFetchAddressIsKeptBesideTheIdentity() = runBlocking {
+        val proof = PrefetchCheck(
+            fetch = { true },
+            translateWhole = { listOf("he turned around", "the door was open") },
+        ).run(
+            host = "site.example",
+            identity = page,
+            viewportText = viewport,
+            fetchedUrl = "https://cdn.example/moved/003.jpg",
+        )
+
+        assertEquals(page, proof.identity)
+        assertEquals("https://cdn.example/moved/003.jpg", proof.fetchedUrl)
+    }
+
+    /**
      * An answer that came from a fault of this second writes no verdict about the site.
      *
      * A verdict is a fact about a site that outlives the page it was measured on, so the three answers that are not
