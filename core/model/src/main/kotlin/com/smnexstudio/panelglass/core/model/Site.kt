@@ -164,6 +164,17 @@ data class GlossaryEntry(
      */
     val pronounDissentValue: Pronoun? = null,
     /**
+     * How many builds in a row have read a different rendering for this row's [target], and which one they read.
+     *
+     * The app wrote the translation the row has, and the first build that reads another one is not the series changing
+     * its word: a rendering has to come back [AutoGlossary.TARGET_CORROBORATION] times before it replaces what is stored.
+     * The count is kept with the row so it adds up across builds, and a build that reads the stored rendering again
+     * forgets it. Only the app's own rows are ever counted here.
+     */
+    @ColumnInfo(defaultValue = "0") val targetDissent: Int = 0,
+    /** The rendering those builds read, when it is not the one stored: the count only counts the same answer. */
+    val targetDissentValue: String? = null,
+    /**
      * True for an automatic term a build did not find, which is kept rather than deleted.
      *
      * A term leaves the glossary when the series has stopped saying it, and that takes more than one reply missing it:

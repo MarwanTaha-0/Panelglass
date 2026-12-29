@@ -27,7 +27,7 @@ import com.smnexstudio.panelglass.core.model.UserFont
  */
 object DbSchema {
     /** Bump this with the annotation; everything that needs the number reads it here. */
-    const val VERSION = 15
+    const val VERSION = 16
 }
 
 @Database(
@@ -69,7 +69,7 @@ abstract class PanelglassDb : RoomDatabase() {
         val MIGRATIONS: Array<Migration> get() =
             arrayOf(
                 MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
-                MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15,
+                MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
             )
     }
 }
@@ -91,6 +91,19 @@ abstract class PanelglassDb : RoomDatabase() {
  * Both additive and defaulted. A row written before this has no dissent to attribute, and no build has failed to find
  * it, so both start at nothing rather than at a guess. No table is rebuilt and no row is touched.
  */
+/**
+ * 15 -> 16: how many builds have read a different rendering for an automatic row's translation.
+ *
+ * Additive and defaulted: a row written before this has been read no other way by any build it knows of, so it starts at
+ * nothing rather than at a guess. No table is rebuilt and no row is touched.
+ */
+val MIGRATION_15_16 = object : Migration(15, 16) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `glossary` ADD COLUMN `targetDissent` INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE `glossary` ADD COLUMN `targetDissentValue` TEXT")
+    }
+}
+
 val MIGRATION_14_15 = object : Migration(14, 15) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `glossary` ADD COLUMN `pronounDissentValue` TEXT")

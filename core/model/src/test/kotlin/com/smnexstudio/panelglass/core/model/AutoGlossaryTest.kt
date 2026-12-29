@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.model
 
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -635,4 +636,47 @@ class AutoGlossaryTest {
         assertTrue(AutoGlossary.enoughChapters(9))
     }
 
+
+    /**
+     * A row's translation is not replaced by the first build that reads another one: it takes four.
+     *
+     * Marwan's call. The app wrote the rendering the row has, and one build reading a different one is a chapter's
+     * phrasing rather than the series changing its word - so the row keeps what it has, counts the other one, and
+     * changes on the fourth build that reads it.
+     */
+    @Test fun aNewRenderingTakesFourBuildsBeforeItReplacesTheStoredOne() {
+        var row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
+        val pairs = List(3) { "ミナ が来た" to "ثم مينه" }
+        val found = listOf(AutoGlossary.Term("ミナ", "مينه", 3))
+
+        // Three builds read the other rendering: the row keeps the one the app wrote, and counts towards the change.
+        for (build in 1..3) {
+            val written = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR).add.single()
+            assertEquals("مينة", written.target, "the row was replaced on build " + build)
+            assertEquals(build, written.targetDissent)
+            row = written
+        }
+        // The fourth: it is the series' word now, and the count starts again.
+        val changed = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR).add.single()
+
+        assertEquals("مينه", changed.target, "four builds that read it did not replace the stored rendering")
+        assertEquals(0, changed.targetDissent)
+        assertNull(changed.targetDissentValue)
+    }
+
+    /** A build that reads the stored rendering again forgets what was counting towards another one. */
+    @Test fun theStoredRenderingAgainForgetsTheCountTowardsAnother() {
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true,
+            targetDissent = 2, targetDissentValue = "مينه",
+        )
+        val pairs = List(3) { "ミナ が来た" to "ثم مينة" }
+        val found = listOf(AutoGlossary.Term("ミナ", "مينة", 3))
+
+        val written = AutoGlossary.plan(series, listOf(row), found, pairs, tgt = Lang.AR).add.single()
+
+        assertEquals("مينة", written.target)
+        assertEquals(0, written.targetDissent, "a build that read the stored rendering kept counting towards another")
+        assertNull(written.targetDissentValue)
+    }
 }

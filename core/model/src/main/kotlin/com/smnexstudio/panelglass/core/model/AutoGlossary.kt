@@ -374,11 +374,26 @@ object AutoGlossary {
                 // character, so a rendering that changed must not hand the row a pronoun one build answered, and must
                 // not leave a count of dissents chasing a pronoun the row never agreed to.
                 val same = key(mineOwn.target) == key(target)
-                val next = afterPronoun(mineOwn, gender, fresh)
-                if (same && next == null) {
+                // A new rendering is not the row's until the series has read it [TARGET_CORROBORATION] times: one build
+                // that reads another is a chapter's phrasing, not the series changing its word. The count lives on the
+                // row, so it adds up across builds, and only the same rendering counts towards it.
+                val rendering = if (same) {
+                    // The stored rendering again: whatever was counting towards another one is forgotten.
+                    mineOwn.copy(targetDissent = 0, targetDissentValue = null)
+                } else {
+                    val seen = mineOwn.targetDissentValue?.let { key(it) == key(target) } == true
+                    val dissent = if (seen) mineOwn.targetDissent + 1 else 1
+                    if (dissent >= TARGET_CORROBORATION) {
+                        mineOwn.copy(target = target, targetDissent = 0, targetDissentValue = null)
+                    } else {
+                        mineOwn.copy(targetDissent = dissent, targetDissentValue = target)
+                    }
+                }
+                val next = afterPronoun(rendering, gender, fresh)
+                if (rendering == mineOwn && next == null) {
                     keep += mineOwn.source
                 } else {
-                    add += (next ?: mineOwn).let { if (same) it else it.copy(target = target) }
+                    add += (next ?: rendering)
                 }
                 continue
             }
@@ -545,4 +560,13 @@ object AutoGlossary {
 
     /** How many builds have to contradict a stored pronoun before it is replaced. */
     const val CORROBORATION = 2
+
+    /**
+     * How many builds have to read a different rendering before an automatic row's translation is replaced.
+     *
+     * Four: Marwan's call. The app wrote the translation the row has, and the first build that reads another one is a
+     * chapter's phrasing rather than the series changing its word. Counted on the row ([GlossaryEntry.targetDissent]) so
+     * it adds up across builds, and only the same rendering counts towards it.
+     */
+    const val TARGET_CORROBORATION = 4
 }
