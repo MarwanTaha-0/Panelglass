@@ -134,10 +134,22 @@ class CustomOpenAiEngine @Inject constructor(
         return base
     }
 
+    /**
+     * The entry a call belongs to: the one the page names, while his order still holds it, else the selection.
+     *
+     * A Studio batch names the entry it is on, and every shape below takes its key, its address and its model from here -
+     * the JSON contract, the pair contract, the numbered and plain turns, and PLaMo. Without it a batch that moved off a
+     * model went on asking the one it left, in every shape but the JSON one.
+     */
+    private fun entryNamed(id: String?): CustomAiEntry? {
+        val s = settings.current()
+        return id?.let { want -> s.customKeys.firstOrNull { it.id == want } } ?: s.customKeyInUse()
+    }
+
     private suspend fun translateLadder(req: TranslateRequest, budget: PageBudget): List<TranslatedItem> {
         // The shape the model is asked in. The family table answers for a model it knows; a model it does not know starts
         // on the JSON contract.
-        val entryNow = settings.current().customKeyInUse()
+        val entryNow = entryNamed(req.customEntryId)
         val first = if (entryNow?.contract == null) {
             TranslationContract.startingFor(entryNow?.model.orEmpty())
         } else {
@@ -301,7 +313,7 @@ class CustomOpenAiEngine @Inject constructor(
                 // marker a line of the page already carries is skipped rather than stripped: the text is sent exactly
                 // as it was read.
                 val system = "${req.src.code}-${req.tgt.code}"
-                val entryNow = settings.current().customKeyInUse()
+                val entryNow = entryNamed(req.customEntryId)
                 val model = modelOf(entryNow)
                 // A marker found on an older ladder is not used: the ladder changed, and it would otherwise win over the
                 // new default for ever. A marker found on this ladder is used as it is, with nothing probed again.
@@ -322,7 +334,7 @@ class CustomOpenAiEngine @Inject constructor(
                     // A line that already carries this marker would make the split ambiguous: the candidate is skipped
                     // for this page, not the text changed.
                     if (PairSeparator.collides(lines, separator)) continue
-                    val reply = plainCall(system, lines.joinToString(separator), numberedBudget(req), budget)
+                    val reply = plainCall(system, lines.joinToString(separator), numberedBudget(req), budget, req.customEntryId)
                     val parts = PairSeparator.unnumber(reply.split(separator).map { it.trim() })
                     if (parts.size != req.items.size) continue
                     split = parts
@@ -340,7 +352,7 @@ class CustomOpenAiEngine @Inject constructor(
                     // No marker survived on this page: it is asked line by line, which costs one request per line, and
                     // nothing is remembered from a single page.
                     for (item in req.items) {
-                        val line = plainCall(system, item.text, ONE_LINE_TOKENS, budget)
+                        val line = plainCall(system, item.text, ONE_LINE_TOKENS, budget, req.customEntryId)
                         if (TranslationGuard.refusal(line, item.text, req.tgt) != null) continue
                         out += TranslatedItem(item.i, line.trim())
                     }
@@ -355,7 +367,7 @@ class CustomOpenAiEngine @Inject constructor(
                     // One line per call, so the glossary is the terms of this line: a term the line never says would be
                     // paid for on every line of the page. The continuity lines and the notes ride in the system line,
                     // which leaves the user turn exactly the line being translated.
-                    val reply = plainCall(proseSystem(base, req, listOf(item.text)), item.text, ONE_LINE_TOKENS, budget)
+                    val reply = plainCall(proseSystem(base, req, listOf(item.text)), item.text, ONE_LINE_TOKENS, budget, req.customEntryId)
                     if (TranslationGuard.refusal(reply, item.text, req.tgt) != null) continue
                     out += TranslatedItem(item.i, reply.trim())
                 }
@@ -369,7 +381,7 @@ class CustomOpenAiEngine @Inject constructor(
                 // against, line for line.
                 val system = proseSystem(base, req, req.items.map { it.text })
                 val numbered = req.items.mapIndexed { index, item -> "${index + 1}. ${item.text}" }.joinToString("\n")
-                val reply = plainCall(system, numbered, numberedBudget(req), budget)
+                val reply = plainCall(system, numbered, numberedBudget(req), budget, req.customEntryId)
                 val lines = reply.lines().map { it.trim() }.filter { it.isNotEmpty() }
                 if (lines.size != req.items.size) {
                     // A shape problem, not a server problem: the next shape is worth asking, and the screen says the
@@ -394,7 +406,7 @@ class CustomOpenAiEngine @Inject constructor(
                 // thing it refuses outright, so the reader's notes have no place here.
                 val lines = req.items.map { it.text }
                 val reply = plamoCall(
-                    lines, req.src, req.tgt, budget,
+                    lines, req.src, req.tgt, budget, req.customEntryId,
                     context = PromptParts.context(req.priorContext, req.contextLines).trim(),
                     glossary = PromptParts.glossaryTerms(req.glossary, lines),
                 )
@@ -434,11 +446,12 @@ class CustomOpenAiEngine @Inject constructor(
         src: Lang,
         tgt: Lang,
         budget: PageBudget,
+        entryId: String? = null,
         context: String = "",
         glossary: List<Pair<String, String>> = emptyList(),
     ): String {
         budget.spend()
-        val entry = settings.current().customKeyInUse()
+        val entry = entryNamed(entryId)
         val base = CustomEndpoint.normalize(entry?.baseUrl ?: settings.current().customBaseUrl, allowHttpForTests)
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
         val key = keys.getCustom(entry?.id.orEmpty()) ?: throw EngineException(EngineFailure.Unavailable(id, "No key"))
@@ -584,9 +597,15 @@ class CustomOpenAiEngine @Inject constructor(
         return null
     }
 
-    private suspend fun plainCall(system: String, text: String, maxTokens: Int, budget: PageBudget): String {
+    private suspend fun plainCall(
+        system: String,
+        text: String,
+        maxTokens: Int,
+        budget: PageBudget,
+        entryId: String? = null,
+    ): String {
         budget.spend()
-        val entry = settings.current().customKeyInUse()
+        val entry = entryNamed(entryId)
         val base = CustomEndpoint.normalize(entry?.baseUrl ?: settings.current().customBaseUrl, allowHttpForTests)
             ?: throw EngineException(EngineFailure.Unavailable(id, "No server address configured"))
         val key = keys.getCustom(entry?.id.orEmpty()) ?: throw EngineException(EngineFailure.Unavailable(id, "No key"))

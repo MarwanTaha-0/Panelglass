@@ -134,6 +134,41 @@ class CustomKeyRingTest {
         return CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
     }
 
+    /**
+     * A page that names its entry is asked at that entry in every shape, not only the JSON one.
+     *
+     * The pair contract and the plain and PLaMo calls took their key, address and model straight from the selection, so a
+     * batch that moved off a model went on asking the one it left, page after page, and the move changed nothing for
+     * those pages.
+     */
+    @Test
+    fun aContractPageIsAskedAtTheEntryTheRequestNames() = runBlocking {
+        val base = server.url("/v1").toString()
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", base, "m-one", 1, contract = "PLAMO_TRANSLATE", contractManual = true),
+                CustomAiEntry("c2", base, "m-two", 2, contract = "PLAMO_TRANSLATE", contractManual = true),
+            ),
+        )
+        keys.setCustom("c1", "k-one")
+        keys.setCustom("c2", "k-two")
+        // What the app keeps for reading is the head of his order: the page names the second entry.
+        settings.setCustomSelectedKey("c1")
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+        // PLaMo answers one line per line of the page, in order, with no separator of its own.
+        server.enqueue(MockResponse().setBody("""{"choices":[{"message":{"content":"Hello\nThanks"}}]}"""))
+
+        engine.translate(TranslateRequest(items, Lang.JA, Lang.EN, customEntryId = "c2"))
+
+        val sent = server.takeRequest()
+        val body = sent.body.readUtf8()
+        assertEquals(
+            "the page was asked with the selected entry's key, not the named one's",
+            "Bearer k-two", sent.getHeader("Authorization"),
+        )
+        assertTrue("the page did not name the entry's own model: $body", body.contains("\"m-two\""))
+    }
+
     private fun refused() = MockResponse().setResponseCode(401).setBody("""{"error":{"message":"bad key"}}""")
 
     @Test
