@@ -98,6 +98,11 @@ class BatchingTranslator @Inject constructor(
         /** How many lines of [context] a prompt carries ([TranslateConfig.contextLines]); 0 is none. */
         val contextLines: Int = Settings.CONTEXT_LINES_DEFAULT,
         /**
+         * The Custom AI entry the caller is working with ([TranslateConfig.customEntryId]); null leaves it to the ring.
+         * Items with different entries never share a call: a batch is one entry's pages, not two.
+         */
+        val customEntryId: String? = null,
+        /**
          * The waits ledger of the work this item belongs to, taken from the caller's coroutine. The call itself runs in
          * the translator's own scope, so without carrying it here the waits of a page would be counted nowhere.
          */
@@ -124,7 +129,15 @@ class BatchingTranslator @Inject constructor(
      * glossary is per series, so a call carries one series' terms; without it two series with the same (usually empty)
      * notes shared a lane and each got the other's terms, merged by [runBatch].
      */
-    private data class LaneKey(val engineId: EngineId, val src: Lang, val tgt: Lang, val notes: String, val glossary: String)
+    private data class LaneKey(
+        val engineId: EngineId,
+        /** The Custom AI entry the lane's items belong to; two entries' pages never share a call. */
+        val customEntryId: String?,
+        val src: Lang,
+        val tgt: Lang,
+        val notes: String,
+        val glossary: String,
+    )
 
     private val lanes = HashMap<LaneKey, Lane>()
     private val lock = Mutex()
@@ -154,7 +167,7 @@ class BatchingTranslator @Inject constructor(
                 val crop = job.crops[i] ?: continue
                 pending += i to Pending(
                     RegionItem(0, job.imageId, region.kind, ""), crop, cfg.src, cfg.tgt, cfg.glossary, job.priorContext,
-                    read = true, notes = cfg.notes, contextLines = cfg.contextLines,
+                    read = true, notes = cfg.notes, contextLines = cfg.contextLines, customEntryId = cfg.customEntryId,
                 )
                 continue
             }
@@ -174,6 +187,7 @@ class BatchingTranslator @Inject constructor(
                 Pending(
                     RegionItem(0, job.imageId, region.kind, region.text.trim()), job.crops[i], cfg.src, cfg.tgt, cfg.glossary,
                     job.priorContext, montage = montage, notes = cfg.notes, ledger = ledger, contextLines = cfg.contextLines,
+                    customEntryId = cfg.customEntryId,
                 )
             }
             pending += i to p
@@ -209,7 +223,7 @@ class BatchingTranslator @Inject constructor(
 
     /** One lane per engine, language pair and notes: a call carries one set of notes. */
     private fun laneKey(engineId: EngineId, first: Pending) =
-        LaneKey(engineId, first.src, first.tgt, first.notes, glossaryKey(first.glossary))
+        LaneKey(engineId, first.customEntryId, first.src, first.tgt, first.notes, glossaryKey(first.glossary))
 
     private suspend fun enqueue(engineId: EngineId, items: List<Pending>, immediate: Boolean) {
         val laneKey = laneKey(engineId, items.first())
@@ -293,7 +307,7 @@ class BatchingTranslator @Inject constructor(
         }
         val req = TranslateRequest(
             items, src, tgt, glossary, context, montage, montageIdx, readImages, batch.first().notes,
-            contextLines = contextLines,
+            contextLines = contextLines, customEntryId = batch.first().customEntryId,
         )
 
         var attempt = 0

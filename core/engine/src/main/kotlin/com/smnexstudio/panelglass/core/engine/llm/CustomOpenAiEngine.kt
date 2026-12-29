@@ -215,7 +215,7 @@ class CustomOpenAiEngine @Inject constructor(
     /** One attempt in a given shape: the JSON contract through the key ring, the others by their own calls. */
     private suspend fun translateIn(req: TranslateRequest, contract: TranslationContract, budget: PageBudget): List<TranslatedItem> {
         if (contract != TranslationContract.NORMAL) return translateByContract(req, contract, budget)
-        return CustomKeyRing(settings, keys).withKey(id) { entry, key ->
+        return CustomKeyRing(settings, keys).withKey(id, req.customEntryId) { entry, key ->
             // The ceiling counts every request this page makes, the repair call inside the attempt included.
             translateOnce(
                 req,
@@ -457,7 +457,7 @@ class CustomOpenAiEngine @Inject constructor(
      * chat endpoint and refuses any system message, so that route is not asked this way.
      */
     override suspend fun askText(system: String, user: String, maxOutputTokens: Int): String =
-        CustomKeyRing(settings, keys).withKey(id) { entry, key ->
+        CustomKeyRing(settings, keys).withKey(id, req.customEntryId) { entry, key ->
             complete(
                 Credential(key, entry.baseUrl, modelOf(entry), entry.allowThinking, entry.id, entry.thinkingMode, entry.contract, entry.auth),
                 system,

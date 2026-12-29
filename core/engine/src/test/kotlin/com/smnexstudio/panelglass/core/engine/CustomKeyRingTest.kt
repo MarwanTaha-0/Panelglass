@@ -249,6 +249,44 @@ class CustomKeyRingTest {
         assertNull(keys.getCustom("c1"))
     }
 
+    /**
+     * A request that names its entry is sent through that entry, not through the selection the reader is on.
+     *
+     * The Studio's batches pick their own key, and a page of theirs belongs to that key: the reader's last pick is not
+     * what a batch's pages are translated with, and a batch must not move the reader's pick either.
+     */
+    @Test
+    fun aRequestThatNamesItsEntryGoesThroughIt() = runBlocking {
+        val one = server.url("/one/v1").toString()
+        val two = server.url("/two/v1").toString()
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", one, "m-one"), CustomAiEntry("c2", two, "m-two")))
+        keys.setCustom("c1", "k-one")
+        keys.setCustom("c2", "k-two")
+        settings.setCustomSelectedKey("c1")
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+
+        server.enqueue(MockResponse().setBody(ok))
+        val out = engine.translate(TranslateRequest(items, Lang.JA, Lang.EN, customEntryId = "c2"))
+
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+        assertEquals("/two/v1/chat/completions", server.takeRequest().path, "the batch's own entry answered")
+    }
+
+    /** An entry that has since been deleted is not a wall: the request falls back to the selection the app keeps. */
+    @Test
+    fun anEntryThatIsGoneFallsBackToTheSelection() = runBlocking {
+        val one = server.url("/one/v1").toString()
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", one, "m-one")))
+        keys.setCustom("c1", "k-one")
+        settings.setCustomSelectedKey("c1")
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(TranslateRequest(items, Lang.JA, Lang.EN, customEntryId = "deleted"))
+
+        assertEquals("/one/v1/chat/completions", server.takeRequest().path)
+    }
+
     @Test
     fun thePointerThatMovedIsStillThereAfterARestart() = runBlocking {
         val engine = threeKeys()

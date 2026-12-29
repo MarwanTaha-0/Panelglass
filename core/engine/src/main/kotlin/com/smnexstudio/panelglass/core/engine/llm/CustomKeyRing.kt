@@ -25,8 +25,18 @@ import com.smnexstudio.panelglass.core.model.maySwitchKey
  */
 class CustomKeyRing(private val settings: SettingsRepository, private val keys: SecureKeyStore) {
 
-    /** Runs [attempt] with a key, walking his order when auto-switch allows it, and answers what the first success did. */
-    suspend fun <T> withKey(engine: EngineId, attempt: suspend (entry: CustomAiEntry, key: String) -> T): T {
+    /**
+     * Runs [attempt] with a key, walking his order when auto-switch allows it, and answers what the first success did.
+     *
+     * [prefer] is the entry the caller is working with - a Studio batch's own pick - and it is where the walk starts
+     * when the order still holds it. Null, or an entry that has since been deleted, falls back to the selection the app
+     * keeps for reading.
+     */
+    suspend fun <T> withKey(
+        engine: EngineId,
+        prefer: String? = null,
+        attempt: suspend (entry: CustomAiEntry, key: String) -> T,
+    ): T {
         val s = settings.current()
         val order = s.customKeys
         // Before the first start has written the list there is one address and one key, as an older version kept them.
@@ -35,7 +45,7 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
             val key = keys.get(engine) ?: throw EngineException(EngineFailure.MissingKey(engine))
             return attempt(CustomAiEntry(CustomAiEntry.FIRST_ID, s.customBaseUrl, s.modelFor(engine)), key)
         }
-        val selectedId = s.customKeyInUse()?.id
+        val selectedId = prefer?.takeIf { wanted -> order.any { it.id == wanted } } ?: s.customKeyInUse()?.id
         val start = order.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
         val walk = if (s.autoSwitchCustomKeys) order.drop(start) + order.take(start) else listOf(order[start])
 
