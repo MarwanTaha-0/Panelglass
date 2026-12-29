@@ -700,8 +700,8 @@ class ReaderViewModel @Inject constructor(
      * below it in reading order, and the ones above last.
      */
     private var centreVisibleFrom: Float = 0f
-    private var fetchPreparedImage: suspend (String) -> PageImage? = { id ->
-        pageImages.fetchImage(id)?.let { PageImage(it.bitmap, drawnHidden = false, fetched = it) }
+    private var fetchPreparedImage: suspend (String) -> PageImageFetcher.FetchAttempt? = { id ->
+        pageImages.fetchAttempt(id)
     }
     private var renderPrepared: suspend (String, Int, Int) -> OffscreenRender? = { url, w, h ->
         // The same ad rules the page he is looking at runs under: a render that fetched what the visible page blocked
@@ -724,7 +724,11 @@ class ReaderViewModel @Inject constructor(
 
     @VisibleForTesting
     internal fun setPreparedBitmapFetcherForTest(fetch: suspend (String) -> Bitmap?) {
-        fetchPreparedImage = { id -> fetch(id)?.let { PageImage(it, drawnHidden = false) } }
+        fetchPreparedImage = { id ->
+            fetch(id)?.let {
+                PageImageFetcher.FetchAttempt(from = null, image = PageImageFetcher.FetchedImage(it, ByteArray(0), ""))
+            }
+        }
     }
 
     /** Set while a first-page check runs, so one page cannot start two of them. */
@@ -969,10 +973,18 @@ class ReaderViewModel @Inject constructor(
                     val proofTick = scrollTicks.value
                     val proof = withPrefetchUnit { moved -> PrefetchCheck(
                         fetch = { id ->
-                            if (hiddenRequested) true else fetchPreparedImage(id).also {
-                                fetchedForProof = it
-                                fetchedAddress = it?.fetched?.from
-                            } != null
+                            // The address is taken from the attempt, not from the image: a fetch that was refused
+                            // produced no image, and the address it was refused at is exactly what the report needs.
+                            if (hiddenRequested) {
+                                true
+                            } else {
+                                fetchPreparedImage(id).also {
+                                    fetchedForProof = it?.image?.let { image ->
+                                        PageImage(image.bitmap, drawnHidden = false, fetched = image)
+                                    }
+                                    fetchedAddress = it?.from
+                                }?.image != null
+                            }
                         },
                         translateWhole = { id ->
                             val image = if (hiddenRequested) hiddenPageImage(id) else fetchedForProof.also { fetchedForProof = null }
@@ -1667,7 +1679,7 @@ class ReaderViewModel @Inject constructor(
 
     private suspend fun pageImage(identity: String): PageImage? {
         if (offscreenProvenHere()) hiddenPageImage(identity)?.let { return it }
-        val image = fetchPreparedImage(identity)
+        val image = fetchPreparedImage(identity)?.image?.let { PageImage(it.bitmap, drawnHidden = false, fetched = it) }
         if (image == null) {
             prefetchDetail.value = pageImages.refusal ?: "fetch-failed"
             lastWholeCause = "the image could not be decoded (" + (pageImages.refusal ?: "fetch-failed") + ")"

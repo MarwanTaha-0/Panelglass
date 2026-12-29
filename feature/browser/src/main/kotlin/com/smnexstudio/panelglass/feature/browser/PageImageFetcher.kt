@@ -121,9 +121,20 @@ class PageImageFetcher(
      */
     internal class FetchedImage(val bitmap: Bitmap, val encoded: ByteArray, val from: String)
 
+    /**
+     * What one fetch ended at: the image when it produced one, and the address it last asked either way.
+     *
+     * [from] is null only when the identity is not an http(s) page at all, so nothing was asked. A fetch that was refused
+     * - a status, a decode that failed, a hop to plain http - still has an address, and that address is the fact a report
+     * of a refused fetch needs: a page that read no text is still a page whose bytes were asked for somewhere.
+     */
+    internal class FetchAttempt(val from: String?, val image: FetchedImage?)
+
     suspend fun fetch(identity: String): Bitmap? = fetchImage(identity)?.bitmap
 
-    internal suspend fun fetchImage(identity: String): FetchedImage? {
+    internal suspend fun fetchImage(identity: String): FetchedImage? = fetchAttempt(identity)?.image
+
+    internal suspend fun fetchAttempt(identity: String): FetchAttempt? {
         refusal = null
         val url = pageImageUrl(identity) ?: return null
         return withContext(Dispatchers.IO) {
@@ -135,7 +146,8 @@ class PageImageFetcher(
             } catch (e: Exception) {
                 refusal = e.javaClass.simpleName
                 Log.i(PREFETCH_LOG_TAG, "prefetch image failed=${e.javaClass.simpleName}")
-                null
+                // The address it was asking when the connection gave out: still the address this fetch was refused at.
+                FetchAttempt(url, null)
             }
         }
     }
@@ -147,7 +159,7 @@ class PageImageFetcher(
      * follows without it: the bytes are still worth having, and the cookies are not the target's to see. A hop from
      * https down to plain http is not followed at all, because everything after it would be readable on the wire.
      */
-    private fun get(url: String): FetchedImage? {
+    private fun get(url: String): FetchAttempt? {
         var target: HttpUrl = url.toHttpUrlOrNull() ?: return null
         var credentialed = true
         // The page this fetch is made for. Its own address is what a browser sends inside the site and cuts to the origin
@@ -189,12 +201,13 @@ class PageImageFetcher(
             }.build()
             client.newCall(request).execute().use { response ->
                 if (response.isRedirect) {
-                    val next = response.header("Location")?.let { target.resolve(it) } ?: return null
+                    val next = response.header("Location")?.let { target.resolve(it) }
+                        ?: return FetchAttempt(target.toString(), null)
                     when (redirectHop(target, next)) {
                         RedirectHop.DOWNGRADE -> {
                             refusal = "redirect-to-http"
                             Log.i(PREFETCH_LOG_TAG, "prefetch image refused=redirect-to-http")
-                            return null
+                            return FetchAttempt(target.toString(), null)
                         }
                         RedirectHop.OTHER_ORIGIN -> {
                             credentialed = false
@@ -220,10 +233,10 @@ class PageImageFetcher(
                         "url=$url\nstatus=${response.code}\ncontentType=${response.body?.contentType()}\n" +
                             "bytes=${body?.size ?: 0}",
                     )
-                    return null
+                    return FetchAttempt(target.toString(), null)
                 }
                 val transferStart = System.currentTimeMillis()
-                val bytes = bytesWithin(response) ?: return null
+                val bytes = bytesWithin(response) ?: return FetchAttempt(target.toString(), null)
                 val fetchMs = System.currentTimeMillis() - transferStart
                 val type = response.body?.contentType()?.toString().orEmpty()
                 CompareDump.fetched(
@@ -244,12 +257,13 @@ class PageImageFetcher(
                     decoded?.width ?: 0, decoded?.height ?: 0, refusal, naturalWidth, naturalHeight, sample,
                     finalUrl = target.toString(),
                 )
-                return decoded?.let { FetchedImage(it, bytes, target.toString()) }
+                return decoded?.let { FetchAttempt(target.toString(), FetchedImage(it, bytes, target.toString())) }
+                    ?: FetchAttempt(target.toString(), null)
             }
         }
         refusal = "too-many-redirects"
         Log.i(PREFETCH_LOG_TAG, "prefetch image too-many-redirects")
-        return null
+        return FetchAttempt(target.toString(), null)
     }
 
     /**

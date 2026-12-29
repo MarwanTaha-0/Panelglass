@@ -42,6 +42,30 @@ class PageImageFetcherRedirectTest {
         userAgent = { "PanelglassTest/1.0" },
     )
 
+    /**
+     * A fetch that was refused still names the address it asked.
+     *
+     * The address travelled only on a fetch that produced an image, so a check whose fetch failed had no address to put
+     * in its report - the one fact a refused fetch has to give. It is carried on the attempt now, which has an address
+     * whether or not there is an image behind it.
+     */
+    @Test
+    fun aRefusedFetchStillNamesTheAddressItAsked() {
+        val site = server()
+        site.enqueue(MockResponse().setResponseCode(404).setBody("not found"))
+
+        val attempt = runBlocking { fetcher().fetchAttempt(site.url("/page.png").toString()) }
+
+        assertEquals(site.url("/page.png").toString(), attempt?.from)
+        assertNull("a refused fetch produced an image", attempt?.image)
+    }
+
+    /** Nothing that is not an http(s) page is asked, so there is no address to name. */
+    @Test
+    fun aFetchThatNeverAskedHasNoAddress() {
+        assertNull(runBlocking { fetcher().fetchAttempt("data:image/png;base64,AAAA") })
+    }
+
     @Test
     fun aRedirectToAnotherOriginArrivesWithoutTheCookie() {
         val other = server()
