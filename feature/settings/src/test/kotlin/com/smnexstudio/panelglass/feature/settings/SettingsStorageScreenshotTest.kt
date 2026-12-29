@@ -1162,8 +1162,8 @@ class SettingsStorageScreenshotTest {
         "custom-list-three-ar", check = { assertListShape(3, chosen = "Custom AI 3"); showTheTail() },
     ) { rig ->
         threeEntries(rig, auto = false, selected = "c3")
-        // A chosen entry is Custom AI chosen with that key, so Custom AI is the engine on the page.
-        rig.settings.setReaderEngine(EngineId.CUSTOM)
+        // A chosen entry is Custom AI chosen with that key, so Custom AI is the batch engine the list marks.
+        rig.settings.setBatchEngine(EngineId.CUSTOM)
     }
 
     /** The same in English. */
@@ -1173,8 +1173,8 @@ class SettingsStorageScreenshotTest {
         "custom-list-three-en", check = { assertListShape(3, chosen = "Custom AI 3"); showTheTail() },
     ) { rig ->
         threeEntries(rig, auto = false, selected = "c3")
-        // A chosen entry is Custom AI chosen with that key, so Custom AI is the engine on the page.
-        rig.settings.setReaderEngine(EngineId.CUSTOM)
+        // A chosen entry is Custom AI chosen with that key, so Custom AI is the batch engine the list marks.
+        rig.settings.setBatchEngine(EngineId.CUSTOM)
     }
 
     /** The full thirty: the cap is reached, so the add row says why it cannot be used instead of offering itself. */
@@ -1645,7 +1645,8 @@ class SettingsStorageScreenshotTest {
         val vm = rig.vm()
         runBlocking {
             threeEntries(rig, auto = false, selected = "c2")
-            rig.settings.setReaderEngine(engine)
+            // The list's ticks are the batch choice: what the page marks is what a batch would translate with.
+            rig.settings.setBatchEngine(engine)
         }
         compose.setContent {
             val arabic = LocalConfiguration.current.locales[0].language == "ar"
