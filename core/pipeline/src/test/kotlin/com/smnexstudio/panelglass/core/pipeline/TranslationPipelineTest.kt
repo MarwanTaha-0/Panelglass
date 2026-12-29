@@ -168,6 +168,8 @@ class TranslationPipelineTest {
         var text = "kou otsu hei"
         /** Scripts one large sound effect instead of the balloon: the reader must leave it as drawn. */
         var sfx = false
+        /** What the sound effect says: one character is short, two are enough to ask about. */
+        var sfxText = "ドン"
         override suspend fun detect(bitmap: Bitmap, lang: Lang): List<TextLine> = error("the pipeline asks for whole pages")
         override suspend fun detectPage(bitmap: Bitmap, lang: Lang): PageDetection {
             calls++
@@ -175,7 +177,7 @@ class TranslationPipelineTest {
             val s = bitmap.width / 800f
             fun sc(r: IntRect) = IntRect((r.left * s).toInt(), (r.top * s).toInt(), (r.right * s).toInt(), (r.bottom * s).toInt())
             if (sfx) return PageDetection(
-                lines = listOf(TextLine(sc(sfxBox), "ドン")),
+                lines = listOf(TextLine(sc(sfxBox), sfxText)),
                 boxes = listOf(TextBox(sc(sfxBox), BoxKind.TEXT_FREE, 0.9f)),
             )
             return PageDetection(
@@ -320,6 +322,9 @@ class TranslationPipelineTest {
             "a bubble the engine reads from its picture was not asked about",
             TextRegion.unread(IntRect(0, 0, 10, 10), RegionKind.ENCLOSED).tooShortToAsk(),
         )
+        fun effect(text: String) = TextRegion(bbox = IntRect(0, 0, 10, 10), kind = RegionKind.SFX, text = text)
+        assertTrue("a one-character sound effect was asked about", effect("ド").tooShortToAsk())
+        assertFalse("a two-character sound effect was not asked about", effect("ドン").tooShortToAsk())
     }
 
     @Test fun cacheNamesTheDrawnFaceBeforeAndAfterTheDownload() = runBlocking {
@@ -408,6 +413,21 @@ class TranslationPipelineTest {
      * Outside a private window the setting decides: with Replace on the sound effect is translated like any other text
      * (by the bundled dictionary or the engine, whichever answers first), so it comes back as a translation.
      */
+    /**
+     * A sound effect of one character is the shortest thing on a page and is left as drawn; two characters are enough
+     * to be worth the call, which is the floor Marwan set for effects (a bubble's is three).
+     */
+    @Test fun aOneCharacterSoundEffectIsNeverSent() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        detector.sfx = true
+        detector.sfxText = "ド"
+        val (r, patches) = run(sfxPage(), c = cfg.copy(sfxMode = SfxMode.REPLACE))
+        val page = r.getOrThrow()
+        assertEquals("the sound effect is still a region", 1, page.regionCount)
+        assertEquals("the engine was asked about a one-character sound effect", 0, runner.calls)
+        assertTrue("a one-character sound effect was drawn over", patches.isEmpty())
+    }
+
     @Test fun anOrdinaryWindowTranslatesSoundEffectsWhenTheSettingSaysSo() = runBlocking<Unit> {
         val runner = EchoRunner().also { useRunner(it) }
         detector.sfx = true

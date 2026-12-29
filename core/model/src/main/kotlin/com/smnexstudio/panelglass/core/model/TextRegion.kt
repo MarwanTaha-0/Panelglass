@@ -104,17 +104,21 @@ data class TextRegion(
      * two and is short, and "abc" is three and is asked; digits and symbols are characters for the count but are not
      * letters, which is why "12:34" and "!!!" are short and "12" is short twice over.
      *
+     * The floor for a sound effect is one character rather than two (see below), which is the only thing about it that
+     * differs.
+     *
      * A region the engine has to read from its picture has no text of its own, so it is never judged here: the crop is
      * what is asked about, and a picture is not short.
      *
-     * A sound effect is not a bubble either. It is drawn lettering with its own rules - the dictionary, the cache, the
-     * montage - and its own setting decides whether it is translated at all, so the length rule leaves it alone: ドン is
-     * two characters and is the sound a page most often makes.
+     * A sound effect has its own floor, because it is drawn lettering rather than a sentence: one character is short and
+     * is left alone, two are enough to ask about. ドン is the sound a page most often makes, and a lone ド is not a word
+     * worth a call.
      */
     fun tooShortToAsk(): Boolean {
-        if (unread || kind == RegionKind.SFX) return false
+        if (unread) return false
         val trimmed = text.trim()
-        return trimmed.count { !it.isWhitespace() } < 3 || trimmed.none { it.isLetter() }
+        val characters = trimmed.count { !it.isWhitespace() }
+        return if (kind == RegionKind.SFX) characters < 2 else characters < 3 || trimmed.none { it.isLetter() }
     }
 
     val fontSizePx: Float
