@@ -5,6 +5,34 @@ versions follow [Semantic Versioning](https://semver.org/). A pull request adds 
 release time a maintainer renames that heading to the version and date (see CONTRIBUTING › Releases). The release
 workflow publishes the version's section as the GitHub Release notes.
 
+## [0.9.5] - 2026-12-29
+
+### Added
+
+- **A batch moves between his own Custom AI entries instead of stopping over one** (Studio › a batch, Settings › Custom AI): three pages in a row that did not translate at the entry the batch is on used to stop the chapter and hold the chapters behind it, and one spent key stopped the whole queue. The batch now moves on his own order - the entry before the one that failed first, and then the first entry he has never tried at all - and asks the pages that failed again at the entry it moved to, in their order, before it carries on past them: a page is not a page that failed until it has failed at a model that answers for the pages around it. A spent key, a spent quota, a rate limit that outlived its waits and an overloaded provider move it the same way, from the page they land on, because each of them is that model's answer rather than the chapter's. A page that translates puts the batch back at the top of the ladder, a chapter he started by hand keeps the rule it had, a lost connection never moves it, and the run log keeps one line naming the entry it moved off and the one it moved to.
+- **The engines list picks the entry a batch translates with** (Settings › Engines › Custom AI): picking one of his entries there used to write the key the reader translates with, and the entry a batch translates with was never written at all, so a batch always started at the head of his order however he arranged it. The pick now sets the batch's own entry, the tick follows that pick, the muted note under a row still names the entry the app would translate with, deleting an entry hands the batch's pick on to the one the confirmation names, and Custom AI's key sheet opens on the entry a batch uses.
+- **A page can start translating the moment it opens** (Settings › Engines › Custom AI): one switch, off unless he turns it on, that starts every page as it is opened instead of waiting for the bar's Start.
+
+### Changed
+
+- **A bubble of one or two characters is never asked about** (the reader, the Studio, every engine): a page's punctuation, its page number and the noise the read pass finds were paid for as if they were lines, and a two-character answer cannot be a translation of anything. A bubble is asked only when it holds a letter and three characters, and the characters are counted without their spaces and marks. A sound effect is not a bubble and keeps its own floor of one character, because it is drawn lettering with its own rules and its own setting.
+- **A site's prepare-ahead proof is filed under a zoom band, not a zoom** (the reader): a pinch inside the same band threw away a proof that had already passed, and the site was checked again for a page that had not changed. One answer now covers the band it was measured in, and the neighbouring bands keep their own.
+
+### Fixed
+
+- **A chapter no longer starts over** (Studio › a batch): the counter above the batch was the run's own page count rather than the chapter's, so a chapter of seventy-seven pages holding seventy-six read as "page 1 of 77" and every page of it was walked again behind a number that started at the top. The counter is the chapter's own progress now, and a chapter picked up again counts the pages it already holds.
+- **A page that answers on the second ask keeps its chapter's pass** (Studio › a batch): one bad answer used to end the chapter there, send it back to the batch, and cost every page of it a second time. A failed page is asked once more inside the same pass, and only a page that fails both times is a page that failed.
+- **A chapter waiting on a page says which page, and is not run again by itself** (Studio › a series): the row named the chapter and left him to find the page, and the batch queued the chapter again on its own. The problem row names the pages by number, the chapter's own badge says a page is missing, and the chapter waits for him instead of being paid for again.
+- **A batch that stops leaves its record straight** (Studio › a batch): a stopped chapter that holds translated pages kept its working copy, a record that ended left the chapters it never reached marked as running, and a chapter was written as done before its copy was released. The record closes every chapter it never finished, and the done is written before the copy goes and shown after it.
+- **Every shape asks the entry the page names** (Settings › Custom AI): the JSON contract passed the page's entry to the key ring and nothing else did - the pair contract, the numbered and plain turns and PLaMo each read the selection directly - so a batch that moved off an entry kept asking the one it left, page after page, in every shape but the JSON one.
+- **Inside a batch the ladder is the only thing that switches** (Settings › Custom AI): with the key-switch on, the ring walked his keys under a page the batch had already named an entry for - the page was paid for at every key, the model that answered was invisible to the batch, and every page after it started again at the entry the batch had left. A batch's page is asked at one entry and one call, and the refusal goes back to the ladder that decides where the batch moves.
+- **A page kept in the cache before the short-bubble rule is not served under it** (the reader, the Studio): the page was lettered from a cache written by a build that asked about bubbles this one leaves alone, so the same page came back different depending on which build made it.
+
+### Under the hood
+
+- **A push is compiled before it is trusted** (the build): a two-minute compile gate runs on the pushed commit itself, so a test that never compiled cannot be pushed first - it has already caught one.
+- **The tests read the run log they wrote** (the build): the log is one buffer for the whole app, and a test that asserts nothing moved was reading the line the test before it wrote. Every test that reads it starts with it empty.
+
 ## [0.9.4] - 2026-12-29
 
 ### Added
