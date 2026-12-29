@@ -309,8 +309,12 @@ class AppBackup @Inject constructor(
      */
     suspend fun restore(backup: BackupFile, stop: StopSignal? = null): BackupSummary {
         // The entries as they are now, before the file's are written: what a key was typed for is only knowable from
-        // the entry the phone held a moment ago.
+        // the entry the phone held a moment ago. The keys an entry's new address must not inherit are dropped here,
+        // before the write, and not after it: the key store is a different file from the settings, so the two cannot be
+        // one transaction, and of the two orders only this one is safe - a crash between them leaves an entry asking for
+        // a key it has to enter again, never a new address holding the key typed for the old one.
         val keysBefore = settings.current().customKeys
+        settings.customKeysIn(backup.settings)?.let { incoming -> keys.forget(keysToForget(keysBefore, incoming)) }
         var sites = 0
         var terms = 0
         var pending = emptyList<RestoredFont>()
@@ -388,21 +392,23 @@ class AppBackup @Inject constructor(
         }
         // The two that live outside the DataStore, after the transaction for the same reason the notes and the settings
         // are: they cannot be rolled back, so they go where a failure before them leaves nothing written.
-        extra.write(backup.settings)
+        // The hosts the reader may move to by itself are a permission this phone granted, like the folder grants the
+        // file only names: a restore writes the file's language and leaves that list as it is. It is answered back with
+        // the settings the file could not use, so the screen says the list stayed this phone's.
+        extra.write(backup.settings - ExtraSettings.ALLOWED_HOSTS)
         // The list of picks the restore could not use, after the transaction like the settings above: it describes what
         // was just written and cannot be rolled back with it. A restore with nothing missing writes an empty one, so a
         // second file replaces the first one's list instead of adding to it.
         settings.setPendingFonts(pending)
-        // A key belongs to the address it was typed for. An entry the file names at another address loses its key and
-        // asks for its own again, and an entry the file drops takes its key with it; an entry the file did not change
-        // keeps both, so a backup restores without asking for a single key it did not move.
-        keys.forget(keysToForget(keysBefore, settings.current().customKeys))
+
         // The folders are named back, not restored: their grants are this phone's, and the screen says which to pick.
         return BackupSummary(
             sites, terms, series.size, backup.translationNotes != null,
             mihonFolder = backup.mihonFolder, saveFolder = backup.saveFolder,
             exportFolder = backup.exportFolder, fontsMissing = pending.size, pendingFonts = pending,
-            settingsRefused = refusedSettings,
+            // The hosts the file named are left as this phone had them, and the screen says so beside the settings the
+            // file could not use.
+            settingsRefused = if (ExtraSettings.ALLOWED_HOSTS in backup.settings) refusedSettings + ExtraSettings.ALLOWED_HOSTS else refusedSettings,
         )
     }
 

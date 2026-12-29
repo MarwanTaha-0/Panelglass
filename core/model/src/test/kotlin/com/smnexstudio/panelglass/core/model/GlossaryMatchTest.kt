@@ -34,16 +34,25 @@ class GlossaryMatchTest {
     }
 
     /**
-     * Japanese and Korean are written without spaces around a name, and glue their particles onto it: the term is looked
-     * for inside the text, which is what those languages need and what the comparison did before this.
+     * Japanese is written without spaces and glues its particles onto a name, so a term of Chinese characters or kana is
+     * looked for inside the text. Korean puts spaces between its words: a Hangul term is a whole token, and 진우는 is a
+     * different token from 진우.
      */
     @Test
-    fun aNameInAScriptWrittenWithoutSpacesIsFoundInsideTheText() {
+    fun aJapaneseNameIsFoundInsideTheTextAndAHangulOneIsAWholeToken() {
         assertTrue(GlossaryMatch.used("ミナ", "ミナと先輩"))
         assertTrue(GlossaryMatch.used("先輩", "ミナと先輩"))
-        assertTrue(GlossaryMatch.used("진우", "진우는 말했다"))
-        assertTrue(GlossaryMatch.used("진우", "그때 진우가 왔다"))
         assertTrue(GlossaryMatch.used("王都", "the 王都 is far"))
+        assertTrue(GlossaryMatch.used("진우", "그때 진우 가 왔다"))
+        assertFalse(GlossaryMatch.used("진우", "진우는 말했다"), "a Korean name was matched inside a longer token")
+    }
+
+    /** The count a build ranks by is the same rule, counted. */
+    @Test
+    fun aTermIsCountedOverTheText() {
+        assertEquals(2, GlossaryMatch.count("ミナ", "ミナと先輩、ミナは笑った"))
+        assertEquals(3, GlossaryMatch.count("Mina", "Mina came. Mina left. then Mina"))
+        assertEquals(0, GlossaryMatch.count("Mina", "Minato came"))
     }
 
     /**

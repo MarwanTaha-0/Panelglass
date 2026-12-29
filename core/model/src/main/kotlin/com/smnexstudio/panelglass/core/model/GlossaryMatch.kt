@@ -8,9 +8,9 @@ package com.smnexstudio.panelglass.core.model
  * the raw characters, so a page that wrote a name in capitals carried none of the glossary that named it, and a series
  * could hold the same character twice under two spellings - two rows, two renderings, and whichever the page matched.
  *
- * A name written in Chinese characters or kana has no spaces around it to match on, and Japanese glues its particles on
- * the same way (`ミナと先輩`): a term of those scripts is looked for inside the text, which is what the comparison did
- * before this and what those languages need. A term of any other script is a word, and is matched as one.
+ * Japanese is the exception: it is written without spaces and glues its particles onto a name (`ミナと先輩`), so a term
+ * of Chinese characters or kana is looked for inside the text. Every other script - Hangul included, because Korean puts
+ * spaces between its words - matches as a whole token: `진우` is a token of its own, and `진우는` is a different one.
  */
 object GlossaryMatch {
     /** Everything that is not a letter or a digit separates words: `Jin-Woo` and `Jin Woo` are the same two words. */
@@ -21,24 +21,45 @@ object GlossaryMatch {
 
     /**
      * Whether [page] uses the term [source]: anywhere in the text for a term of Chinese characters or kana, and as a
-     * whole word - in any case or spacing - for every other script.
+     * whole token - in any case or spacing - for every other script.
      */
-    fun used(source: String, page: String): Boolean {
+    fun used(source: String, page: String): Boolean = count(source, page) > 0
+
+    /**
+     * How many times [page] says the term [source], by the rule [used] describes: every occurrence for a term of Chinese
+     * characters or kana, and every whole token for every other script.
+     *
+     * This is the count the automatic glossary is built on. The model's own count used to be believed, and a model that
+     * overstates fills a glossary with words the series said twice; the lines are what can be counted.
+     */
+    fun count(source: String, page: String): Int {
         val term = key(source)
-        if (term.isEmpty()) return false
+        if (term.isEmpty()) return 0
         val text = key(page)
-        if (text.isEmpty()) return false
-        if (term.any { isCjk(it) }) return text.contains(term)
+        if (text.isEmpty()) return 0
+        if (term.any { isJapanese(it) }) return occurrences(text, term)
+        var total = 0
         var at = text.indexOf(term)
         while (at >= 0) {
             val before = if (at == 0) ' ' else text[at - 1]
             val end = at + term.length
             val after = if (end >= text.length) ' ' else text[end]
-            // A name is not part of a longer word: `Mina` is not `Minato`, and `진우` is not `김진우`.
-            if (before == ' ' && after == ' ') return true
+            // A name is not part of a longer word: `Mina` is not `Minato`, and `진우` is not `진우는`.
+            if (before == ' ' && after == ' ') total++
             at = text.indexOf(term, at + 1)
         }
-        return false
+        return total
+    }
+
+    /** Non-overlapping occurrences of [term] in [text], which is already normalised. */
+    private fun occurrences(text: String, term: String): Int {
+        var total = 0
+        var at = text.indexOf(term)
+        while (at >= 0) {
+            total++
+            at = text.indexOf(term, at + term.length)
+        }
+        return total
     }
 
     /**
@@ -74,8 +95,8 @@ object GlossaryMatch {
     private val KANA_PARTICLES = "はがをにでとものへやかねよなだわぞぜさ".toSet()
 
     /** Whether [c] is a Chinese character, a hiragana or a katakana: the scripts written without spaces. */
-    fun isCjk(c: Char): Boolean =
-        c in '\u4E00'..'\u9FFF' || c in '\u3400'..'\u4DBF' || isKana(c) || isHangul(c)
+    fun isJapanese(c: Char): Boolean =
+        c in '\u4E00'..'\u9FFF' || c in '\u3400'..'\u4DBF' || isKana(c)
 
     /** Whether [c] is a hiragana or a katakana. */
     fun isKana(c: Char): Boolean = c in '\u3040'..'\u309F' || c in '\u30A0'..'\u30FF'

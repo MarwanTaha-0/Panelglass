@@ -54,6 +54,13 @@ class AppBackupTest {
         override fun size(id: String) = sizes[id] ?: 0
     }
 
+    /** The two settings outside the settings store, as a restore sees them: what it was asked to write. */
+    private class Extras : ExtraSettings {
+        val written = mutableMapOf<String, String>()
+        override fun read(): Map<String, String> = emptyMap()
+        override suspend fun write(values: Map<String, String>) { written.putAll(values) }
+    }
+
     /** The key store as a restore sees it: the ids it was told to forget. */
     private class Keys : KeyBinding {
         val forgotten = mutableSetOf<String>()
@@ -65,8 +72,10 @@ class AppBackupTest {
         val settings: SettingsRepository,
         val fonts: Fonts = Fonts(),
         val keys: Keys = Keys(),
+        val extras: Extras = Extras(),
     ) {
-        val backup = AppBackup(db, settings, fonts = fonts, keys = keys).apply { now = { 1_700_000_000_000 } }
+        val backup = AppBackup(db, settings, extra = extras, fonts = fonts, keys = keys)
+            .apply { now = { 1_700_000_000_000 } }
     }
 
     private fun phone(): Phone {
@@ -146,6 +155,44 @@ class AppBackupTest {
         mine.backup.restore(mine.backup.read(ByteArrayInputStream(bytes(other, file))))
 
         assertTrue("an unchanged entry was made to ask for its key again: ${mine.keys.forgotten}", mine.keys.forgotten.isEmpty())
+    }
+
+    /**
+     * A file cannot hand the reader new hosts to navigate to by itself: the list is a permission this phone granted, and
+     * a restore leaves it as it is - the file's language is applied, the file's hosts are not.
+     */
+    @Test fun aRestoreDoesNotApplyTheFilesAllowedHosts() = runBlocking {
+        val file = BackupFile(
+            settings = mapOf(ExtraSettings.APP_LANGUAGE to "ar", ExtraSettings.ALLOWED_HOSTS to "one.example\ntwo.example"),
+        )
+
+        val mine = phone()
+        val summary = mine.backup.restore(file)
+
+        assertEquals("ar", mine.extras.written[ExtraSettings.APP_LANGUAGE], "the file's language was not applied")
+        assertFalse(
+            "the file's hosts were applied: ${mine.extras.written[ExtraSettings.ALLOWED_HOSTS]}",
+            ExtraSettings.ALLOWED_HOSTS in mine.extras.written,
+        )
+        assertTrue(
+            "the screen was not told the hosts stayed this phone's: ${summary.settingsRefused}",
+            ExtraSettings.ALLOWED_HOSTS in summary.settingsRefused,
+        )
+    }
+
+    /** Whether page images leave the phone is his answer about his own pages, and a file does not get to give it. */
+    @Test fun aRestoreDoesNotTurnOnSendingPageImages() = runBlocking {
+        val file = BackupFile(settings = mapOf("sendImagesToEngine" to "true"))
+
+        val mine = phone()
+        assertFalse(mine.settings.current().sendImagesToEngine)
+        val summary = mine.backup.restore(file)
+
+        assertFalse("a file turned on sending this phone's pages", mine.settings.current().sendImagesToEngine)
+        assertTrue(
+            "the screen was not told the setting was left alone: ${summary.settingsRefused}",
+            "sendImagesToEngine" in summary.settingsRefused,
+        )
     }
 
     @Test fun theFileHoldsItsPartsAndTheSettings() = runBlocking {

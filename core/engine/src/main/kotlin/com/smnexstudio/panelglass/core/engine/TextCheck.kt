@@ -96,7 +96,9 @@ object TextCheck {
             out.append(
                 held ?: when {
                     // A name is short. A longer run is a sentence the model did not translate, and the sweep takes it.
-                    Hangul.holds(name) && name.length <= MAX_NAME_CHARS -> Hangul.romanize(name)
+                    // The letters are the target's own: an Arabic bubble gets جينو, not a Latin romanisation of it.
+                    Hangul.holds(name) && name.length <= MAX_NAME_CHARS ->
+                        if (tgt == Lang.AR) Hangul.arabic(name) else Hangul.romanize(name)
                     else -> name
                 },
             )

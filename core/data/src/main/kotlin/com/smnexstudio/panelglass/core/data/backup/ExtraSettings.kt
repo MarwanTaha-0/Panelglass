@@ -11,6 +11,11 @@ package com.smnexstudio.panelglass.core.data.backup
  *
  * The keys are the file's own words, not the preference keys: a file from a version that knows a third one is read by
  * that version, and this one ignores what it does not know.
+ *
+ * [ALLOWED_HOSTS] is a permission and not a setting: it is the list of hosts this phone's reader may move to by itself,
+ * and it is carried in a file for information and never applied by a restore. It travels in the file because a backup
+ * describes the phone it came from, and it stays behind on the way back for the same reason the folder grants do - the
+ * grant is this phone's, and a file cannot make it.
  */
 interface ExtraSettings {
     /** What these settings are now, by the file's key. */

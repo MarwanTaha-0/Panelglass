@@ -88,11 +88,28 @@ class AutoGlossaryBuilder @Inject constructor(
         val reply = runCatching { engine.askText(AutoGlossary.system(manga.tgtLang), AutoGlossary.payload(pairs)) }
             .getOrElse { e -> return GlossaryBuildResult.Failed(e.message ?: NOT_A_CHAT_MODEL) }
         val found = AutoGlossary.parse(reply)
+        // The genders are a second request of their own, carrying the original lines and no translation beside them: the
+        // translation is the app's own work, and a gender read out of it is the app's mistake read back as evidence. It
+        // costs one more call per build, over the source half of the pairs this build already read - a build runs once
+        // per finished chapter, so the series pays it once per chapter. A refusal here costs the build its genders and
+        // not the build: the terms are still written, and the next build asks again.
+        val genders = if (found.isEmpty()) {
+            emptyMap()
+        } else {
+            runCatching {
+                engine.askText(
+                    AutoGlossary.genderSystem(),
+                    AutoGlossary.genderPayload(found.map { it.source }, pairs.map { it.first }),
+                )
+            }.map(AutoGlossary::parseGenders).getOrDefault(emptyMap())
+        }
         // A chapter finished since the last build is new original text, and the one thing that may overrule a gender
         // this series already settled on. A build over the same chapters re-reads the same lines and changes nothing.
         val plan = AutoGlossary.plan(
-            seriesKey, glossary.entries(seriesKey), found, pairs.size,
+            seriesKey, glossary.entries(seriesKey), found, pairs,
+            linesRead = pairs.size,
             fresh = last == null || chapters > last.chapters,
+            genders = genders,
         )
         if (!plan.isEmpty) glossary.applyPlan(seriesKey, plan)
         // The record is written even when the build found nothing: what it read is what the next run compares against.

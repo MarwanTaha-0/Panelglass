@@ -147,6 +147,14 @@ data class GlossaryEntry(
      * reading it found, offered rather than applied. Null when there is nothing to propose.
      */
     val suggestion: String? = null,
+    /**
+     * How many builds in a row have read a chapter that contradicts [pronoun], when the app decided that pronoun itself.
+     *
+     * A single contradicting answer is a model answering a question it was not sure about, and the row used to be
+     * rewritten on the first one. Two builds have to agree before the stored answer goes; a build that agrees again puts
+     * this back to zero. A pronoun he set by hand is never counted here: his row is his, and no build touches it.
+     */
+    @ColumnInfo(defaultValue = "0") val pronounDissent: Int = 0,
 ) {
     /** This entry with both sides trimmed and cut to [MAX_CHARS]. */
     fun capped(): GlossaryEntry = copy(

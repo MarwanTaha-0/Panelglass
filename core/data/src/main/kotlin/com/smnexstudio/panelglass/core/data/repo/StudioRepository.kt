@@ -139,7 +139,16 @@ class StudioRepository @Inject constructor(
         db.withTransaction {
             db.seriesLines().deleteChapter(chapterId)
             db.seriesLines().insertAll(
-                pairs.map { SeriesLine(seriesKey = seriesKey, chapterId = chapterId, source = it.source.take(GlossaryEntry.MAX_CHARS), target = it.target.take(GlossaryEntry.MAX_CHARS), at = at) },
+                // The whole bubble, up to the line's own length: the clause that says a character is a woman is at the
+                // end of a sentence, and a line cut at a term's length lost it before the gender request could read it.
+                pairs.map {
+                    SeriesLine(
+                        seriesKey = seriesKey, chapterId = chapterId,
+                        source = it.source.trim().take(AutoGlossary.MAX_LINE_CHARS),
+                        target = it.target.trim().take(AutoGlossary.MAX_LINE_CHARS),
+                        at = at,
+                    )
+                },
             )
             db.seriesLines().trim(seriesKey, AutoGlossary.MAX_LINES)
         }

@@ -144,6 +144,24 @@ class Migration9To13Test {
         }
     }
 
+    @Test fun version13KeepsHisTermsAndStartsTheDissentCountAtNothing() = runBlocking<Unit> {
+        writeFile(13)
+        val db = open()
+        try {
+            // 13 → 14: a term written before this has been contradicted by no build it knows of.
+            val term = db.glossary().forSeries("studio/7").single()
+            assertEquals("بوم", term.target)
+            assertEquals(0, term.pronounDissent)
+            // And a row written now carries the count, so a build can record one.
+            db.glossary().upsert(term.copy(id = 0, source = "バン", pronounDissent = 1))
+            assertEquals(1, db.glossary().forSeries("studio/7").single { it.source == "バン" }.pronounDissent)
+            // The page and its text are untouched by this step.
+            assertEquals("existing text", db.studio().bubble(1)?.translatedText)
+        } finally {
+            db.close()
+        }
+    }
+
     /** One number out of the file itself, for the tables no DAO reads back. */
     private fun count(db: PanelglassDb, sql: String): Int =
         db.openHelper.readableDatabase.query(sql).use { c -> if (c.moveToFirst()) c.getInt(0) else 0 }
@@ -208,6 +226,9 @@ class Migration9To13Test {
             ),
             listOf(
                 "ALTER TABLE `studio_page` ADD COLUMN `attempts` INTEGER NOT NULL DEFAULT 0",
+            ),
+            listOf(
+                "ALTER TABLE `glossary` ADD COLUMN `pronounDissent` INTEGER NOT NULL DEFAULT 0",
             ),
         )
     }

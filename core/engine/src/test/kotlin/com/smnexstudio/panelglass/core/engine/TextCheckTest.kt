@@ -53,14 +53,21 @@ class TextCheckTest {
      * survives: a stray name used to cost the whole sentence, which was left as it was drawn.
      */
     @Test
-    fun aHangulNameTheGlossaryDoesNotHoldIsTransliterated() {
-        assertEquals(listOf("jinuga قال إنه قادم"), tidy("진우가 말했다" to "진우가 قال إنه قادم", tgt = Lang.AR))
+    fun aHangulNameTheGlossaryDoesNotHoldIsWrittenInTheTargetsOwnLetters() {
+        // An Arabic bubble with a Latin romanisation in it is not a name the reader can read as a name: 진우 is جينو.
+        assertEquals(listOf("جينو قال إنه قادم"), tidy("진우 말했다" to "진우 قال إنه قادم", tgt = Lang.AR))
+        // An English target has no script of its own to fall back on, so the name is romanised.
+        assertEquals(listOf("I saw jinu there"), tidy("진우" to "I saw 진우 there", tgt = Lang.EN))
     }
 
     /** A word that only begins with a name is not that name: the glossary answers for whole terms, not for prefixes. */
     @Test
     fun aLongerKoreanWordIsNotAnsweredByTheNameItStartsWith() {
-        assertEquals(listOf("jinuri قال إنه قادم"), tidy("진우리 말했다" to "진우리 قال إنه قادم", tgt = Lang.AR))
+        // The glossary holds 진우, and 진우리 is not it: the name it begins with does not answer for the longer word.
+        assertEquals(
+            listOf("جينوري قال إنه قادم"),
+            tidy("진우리 말했다" to "진우리 قال إنه قادم", tgt = Lang.AR, glossary = mapOf("진우" to "جينو")),
+        )
     }
 
     @Test

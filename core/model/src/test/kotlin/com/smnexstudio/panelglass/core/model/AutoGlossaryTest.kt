@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.model
 
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
@@ -13,6 +14,19 @@ class AutoGlossaryTest {
 
     private fun entry(id: Long, source: String, target: String, auto: Boolean = false, suggestion: String? = null) =
         GlossaryEntry(id = id, seriesKey = series, source = source, target = target, auto = auto, suggestion = suggestion)
+
+    /**
+     * Lines the series filed: each term said [count] times on each side, plus [others] lines that say none of them.
+     *
+     * A build counts these itself now, so every plan here is given the lines its reply is supposed to be about.
+     */
+    private fun lines(
+        vararg said: Pair<String, String>,
+        count: Int = AutoGlossary.MIN_COUNT,
+        others: Int = 0,
+    ): List<Pair<String, String>> =
+        said.flatMap { (source, target) -> List(count) { "$source が来た" to "ثم $target" } } +
+            List(others) { "静かな部屋" to "غرفة هادئة" }
 
     /** A term said twice is not a term: the screen says three, and the reading holds it to that. */
     @Test
@@ -64,7 +78,7 @@ class AutoGlossaryTest {
     fun aFunctionWordTheListNamesIsNeverStored() {
         val found = listOf(AutoGlossary.Term("is", "يكون", 40), AutoGlossary.Term("he", "هو", 30))
 
-        val plan = AutoGlossary.plan(series, emptyList(), found)
+        val plan = AutoGlossary.plan(series, emptyList(), found, lines("is" to "يكون", "he" to "هو", count = 40))
 
         assertTrue(plan.add.isEmpty(), "a function word was stored: ${plan.add.map { it.source }}")
     }
@@ -74,7 +88,9 @@ class AutoGlossaryTest {
     fun aWordInALargeShareOfTheLinesIsRefusedWithoutAnyList() {
         val found = listOf(AutoGlossary.Term("Zephyrion", "زيفيريون", 90))
 
-        val plan = AutoGlossary.plan(series, emptyList(), found, linesRead = 200)
+        val plan = AutoGlossary.plan(
+            series, emptyList(), found, lines("Zephyrion" to "زيفيريون", count = 90, others = 110), linesRead = 200,
+        )
 
         assertTrue(plan.add.isEmpty(), "a word in 45% of the lines was stored")
     }
@@ -84,7 +100,9 @@ class AutoGlossaryTest {
     fun aNameSaidOftenIsStillKept() {
         val found = listOf(AutoGlossary.Term("Zephyrion", "زيفيريون", 12))
 
-        val plan = AutoGlossary.plan(series, emptyList(), found, linesRead = 200)
+        val plan = AutoGlossary.plan(
+            series, emptyList(), found, lines("Zephyrion" to "زيفيريون", count = 12, others = 188), linesRead = 200,
+        )
 
         assertEquals(listOf("Zephyrion"), plan.add.map { it.source }, "a real name was refused for being said often")
     }
@@ -94,7 +112,7 @@ class AutoGlossaryTest {
     fun aTwoCharacterWordIsRefused() {
         val found = listOf(AutoGlossary.Term("hk", "هك", 9))
 
-        val plan = AutoGlossary.plan(series, emptyList(), found)
+        val plan = AutoGlossary.plan(series, emptyList(), found, lines("hk" to "هك", count = 9))
 
         assertTrue(plan.add.isEmpty(), "a two-letter word was stored")
     }
@@ -104,7 +122,7 @@ class AutoGlossaryTest {
     fun aTwoCharacterJapaneseNameIsKept() {
         val found = listOf(AutoGlossary.Term("ミナ", "Mina", 9))
 
-        val plan = AutoGlossary.plan(series, emptyList(), found)
+        val plan = AutoGlossary.plan(series, emptyList(), found, lines("ミナ" to "Mina", count = 9))
 
         assertEquals(listOf("ミナ"), plan.add.map { it.source }, "a two-character Japanese name was refused")
     }
@@ -115,33 +133,36 @@ class AutoGlossaryTest {
         val his = listOf(GlossaryEntry(id = 31, seriesKey = series, source = "is", target = "هو"))
         val found = listOf(AutoGlossary.Term("is", "يكون", 40))
 
-        val plan = AutoGlossary.plan(series, his, found, linesRead = 100)
+        val plan = AutoGlossary.plan(series, his, found, lines("is" to "يكون", count = 40), linesRead = 100)
 
         assertTrue(plan.add.isEmpty(), "his entry was written over")
         assertTrue(plan.suggest.isEmpty(), "his entry was touched by a guard")
     }
 
-    /** The gender the reply read from the original line is the entry's pronoun: male is HE. */
+    /** The gender the second request answered from the original lines is the entry's pronoun: male is HE. */
     @Test
     fun aNameTheModelReadsAsMaleIsStoredAsHe() {
         val reply = """[{"source":"ミナ","target":"Mina","count":5,"gender":"male"}]"""
 
-        val plan = AutoGlossary.plan(series, emptyList(), AutoGlossary.parse(reply))
+        val plan = AutoGlossary.plan(
+            series, emptyList(), AutoGlossary.parse(reply), lines("ミナ" to "Mina"),
+            genders = mapOf("ミナ" to Pronoun.HE),
+        )
 
         assertEquals(Pronoun.HE, plan.add.single().pronoun, "a male name was stored without its pronoun")
     }
 
     /**
-     * An original that says nothing stays null, even when the translation happens to agree one way.
+     * An original that says nothing stays null, and a gender a reply volunteers beside a translation is not read at all.
      *
-     * The translation is the app's own work: reading gender out of it would be reading the app's mistake back as
-     * evidence. The instruction asks for "unknown" there, and "unknown" is no pronoun.
+     * The translation is the app's own work: reading a gender out of it would be reading the app's mistake back as
+     * evidence, which is why the glossary reply no longer asks for one and this one is ignored.
      */
     @Test
     fun aNameTheOriginalSaysNothingAboutStaysWithoutAPronoun() {
         val reply = """[{"source":"ミナ","target":"مينة","count":4,"gender":"unknown"}]"""
 
-        val plan = AutoGlossary.plan(series, emptyList(), AutoGlossary.parse(reply))
+        val plan = AutoGlossary.plan(series, emptyList(), AutoGlossary.parse(reply), lines("ミナ" to "مينة"))
 
         assertEquals(null, plan.add.single().pronoun, "a pronoun was read out of the translation")
     }
@@ -152,7 +173,9 @@ class AutoGlossaryTest {
         val mine = listOf(GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "Mina", auto = true))
         val later = """[{"source":"ミナ","target":"Mina","count":7,"gender":"female"}]"""
 
-        val plan = AutoGlossary.plan(series, mine, AutoGlossary.parse(later))
+        val plan = AutoGlossary.plan(
+            series, mine, AutoGlossary.parse(later), lines("ミナ" to "Mina"), genders = mapOf("ミナ" to Pronoun.SHE),
+        )
 
         assertEquals(Pronoun.SHE, plan.add.single().pronoun, "a later build did not fill the pronoun it found")
 
@@ -161,7 +184,9 @@ class AutoGlossaryTest {
         val set = listOf(GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "Mina", pronoun = Pronoun.SHE, auto = true))
         val again = """[{"source":"ミナ","target":"Mina","count":7,"gender":"male"}]"""
 
-        val second = AutoGlossary.plan(series, set, AutoGlossary.parse(again))
+        val second = AutoGlossary.plan(
+            series, set, AutoGlossary.parse(again), lines("ミナ" to "Mina"), genders = mapOf("ミナ" to Pronoun.HE),
+        )
 
         assertTrue(second.add.isEmpty(), "a set pronoun was written over: ${second.add.map { it.pronoun }}")
         assertEquals(listOf("ミナ"), second.keep, "the row stopped standing")
@@ -178,12 +203,20 @@ class AutoGlossaryTest {
         )
         val reply = AutoGlossary.parse("""[{"source":"ミナ","target":"Mina","count":7,"gender":"female"}]""")
 
-        val sameText = AutoGlossary.plan(series, settled, reply)
+        val genders = mapOf("ミナ" to Pronoun.SHE)
+        val sameText = AutoGlossary.plan(series, settled, reply, lines("ミナ" to "Mina"), genders = genders)
         assertTrue(sameText.add.isEmpty(), "a rebuild over the same text re-decided a settled gender")
 
-        val fresh = AutoGlossary.plan(series, settled, reply, fresh = true)
-        assertEquals(Pronoun.SHE, fresh.add.single().pronoun, "a new chapter did not correct the gender")
-        assertEquals(21L, fresh.add.single().id, "the correction was written as a new row instead of the row it corrects")
+        // One contradicting build is not enough: it is written down and counted, and the row keeps what it had.
+        val once = AutoGlossary.plan(series, settled, reply, lines("ミナ" to "Mina"), fresh = true, genders = genders)
+        assertEquals(Pronoun.HE, once.add.single().pronoun, "one contradicting build overruled the stored gender")
+        assertEquals(1, once.add.single().pronounDissent, "the contradiction was not counted")
+
+        // The second build that says the same thing is the one that changes it.
+        val twice = AutoGlossary.plan(series, once.add, reply, lines("ミナ" to "Mina"), fresh = true, genders = genders)
+        assertEquals(Pronoun.SHE, twice.add.single().pronoun, "two builds agreeing did not correct the gender")
+        assertEquals(21L, twice.add.single().id, "the correction was written as a new row instead of the row it corrects")
+        assertEquals(0, twice.add.single().pronounDissent, "the count was not cleared after the correction")
     }
 
     /** No evidence either way: the term is kept, and no pronoun is invented for it. */
@@ -192,7 +225,9 @@ class AutoGlossaryTest {
         val reply = """[{"source":"王都","target":"the capital","count":6,"gender":"unknown"},
                         {"source":"ミナ","target":"Mina","count":3}]"""
 
-        val plan = AutoGlossary.plan(series, emptyList(), AutoGlossary.parse(reply))
+        val plan = AutoGlossary.plan(
+            series, emptyList(), AutoGlossary.parse(reply), lines("王都" to "the capital", "ミナ" to "Mina"),
+        )
 
         assertTrue(plan.add.all { it.pronoun == null }, "a pronoun was invented: ${plan.add.map { it.pronoun }}")
     }
@@ -203,21 +238,46 @@ class AutoGlossaryTest {
         val his = listOf(GlossaryEntry(id = 12, seriesKey = series, source = "ミナ", target = "Mina", pronoun = Pronoun.SHE))
         val reply = """[{"source":"ミナ","target":"Meena","count":9,"gender":"male"}]"""
 
-        val plan = AutoGlossary.plan(series, his, AutoGlossary.parse(reply))
+        val plan = AutoGlossary.plan(
+            series, his, AutoGlossary.parse(reply), lines("ミナ" to "Meena"), genders = mapOf("ミナ" to Pronoun.HE),
+        )
 
         assertTrue(plan.add.isEmpty(), "his term was written again as an automatic one")
         assertEquals(listOf(12L), plan.suggest.map { it.id }, "the other rendering was not offered on his row")
     }
 
-    /** The instruction asks for the field and says where the answer comes from first, or the app has no gender to read. */
+    /**
+     * The gender is asked for on its own request, over the original lines only: the glossary request no longer asks for
+     * it, so a model can never read a gender with the app's own translation of the line in front of it.
+     */
     @Test
-    fun theInstructionAsksForAGenderAndSaysWhereToLookFirst() {
-        val system = AutoGlossary.system(Lang.AR)
+    fun theGenderIsAskedForOnARequestThatCarriesNoTranslation() {
+        val glossary = AutoGlossary.system(Lang.AR)
+        assertFalse("\"gender\"" in glossary, "the glossary request still asks for a gender")
 
-        assertTrue("\"gender\"" in system, "the reply shape does not carry a gender")
-        assertTrue("original line alone" in system, "the instruction does not say the original is the only evidence")
-        assertTrue("Never from the translation" in system, "the instruction still points the model at the translation")
-        assertTrue("unknown" in system, "the instruction does not name the answer for no evidence")
+        val gender = AutoGlossary.genderSystem()
+        assertTrue("\"gender\"" in gender, "the gender reply shape does not carry a gender")
+        assertTrue("original lines" in gender, "the instruction does not say the original is the only evidence")
+        assertTrue("unknown" in gender, "the instruction does not name the answer for no evidence")
+
+        // The payload is the original lines and the names, and nothing of the translation.
+        val payload = AutoGlossary.genderPayload(listOf("ミナ"), listOf("ミナは来た", "ミナは行った"))
+        assertTrue(payload.contains("ミナは来た"), payload)
+        assertTrue("- ミナ\n" in payload, payload)
+        assertFalse("=>" in payload, "the gender request carries a translation: $payload")
+
+        val genders = AutoGlossary.parseGenders("""[{"source":"ミナ","gender":"female"},{"source":"王都","gender":"unknown"}]""")
+        assertEquals(mapOf("ミナ" to Pronoun.SHE), genders, "the gender reply was not read")
+    }
+
+    /** The model's count is not evidence: a term the reply says forty times and the lines say twice is not a term. */
+    @Test
+    fun aCountTheReplyClaimsIsNotBelieved() {
+        val found = listOf(AutoGlossary.Term("ミナ", "Mina", 40))
+
+        val plan = AutoGlossary.plan(series, emptyList(), found, lines("ミナ" to "Mina", count = 2))
+
+        assertTrue(plan.add.isEmpty(), "the reply's own count was believed: ${plan.add.map { it.source }}")
     }
 
     /** His own term is never written over: a different rendering becomes a proposal on his row. */
@@ -226,7 +286,7 @@ class AutoGlossaryTest {
         val his = listOf(entry(11, "ミナ", "Meena"))
         val found = listOf(AutoGlossary.Term("ミナ", "Mina", 6), AutoGlossary.Term("王都", "the capital", 4))
 
-        val plan = AutoGlossary.plan(series, his, found)
+        val plan = AutoGlossary.plan(series, his, found, lines("ミナ" to "Mina", "王都" to "the capital"))
 
         assertEquals(listOf("王都"), plan.add.map { it.source }, "his term was written again as an automatic one")
         assertTrue(plan.add.all { it.auto }, "an added term is not marked automatic")
@@ -236,7 +296,9 @@ class AutoGlossaryTest {
     /** Nothing to propose when the renderings already agree, and nothing to add for a term he has. */
     @Test
     fun hisTermWithTheSameRenderingIsLeftAlone() {
-        val plan = AutoGlossary.plan(series, listOf(entry(11, "ミナ", "Mina")), listOf(AutoGlossary.Term("ミナ", "Mina", 6)))
+        val plan = AutoGlossary.plan(
+            series, listOf(entry(11, "ミナ", "Mina")), listOf(AutoGlossary.Term("ミナ", "Mina", 6)), lines("ミナ" to "Mina"),
+        )
 
         assertTrue(plan.isEmpty, "a term he already has the same way was written or proposed again")
     }
@@ -247,7 +309,7 @@ class AutoGlossaryTest {
         val already = listOf(entry(21, "王都", "the capital", auto = true))
         val found = listOf(AutoGlossary.Term("王都", "the capital", 5), AutoGlossary.Term("王都", "the capital", 5))
 
-        val plan = AutoGlossary.plan(series, already, found)
+        val plan = AutoGlossary.plan(series, already, found, lines("王都" to "the capital"))
 
         assertTrue(plan.add.isEmpty(), "the same automatic term was written again")
         // Kept, not written again: the write deletes the app's rows the build no longer finds, and this one it found.
@@ -259,7 +321,9 @@ class AutoGlossaryTest {
     fun aTermTheBuildNoLongerFindsIsNotKept() {
         val already = listOf(entry(21, "王都", "the capital", auto = true), entry(22, "ギルド", "the guild", auto = true))
 
-        val plan = AutoGlossary.plan(series, already, listOf(AutoGlossary.Term("王都", "the capital", 5)))
+        val plan = AutoGlossary.plan(
+            series, already, listOf(AutoGlossary.Term("王都", "the capital", 5)), lines("王都" to "the capital"),
+        )
 
         assertEquals(listOf("王都"), plan.keep)
         assertTrue(plan.add.isEmpty())
@@ -270,7 +334,9 @@ class AutoGlossaryTest {
     fun theAppsOwnTermFollowsANewRendering() {
         val already = listOf(entry(21, "王都", "the capital", auto = true))
 
-        val plan = AutoGlossary.plan(series, already, listOf(AutoGlossary.Term("王都", "the royal capital", 5)))
+        val plan = AutoGlossary.plan(
+            series, already, listOf(AutoGlossary.Term("王都", "the royal capital", 5)), lines("王都" to "the royal capital"),
+        )
 
         assertEquals(listOf("the royal capital"), plan.add.map { it.target })
     }
@@ -285,6 +351,7 @@ class AutoGlossaryTest {
                 AutoGlossary.Term("mina", "Meena", 4),
                 AutoGlossary.Term("x".repeat(GlossaryEntry.MAX_CHARS + 1), "too long", 5),
             ),
+            lines("mina" to "Meena"),
         )
 
         assertTrue(plan.add.isEmpty(), "a term longer than an entry may hold was written")

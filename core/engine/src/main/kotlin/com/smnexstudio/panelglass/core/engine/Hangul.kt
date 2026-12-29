@@ -30,12 +30,49 @@ object Hangul {
         "m", "p", "ps", "t", "t", "ng", "t", "t", "k", "t", "p", "h",
     )
 
+    /** The same nineteen initials, in the letters Arabic writes those sounds with. Silent ㅇ is no letter at all. */
+    private val ARABIC_INITIALS = listOf(
+        "غ", "ك", "ن", "د", "ت", "ر", "م", "ب", "ب", "س", "س", "", "ج", "ج", "تش", "خ", "ت", "ف", "ه",
+    )
+
+    /** The same twenty-one vowels, as the long vowel Arabic writes them with. */
+    private val ARABIC_MEDIALS = listOf(
+        "ا", "ي", "يا", "يي", "و", "ي", "يو", "يي", "و", "وا", "وي", "وي", "يو",
+        "و", "وو", "وي", "وي", "يو", "و", "وي", "ي",
+    )
+
+    /** The same twenty-eight finals. Arabic has no final consonant cluster, so a doubled one is written as it sounds. */
+    private val ARABIC_FINALS = listOf(
+        "", "ك", "ك", "كس", "ن", "نج", "نه", "ت", "ل", "لك", "لم", "لب", "لس", "لت", "لب", "له",
+        "م", "ب", "بس", "ت", "ت", "نغ", "ت", "ت", "ك", "ت", "ب", "ه",
+    )
+
     /** The first syllable of the precomposed block, and the number of syllables in it. */
     private const val FIRST = 0xAC00
     private const val COUNT = 11172
 
     /** Whether every character is a precomposed Hangul syllable, which is the only Hangul this can read. */
     fun holds(text: String): Boolean = text.isNotEmpty() && text.all { it in '\uAC00'..'\uD7A3' }
+
+    /**
+     * The Arabic letters a Hangul name is written with, for a translation into Arabic.
+     *
+     * A Latin romanisation inside an Arabic bubble is not a name the reader can read as a name: the line is Arabic, and
+     * the reader's own script is what a name in it looks like. The letters are the ones Arabic uses for these sounds -
+     * 진우 is جينو - and the vowels are long vowels, which is how a foreign name is written in Arabic.
+     */
+    fun arabic(text: String): String = buildString(text.length * 2) {
+        for (c in text) {
+            val index = c.code - FIRST
+            if (index < 0 || index >= COUNT) {
+                append(c)
+                continue
+            }
+            append(ARABIC_INITIALS[index / 588])
+            append(ARABIC_MEDIALS[(index % 588) / 28])
+            append(ARABIC_FINALS[index % 28])
+        }
+    }
 
     /** [text] in Latin letters; anything that is not a Hangul syllable is left as it is. */
     fun romanize(text: String): String = buildString(text.length * 2) {

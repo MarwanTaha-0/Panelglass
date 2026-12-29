@@ -27,7 +27,7 @@ import com.smnexstudio.panelglass.core.model.UserFont
  */
 object DbSchema {
     /** Bump this with the annotation; everything that needs the number reads it here. */
-    const val VERSION = 13
+    const val VERSION = 14
 }
 
 @Database(
@@ -69,7 +69,7 @@ abstract class PanelglassDb : RoomDatabase() {
         val MIGRATIONS: Array<Migration> get() =
             arrayOf(
                 MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
-                MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13,
+                MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14,
             )
     }
 }
@@ -85,6 +85,18 @@ abstract class PanelglassDb : RoomDatabase() {
  * record of when a series' automatic glossary was last built. Every term written before this is his, which is what the
  * column's default says.
  */
+/**
+ * 13 -> 14: how many builds have contradicted a pronoun the app decided.
+ *
+ * Additive and defaulted: a row written before this has been contradicted by no build it knows of, so it starts at
+ * nothing rather than at a guess. No table is rebuilt and no row is touched.
+ */
+val MIGRATION_13_14 = object : Migration(13, 14) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `glossary` ADD COLUMN `pronounDissent` INTEGER NOT NULL DEFAULT 0")
+    }
+}
+
 val MIGRATION_12_13 = object : Migration(12, 13) {
     override fun migrate(db: SupportSQLiteDatabase) {
         // Additive and defaulted: every page that exists has never recorded a failure under the new rule, so it starts

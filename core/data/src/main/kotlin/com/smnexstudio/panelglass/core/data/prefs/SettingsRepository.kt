@@ -384,6 +384,14 @@ class SettingsRepository @Inject constructor(
             .getOrDefault(emptyMap())
     }
 
+    /**
+     * The Custom AI entries a backup's settings name, or null when the file says nothing about them.
+     *
+     * Read before the write a restore makes, so the keys an entry's new address must not inherit are dropped first: a
+     * key belongs to the address it was typed for, and the file carries the entries but never the keys.
+     */
+    fun customKeysIn(values: Map<String, String>): List<CustomAiEntry>? = values[K.customKeys.name]?.let { customKeysOf(it) }
+
     private fun customKeysOf(raw: String?): List<CustomAiEntry> {
         if (raw.isNullOrBlank()) return emptyList()
         return runCatching { CustomAiEntry.numbered(customKeysJson.decodeFromString<List<CustomAiEntry>>(raw)) }
@@ -1524,6 +1532,10 @@ class SettingsRepository @Inject constructor(
         val refused = ArrayList<String>()
         dataStore.edit { p ->
             for (key in BACKUP_STRINGS) values[key.name]?.let {
+                // A privacy setting is this phone's, not a file's: whether page images leave the phone for a provider is
+                // the user's answer about his own pages, and a file from another phone - or one he was sent - must not
+                // give it silently. It is named back with the settings the file could not use, so the screen says so.
+                if (key in NOT_FROM_A_FILE) { refused += key.name; return@let }
                 val cap = if (key in LONG_STRINGS) MAX_LONG_SETTING_CHARS else MAX_SETTING_CHARS
                 if (it.length > cap) refused += key.name else p[key] = it
             }
@@ -1593,6 +1605,15 @@ class SettingsRepository @Inject constructor(
             K.studioExportFormat, K.studioExportQuality, K.studioExportContent, K.studioSaveFormat,
             K.qwenBackend, K.customBaseUrl, K.fontFavourites, K.customKeys, K.customSelectedId,
         )
+        /**
+         * Settings a restore never applies, whatever the file says: they are answers about this phone and this user's
+         * pages, not preferences to carry between phones.
+         *
+         * `sendImages` is whether a page's own image may be sent to the AI provider at all. A file that turned it on
+         * would send this phone's pages somewhere on the next translation, and nothing on the screen would have said so.
+         */
+        private val NOT_FROM_A_FILE: Set<Preferences.Key<*>> = setOf(K.sendImages)
+
         internal val BACKUP_INTS: List<Preferences.Key<Int>> =
             listOf(K.quality, K.pageBudget, K.localCpuThreads, K.studioPageGap, K.studioPageGapPages, K.rateLimitPerMinute)
         private val BACKUP_BOOLS: List<Preferences.Key<Boolean>> = listOf(
