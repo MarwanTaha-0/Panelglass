@@ -1496,6 +1496,9 @@ class ReaderViewModel @Inject constructor(
         lastWholePath = "direct-fetch-tiled"
         val moved = shouldYield()
         val blank = sources.none { it.isNotBlank() }
+        // A window the cache replayed kept no text, so a blank read that had one is a page the check only half read: not
+        // a measurement of the site, whether every window came from the cache or only some of them.
+        val cached = read > 0 && hits > 0
         val cacheOnly = blank && read > 0 && hits == read
         lastWholeCause = when {
             moved -> "the reader moved; paused after $read full-width windows"
@@ -1504,6 +1507,8 @@ class ReaderViewModel @Inject constructor(
                 "the full-width strip is too small to read (${strip.width}px wide)"
             cacheOnly ->
                 "all $read full-width windows came from the patch cache; the engine was not asked and the cache keeps no text"
+            blank && cached ->
+                "$hits of $read full-width windows came from the patch cache, which keeps no text"
             blank -> "the engine read no lines from $read full-width windows"
             else -> null
         }
@@ -1511,7 +1516,7 @@ class ReaderViewModel @Inject constructor(
         // its own width, and a page the engine found no lines on, are answers about the site. Counted as faults along
         // with the rest, they meant a check of a page with no text filed nothing every time, so the site was never
         // judged at all.
-        lastWholeCauseIsFault = stripReadIsFault(moved, translated, blank, cacheOnly)
+        lastWholeCauseIsFault = stripReadIsFault(moved, translated, blank, cached)
         lastWholeStages = "tiles=${strip.count} read=$read total=$timing"
         return WholePage(lines, sources, false, kept, translated, complete = windowsDone.size == strip.count,
             screens = strip.height.toFloat() / lastViewport.second.coerceAtLeast(1))

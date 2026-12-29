@@ -68,9 +68,14 @@ internal fun unmeasuredReason(reason: String, pending: Int, noTextIsFault: Boole
  * The strip path set the fault flag for every one of its causes, so the two that are about the page - lettering gone at
  * the strip's own width, and an engine that found no lines on it - were read as faults too. A check of a page with no
  * text therefore filed nothing, every time, and the site was never judged at all.
+ *
+ * [cached] is whether any of the strip's windows was replayed from a cache that keeps no text. One is enough to make a
+ * blank read no measurement: that window's words were never read, so "the page has no text" would be a verdict written
+ * from a page the check only half read. It used to be true only when every window came from the cache, which left the
+ * mixed read - some windows cached, some fresh, nothing blank-free between them - filing that verdict.
  */
-internal fun stripReadIsFault(moved: Boolean, translated: Boolean, blank: Boolean, cacheOnly: Boolean): Boolean =
-    moved || !translated || (blank && cacheOnly)
+internal fun stripReadIsFault(moved: Boolean, translated: Boolean, blank: Boolean, cached: Boolean): Boolean =
+    moved || !translated || (blank && cached)
 
 /**
  * What one check may write down about the site: its own answer, or nothing because the answer was this second's.

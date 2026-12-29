@@ -127,20 +127,26 @@ class PrefetchGateTest {
     @Test fun aStripThatReadNothingIsThePagesAnswerUnlessThisSecondStoppedIt() {
         assertFalse(
             "a strip the engine found no lines on is the page's answer",
-            stripReadIsFault(moved = false, translated = true, blank = true, cacheOnly = false),
+            stripReadIsFault(moved = false, translated = true, blank = true, cached = false),
         )
         assertTrue(
             "a yield is this second's",
-            stripReadIsFault(moved = true, translated = true, blank = true, cacheOnly = false),
+            stripReadIsFault(moved = true, translated = true, blank = true, cached = false),
         )
         assertTrue(
             "a read that stopped is this second's",
-            stripReadIsFault(moved = false, translated = false, blank = true, cacheOnly = false),
+            stripReadIsFault(moved = false, translated = false, blank = true, cached = false),
         )
         assertTrue(
             "a cache-only read never asked the engine",
-            stripReadIsFault(moved = false, translated = true, blank = true, cacheOnly = true),
+            stripReadIsFault(moved = false, translated = true, blank = true, cached = true),
         )
-        assertFalse(stripReadIsFault(moved = false, translated = true, blank = false, cacheOnly = false))
+        // One window from a cache that keeps no text is enough: the other windows' words do not make the page measured,
+        // and a blank read with a cached window in it used to file a verdict about a site it had half read.
+        assertTrue(
+            "a read with one window from the cache was called a measurement",
+            stripReadIsFault(moved = false, translated = true, blank = true, cached = true),
+        )
+        assertFalse(stripReadIsFault(moved = false, translated = true, blank = false, cached = false))
     }
 }
