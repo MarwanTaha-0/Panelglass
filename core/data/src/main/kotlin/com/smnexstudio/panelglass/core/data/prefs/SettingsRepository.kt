@@ -1529,13 +1529,16 @@ class SettingsRepository @Inject constructor(
         // A value too long for its setting is refused, not cut: a truncated JSON list of his servers is not a shorter
         // list, it is a broken one that reads back as no servers at all. What was refused is answered to the caller so
         // the restore can say so, which is the only way he finds out anything did not come back.
+        //
+        // A privacy setting is this phone's, not a file's: whether page images leave the phone for a provider is the
+        // user's answer about his own pages, and a file from another phone - or one he was sent - must not give it
+        // silently. It is taken out of the file's values here, whatever its type, and named back with the settings that
+        // could not be used.
         val refused = ArrayList<String>()
+        val kept = values.filterKeys { name -> NOT_FROM_A_FILE.none { it.name == name } }
+        refused += values.keys.filter { name -> NOT_FROM_A_FILE.any { it.name == name } }
         dataStore.edit { p ->
-            for (key in BACKUP_STRINGS) values[key.name]?.let {
-                // A privacy setting is this phone's, not a file's: whether page images leave the phone for a provider is
-                // the user's answer about his own pages, and a file from another phone - or one he was sent - must not
-                // give it silently. It is named back with the settings the file could not use, so the screen says so.
-                if (key in NOT_FROM_A_FILE) { refused += key.name; return@let }
+            for (key in BACKUP_STRINGS) kept[key.name]?.let {
                 val cap = if (key in LONG_STRINGS) MAX_LONG_SETTING_CHARS else MAX_SETTING_CHARS
                 if (it.length > cap) refused += key.name else p[key] = it
             }
@@ -1543,7 +1546,7 @@ class SettingsRepository @Inject constructor(
             // from another phone, or one written by a version with a wider range, must not leave a value behind that no
             // screen could have set. A thread count that is not one this app offers comes back as Automatic, which is
             // how the setter stores "no choice" and how the reader reads one.
-            for (key in BACKUP_INTS + BACKUP_CLAMPED) values[key.name]?.toIntOrNull()?.let { v ->
+            for (key in BACKUP_INTS + BACKUP_CLAMPED) kept[key.name]?.toIntOrNull()?.let { v ->
                 val range = INT_RANGES[key] ?: return@let
                 if (key == K.localCpuThreads) {
                     val count = CpuThreads.stored(v)
@@ -1552,7 +1555,7 @@ class SettingsRepository @Inject constructor(
                     p[key] = v.coerceIn(range)
                 }
             }
-            for (key in BACKUP_BOOLS) values[key.name]?.toBooleanStrictOrNull()?.let { p[key] = it }
+            for (key in BACKUP_BOOLS) kept[key.name]?.toBooleanStrictOrNull()?.let { p[key] = it }
         }
         return refused
     }

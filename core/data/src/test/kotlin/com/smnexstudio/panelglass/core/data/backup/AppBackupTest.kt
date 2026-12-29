@@ -97,7 +97,11 @@ class AppBackupTest {
         val new = phone()
         val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, file))))
 
-        assertEquals(BackupSummary(sites = 2, terms = 1, series = 1, translationNotes = true), summary)
+        // The file names the hosts this phone's reader may move to; a restore leaves that list alone and says so.
+        assertEquals(
+            BackupSummary(sites = 2, terms = 1, series = 1, translationNotes = true, settingsRefused = listOf(ExtraSettings.ALLOWED_HOSTS)),
+            summary,
+        )
         val sites = new.db.sites().all().sortedBy { it.sortOrder }
         assertEquals(listOf("Reader One", "Reader Two"), sites.map { it.name })
         with(sites[0]) {
@@ -164,7 +168,7 @@ class AppBackupTest {
         val mine = phone()
         val summary = mine.backup.restore(file)
 
-        assertEquals("ar", mine.extras.written?.get(ExtraSettings.APP_LANGUAGE), "the file's language was not applied")
+        assertEquals("the file's language was not applied", "ar", mine.extras.written?.get(ExtraSettings.APP_LANGUAGE))
         assertFalse(
             "the file's hosts were applied: ${mine.extras.written}",
             mine.extras.written?.containsKey(ExtraSettings.ALLOWED_HOSTS) == true,
