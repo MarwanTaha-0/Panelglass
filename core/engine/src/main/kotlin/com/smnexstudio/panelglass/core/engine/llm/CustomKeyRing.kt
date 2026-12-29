@@ -47,7 +47,12 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
         }
         val selectedId = prefer?.takeIf { wanted -> order.any { it.id == wanted } } ?: s.customKeyInUse()?.id
         val start = order.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
-        val walk = if (s.autoSwitchCustomKeys) order.drop(start) + order.take(start) else listOf(order[start])
+        // A caller that names an entry is a Studio batch, and inside a batch the ladder owns which model translates: the
+        // ring walks nothing there, so a page is asked at the entry the batch is on and a refusal reaches the ladder that
+        // decides where to move. Walking here would spend the other keys under the page and hide from the ladder which
+        // model answered, and every page would start again at the entry the batch had already left.
+        val walks = s.autoSwitchCustomKeys && prefer == null
+        val walk = if (walks) order.drop(start) + order.take(start) else listOf(order[start])
 
         val troubles = mutableListOf<KeyTrouble>()
         for (entry in walk) {
@@ -55,7 +60,7 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
             val key = keys.getCustom(entry.id)
             if (key == null) {
                 val failure = EngineFailure.MissingKey(engine)
-                if (!s.autoSwitchCustomKeys) throw EngineException(failure)
+                if (!walks) throw EngineException(failure)
                 troubles += KeyTrouble(label, failure)
                 continue
             }
@@ -67,7 +72,7 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
                 if (prefer == null && entry.id != selectedId) settings.setCustomSelectedKey(entry.id)
                 return value
             } catch (e: EngineException) {
-                if (!s.autoSwitchCustomKeys || !e.failure.maySwitchKey) throw e
+                if (!walks || !e.failure.maySwitchKey) throw e
                 troubles += KeyTrouble(label, e.failure)
             }
         }

@@ -135,6 +135,27 @@ class CustomKeyRingTest {
     }
 
     /**
+     * Inside a batch nothing but the ladder switches: a page that names its entry is asked at that entry once.
+     *
+     * With auto-switch on, the ring used to walk his keys under the page before the batch saw the failure: the page was
+     * paid for at every key, the model that answered was invisible to the ladder, and every page after it started again
+     * at the entry the batch had already left. One entry, one call, and the refusal goes back to the ladder.
+     */
+    @Test
+    fun withAutoSwitchOnABatchPageIsAskedAtItsEntryOnly() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"Rate limit reached for requests"}}"""))
+
+        val e = assertThrows(EngineException::class.java) {
+            runBlocking { engine.translate(TranslateRequest(items, Lang.JA, Lang.EN, customEntryId = "c1")) }
+        }
+        assertTrue(e.failure is EngineFailure.RateLimited, "the batch's own failure did not reach the ladder: ${e.failure}")
+        assertEquals(1, server.requestCount, "the batch's page walked his keys under itself")
+        assertNull(settings.current().customSelectedId, "a batch page moved the reader's pointer")
+    }
+
+    /**
      * A page that names its entry is asked at that entry in every shape, not only the JSON one.
      *
      * The pair contract and the plain and PLaMo calls took their key, address and model straight from the selection, so a
@@ -163,10 +184,10 @@ class CustomKeyRingTest {
         val sent = server.takeRequest()
         val body = sent.body.readUtf8()
         assertEquals(
-            "the page was asked with the selected entry's key, not the named one's",
             "Bearer k-two", sent.getHeader("Authorization"),
+            "the page was asked with the selected entry's key, not the named one's",
         )
-        assertTrue("the page did not name the entry's own model: $body", body.contains("\"m-two\""))
+        assertTrue(body.contains("\"m-two\""), "the page did not name the entry's own model: $body")
     }
 
     private fun refused() = MockResponse().setResponseCode(401).setBody("""{"error":{"message":"bad key"}}""")
