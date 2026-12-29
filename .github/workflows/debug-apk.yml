@@ -727,14 +727,29 @@ jobs:
           RUN: ${{ github.run_id }}
         run: |
           set -uo pipefail
-          log=$(gh run view "$RUN" --repo "$REPO" --log-failed 2>/dev/null || true)
-          if printf '%s' "$log" | grep -qE 'status code 429|Could not resolve|Could not GET|Could not HEAD|Read timed out|Connection reset|502 Bad Gateway|503 Service Unavailable|504 Gateway Timeout|not found in any of the following sources'; then
-            echo "fetch=yes" >> "$GITHUB_OUTPUT"
-            echo "this run lost a fetch, not a commit: another attempt is worth it"
-          else
+          # A log that could not be read is not a verdict about the commit: nothing is dispatched, and the run says why
+          # instead of reporting "no fetch" as though the logs had been read.
+          if ! log=$(gh run view "$RUN" --repo "$REPO" --log-failed 2>/tmp/gh-view.err); then
+            echo "::warning::the failed logs of run $RUN could not be read, so nothing is dispatched: $(tail -2 /tmp/gh-view.err | tr '\n' ' ')"
             echo "fetch=no" >> "$GITHUB_OUTPUT"
-            echo "nothing in the failed logs looks like a fetch failure: the verdict stands and nothing is dispatched"
+            exit 0
           fi
+          # A case on the variable, never `printf '%s' "$log" | grep -q`: grep exits at the first match, printf dies of
+          # SIGPIPE, and with pipefail the pipeline answers 141 - so a log whose first line is a 429 said "no fetch" as
+          # soon as it was long enough for grep to stop reading early, which is every real build log.
+          #
+          # "Could not resolve all" and not "Could not resolve": the short form also matches a project dependency that
+          # does not exist, which is a commit that will fail the same way on every attempt.
+          case "$log" in
+            *"status code 429"*|*"Could not resolve all"*|*"Could not GET"*|*"Could not HEAD"*|*"Could not download"*|*"Could not transfer artifact"*|*"Could not install Gradle distribution"*|*"Read timed out"*|*"Connection reset"*|*"Connection timed out"*|*"Temporary failure in name resolution"*|*"Remote end closed connection"*|*"Premature end of Content-Length"*|*"502 Bad Gateway"*|*"503 Service Unavailable"*|*"504 Gateway Timeout"*|*"not found in any of the following sources"*)
+              echo "fetch=yes" >> "$GITHUB_OUTPUT"
+              echo "this run lost a fetch, not a commit: another attempt is worth it"
+              ;;
+            *)
+              echo "fetch=no" >> "$GITHUB_OUTPUT"
+              echo "nothing in the failed logs looks like a fetch failure: the verdict stands and nothing is dispatched"
+              ;;
+          esac
 
       - name: Ask for another attempt, while this commit is still the branch head
         if: steps.kind.outputs.fetch == 'yes'
