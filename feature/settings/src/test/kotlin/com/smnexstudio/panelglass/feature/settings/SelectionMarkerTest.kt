@@ -104,7 +104,7 @@ class SelectionMarkerTest {
         threeKeys()
         runBlocking {
             rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
-            rig.settings.setCustomSelectedKey("c2")
+            rig.settings.setBatchCustomSelectedKey("c2")
         }
         drawRows()
         assertEquals("not exactly one key marked", 1, markers())
@@ -115,7 +115,7 @@ class SelectionMarkerTest {
         threeKeys()
         runBlocking {
             rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
-            rig.settings.setCustomSelectedKey("c1")
+            rig.settings.setBatchCustomSelectedKey("c1")
         }
         drawRows()
         assertEquals("the Custom AI key is not marked to begin with", 1, markers())
@@ -126,7 +126,7 @@ class SelectionMarkerTest {
         // And back: choosing the Custom AI key marks it again, once.
         runBlocking {
             rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
-            rig.settings.setCustomSelectedKey("c1")
+            rig.settings.setBatchCustomSelectedKey("c1")
         }
         compose.waitForIdle()
         assertEquals("the key is not marked after choosing Custom AI again", 1, markers())
@@ -148,7 +148,7 @@ class SelectionMarkerTest {
         threeKeys()
         runBlocking {
             rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
-            rig.settings.setCustomSelectedKey("c2")
+            rig.settings.setBatchCustomSelectedKey("c2")
         }
         drawRows()
         assertEquals(1, markers())
@@ -164,7 +164,7 @@ class SelectionMarkerTest {
         threeKeys()
         runBlocking {
             rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
-            rig.settings.setCustomSelectedKey("c2")
+            rig.settings.setBatchCustomSelectedKey("c2")
         }
         drawRows()
         assertEquals(1, markers())
@@ -179,7 +179,7 @@ class SelectionMarkerTest {
         runBlocking {
             rig.settings.setCustomKeys(listOf(CustomAiEntry("c1", "https://api.openai.com/v1", "", 1)))
             rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
-            rig.settings.setCustomSelectedKey("c1")
+            rig.settings.setBatchCustomSelectedKey("c1")
         }
         drawRows()
         assertEquals("a key with no model broke the marker rule", 1, markers())
@@ -198,7 +198,7 @@ class SelectionMarkerTest {
         threeKeys()
         runBlocking {
             rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
-            rig.settings.setCustomSelectedKey("c2")
+            rig.settings.setBatchCustomSelectedKey("c2")
         }
         drawOrderSheet()
         assertEquals("the order sheet does not mark exactly one key", 1, chips())

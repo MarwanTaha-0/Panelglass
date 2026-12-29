@@ -1240,6 +1240,7 @@ class SettingsViewModel @Inject constructor(
             val s = settings.value
             if (s.customKeyIndex(id) < 0) return@launch
             val wasInUse = s.customKeyInUse()?.id == id
+            val wasTheBatchesPick = s.batchCustomSelectedId == id
             val successor = s.customSuccessor(id)
             // Deleting renumbers: what is left compacts in its numeric order, and his arrangement stays as he set it.
             repo.setCustomKeys(CustomAiEntry.numbered(s.customKeys.filterNot { it.id == id }))
@@ -1247,6 +1248,8 @@ class SettingsViewModel @Inject constructor(
             // Nothing about an entry outlives it, its cached model list included.
             repo.forgetCustomModelList(id)
             if (wasInUse && successor != null) repo.setCustomSelectedKey(successor.id)
+            // The batch's pick is handed on the same way, so the entry the confirmation named is the one a batch uses.
+            if (wasTheBatchesPick && successor != null) repo.setBatchCustomSelectedKey(successor.id)
         }
     }
 
@@ -1303,13 +1306,20 @@ class SettingsViewModel @Inject constructor(
 
     fun setRateLimitPerMinute(v: Int) = viewModelScope.launch { repo.setRateLimitPerMinute(v) }
 
+    /**
+     * Picking one of his own Custom AI entries in the engines list, which is the batch's choice.
+     *
+     * The reader's key is not moved by it: the two choices are his separately, and the list is where a batch's entry is
+     * picked. Written to the batch's own store, so the Studio's batch and its ladder start from the entry he picked
+     * instead of the head of his order.
+     */
     fun selectCustomEntry(id: String) {
         if (settings.value.autoSwitchCustomKeys) {
             _selectionLocked.value = true
             return
         }
         _selectionLocked.value = false
-        viewModelScope.launch { repo.setCustomSelectedKey(id) }
+        viewModelScope.launch { repo.setBatchCustomSelectedKey(id) }
     }
 
     /** Whether the last pick was refused because auto-switch is on: the list says why, in one sentence. */

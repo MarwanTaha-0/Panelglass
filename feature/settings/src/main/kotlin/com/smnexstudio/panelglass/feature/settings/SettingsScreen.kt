@@ -126,7 +126,9 @@ internal class SettingsSheets {
  * for Custom AI, and the engine's single key sheet for every other provider.
  */
 internal fun SettingsSheets.openKey(engine: EngineId, s: Settings) {
-    if (engine == EngineId.CUSTOM) customKeyFor = CustomKeyTarget(s.customKeyInUse()?.id) else keyFor = engine
+    // Custom AI's row is the batch's engine, so its key sheet opens the entry a batch translates with - the same entry
+    // the list marks.
+    if (engine == EngineId.CUSTOM) customKeyFor = CustomKeyTarget(s.batchCustomKeyInUse()?.id) else keyFor = engine
 }
 
 /**

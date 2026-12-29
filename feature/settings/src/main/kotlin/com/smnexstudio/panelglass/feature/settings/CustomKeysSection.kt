@@ -91,16 +91,16 @@ internal data class CustomKeyTarget(val entryId: String?)
  * and every Custom AI row goes unmarked, while the row that would be used says so in words instead of with a tick.
  */
 internal fun markedCustomEntry(s: Settings): String? =
-    if (s.batchEngineId == EngineId.CUSTOM) s.customKeyInUse()?.id else null
+    if (s.batchEngineId == EngineId.CUSTOM) s.batchCustomKeyInUse()?.id else null
 
 @Composable
 internal fun CustomKeyRows(vm: SettingsViewModel, sheets: SettingsSheets, s: Settings) {
     val keyed by vm.customKeysWithKey.collectAsStateWithLifecycle()
-    // Two different questions, and they are not the same one: which entry the app would use (the note under the row
-    // names it even while another engine translates) and which entry may draw the tick (only while Custom AI is the
-    // batch choice, which is what this list selects). markedCustomEntry answers the second for both this list and the
-    // order sheet.
-    val inUse = s.customKeyInUse()
+    // Two different questions, and they are not the same one: which entry the app would translate with, which the muted
+    // note below names, and which entry a batch translates with, which is what the tick shows - this list is where a
+    // batch's entry is chosen, and the reader's key is not what it moves.
+    val wouldUse = s.customKeyInUse()
+    val picked = s.batchCustomKeyInUse()
     val customOn = s.batchEngineId == EngineId.CUSTOM
     val full = s.customKeys.size >= CustomAiEntry.MAX
     var deleting by remember { mutableStateOf<CustomAiEntry?>(null) }
@@ -110,7 +110,8 @@ internal fun CustomKeyRows(vm: SettingsViewModel, sheets: SettingsSheets, s: Set
         CustomKeyRow(
             label = CustomAiEntry.label(entry.number),
             subtitle = modelLabel(entry.model.ifBlank { entry.baseUrl }),
-            inUse = entry.id == inUse?.id,
+            inUse = entry.id == picked?.id,
+            wouldUse = entry.id == wouldUse?.id,
             customOn = customOn,
             hasKey = entry.id in keyed,
             // Auto-switch drives the pointer along the order. The disc stays tappable while it is on, so a tap says why
@@ -200,6 +201,7 @@ private fun CustomKeyRow(
     label: String,
     subtitle: String,
     inUse: Boolean,
+    wouldUse: Boolean,
     customOn: Boolean,
     hasKey: Boolean,
     pickable: Boolean,
@@ -243,7 +245,7 @@ private fun CustomKeyRow(
             KeyState(hasKey)
         }
         // The muted marker is explained in words, so a faint ring with no tick is never a mystery.
-        if (inUse && !customOn) Text(
+        if (wouldUse && !customOn) Text(
             stringResource(UiR.string.set_custom_would_use), fontFamily = Jakarta, fontSize = 11.sp,
             color = Tokens.InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.padding(start = 42.dp, top = 2.dp),
