@@ -145,7 +145,7 @@ class AppBackupTest {
         mine.settings.setCustomKeys(listOf(CustomAiEntry("c1", "https://one.example/v1", "m1", 1)))
         mine.backup.restore(mine.backup.read(ByteArrayInputStream(bytes(other, file))))
 
-        assertTrue(mine.keys.forgotten.isEmpty(), "an unchanged entry was made to ask for its key again: ${mine.keys.forgotten}")
+        assertTrue("an unchanged entry was made to ask for its key again: ${mine.keys.forgotten}", mine.keys.forgotten.isEmpty())
     }
 
     @Test fun theFileHoldsItsPartsAndTheSettings() = runBlocking {
