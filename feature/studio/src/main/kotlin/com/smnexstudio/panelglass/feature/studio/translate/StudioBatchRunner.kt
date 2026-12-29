@@ -1035,7 +1035,8 @@ class StudioBatchRunner @Inject constructor(
                 q = q.withChapter(index, fresh).withStatus(index, BatchStatus.QUEUED)
                 write(q)
             }
-            val pages = repo.pageList(chapterId).size
+            val chapterPages = repo.pageList(chapterId)
+            val pages = chapterPages.size
             // A chapter that holds no page cannot be run, and must not read as one that was: nothing is read, nothing
             // is paid for, and the save would refuse it ("no pages") and say the chapter could not be *saved*, which
             // names the wrong thing and hides that there was nothing to translate at all. It goes on the problem list
@@ -1050,7 +1051,17 @@ class StudioBatchRunner @Inject constructor(
             // A chapter run for a selection counts the pages of that selection: the batch's progress is about the work
             // it was asked for, not about the pages it was told to leave alone.
             val targets = q.items.getOrNull(index)?.pageIds?.toSet()?.takeIf { it.isNotEmpty() }
-            q = q.copy(current = index, pagesInCurrent = 0, pagesInChapter = targets?.size ?: pages, updatedAt = now())
+            // What the chapter already holds before this pass starts. A chapter is picked up again when a page of it
+            // failed, and the run's own count is only what that pass did: the sheet's counter used to start at zero
+            // again, so a chapter of 77 pages with 76 of them translated read as "page 1 of 77" - the chapter starting
+            // over, which it was not.
+            val alreadyTranslated = chapterPages.count {
+                StudioStage.TRANSLATED in it.stages && (targets == null || it.id in targets)
+            }
+            q = q.copy(
+                current = index, pagesInCurrent = alreadyTranslated, pagesInChapter = targets?.size ?: pages,
+                updatedAt = now(),
+            )
                 .withStatus(index, BatchStatus.RUNNING)
             q = q.copy(pagesTotal = q.pagesBefore + pages + pagesAfter(q, index))
             write(q)
@@ -1084,8 +1095,11 @@ class StudioBatchRunner @Inject constructor(
                             // overwrote it, and the next page carried on as if nothing had been pressed.
                             q = publishProgress(q)
                         }
-                        if (run.done != q.pagesInCurrent) {
-                            q = q.copy(pagesInCurrent = run.done, updatedAt = now())
+                        // The pages this pass did, on top of the ones the chapter came in with: the counter reads the
+                        // chapter's own progress and not the pass's.
+                        val shown = alreadyTranslated + run.done
+                        if (shown != q.pagesInCurrent) {
+                            q = q.copy(pagesInCurrent = shown, updatedAt = now())
                             q = publishProgress(q)
                         }
                     }
