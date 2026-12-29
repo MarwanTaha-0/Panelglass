@@ -99,7 +99,10 @@ class AppBackupTest {
         assertEquals(listOf("Reader One", "Reader Two"), sites.map { it.name })
         with(sites[0]) {
             assertEquals("https://one.example/series/", url)
-            assertTrue(pinned); assertTrue(autoTranslate)
+            assertTrue(pinned)
+            // Whether a site is translated as it opens is this phone's answer, not a file's: the file still records
+            // what the site it came from did, and the restore does not start a translation on this phone's key.
+            assertFalse("the file started a translation by itself", autoTranslate)
             assertEquals(Lang.KO, sourceLang); assertEquals(EngineId.GEMINI, engineId)
         }
         assertFalse(sites[1].adBlockEnabled)

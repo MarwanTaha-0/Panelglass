@@ -390,9 +390,10 @@ class AutoGlossaryTest {
             GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "Mina", pronoun = Pronoun.HE, auto = true),
         )
 
+        // A chapter finished since the last build: the only kind of build that may count a dissent at all.
         val plan = AutoGlossary.plan(
             series, already, listOf(AutoGlossary.Term("ミナ", "Meena", 5)), lines("ミナ" to "Meena"),
-            genders = mapOf("ミナ" to Pronoun.SHE),
+            fresh = true, genders = mapOf("ミナ" to Pronoun.SHE),
         )
 
         val row = plan.add.single()
