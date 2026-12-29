@@ -36,7 +36,8 @@ object AutoGlossary {
      *
      * The gender is the model's answer from the original line alone - never from the translation, which is the app's own
      * work and can be wrong - and [Pronoun] is what that answer becomes. Null is "the original did not say", which is
-     * not the same as a character it could not place: an automatic row left null is asked again on every later build.
+     * not the same as a character it could not place: an automatic row left null is asked again on every later build,
+     * and one that carries an answer is re-examined when a later chapter contradicts it (see [plan]).
      */
     data class Term(val source: String, val target: String, val count: Int, val gender: Pronoun? = null)
 
@@ -131,7 +132,17 @@ object AutoGlossary {
      * is written again only when its rendering changed - the caller clears its own rows first, so an unchanged one is
      * not a second row, it is the same row not written again.
      */
-    fun plan(seriesKey: String, existing: List<GlossaryEntry>, found: List<Term>, linesRead: Int = 0): Plan {
+    fun plan(
+        seriesKey: String,
+        existing: List<GlossaryEntry>,
+        found: List<Term>,
+        linesRead: Int = 0,
+        /**
+         * True when this build reads original lines the last one did not: a chapter finished since. It is what lets a
+         * gender the app settled on be re-examined - new text is new evidence, and the same text read again is not.
+         */
+        fresh: Boolean = false,
+    ): Plan {
         val his = existing.filter { !it.auto }.associateBy { key(it.source) }
         val mine = existing.filter { it.auto }.associateBy { key(it.source) }
         val add = ArrayList<GlossaryEntry>()
@@ -159,13 +170,18 @@ object AutoGlossary {
             }
             val mineOwn = mine[k]
             if (mineOwn != null && key(mineOwn.target) == key(target)) {
-                // The app's own row, same rendering: it is written again only to give it a pronoun it never had. A row
-                // that already carries one keeps it - what a build found once is not re-decided - and a row the original
-                // said nothing about is asked again by the next build, which is why null is written as null.
-                if (mineOwn.pronoun == null && term.gender != null) {
-                    add += mineOwn.copy(pronoun = term.gender)
-                } else {
-                    keep += mineOwn.source
+                // The app's own row, same rendering: it is written again only to give it a pronoun, or to correct one.
+                // A row the original said nothing about is asked again by the next build, which is why null is written
+                // as null. A row that already carries one keeps it against the same text - a build over the same
+                // chapters cannot answer differently and must not churn - and is re-examined only when [fresh] text
+                // contradicts it: a pronoun read once off the first chapters is a guess about a character who has since
+                // had three more chapters say who she is, and the row he can edit by hand is not a lock on a wrong one.
+                // A row he touched is his own ([GlossaryEntry.auto] false), so a pronoun he set is never here at all.
+                when {
+                    mineOwn.pronoun == null && term.gender != null -> add += mineOwn.copy(pronoun = term.gender)
+                    fresh && mineOwn.pronoun != null && term.gender != null && term.gender != mineOwn.pronoun ->
+                        add += mineOwn.copy(pronoun = term.gender)
+                    else -> keep += mineOwn.source
                 }
                 continue
             }
@@ -193,8 +209,11 @@ object AutoGlossary {
         else -> null
     }
 
-    /** How two terms are compared: a name is the same name whatever its case or spacing. */
-    fun key(source: String): String = source.trim().lowercase()
+    /**
+     * How two terms are compared: a name is the same name whatever its case, its punctuation or its spacing
+     * ([GlossaryMatch]). Two spellings of one name are one row, and the row keeps the spelling it was written with.
+     */
+    fun key(source: String): String = GlossaryMatch.key(source)
 
     private fun termOf(entry: JsonElement): Term? {
         val obj = runCatching { entry.jsonObject }.getOrNull() ?: return null

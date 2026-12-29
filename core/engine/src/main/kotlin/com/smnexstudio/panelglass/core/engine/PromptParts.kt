@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.engine
 
 import com.smnexstudio.panelglass.core.model.ContextPair
+import com.smnexstudio.panelglass.core.model.GlossaryMatch
 import com.smnexstudio.panelglass.core.model.Settings
 
 /**
@@ -69,7 +70,10 @@ object PromptParts {
     private fun terms(glossary: Map<String, String>, texts: List<String>): List<Map.Entry<String, String>> {
         if (glossary.isEmpty()) return emptyList()
         val page = texts.joinToString("\n")
-        return glossary.entries.filter { page.contains(it.key) }.take(MAX_TERMS)
+        // A term is the same term whatever its case, spacing or punctuation, and a Korean name is followed by its
+        // particle with no space: the page used to be searched for the stored characters exactly, so `JIN-WOO` carried
+        // none of the glossary that named him and `진우는` carried none of it either.
+        return glossary.entries.filter { GlossaryMatch.used(it.key, page) }.take(MAX_TERMS)
     }
 
     /**

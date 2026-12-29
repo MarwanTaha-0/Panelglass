@@ -156,7 +156,8 @@ class AutoGlossaryTest {
 
         assertEquals(Pronoun.SHE, plan.add.single().pronoun, "a later build did not fill the pronoun it found")
 
-        // And once it is there, a build that disagrees leaves it alone: what was found once is not re-decided.
+        // And once it is there, a build over the same text that disagrees leaves it alone: the same lines cannot be
+        // read twice and mean something else.
         val set = listOf(GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "Mina", pronoun = Pronoun.SHE, auto = true))
         val again = """[{"source":"ミナ","target":"Mina","count":7,"gender":"male"}]"""
 
@@ -164,6 +165,25 @@ class AutoGlossaryTest {
 
         assertTrue(second.add.isEmpty(), "a set pronoun was written over: ${second.add.map { it.pronoun }}")
         assertEquals(listOf("ミナ"), second.keep, "the row stopped standing")
+    }
+
+    /**
+     * A chapter finished since the last build is new original text, and the one thing that may correct a gender the app
+     * had settled on: a character read once off the opening chapters has since had more of the series say who she is.
+     */
+    @Test
+    fun aChapterFinishedSinceTheLastBuildCorrectsAGender() {
+        val settled = listOf(
+            GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "Mina", pronoun = Pronoun.HE, auto = true),
+        )
+        val reply = AutoGlossary.parse("""[{"source":"ミナ","target":"Mina","count":7,"gender":"female"}]""")
+
+        val sameText = AutoGlossary.plan(series, settled, reply)
+        assertTrue(sameText.add.isEmpty(), "a rebuild over the same text re-decided a settled gender")
+
+        val fresh = AutoGlossary.plan(series, settled, reply, fresh = true)
+        assertEquals(Pronoun.SHE, fresh.add.single().pronoun, "a new chapter did not correct the gender")
+        assertEquals(21L, fresh.add.single().id, "the correction was written as a new row instead of the row it corrects")
     }
 
     /** No evidence either way: the term is kept, and no pronoun is invented for it. */
