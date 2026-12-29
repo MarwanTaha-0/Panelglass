@@ -144,20 +144,28 @@ class AppBackupTest {
         )
     }
 
-    /** Whether the network may be spent on a prefetch or a download is this phone's answer, and a file does not give it. */
-    @Test fun aRestoreDoesNotChangeWhatTheNetworkMayBeSpentOn() = runBlocking {
-        val file = BackupFile(settings = mapOf("prefetchWifiOnly" to "true", "downloadWifiOnly" to "true"))
+    /**
+     * Which engine a page goes to, and whether the network may be spent on a prefetch or a download, are this phone's
+     * answers about its own pages: a file that names them changes nothing and the screen says so.
+     */
+    @Test fun aRestoreLeavesTheEnginesAndTheNetworkToThisPhone() = runBlocking {
+        val file = BackupFile(
+            settings = mapOf(
+                "readerEngineId" to "GEMINI", "prefetchWifiOnly" to "true", "downloadWifiOnly" to "true",
+            ),
+        )
 
         val mine = phone()
         val before = mine.settings.current()
         val summary = mine.backup.restore(file)
         val after = mine.settings.current()
 
+        assertEquals("the file's engine was applied", before.readerEngineId, after.readerEngineId)
         assertEquals("the file's prefetch preference was applied", before.prefetchWifiOnly, after.prefetchWifiOnly)
         assertEquals("the file's download preference was applied", before.downloadWifiOnly, after.downloadWifiOnly)
         assertTrue(
             "the screen was not told: ${summary.settingsRefused}",
-            "prefetchWifiOnly" in summary.settingsRefused && "downloadWifiOnly" in summary.settingsRefused,
+            listOf("readerEngineId", "prefetchWifiOnly", "downloadWifiOnly").all { it in summary.settingsRefused },
         )
     }
 
@@ -234,10 +242,12 @@ class AppBackupTest {
         val file = old.backup.create("1.0.0", mihonFolder = "Mihon", saveFolder = "Downloads")
 
         val new = phone()
+        val engineBefore = new.settings.current().readerEngineId
         val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, file))))
         val after = new.settings.current()
         assertEquals(7, after.readerPrefetch)
-        assertEquals(EngineId.GEMINI, after.readerEngineId)
+        // The engine is where this phone's pages go, so the file does not carry it: a fresh phone keeps its own.
+        assertEquals("the file's engine was applied", engineBefore, after.readerEngineId)
         // The trash limits are stored but not on the Settings value object, so the round trip is read where it lives.
         assertEquals("30", new.settings.backupSettings()["studioTrashDays"])
         // The folders are named back to him, not written: a grant is this phone's.
