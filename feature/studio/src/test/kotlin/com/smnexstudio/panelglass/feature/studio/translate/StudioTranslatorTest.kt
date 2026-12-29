@@ -136,14 +136,6 @@ class StudioTranslatorTest {
     private suspend fun bubbles(p: StudioPage) = repo.bubbleList(p.id)
 
     /**
-     * A chapter deleted before its run takes the run slot ends that run instead of leaving it queued for ever.
-     *
-     * The run publishes QUEUED before it waits for the one run slot, and setup answers null once the chapter is gone.
-     * That null used to return without publishing anything, so the row stayed QUEUED, which is an active phase: the
-     * batch runner waits for a chapter to settle (`.first { it != null && !it.active }`), so one deleted chapter left the
-     * whole queue waiting on a row nothing would ever finish.
-     */
-    /**
      * A page set inside a batch translates those pages and nothing else.
      *
      * This is the series' failed-pages path: the batch runner hands the pages it is retrying to `startPages`, which
@@ -189,6 +181,14 @@ class StudioTranslatorTest {
         assertEquals("an already translated page was translated again", calls, stages.log.size)
     }
 
+    /**
+     * A chapter deleted before its run takes the run slot ends that run instead of leaving it queued for ever.
+     *
+     * The run publishes QUEUED before it waits for the one run slot, and setup answers null once the chapter is gone.
+     * That null used to return without publishing anything, so the row stayed QUEUED, which is an active phase: the
+     * batch runner waits for a chapter to settle (`.first { it != null && !it.active }`), so one deleted chapter left the
+     * whole queue waiting on a row nothing would ever finish.
+     */
     @Test fun aChapterDeletedBeforeItsRunStartsEndsTheRun() = runBlocking {
         val ch = chapter(2)
         repo.deleteChapter(repo.getChapter(ch)!!, forGood = true)

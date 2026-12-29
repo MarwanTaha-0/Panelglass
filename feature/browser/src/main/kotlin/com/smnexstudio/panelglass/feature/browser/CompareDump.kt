@@ -42,6 +42,15 @@ object CompareDump {
     @Volatile
     private var dumpEnabled: Boolean = true
 
+    /**
+     * The lock every write path and [setEnabled] take.
+     *
+     * The flag alone was check-then-write: a capture took its copy while the dump was open and the writer thread wrote
+     * the PNG after a private window had closed it, and a fetch could refill [lastMeta] after it had been cleared. With
+     * the lock, closing the dump and writing a file cannot interleave, and the writer checks the flag again inside it.
+     */
+    private val gate = Any()
+
     /** Whether a dump may be written at all; see [setEnabled]. */
     val enabled: Boolean get() = dumpEnabled
 
@@ -52,11 +61,17 @@ object CompareDump {
      * window closed must not carry the URL and the text of a page read inside it.
      */
     fun setEnabled(value: Boolean) {
-        dumpEnabled = value
-        if (value) return
-        close()
-        lastMeta = ""
-        lastSample = ""
+        synchronized(gate) {
+            dumpEnabled = value
+            if (value) return
+            val dir = target
+            close()
+            lastMeta = ""
+            lastSample = ""
+            // The files an ordinary session already wrote are the same record a private window promises not to leave:
+            // the folder goes with the flag, not only the handle to it.
+            if (dir != null) (dir.parentFile ?: dir).deleteRecursively()
+        }
     }
 
     /** The folder the next capture writes into, or null when dumping is off. */
@@ -67,14 +82,14 @@ object CompareDump {
      * The one folder every capture writes into, emptied first: no history, no rotation. Called on each capture, so the
      * dump on disk is always the newest one and nothing accumulates.
      */
-    fun open(base: File): File? {
+    fun open(base: File): File? = synchronized(gate) {
         if (!enabled) return null
         val root = File(base, ROOT).apply { mkdirs() }
         val dir = File(root, CURRENT).apply { mkdirs() }
         dir.listFiles()?.forEach { it.deleteRecursively() }
         root.listFiles()?.filter { it.name != CURRENT }?.forEach { it.deleteRecursively() }
         target = dir
-        return dir
+        dir
     }
 
     /** Removes everything the dump left behind: called when the app starts, so a crash mid-capture cannot keep a file. */
@@ -97,19 +112,21 @@ object CompareDump {
 
     /** The bytes a fetch received, whatever they are: an image, an error page, or nothing at all. */
     fun fetched(bytes: ByteArray?, meta: String) {
-        if (!enabled) return
-        lastMeta = meta.replace("\n", " ").trim()
-        lastSample = if (looksLikeImage(bytes)) "" else sampleOf(bytes)
-        val dir = target ?: return
-        val body = bytes ?: ByteArray(0)
-        val kept = if (body.size.toLong() > FETCH_CAP) ByteArray(0) else body
-        runCatching { File(dir, "fetched.bin").outputStream().use { it.write(kept) } }
-        runCatching {
-            File(dir, "fetched.txt").writeText(
-                if (kept.size == body.size) meta else meta + "\ndropped=cap bytes=${body.size}",
-            )
+        synchronized(gate) {
+            if (!enabled) return
+            lastMeta = meta.replace("\n", " ").trim()
+            lastSample = if (looksLikeImage(bytes)) "" else sampleOf(bytes)
+            val dir = target ?: return
+            val body = bytes ?: ByteArray(0)
+            val kept = if (body.size.toLong() > FETCH_CAP) ByteArray(0) else body
+            runCatching { File(dir, "fetched.bin").outputStream().use { it.write(kept) } }
+            runCatching {
+                File(dir, "fetched.txt").writeText(
+                    if (kept.size == body.size) meta else meta + "\ndropped=cap bytes=${body.size}",
+                )
+            }
+            trim(dir)
         }
-        trim(dir)
     }
 
     /** Keeps the folder under [TOTAL_CAP]: the fetched bytes go first, because they are the largest and the least unique. */
@@ -139,26 +156,36 @@ object CompareDump {
     private val writer = java.util.concurrent.Executors.newSingleThreadExecutor()
 
     fun capture(bitmap: Bitmap, name: String = "capture.png") {
-        if (!enabled) return
-        val dir = target ?: return
-        // The capture is recycled as soon as the frame is done, so the copy has to be taken here; the encode, which is
-        // the expensive part, runs on the writer thread and the copy is released there.
-        val copy = runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: return
-        runCatching {
-            writer.execute {
-                try {
-                    File(dir, name).outputStream().use { copy.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                } catch (_: Throwable) {
-                    // A dump that cannot be written is not worth a crash or a word on his screen.
-                } finally {
-                    copy.recycle()
+        synchronized(gate) {
+            if (!enabled) return
+            val dir = target ?: return
+            // The capture is recycled as soon as the frame is done, so the copy has to be taken here; the encode, which
+            // is the expensive part, runs on the writer thread and the copy is released there.
+            val copy = runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: return
+            runCatching {
+                writer.execute {
+                    // The flag again, inside the thread that writes: the dump may have been closed between the copy and
+                    // the encode, and a private window's screenshot is the one file that must not land afterwards.
+                    synchronized(gate) {
+                        if (!enabled) {
+                            copy.recycle()
+                            return@execute
+                        }
+                        try {
+                            File(dir, name).outputStream().use { copy.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                        } catch (_: Throwable) {
+                            // A dump that cannot be written is not worth a crash or a word on his screen.
+                        } finally {
+                            copy.recycle()
+                        }
+                    }
                 }
             }
         }
     }
 
     /** The folder as one zip, written beside it and removed again on the next capture or after the share. */
-    fun zipForShare(base: File): File? {
+    fun zipForShare(base: File): File? = synchronized(gate) {
         if (!enabled) return null
         val dir = File(File(base, ROOT), CURRENT)
         val files = dir.listFiles()?.filter { it.isFile && it.name != ZIP } ?: return null
@@ -181,8 +208,10 @@ object CompareDump {
     }
 
     fun numbers(body: String) {
-        if (!enabled) return
-        val dir = target ?: return
-        runCatching { File(dir, "numbers.txt").writeText(body) }
+        synchronized(gate) {
+            if (!enabled) return
+            val dir = target ?: return
+            runCatching { File(dir, "numbers.txt").writeText(body) }
+        }
     }
 }

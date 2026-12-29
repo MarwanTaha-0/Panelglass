@@ -1,11 +1,16 @@
 package com.smnexstudio.panelglass.feature.browser
 
-import org.junit.jupiter.api.AfterEach
-import org.junit.jupiter.api.Assertions.assertEquals
-import org.junit.jupiter.api.Assertions.assertFalse
-import org.junit.jupiter.api.Assertions.assertNull
-import org.junit.jupiter.api.Assertions.assertTrue
-import org.junit.jupiter.api.Test
+import android.graphics.Bitmap
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.File
 import java.nio.file.Files
 
@@ -14,52 +19,81 @@ import java.nio.file.Files
  *
  * The dump exists so a prepare-ahead mismatch can be looked at instead of guessed, and what it writes is a screenshot,
  * the fetched bytes, a URL and the page's own text. In a private window that is exactly the record the window promises
- * not to leave, so the reader closes it for the length of the window - one flag, asked by every write path, rather than
- * each call site deciding for itself. Outside a private window the dump writes as it always did.
+ * not to leave, so the reader closes it for the length of the window - one flag, asked by every write path under one
+ * lock - and closes it on the files an ordinary session already wrote, not only on the folder handle. Outside a private
+ * window the dump writes as it always did.
  */
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [34])
 class CompareDumpPrivateTest {
-    private val base: File = Files.createTempDirectory("compare-dump").toFile()
+    private lateinit var base: File
 
-    @AfterEach fun tearDown() {
+    @Before fun setUp() {
+        base = Files.createTempDirectory("compare-dump").toFile()
+    }
+
+    @After fun tearDown() {
         CompareDump.setEnabled(true)
         base.deleteRecursively()
     }
 
-    private val current: File get() = File(File(base, "compare"), "current")
+    private val folder: File get() = File(base, "compare")
+    private val current: File get() = File(folder, "current")
 
     @Test fun aClosedDumpWritesNothing() {
         CompareDump.setEnabled(false)
 
-        assertNull(CompareDump.open(base), "a closed dump opened its folder")
-        assertFalse(File(base, "compare").exists(), "a closed dump made its folder")
+        assertNull("a closed dump opened its folder", CompareDump.open(base))
+        assertFalse("a closed dump made its folder", folder.exists())
 
         CompareDump.numbers("x")
         CompareDump.fetched("not an image".toByteArray(), "url=https://example.test/secret")
-        assertFalse(File(current, "numbers.txt").exists(), "a closed dump wrote its numbers")
-        assertFalse(File(current, "fetched.bin").exists(), "a closed dump wrote what it fetched")
-        assertEquals("", CompareDump.lastMeta, "a closed dump kept the URL of what it fetched")
-        assertEquals("", CompareDump.lastSample, "a closed dump kept the text of what it fetched")
+        assertFalse("a closed dump wrote its numbers", File(current, "numbers.txt").exists())
+        assertFalse("a closed dump wrote what it fetched", File(current, "fetched.bin").exists())
+        assertEquals("a closed dump kept the URL of what it fetched", "", CompareDump.lastMeta)
+        assertEquals("a closed dump kept the text of what it fetched", "", CompareDump.lastSample)
     }
 
     @Test fun closingTheDumpClearsWhatAnOrdinarySessionLeft() {
         CompareDump.setEnabled(true)
         CompareDump.open(base)
         CompareDump.fetched("not an image".toByteArray(), "url=https://example.test/secret")
-        assertTrue(CompareDump.lastMeta.contains("secret"), "the fixture wrote nothing to clear")
+        assertTrue("the fixture wrote nothing to clear", CompareDump.lastMeta.contains("secret"))
+        assertTrue("the fixture wrote no folder", File(current, "fetched.bin").exists())
 
         CompareDump.setEnabled(false)
 
-        assertEquals("", CompareDump.lastMeta, "the URL of an ordinary session survived the window closing")
-        assertEquals("", CompareDump.lastSample, "the text of an ordinary session survived the window closing")
-        assertNull(CompareDump.target, "the folder handle survived the window closing")
+        assertEquals("the URL of an ordinary session survived the window closing", "", CompareDump.lastMeta)
+        assertEquals("the text of an ordinary session survived the window closing", "", CompareDump.lastSample)
+        assertNull("the folder handle survived the window closing", CompareDump.target)
+        assertFalse("the files an ordinary session wrote survived the window closing", folder.exists())
     }
 
     @Test fun anOpenDumpStillWrites() {
         CompareDump.setEnabled(true)
 
-        assertTrue(CompareDump.open(base) != null, "an open dump did not open its folder")
+        assertTrue("an open dump did not open its folder", CompareDump.open(base) != null)
         CompareDump.numbers("numbers")
-        assertTrue(File(current, "numbers.txt").exists(), "an open dump wrote nothing")
+        assertTrue("an open dump wrote nothing", File(current, "numbers.txt").exists())
+    }
+
+    /**
+     * A capture queued while the dump was open leaves nothing behind once the window closes.
+     *
+     * The encode runs on the writer thread, so a screenshot can be queued before the close and written after it. The
+     * writer asks the flag again under the same lock the close takes, and the close removes what is already on disk.
+     */
+    @Test fun aCaptureQueuedBeforeTheCloseLeavesNothingBehind() {
+        CompareDump.setEnabled(true)
+        CompareDump.open(base)
+        CompareDump.capture(Bitmap.createBitmap(4, 4, Bitmap.Config.ARGB_8888))
+
+        CompareDump.setEnabled(false)
+        // The writer thread is asynchronous: this is the moment it would have taken to write.
+        Thread.sleep(200)
+
+        assertFalse("a queued capture landed after the window closed", File(current, "capture.png").exists())
+        assertFalse("the dump folder outlived the window", folder.exists())
     }
 
     /**
@@ -72,14 +106,14 @@ class CompareDumpPrivateTest {
     @Test fun aPrivateWindowClosesTheDumpAndOnlyAnOrdinaryWindowOpensIt() {
         // A private window attaches.
         CompareDump.setEnabled(false)
-        assertNull(CompareDump.open(base), "a private window's dump opened")
+        assertNull("a private window's dump opened", CompareDump.open(base))
 
         // Nothing ordinary attaches after it: it stays closed.
-        assertNull(CompareDump.open(base), "the dump opened without a window to open it")
-        assertNull(CompareDump.target, "the dump kept a folder with no window to write for")
+        assertNull("the dump opened without a window to open it", CompareDump.open(base))
+        assertNull("the dump kept a folder with no window to write for", CompareDump.target)
 
         // An ordinary window attaches: the same line, with its own argument, opens it again.
         CompareDump.setEnabled(true)
-        assertTrue(CompareDump.open(base) != null, "an ordinary window's dump stayed closed")
+        assertTrue("an ordinary window's dump stayed closed", CompareDump.open(base) != null)
     }
 }
