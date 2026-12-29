@@ -63,6 +63,16 @@ internal fun unmeasuredReason(reason: String, pending: Int, noTextIsFault: Boole
 }
 
 /**
+ * Whether a full-width strip that produced no text was this second's fault or the page's own answer.
+ *
+ * The strip path set the fault flag for every one of its causes, so the two that are about the page - lettering gone at
+ * the strip's own width, and an engine that found no lines on it - were read as faults too. A check of a page with no
+ * text therefore filed nothing, every time, and the site was never judged at all.
+ */
+internal fun stripReadIsFault(moved: Boolean, translated: Boolean, blank: Boolean, cacheOnly: Boolean): Boolean =
+    moved || !translated || (blank && cacheOnly)
+
+/**
  * What one check may write down about the site: its own answer, or nothing because the answer was this second's.
  *
  * [NOTHING] is the whole point of the rule. Naming the filing here rather than in four branches of the reader is what

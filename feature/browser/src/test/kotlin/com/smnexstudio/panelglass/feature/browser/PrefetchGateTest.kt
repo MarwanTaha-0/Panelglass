@@ -75,4 +75,31 @@ class PrefetchGateTest {
         assertFalse(offscreenRenderUsable("canvas#3", "visible", "the page's own words"))
         assertFalse(offscreenRenderUsable("https://plain.example/01.jpg", null, null))
     }
+
+    /**
+     * A strip that read nothing is the page's own answer unless this second stopped it.
+     *
+     * The strip path marked every cause a fault, so a page whose lettering is gone at the strip's own width, and a page
+     * the engine found no lines on, filed nothing on every check: the site was never judged at all, and he was told
+     * nothing about a site that really cannot prepare ahead.
+     */
+    @Test fun aStripThatReadNothingIsThePagesAnswerUnlessThisSecondStoppedIt() {
+        assertFalse(
+            "a strip the engine found no lines on is the page's answer",
+            stripReadIsFault(moved = false, translated = true, blank = true, cacheOnly = false),
+        )
+        assertTrue(
+            "a yield is this second's",
+            stripReadIsFault(moved = true, translated = true, blank = true, cacheOnly = false),
+        )
+        assertTrue(
+            "a read that stopped is this second's",
+            stripReadIsFault(moved = false, translated = false, blank = true, cacheOnly = false),
+        )
+        assertTrue(
+            "a cache-only read never asked the engine",
+            stripReadIsFault(moved = false, translated = true, blank = true, cacheOnly = true),
+        )
+        assertFalse(stripReadIsFault(moved = false, translated = true, blank = false, cacheOnly = false))
+    }
 }

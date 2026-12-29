@@ -1464,17 +1464,24 @@ class ReaderViewModel @Inject constructor(
         lastWholeCache = "tileHits=$hits tileMisses=${read - hits}"
         lastWholeRead = "strip tiles=${strip.count} width=${strip.width} height=${strip.height} lines=${lines.size} chars=${sources.sumOf { it.length }}"
         lastWholePath = "direct-fetch-tiled"
-        lastWholeCauseIsFault = true
+        val moved = shouldYield()
+        val blank = sources.none { it.isNotBlank() }
+        val cacheOnly = blank && read > 0 && hits == read
         lastWholeCause = when {
-            shouldYield() -> "the reader moved; paused after $read full-width windows"
+            moved -> "the reader moved; paused after $read full-width windows"
             !translated -> "the full-width strip read stopped at window ${firstVisible + read + 1}"
-            sources.none { it.isNotBlank() } && strip.width < PageImageFetcher.MIN_SHORT_SIDE ->
+            blank && strip.width < PageImageFetcher.MIN_SHORT_SIDE ->
                 "the full-width strip is too small to read (${strip.width}px wide)"
-            sources.none { it.isNotBlank() } && read > 0 && hits == read ->
+            cacheOnly ->
                 "all $read full-width windows came from the patch cache; the engine was not asked and the cache keeps no text"
-            sources.none { it.isNotBlank() } -> "the engine read no lines from $read full-width windows"
+            blank -> "the engine read no lines from $read full-width windows"
             else -> null
         }
+        // Which of those is this second's fault and which is the page's own answer: a strip whose lettering is gone at
+        // its own width, and a page the engine found no lines on, are answers about the site. Counted as faults along
+        // with the rest, they meant a check of a page with no text filed nothing every time, so the site was never
+        // judged at all.
+        lastWholeCauseIsFault = stripReadIsFault(moved, translated, blank, cacheOnly)
         lastWholeStages = "tiles=${strip.count} read=$read total=$timing"
         return WholePage(lines, sources, false, kept, translated, complete = windowsDone.size == strip.count,
             screens = strip.height.toFloat() / lastViewport.second.coerceAtLeast(1))
