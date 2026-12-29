@@ -3,11 +3,42 @@ package com.smnexstudio.panelglass.feature.browser
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** One prepare-ahead check, from the page identity to the verdict a site is filed under. */
 class PrefetchCheckTest {
+
+    /**
+     * An answer that came from a fault of this second writes no verdict about the site.
+     *
+     * A verdict is a fact about a site that outlives the page it was measured on, so the three answers that are not
+     * about the site - a fetch that failed while the page's images were still arriving, an engine that could not
+     * translate the page image at all, and a "no text" that a broken render or a cache-only read produced - are named
+     * here and filed nowhere.
+     */
+    @Test fun aFaultOfThisSecondIsNotAVerdictAboutTheSite() {
+        assertEquals(
+            "a fetch that failed while the image was arriving is this second's",
+            "image-still-arriving",
+            unmeasuredReason("fetch-failed", pending = 2, noTextIsFault = false),
+        )
+        assertEquals("image-still-arriving", unmeasuredReason("no-image", 1, false))
+        assertEquals("engine-could-not-translate", unmeasuredReason("translate-failed", 0, false))
+        assertEquals("no-text-from-a-fault", unmeasuredReason("no-text", 0, true))
+    }
+
+    /** And the answers that really are about the site keep writing one. */
+    @Test fun anAnswerAboutTheSiteIsAVerdict() {
+        assertNull(unmeasuredReason("compared", 0, false))
+        assertNull(
+            "a fetch that failed on a page that had finished loading is the site's answer",
+            unmeasuredReason("fetch-failed", 0, false),
+        )
+        assertNull("a page with no text of its own is the page's answer", unmeasuredReason("no-text", 0, false))
+        assertNull(unmeasuredReason("centre-empty", 0, false))
+    }
 
     private val page = "https://cdn.example/ch1/003.jpg"
     private val viewport = "he turned around and the door was already open"

@@ -606,6 +606,8 @@ class ReaderViewModel @Inject constructor(
      * because the check that reports it runs after the image is gone and cannot tell the three apart by itself.
      */
     private var lastWholeCause: String? = null
+    /** Whether [lastWholeCause] is a fault of this second rather than something the page said about itself. */
+    private var lastWholeCauseIsFault = false
 
     /**
      * What the last whole-page run was handed and what came back: the decoded size, the regions, the characters.
@@ -967,14 +969,29 @@ class ReaderViewModel @Inject constructor(
                     )
                     CompareDump.close()
                     if (!stillHere()) return@launch
+                    // Nothing about the site was measured when the answer came from a fault of this second: a fetch that
+                    // failed while the page's images were still arriving, an engine that could not translate the page
+                    // image, or a "no text" a broken render or a cache-only read produced. A verdict is a fact about a
+                    // site that outlives the page, so none of those may write one.
+                    val unmeasured = unmeasuredReason(proof.reason, pending, lastWholeCauseIsFault)
                     if (hiddenRequested) {
                         // A renderer fault is not the site's answer: nothing is filed against the host for it.
-                        if (prefetchDetail.value != "render-failed") {
+                        if (prefetchDetail.value != "render-failed" && unmeasured == null) {
                             prefetchRecord.recordOffscreen(host, engine, scale, proof.agrees)
                             // This window's own answer, drawn as the refusal and dropped when he asks again.
                             if (!proof.agrees) hiddenWindowRefused.update { it + key }
                         }
                         _hiddenWindowAsked.update { it - key }
+                    } else if (unmeasured != null) {
+                        // Nothing about the site was measured: what happened is this second's fault and not the site's,
+                        // so nothing is filed against it. The check runs again on the next page, and the line under the
+                        // bar says what happened instead of telling him the site cannot prepare ahead.
+                        noteGate("gate unmeasured host=$host reason=${proof.reason} why=$unmeasured")
+                        prefetchDetail.value = when (unmeasured) {
+                            "image-still-arriving" -> "the page's image was still arriving"
+                            "engine-could-not-translate" -> "the engine could not translate the page image"
+                            else -> lastWholeCause ?: "the page image read nothing this time"
+                        }
                     } else if (proof.reason == "centre-empty") {
                         // The middle of the screen was not on the page image's text, so nothing about the site was
                         // measured: a verdict here would condemn a site for where he happened to be scrolled.
@@ -1411,6 +1428,7 @@ class ReaderViewModel @Inject constructor(
         lastWholeCache = "tileHits=$hits tileMisses=${read - hits}"
         lastWholeRead = "strip tiles=${strip.count} width=${strip.width} height=${strip.height} lines=${lines.size} chars=${sources.sumOf { it.length }}"
         lastWholePath = "direct-fetch-tiled"
+        lastWholeCauseIsFault = true
         lastWholeCause = when {
             shouldYield() -> "the reader moved; paused after $read full-width windows"
             !translated -> "the full-width strip read stopped at window ${firstVisible + read + 1}"
@@ -1472,10 +1490,12 @@ class ReaderViewModel @Inject constructor(
         lastTileRead = when { image.drawnHidden -> "hidden-render"; cfg.engineId.needsKey -> "single-request-engine"; else -> "not-a-readable-strip" }
         lastWholeCache = "lookup"
         lastWholeCause = null
+        lastWholeCauseIsFault = false
         lastWholeRead = "image " + bitmap.width + "x" + bitmap.height + (if (image.drawnHidden) " hidden" else " fetched")
         lastWholePath = if (image.drawnHidden) "hidden-window" else "direct-fetch"
         if (minOf(bitmap.width, bitmap.height) < PageImageFetcher.MIN_SHORT_SIDE) {
             // Its own cause, not "no text": at this width the lettering is gone before any recogniser sees it.
+            // Not a fault: at this width the lettering is gone, and that is the page's own answer about itself.
             lastWholeCause = "the " + (if (image.drawnHidden) "hidden" else "fetched") + " image is too small to read (" +
                 bitmap.width + "x" + bitmap.height + "; short side under " + PageImageFetcher.MIN_SHORT_SIDE + "px)"
         }
@@ -1506,6 +1526,7 @@ class ReaderViewModel @Inject constructor(
                     // can no longer tell them apart by the time it reports: it is named here, where the answer is.
                     if (result.contextPairs.none { it.source.isNotBlank() } && lastWholeCause == null) {
                         lastWholeCause = "the engine answered with no lines from " + lastWholeRead
+                        lastWholeCauseIsFault = true
                     }
                     WholePage(
                         result.contextPairs.map { it.translation },
@@ -1545,6 +1566,7 @@ class ReaderViewModel @Inject constructor(
             // The window never drew anything: a fault here, not a fact about the site, and it is named as one.
             prefetchDetail.value = "render-failed"
             lastWholeCause = "the hidden render did not finish"
+            lastWholeCauseIsFault = true
             return null
         }
         lastHiddenRead = "pixels=${render.bitmap.width}x${render.bitmap.height} ms=${now() - renderAt} " +
@@ -1553,6 +1575,7 @@ class ReaderViewModel @Inject constructor(
         // What the render actually reported, so a blank render is never read as a page with no text.
         lastWholeCause = "the hidden render drew no text (visibility=" + render.visibility +
             " text=" + render.text.length + " chars)"
+        lastWholeCauseIsFault = true
         render.bitmap.recycle()
         return null
     }
@@ -1563,6 +1586,7 @@ class ReaderViewModel @Inject constructor(
         if (image == null) {
             prefetchDetail.value = pageImages.refusal ?: "fetch-failed"
             lastWholeCause = "the image could not be decoded (" + (pageImages.refusal ?: "fetch-failed") + ")"
+            lastWholeCauseIsFault = true
         }
         return image
     }

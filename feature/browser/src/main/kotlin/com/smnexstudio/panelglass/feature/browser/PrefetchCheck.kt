@@ -37,6 +37,23 @@ class PrefetchCheckResult(
 )
 
 /**
+ * Why an answer about a page says nothing about the site, or null when it does.
+ *
+ * A verdict is a fact about a site that outlives the page it was measured on, so only an answer that was really about the
+ * site may write one. Three answers are about this second and not about the site: a fetch that failed while the page's
+ * images were still arriving, an engine that could not translate the page image at all (a rate limit, a timeout, a spent
+ * key), and a "no text" that came from a fault rather than from the page - a render that never finished, a decode that
+ * failed, a read served entirely from a cache that keeps no text. Written down, each of them would stand for the site
+ * for good, and the reader would be told a site cannot prepare ahead because his connection blinked.
+ */
+internal fun unmeasuredReason(reason: String, pending: Int, noTextIsFault: Boolean): String? = when {
+    (reason == "no-image" || reason == "fetch-failed") && pending > 0 -> "image-still-arriving"
+    reason == "translate-failed" -> "engine-could-not-translate"
+    reason == "no-text" && noTextIsFault -> "no-text-from-a-fault"
+    else -> null
+}
+
+/**
  * Compares the page image translated whole against what the viewport path produced for the same page.
  *
  * This is the ship criterion for the whole prepare-ahead path: a site whose two translations disagree never prefetches
