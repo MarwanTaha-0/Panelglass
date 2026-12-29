@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.browser
 
 import android.util.Log
+import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.prefetchZoomKey
 
 /**
@@ -112,6 +113,34 @@ fun offscreenRenderTrustworthy(visibility: String, agrees: Boolean): Boolean =
 fun offscreenRenderUsable(identity: String, visibility: String?, text: String?): Boolean =
     pageImageUrl(identity) != null && visibility != null && text != null &&
         offscreenRenderTrustworthy(visibility, agrees = text.isNotBlank())
+
+/**
+ * The page image under the middle of the screen now, from the page's own geometry and where he has scrolled to.
+ *
+ * [rects] are the page's images in page pixels, [scrollY] the offset the page reports at [scale], and [viewportHeight]
+ * the height of the screen in device pixels. The last capture's centre image is not this one after a small scroll, and a
+ * plan re-aimed from the image the last plan was made for never moves however far he scrolls below the capture
+ * threshold: the window is aimed from here instead.
+ *
+ * Null when the page has told the app nothing about its images, which is the one answer that leaves the caller's own
+ * fallback in place rather than aiming a plan at a guess.
+ */
+internal fun imageAtCentre(
+    rects: Map<String, IntRect>,
+    scrollY: Int,
+    viewportHeight: Int,
+    scale: Float,
+): String? {
+    if (rects.isEmpty() || viewportHeight <= 0 || scale <= 0f) return null
+    val centre = (scrollY + viewportHeight / 2f) / scale
+    val covering = rects.filterValues { centre >= it.top && centre < it.bottom }
+    if (covering.isNotEmpty()) {
+        // Two images can cover the middle of the screen where one ends and the next begins: the one holding more of it.
+        return covering.maxByOrNull { minOf(it.value.bottom.toFloat(), centre) - maxOf(it.value.top.toFloat(), centre) }?.key
+    }
+    // Past the end of the page's images (or above the first): the nearest one is where he is looking.
+    return rects.minByOrNull { kotlin.math.abs(it.value.centerY - centre) }?.key
+}
 
 /**
  * The one line the app writes per checked site, so a run on his phone can be read back.

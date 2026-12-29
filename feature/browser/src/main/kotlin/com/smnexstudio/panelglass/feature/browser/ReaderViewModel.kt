@@ -2013,7 +2013,10 @@ class ReaderViewModel @Inject constructor(
         val view = web ?: return
         val chapter = _ui.value.url
         val cfg = _ui.value.config ?: return
-        val current = lastPlannedIdentity ?: return
+        // From where he is now: the image under the middle of the screen, read off the page's own geometry and the scroll
+        // offset. Re-aimed from the identity the last plan was made for, the window never moved at all.
+        val current = imageAtCentre(imagePageRects, _scroll.value.second, lastViewport.second, _zoom.value)
+            ?: lastPlannedIdentity ?: return
         if (scanRunning || pageText.hidden.value) return
         if (settings.value.readerPrefetch <= 0 || !prefetchMayRunNow()) return
         planAhead(view, chapter, cfg, current, hiddenOnly = false)
