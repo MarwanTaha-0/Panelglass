@@ -162,9 +162,8 @@ class PrefetchCheckTest {
         val check = PrefetchCheck(
             fetch = { false },
             translateWhole = { listOf(viewport) },
-            fetchedUrl = { tried },
         )
-        val result = check.run("site.example", page, viewport)
+        val result = check.run("site.example", page, viewport, fetchedUrl = { tried })
 
         assertEquals("fetch-failed", result.reason)
         assertEquals(tried, result.fetchedUrl)

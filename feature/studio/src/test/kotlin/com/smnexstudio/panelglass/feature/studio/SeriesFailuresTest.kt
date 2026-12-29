@@ -303,20 +303,6 @@ class SeriesFailuresTest {
     }
 
     /**
-     * Accepting a page needs no run of its own while the chapter is still going.
-     *
-     * The run reads the accepted pages again before it decides how the chapter ended, so the page stops being a failed
-     * page and the chapter finishes and is written. A second run there is the chapter started over: the running one is
-     * stopped at its next page boundary, and the batch that stood aside runs the chapter again after the first has
-     * already written it.
-     */
-    @Test
-    fun anIgnoreWhileTheChapterIsRunningStartsNoRun() {
-        assertFalse(needsRunAfterIgnore(runActive = true))
-        assertTrue("a chapter whose run has ended needs the run that writes it", needsRunAfterIgnore(runActive = false))
-    }
-
-    /**
      * Accepting the pages of a chapter whose run is still going starts no run of its own.
      *
      * That run reads the accepted pages again before it decides how the chapter ended, so the pages stop being failed

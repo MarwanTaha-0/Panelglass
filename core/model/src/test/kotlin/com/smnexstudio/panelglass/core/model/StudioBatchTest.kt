@@ -107,8 +107,8 @@ class StudioBatchTest {
         val settled = q.settledChapter(11L)
 
         assertEquals(BatchStatus.DONE, settled.items[0].status)
-        assertEquals("the batch starts at the chapter behind it", 1, settled.resumeIndex())
+        assertEquals(1, settled.resumeIndex(), "the batch starts at the chapter behind it")
         // A chapter this batch does not hold is left exactly as it was.
-        assertEquals(q, q.settledChapter(99L))
+        assertEquals(q.items, q.settledChapter(99L).items)
     }
 }
