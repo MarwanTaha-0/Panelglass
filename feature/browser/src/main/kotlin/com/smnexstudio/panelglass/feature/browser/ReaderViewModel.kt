@@ -948,13 +948,19 @@ class ReaderViewModel @Inject constructor(
             if (hiddenRequested) hiddenWindowTesting.value = key
             prefetchProof = viewModelScope.launch {
                 var fetchedForProof: PageImage? = null
+                // This check's own address, taken from the fetch's own result: the shared trace is written by every fetch,
+                // and a page fetched beside this one would put its address in the report.
+                var fetchedAddress: String? = null
                 try {
                     awaitViewportQuiet()
                     if (!stillHere()) return@launch
                     val proofTick = scrollTicks.value
                     val proof = withPrefetchUnit { moved -> PrefetchCheck(
                         fetch = { id ->
-                            if (hiddenRequested) true else fetchPreparedImage(id).also { fetchedForProof = it } != null
+                            if (hiddenRequested) true else fetchPreparedImage(id).also {
+                                fetchedForProof = it
+                                fetchedAddress = it?.fetched?.from
+                            } != null
                         },
                         translateWhole = { id ->
                             val image = if (hiddenRequested) hiddenPageImage(id) else fetchedForProof.also { fetchedForProof = null }
@@ -984,7 +990,7 @@ class ReaderViewModel @Inject constructor(
                         // The address the bytes came from, which a redirect can make another host's: asked after the check's
                         // own fetch, so it names this page and not whatever was fetched before it. A hidden render
                         // fetches nothing, so it has no address to name.
-                        fetchedUrl = { if (hiddenRequested) null else pageImages.lastTrace?.finalUrl },
+                        fetchedUrl = { fetchedAddress },
                     ) }
                     if (scrollTicks.value != proofTick) return@launch
                     lastProof = proof

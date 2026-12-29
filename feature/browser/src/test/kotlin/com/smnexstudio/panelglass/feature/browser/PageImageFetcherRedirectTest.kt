@@ -109,6 +109,28 @@ class PageImageFetcherRedirectTest {
         assertEquals(other.url("/page.png").toString(), fetcher.lastTrace?.finalUrl)
     }
 
+    /**
+     * The bytes carry the address that answered them, not a trace read afterwards.
+     *
+     * The trace is the fetcher's last fetch of any page, and the prepare-ahead queue fetches other pages beside this one:
+     * a report read off it can name another page's address, which is worse than naming none.
+     */
+    @Test
+    fun theFetchedBytesCarryTheAddressThatAnswered() {
+        val other = server()
+        other.enqueue(MockResponse().setBody(okio.Buffer().write(PNG_BYTES)).addHeader("Content-Type", "image/png"))
+        val site = server()
+        site.enqueue(
+            MockResponse().setResponseCode(302)
+                .addHeader("Location", other.url("/page.png").toString()),
+        )
+        val fetcher = fetcher()
+
+        val bytes = runBlocking { fetcher.fetchImage(site.url("/page.png").toString()) }
+
+        assertEquals(other.url("/page.png").toString(), bytes?.from)
+    }
+
     @Test
     fun aRedirectOnTheSameOriginKeepsTheCookie() {        val site = server()
         site.enqueue(

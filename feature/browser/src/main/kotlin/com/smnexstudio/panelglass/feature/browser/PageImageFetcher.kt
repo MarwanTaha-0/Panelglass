@@ -113,8 +113,13 @@ class PageImageFetcher(
     var lastHeaders: List<String> = emptyList()
         private set
 
-    /** The bounded decode and encoded bytes from one response, owned by the caller. */
-    internal class FetchedImage(val bitmap: Bitmap, val encoded: ByteArray)
+    /**
+     * The bounded decode and encoded bytes from one response, owned by the caller, and the address that answered it.
+     *
+     * [from] is carried here rather than read off [lastTrace]: that trace is the fetcher's last fetch of any page, and the
+     * prepare-ahead queue fetches other pages beside this one, so a trace read afterwards can name another page's address.
+     */
+    internal class FetchedImage(val bitmap: Bitmap, val encoded: ByteArray, val from: String)
 
     suspend fun fetch(identity: String): Bitmap? = fetchImage(identity)?.bitmap
 
@@ -239,7 +244,7 @@ class PageImageFetcher(
                     decoded?.width ?: 0, decoded?.height ?: 0, refusal, naturalWidth, naturalHeight, sample,
                     finalUrl = target.toString(),
                 )
-                return decoded?.let { FetchedImage(it, bytes) }
+                return decoded?.let { FetchedImage(it, bytes, target.toString()) }
             }
         }
         refusal = "too-many-redirects"

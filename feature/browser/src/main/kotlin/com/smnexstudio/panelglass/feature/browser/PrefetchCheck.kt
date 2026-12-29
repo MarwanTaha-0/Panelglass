@@ -188,7 +188,12 @@ class PrefetchCheck(
             false
         }
         if (!fetched) {
-            return PrefetchCheckResult(host, identity, agrees = false, agreement = 0f, reason = "fetch-failed")
+            // The address it tried still goes with the answer: a fetch that failed after a redirect has an address that
+            // answered it, and a report that names the page the bytes came from is the one that can be acted on.
+            return PrefetchCheckResult(
+                host, identity, agrees = false, agreement = 0f, reason = "fetch-failed",
+                fetchedUrl = runCatching { fetchedUrl() }.getOrNull(),
+            )
         }
         // Asked straight after this check's own fetch, and only then: the address that answered belongs to this fetch, and
         // a trace read before the check started named whatever had been fetched last - possibly another page's.

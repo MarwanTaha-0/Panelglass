@@ -156,6 +156,20 @@ class PrefetchCheckTest {
         )
     }
 
+    /** A fetch that failed still names the address it tried, so a report can say which page it is about. */
+    @Test fun aFailedFetchStillNamesTheAddressItTried() = runBlocking {
+        val tried = "https://cdn.example/moved/003.jpg"
+        val check = PrefetchCheck(
+            fetch = { false },
+            translateWhole = { listOf(viewport) },
+            fetchedUrl = { tried },
+        )
+        val result = check.run("site.example", page, viewport)
+
+        assertEquals("fetch-failed", result.reason)
+        assertEquals(tried, result.fetchedUrl)
+    }
+
     /** And the answers that are about the site still file one, so the rule cannot quietly stop writing verdicts. */
     @Test fun anAnswerAboutTheSiteStillFilesAVerdict() {
         assertEquals(PrefetchFiling.AGREEMENT, prefetchFiling("compared", 0, false, hidden = false, renderFailed = false))
