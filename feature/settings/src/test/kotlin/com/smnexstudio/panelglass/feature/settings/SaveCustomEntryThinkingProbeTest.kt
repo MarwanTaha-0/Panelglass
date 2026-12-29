@@ -117,7 +117,6 @@ class SaveCustomEntryThinkingProbeTest {
         val vm = rig.vm()
         kotlinx.coroutines.runBlocking { rig.settings.setCustomRoutePrefix(CustomEndpoint.normalize(route)!!, "models/") }
         rig.replies += 200 to zeroThought
-        rig.replies += 200 to zeroThought
         // A first save is a new entry: an id the store does not hold yet is not an entry to edit, so the sheet passes
         // none and the entry's own id comes back from the save.
         vm.saveCustomEntry(null, "k", "alpha", route)
@@ -125,7 +124,10 @@ class SaveCustomEntryThinkingProbeTest {
         val id = now().customKeys.single().id
 
         // A new model on the same entry: the save drops what the old model learned, and its probe has no answer to make
-        // here (the rig is offline again), so nothing is written and the entry carries no result.
+        // here (the rig is offline again), so nothing is written and the entry carries no result. Nothing is left to
+        // answer with: the first save was a new entry, so it asked nothing for its shape, and a second queued answer
+        // would be the new model's probe - the one this test needs to find no reply at all.
+        synchronized(rig.replies) { rig.replies.clear() }
         vm.saveCustomEntry(id, null, "beta", route)
 
         await("the entry to carry the new model") { now().customKeys.single().model == "beta" }
