@@ -612,8 +612,10 @@ class StudioTranslator @Inject constructor(
         // Pages that failed one after another, with none translated in between: an engine that has stopped answering
         // properly fails every page the same way, and a batch would pay for each one and a repair call behind it.
         var inARow = 0
-        // Where the run goes when the model it is on has stopped working: the next model on his ladder, or false when
-        // there is no model left to move to. The page that failed is asked again at the model it moved to.
+        // Where the run goes when the model it is on has stopped working: the model **before** the one that failed first
+        // on his order, and if that one fails too the first model he has that has not been tried at all. False when every
+        // model has been tried. The direction is his rule, and it is not "down": a step back is what a model that has
+        // stopped answering sends the batch to, because the model in front of it is the one that was just refused.
         fun moveOn(): Boolean {
             val next = models?.step() ?: return false
             val from = cfg.customEntryId
@@ -713,9 +715,12 @@ class StudioTranslator @Inject constructor(
                         continue
                     }
                     // A failure that stops the whole run is never asked again: a missing key, an empty quota or a
-                    // language pack that is not there answers the same way the second time. What it does instead is
-                    // move to the next model on his ladder, because that is what a spent key or a spent quota is: this
-                    // model's answer, not the chapter's. A network failure is the phone's, and never moves him.
+                    // language pack that is not there answers the same way the second time. What it does instead is move
+                    // on his ladder, because every one of these is this model's answer and not the chapter's: a spent
+                    // key, a spent quota, a rate limit that outlived its waits, an overloaded provider. It moves from the
+                    // page it landed on, not after three of them - three pages is what a model that answers badly costs
+                    // before the batch moves, and these say it in one. A network failure is the phone's, and never moves
+                    // him.
                     if (stopsTheRun(f)) {
                         if (f !is EngineFailure.Network && moveOn()) {
                             // This page, and the pages that failed before it at the model the batch just left.
@@ -754,9 +759,10 @@ class StudioTranslator @Inject constructor(
                     // them is the engine, so the run stops on a failure the batch stops on, and the chapters behind
                     // this one are held for the user instead of being paid for one at a time.
                     if (page.id !in ignored && ++inARow >= PAGES_IN_A_ROW_BEFORE_STOP) {
-                        // Three pages in a row is the model, not the page: the batch moves down his ladder and the page
-                        // is asked again there. With nowhere left to move it stops, and the chapters behind this one
-                        // wait for him, as they did before there was a ladder.
+                        // Three pages in a row is the model, not the page: the batch moves to the model before the one it
+                        // is on - and then to the first it has never tried - and the pages are asked again there. With
+                        // nowhere left to move it stops, and the chapters behind this one wait for him, as they did
+                        // before there was a ladder.
                         if (moveOn()) {
                             // All three that failed in a row, asked again at the model the batch moved to, in their
                             // order: the page that moved it is not the only page the model broke. That page is the

@@ -448,6 +448,43 @@ class StudioTranslatorTest {
     }
 
     /**
+     * A rate limit that outlived its waits moves the batch from the page it landed on, not after three of them.
+     *
+     * The move is not only the three-pages rule: a spent key, a spent quota, a rate limit and an overloaded provider all
+     * stop a run where they land, and every one of them is the model's answer rather than the page's. The batch moves to
+     * the model before the one that failed first - the direction is his rule - and finishes there.
+     */
+    @Test fun aRateLimitMovesTheBatchFromThePageItLandedOn() = runBlocking {
+        val ch = chapter(4)
+        settings.setBatchEngine(EngineId.CUSTOM)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setBatchCustomSelectedKey("c1")
+        stages.failOnEntry += "c1"
+        stages.failOnEntryWith = EngineFailure.RateLimited(EngineId.CUSTOM)
+        val t = translator()
+
+        t.run(ch, batch = true)
+
+        val run = t.runs.value.getValue(ch)
+        assertEquals("the chapter did not finish on the model it moved to", RunPhase.DONE, run.phase)
+        assertEquals(
+            "the model that was rate limited was asked about one page, and the batch moved off it",
+            listOf("p1"),
+            stages.askedAt.filter { it.second == "c1" }.map { it.first },
+        )
+        assertEquals(
+            "the model it moved to translated the chapter from that page",
+            listOf("p1", "p2", "p3", "p4"),
+            stages.askedAt.filter { it.second == "c2" }.map { it.first },
+        )
+    }
+
+    /**
      * Three pages in a row at one of his own models moves the batch on, and all three are asked again there.
      *
      * His rule: three pages in a row is the model, not the page - so the pages that failed at it are not left behind
