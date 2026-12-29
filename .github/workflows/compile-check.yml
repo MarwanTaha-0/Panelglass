@@ -1,0 +1,61 @@
+# A gate that costs two minutes instead of fifteen: every module's main and unit-test sources compiled, nothing run.
+#
+# The full debug run compiles inside its warm and matrix jobs, which means a test file that has never been compiled is
+# found only after a queue of jobs has already started - and the push is public by then. This asks the one question that
+# would have caught it, on the same toolchain, before the full run is dispatched. Dispatched by hand on the branch being
+# pushed; it does not run on its own and so cannot add to the run limit without being asked for.
+name: Compile check
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: compile-check-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  compile:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      # Maven Central rate-limits per client IP and a runner shares its egress: the same mirror the other workflows use.
+      - name: Point Maven Central at Google's mirror
+        run: |
+          mkdir -p ~/.gradle/init.d
+          cp .github/gradle/central-mirror.init.gradle ~/.gradle/init.d/
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - name: Main and unit-test sources, every module
+        run: |
+          log="$RUNNER_TEMP/compile.log"
+          for attempt in 1 2 3; do
+            if ./gradlew --continue \
+                :core:model:compileTestKotlin :core:data:compileDebugUnitTestKotlin \
+                :core:ocr:compileDebugUnitTestKotlin :core:pipeline:compileDebugUnitTestKotlin \
+                :core:engine:compileDebugUnitTestKotlin \
+                :feature:studio:compileDebugUnitTestKotlin :feature:browser:compileDebugUnitTestKotlin \
+                :feature:settings:compileDebugUnitTestKotlin :app:compileDebugUnitTestKotlin \
+                > "$log" 2>&1; then
+              cat "$log"
+              exit 0
+            fi
+            cat "$log"
+            # A fetch that failed is not a verdict on the commit: the same list the other workflows retry on.
+            if ! grep -qiE "Could not resolve|Could not download|Connection timed out|status code 429|HTTP Error 429|Could not GET|Read timed out" "$log"; then
+              exit 1
+            fi
+            echo "attempt $attempt lost a fetch, not a compile: asking again"
+            sleep $((attempt * 20))
+          done
+          exit 1
