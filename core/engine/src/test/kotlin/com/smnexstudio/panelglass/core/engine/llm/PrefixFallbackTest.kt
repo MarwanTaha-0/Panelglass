@@ -85,6 +85,60 @@ class PrefixFallbackTest {
         assertEquals("models/alpha", settings.current().customKeyInUse()?.model)
     }
 
+    /**
+     * The fallback after a refusal is the page's own entry, not the one the reader is on.
+     *
+     * A batch page names the entry it belongs to. The base form of the refused id was computed from the entry the app
+     * keeps for reading, so a 400 on a batch page took another entry's addressing segment - and asked the batch's
+     * server for a model it never had.
+     */
+    @Test
+    fun aRefusedBatchPageFallsBackOnItsOwnEntryNotTheReaders() = runBlocking {
+        val readers = server
+        val batch = MockWebServer().also { it.start() }
+        try {
+            val readersBase = readers.url("/v1").toString()
+            val batchBase = batch.url("/v1").toString()
+            // Two routes that taught two different segments, and two entries that live on them.
+            settings.setCustomRoutePrefix(readersBase, "models/")
+            settings.setCustomRoutePrefix(batchBase, "v2/")
+            settings.setCustomKeys(
+                listOf(
+                    CustomAiEntry("c1", readersBase, "models/alpha", 1),
+                    CustomAiEntry("c2", batchBase, "v2/beta", 2),
+                ),
+            )
+            // The app keeps the reader on the head of his order; the page names the batch's entry.
+            settings.setCustomSelectedKey("c1")
+            keys.setCustom("c1", "k1")
+            keys.setCustom("c2", "k2")
+            batch.enqueue(refused())
+            batch.enqueue(ok())
+            val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+
+            engine.translate(TranslateRequest(items, Lang.EN, Lang.AR, customEntryId = "c2"))
+
+            val asked = buildList {
+                while (true) {
+                    val r = batch.takeRequest(200, java.util.concurrent.TimeUnit.MILLISECONDS) ?: break
+                    add(r.body.readUtf8())
+                }
+            }
+            assertEquals(2, asked.size, "the refusal was not asked again: $asked")
+            assertTrue(
+                "the fallback took the reader's entry's segment: ${asked.last()}",
+                asked.last().contains("\"beta\""),
+            )
+            assertTrue(
+                "the reader's model was asked on the batch's server: ${asked.last()}",
+                !asked.last().contains("alpha"),
+            )
+            assertEquals(0, readers.requestCount, "the batch's page was sent to the reader's entry")
+        } finally {
+            batch.shutdown()
+        }
+    }
+
     @Test
     fun aRefusalOnARouteThatTaughtNothingIsNotRetried() = runBlocking {
         server.enqueue(refused())
