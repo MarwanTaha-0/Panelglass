@@ -11,10 +11,14 @@ import org.junit.jupiter.api.Test
 /** What a hosted model's reply may be lettered as: the checks the on-device prompt already made. */
 class TextCheckTest {
     /** [pairs] are source to reply; the reply is tidied as an English target unless [tgt] says otherwise. */
-    private fun tidy(vararg pairs: Pair<String, String>, tgt: Lang = Lang.EN): List<String> {
+    private fun tidy(
+        vararg pairs: Pair<String, String>,
+        tgt: Lang = Lang.EN,
+        glossary: Map<String, String> = emptyMap(),
+    ): List<String> {
         val items = pairs.mapIndexed { i, p -> RegionItem(i, "img", RegionKind.ENCLOSED, p.first) }
         val reply = pairs.mapIndexed { i, p -> TranslatedItem(i, p.second) }
-        return TextCheck.tidy(reply, TranslateRequest(items, Lang.KO, tgt)).map { it.text }
+        return TextCheck.tidy(reply, TranslateRequest(items, Lang.KO, tgt, glossary = glossary)).map { it.text }
     }
 
     /** Seen on a phone (Gemma 4, Korean webtoon): the source came back in front of the translation. */
@@ -33,6 +37,30 @@ class TextCheckTest {
     @Test
     fun aStrayWritingSystemIsCleanedOut() {
         assertEquals(listOf("I was impressed by it"), tidy("그 가게는 물론 컸다" to "I was गहराईly impressed by it"))
+    }
+
+    /** Seen on a phone: a Korean name left in Hangul inside an Arabic line. The series' glossary says how it is written. */
+    @Test
+    fun aNameTheGlossaryHoldsIsWrittenAsTheSeriesWritesIt() {
+        assertEquals(
+            listOf("جينو قال إنه قادم"),
+            tidy("진우가 말했다" to "진우가 قال إنه قادم", tgt = Lang.AR, glossary = mapOf("진우" to "جينو")),
+        )
+    }
+
+    /**
+     * A name the glossary does not hold is transliterated rather than lettered in Hangul, and the line around it
+     * survives: a stray name used to cost the whole sentence, which was left as it was drawn.
+     */
+    @Test
+    fun aHangulNameTheGlossaryDoesNotHoldIsTransliterated() {
+        assertEquals(listOf("jinuga قال إنه قادم"), tidy("진우가 말했다" to "진우가 قال إنه قادم", tgt = Lang.AR))
+    }
+
+    /** A word that only begins with a name is not that name: the glossary answers for whole terms, not for prefixes. */
+    @Test
+    fun aLongerKoreanWordIsNotAnsweredByTheNameItStartsWith() {
+        assertEquals(listOf("jinuri قال إنه قادم"), tidy("진우리 말했다" to "진우리 قال إنه قادم", tgt = Lang.AR))
     }
 
     @Test

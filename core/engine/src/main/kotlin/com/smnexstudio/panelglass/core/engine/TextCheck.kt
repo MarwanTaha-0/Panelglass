@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.engine
 
+import com.smnexstudio.panelglass.core.model.GlossaryMatch
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.TextNorm
 import com.smnexstudio.panelglass.core.model.TranslateRequest
@@ -56,6 +57,60 @@ object TextCheck {
         return if (rest.count { it.isLetter() } >= 2) rest else text
     }
 
+    /**
+     * The names a line carries in a writing system [tgt] cannot use, written the way the line can carry them.
+     *
+     * The glossary answers first: a run of foreign letters that is a term the series keeps - with a Korean particle glued
+     * on, which is how Korean writes it - becomes the rendering the glossary holds, so a name reaches the bubble in the
+     * reader's own script instead of in the page's. A run the glossary does not hold is transliterated when it is Hangul,
+     * and left alone otherwise for [withoutStrayScript] to clear. What a bubble must never do is letter the original as it
+     * stands, and what it used to do instead was drop the whole line: one Hangul name cost the sentence around it.
+     */
+    fun withNamesFrom(text: String, glossary: Map<String, String>, tgt: Lang): String {
+        if (text.isEmpty()) return text
+        val allowed = allowedScripts(tgt)
+        if (text.codePoints().noneMatch { isStray(it, allowed) }) return text
+        val out = StringBuilder(text.length)
+        var i = 0
+        while (i < text.length) {
+            val cp = text.codePointAt(i)
+            if (!isStray(cp, allowed)) {
+                out.appendCodePoint(cp)
+                i += Character.charCount(cp)
+                continue
+            }
+            // One run of foreign letters: a name, and the particle Korean glues onto it.
+            val run = StringBuilder()
+            while (i < text.length) {
+                val c = text.codePointAt(i)
+                if (!isStray(c, allowed)) break
+                run.appendCodePoint(c)
+                i += Character.charCount(c)
+            }
+            val name = run.toString()
+            out.append(glossaryName(name, glossary) ?: if (Hangul.holds(name)) Hangul.romanize(name) else name)
+        }
+        return out.toString()
+    }
+
+    /**
+     * The glossary's rendering of a name a line carries, or null when the glossary does not hold it.
+     *
+     * The comparison is the one the prompt makes ([GlossaryMatch]): a particle glued onto the name (진우는) is part of
+     * the match and not of the rendering, because the glossary holds 진우 and the marker after it is grammar the target
+     * language does not spell out. The longest term that matches wins, so a full name is not answered by its first half.
+     */
+    private fun glossaryName(name: String, glossary: Map<String, String>): String? {
+        var best: Pair<String, String>? = null
+        for ((source, target) in glossary) {
+            if (target.isBlank() || !GlossaryMatch.used(source, name)) continue
+            if (best == null || GlossaryMatch.key(source).length > GlossaryMatch.key(best.first).length) {
+                best = source to target
+            }
+        }
+        return best?.second
+    }
+
     /** More than half the letters are CJK: the model repeated the source instead of translating it. */
     fun isEcho(text: String): Boolean {
         val letters = text.filter { it.isLetter() }
@@ -92,6 +147,9 @@ object TextCheck {
             // What the engine read itself is the source too, for an engine that reads the crops.
             val source = item.source?.takeIf { it.isNotBlank() } ?: byI[item.i]?.text.orEmpty()
             var text = withoutSource(withoutMarkup(item.text), source, req.tgt)
+            // A name the glossary knows goes in as the series writes it, and a Hangul one it does not is transliterated,
+            // before the stray-script sweep that would otherwise take the name - and with it the line.
+            text = withNamesFrom(text, req.glossary, req.tgt)
             if (hasStrayScript(text, req.tgt)) text = withoutStrayScript(text, req.tgt)
             item.copy(text = if (isUsable(text, req.tgt)) text else "")
         }
