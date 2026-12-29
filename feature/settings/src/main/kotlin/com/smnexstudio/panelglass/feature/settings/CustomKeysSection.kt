@@ -1,6 +1,5 @@
 package com.smnexstudio.panelglass.feature.settings
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -126,17 +125,6 @@ internal fun CustomKeyRows(vm: SettingsViewModel, sheets: SettingsSheets, s: Set
         )
     }
 
-    val locked by vm.selectionLocked.collectAsStateWithLifecycle()
-    if (locked && s.autoSwitchCustomKeys) {
-        Text(
-            stringResource(UiR.string.set_custom_selection_locked),
-            fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 11.5.sp, lineHeight = 15.sp, color = Tokens.Ink,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp)
-                .clip(RoundedCornerShape(10.dp)).background(Tokens.YellowTint)
-                .border(1.dp, Tokens.YellowDeep, RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 8.dp)
-                .clickable { vm.clearSelectionLocked() },
-        )
-    }
     if (s.customKeys.isNotEmpty()) CardDivider()
     if (full) {
         // At the cap the row stays, saying why it cannot be used: a row that vanished would read as a bug.

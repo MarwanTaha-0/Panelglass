@@ -1266,11 +1266,6 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    /** Picks the entry the app translates with. Only reachable with auto-switch off: on, the pointer follows the order. */
-    /**
-     * A pick he made in the list. With auto-switch on the selection follows his order and nothing moves, so instead of
-     * a silent no-op the screen is told to say why (see [selectionLocked]).
-     */
     fun setRateLimitPerMinuteOn(on: Boolean) = viewModelScope.launch { repo.setRateLimitPerMinuteOn(on) }
 
     /** The shape this entry's model is asked in: his pick, or the one the guard found worked. */
@@ -1314,19 +1309,11 @@ class SettingsViewModel @Inject constructor(
      * instead of the head of his order.
      */
     fun selectCustomEntry(id: String) {
-        if (settings.value.autoSwitchCustomKeys) {
-            _selectionLocked.value = true
-            return
-        }
-        _selectionLocked.value = false
+        // Auto-switch no longer locks this: it walks the reader's keys, and this pick is the batch's own - and inside a
+        // batch the ring walks nothing, so the ladder is what decides. A locked list refused him the one choice that
+        // still meant something with the switch on.
         viewModelScope.launch { repo.setBatchCustomSelectedKey(id) }
     }
-
-    /** Whether the last pick was refused because auto-switch is on: the list says why, in one sentence. */
-    private val _selectionLocked = MutableStateFlow(false)
-    val selectionLocked: StateFlow<Boolean> = _selectionLocked
-
-    fun clearSelectionLocked() { _selectionLocked.value = false }
 
     /**
      * Each entry's model list as its sheet shows it, by entry id: the list its server last answered with, or the reason
