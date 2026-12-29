@@ -1093,17 +1093,29 @@ class ReaderViewModel @Inject constructor(
             setGate(PrefetchWhy.READING_CHAPTER)
             val pages = chapterPageKeysFor(view, current)
             if (web !== view || _ui.value.url != chapter || _ui.value.config != cfg || lastScrollAt != scrollAt ||
-                !_screen.value.active || pageText.hidden.value) return@launch
+                !_screen.value.active || pageText.hidden.value) {
+                // The plan stopped where it started, and the line it wrote must not stay "reading the chapter" for the
+                // rest of the chapter: nothing is pending, and the reader's next scroll says its own line.
+                setGate(PrefetchWhy.IDLE)
+                return@launch
+            }
             refreshPrefetchNetwork()
             val limit = settings.value.readerPrefetch
-            if (limit <= 0 || !prefetchNetworkAllowed.value) return@launch
+            if (limit <= 0 || !prefetchNetworkAllowed.value) {
+                // What stopped it, in its own words: the setting, or the connection.
+                setGate(prefetchWhyAfterPlan(prepareAheadOn = limit > 0, networkAllowed = prefetchNetworkAllowed.value))
+                return@launch
+            }
             val at = pages.indexOf(current)
             // Nothing found is the one answer that needs the extractor's own account: what it saw, and what it could
             // not look into. Without it the gate says "no images" and the cause is left to guesswork.
             if (pages.isEmpty()) extractorNotes = chapterPagesVerbose(view).orEmpty()
             val below = if (at >= 0) pages.drop(at + 1).take(PrepareAheadQueue.MAX_PAGES).toSet() else emptySet()
             for (identity in below) insertPrepared(identity)
-            if (web !== view || _ui.value.url != chapter || lastScrollAt != scrollAt) return@launch
+            if (web !== view || _ui.value.url != chapter || lastScrollAt != scrollAt) {
+                setGate(PrefetchWhy.IDLE)
+                return@launch
+            }
             readyBelow.value = below
             // Cached work does not restart the queue. It is not evidence that the bubbles were placed, either, so
             // leave an existing ready line alone or show no work status.

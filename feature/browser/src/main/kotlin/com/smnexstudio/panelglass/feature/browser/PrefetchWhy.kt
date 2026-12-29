@@ -56,6 +56,20 @@ internal fun prefetchReason(
 }
 
 /**
+ * The line a prepare-ahead plan leaves when it stopped before it could decide one.
+ *
+ * [PrefetchWhy.READING_CHAPTER] is written while the chapter's page list is being read, and every early return left it
+ * there for the rest of the chapter: a reader with prepare-ahead off, a metered connection, a scroll that outran the plan.
+ * The line is a report of the last thing that happened, so it says what stopped the plan rather than that it is still
+ * reading.
+ */
+internal fun prefetchWhyAfterPlan(prepareAheadOn: Boolean, networkAllowed: Boolean): PrefetchWhy = when {
+    !prepareAheadOn -> PrefetchWhy.OFF_IN_SETTINGS
+    !networkAllowed -> PrefetchWhy.NETWORK
+    else -> PrefetchWhy.IDLE
+}
+
+/**
  * The line under the bar after a check that did not pass, in the order the facts are about the site.
  *
  * [unmeasured] is [unmeasuredReason]: a fault of this second, and no answer about the site. The bar used to name one of

@@ -90,4 +90,17 @@ class PrefetchWhyTest {
         assertEquals(PrefetchWhy.UNCHECKED, prefetchWhyAfterCheck("centre-empty", hidden = false, unmeasured = null))
         assertEquals(PrefetchWhy.UNCHECKED, prefetchWhyAfterCheck("centre-empty", hidden = true, unmeasured = null))
     }
+
+    /**
+     * A plan that stopped early says what stopped it, and does not leave the bar reading the chapter for good.
+     *
+     * The line is written before the page list is read, and the returns that follow - prepare-ahead off, a metered
+     * connection, a scroll that outran the plan - left it there for the rest of the chapter.
+     */
+    @Test
+    fun aPlanThatStoppedEarlyStillSaysWhy() {
+        assertEquals(PrefetchWhy.OFF_IN_SETTINGS, prefetchWhyAfterPlan(prepareAheadOn = false, networkAllowed = true))
+        assertEquals(PrefetchWhy.NETWORK, prefetchWhyAfterPlan(prepareAheadOn = true, networkAllowed = false))
+        assertEquals(PrefetchWhy.IDLE, prefetchWhyAfterPlan(prepareAheadOn = true, networkAllowed = true))
+    }
 }
