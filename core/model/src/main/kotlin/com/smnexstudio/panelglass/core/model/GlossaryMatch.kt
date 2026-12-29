@@ -9,8 +9,9 @@ package com.smnexstudio.panelglass.core.model
  * could hold the same character twice under two spellings - two rows, two renderings, and whichever the page matched.
  *
  * Japanese is the exception: it is written without spaces and glues its particles onto a name (`ミナと先輩`), so a term
- * of Chinese characters or kana is looked for inside the text. Every other script - Hangul included, because Korean puts
- * spaces between its words - matches as a whole token: `진우` is a token of its own, and `진우는` is a different one.
+ * of Chinese characters or kana is looked for inside the text. Every other script matches as a whole token - and Korean,
+ * which puts spaces between its words but writes the particle onto the name, matches a token that is the term or the term
+ * with one of its particles glued on: `진우는` is `진우` said as the topic of the sentence.
  */
 object GlossaryMatch {
     /** Everything that is not a letter or a digit separates words: `Jin-Woo` and `Jin Woo` are the same two words. */
@@ -38,17 +39,12 @@ object GlossaryMatch {
         val text = key(page)
         if (text.isEmpty()) return 0
         if (term.any { isJapanese(it) }) return occurrences(text, term)
-        var total = 0
-        var at = text.indexOf(term)
-        while (at >= 0) {
-            val before = if (at == 0) ' ' else text[at - 1]
-            val end = at + term.length
-            val after = if (end >= text.length) ' ' else text[end]
-            // A name is not part of a longer word: `Mina` is not `Minato`, and `진우` is not `진우는`.
-            if (before == ' ' && after == ' ') total++
-            at = text.indexOf(term, at + 1)
+        val korean = term.any { isHangul(it) }
+        return text.split(' ').count { token ->
+            // A name is not part of a longer word: `Mina` is not `Minato`. Korean glues its particle onto the name, so a
+            // Hangul token that is the term with one of them after it is that term.
+            token == term || (korean && startsWithTerm(source, token))
         }
-        return total
     }
 
     /** Non-overlapping occurrences of [term] in [text], which is already normalised. */

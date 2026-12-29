@@ -54,13 +54,6 @@ class AppBackupTest {
         override fun size(id: String) = sizes[id] ?: 0
     }
 
-    /** The two settings outside the settings store, as a restore sees them: what it was asked to write. */
-    private class Extras : ExtraSettings {
-        val written = mutableMapOf<String, String>()
-        override fun read(): Map<String, String> = emptyMap()
-        override suspend fun write(values: Map<String, String>) { written.putAll(values) }
-    }
-
     /** The key store as a restore sees it: the ids it was told to forget. */
     private class Keys : KeyBinding {
         val forgotten = mutableSetOf<String>()
@@ -169,10 +162,10 @@ class AppBackupTest {
         val mine = phone()
         val summary = mine.backup.restore(file)
 
-        assertEquals("ar", mine.extras.written[ExtraSettings.APP_LANGUAGE], "the file's language was not applied")
+        assertEquals("ar", mine.extras.written?.get(ExtraSettings.APP_LANGUAGE), "the file's language was not applied")
         assertFalse(
-            "the file's hosts were applied: ${mine.extras.written[ExtraSettings.ALLOWED_HOSTS]}",
-            ExtraSettings.ALLOWED_HOSTS in mine.extras.written,
+            "the file's hosts were applied: ${mine.extras.written}",
+            mine.extras.written?.containsKey(ExtraSettings.ALLOWED_HOSTS) == true,
         )
         assertTrue(
             "the screen was not told the hosts stayed this phone's: ${summary.settingsRefused}",
@@ -263,10 +256,12 @@ class AppBackupTest {
         assertEquals("three.example\ntwo.example", file.settings[ExtraSettings.ALLOWED_HOSTS])
 
         val new = phone()
-        val fresh = Extras(language = "en", hosts = emptySet())
+        val fresh = Extras(language = "en", hosts = setOf("kept.example"))
         AppBackup(new.db, new.settings, fresh).restore(AppBackup(new.db, new.settings, fresh).read(ByteArrayInputStream(bytes(old.first, file))))
         assertEquals("ja", fresh.language)
-        assertEquals(setOf("two.example", "three.example"), fresh.hosts)
+        // The allow list is a permission this phone granted, like a folder: the file names it and the restore does not
+        // take it, so this phone's list is still its own.
+        assertEquals(setOf("kept.example"), fresh.hosts)
         // A version 1 file has neither, so both are left exactly as they were.
         val quiet = Extras(language = "de", hosts = setOf("kept.example"))
         val v1 = """{"format":"panelglass-backup","version":1,"sites":[]}"""

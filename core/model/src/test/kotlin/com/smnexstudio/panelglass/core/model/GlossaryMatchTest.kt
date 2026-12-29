@@ -35,16 +35,18 @@ class GlossaryMatchTest {
 
     /**
      * Japanese is written without spaces and glues its particles onto a name, so a term of Chinese characters or kana is
-     * looked for inside the text. Korean puts spaces between its words: a Hangul term is a whole token, and 진우는 is a
-     * different token from 진우.
+     * looked for inside the text. Korean is a token, plus the particle it glues onto the name.
      */
     @Test
-    fun aJapaneseNameIsFoundInsideTheTextAndAHangulOneIsAWholeToken() {
+    fun aJapaneseNameIsFoundInsideTheTextAndAHangulOneIsATokenWithItsParticle() {
         assertTrue(GlossaryMatch.used("ミナ", "ミナと先輩"))
         assertTrue(GlossaryMatch.used("先輩", "ミナと先輩"))
         assertTrue(GlossaryMatch.used("王都", "the 王都 is far"))
         assertTrue(GlossaryMatch.used("진우", "그때 진우 가 왔다"))
-        assertFalse(GlossaryMatch.used("진우", "진우는 말했다"), "a Korean name was matched inside a longer token")
+        assertTrue(GlossaryMatch.used("진우", "진우는 말했다"), "a Korean name with its particle was not matched")
+        assertTrue(GlossaryMatch.used("진우", "진우가 왔다"))
+        assertFalse(GlossaryMatch.used("진우", "진우리"), "a longer Korean word was read as the name")
+        assertFalse(GlossaryMatch.used("진우", "김진우가 왔다"), "a name inside a longer Korean name matched")
     }
 
     /** The count a build ranks by is the same rule, counted. */

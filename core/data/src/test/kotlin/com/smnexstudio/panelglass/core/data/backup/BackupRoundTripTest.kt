@@ -105,9 +105,10 @@ class BackupRoundTripTest {
             assertEquals("$key did not come back", value, settingsB[key])
         }
         assertEquals("the file brought settings this phone did not have", settingsA.keys, settingsB.keys)
-        // The two that live outside the DataStore.
+        // The two that live outside the DataStore: the language travels, and the allow list - a permission this phone
+        // granted, like the folders - is named in the file and left as this phone had it.
         assertEquals("ar", extras.language)
-        assertEquals(setOf("one.example", "two.example"), extras.hosts)
+        assertEquals(setOf<String>(), extras.hosts)
         // And the folders, which come back as names to pick again rather than as grants.
         assertEquals("Mihon", summary.mihonFolder)
         assertEquals("Downloads", summary.saveFolder)
