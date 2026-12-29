@@ -88,7 +88,12 @@ class AutoGlossaryBuilder @Inject constructor(
         val reply = runCatching { engine.askText(AutoGlossary.system(manga.tgtLang), AutoGlossary.payload(pairs)) }
             .getOrElse { e -> return GlossaryBuildResult.Failed(e.message ?: NOT_A_CHAT_MODEL) }
         val found = AutoGlossary.parse(reply)
-        val plan = AutoGlossary.plan(seriesKey, glossary.entries(seriesKey), found, pairs.size)
+        // A chapter finished since the last build is new original text, and the one thing that may overrule a gender
+        // this series already settled on. A build over the same chapters re-reads the same lines and changes nothing.
+        val plan = AutoGlossary.plan(
+            seriesKey, glossary.entries(seriesKey), found, pairs.size,
+            fresh = last == null || chapters > last.chapters,
+        )
         if (!plan.isEmpty) glossary.applyPlan(seriesKey, plan)
         // The record is written even when the build found nothing: what it read is what the next run compares against.
         glossary.recordBuild(seriesKey, chapters, System.currentTimeMillis())
