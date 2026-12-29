@@ -33,6 +33,8 @@ class CompareDumpPrivateTest {
     }
 
     @After fun tearDown() {
+        // Closed first, so a test that left the flag on still clears the folder it opened before the next one starts.
+        CompareDump.setEnabled(false)
         CompareDump.setEnabled(true)
         base.deleteRecursively()
     }
@@ -89,6 +91,14 @@ class CompareDumpPrivateTest {
         assertTrue("a file beside the dump was removed with it", sibling.exists())
         assertEquals("a file beside the dump was emptied", "not the dump", sibling.readText())
         assertTrue("the folder holding the dump was removed", base.exists())
+        // And the path is forgotten with it: a second close has nothing left to walk, so a test that follows cannot
+        // have its folder removed by the one before it.
+        CompareDump.setEnabled(true)
+        val next = File(base, "next").apply { mkdirs() }
+        val kept = File(next, "kept.txt").apply { writeText("next test") }
+        CompareDump.setEnabled(false)
+        assertTrue("a second close removed a folder this dump never opened", kept.exists())
+        assertTrue("a second close removed the folder holding a new one", next.exists())
     }
 
     @Test fun anOpenDumpStillWrites() {

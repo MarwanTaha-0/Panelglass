@@ -84,6 +84,9 @@ object CompareDump {
             // The files an ordinary session already wrote are the same record a private window promises not to leave:
             // the folder goes with the flag, not only the handle to it.
             if (root != null) root.deleteRecursively()
+            // Forgotten with the files: a remembered path that is gone would be walked again by the next close, and the
+            // next private window must not delete a folder an earlier session happened to name.
+            folder = null
         }
     }
 
