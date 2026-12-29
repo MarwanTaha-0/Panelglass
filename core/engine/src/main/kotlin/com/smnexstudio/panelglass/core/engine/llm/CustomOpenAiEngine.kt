@@ -782,38 +782,67 @@ class CustomOpenAiEngine @Inject constructor(
         val ladder = ThinkingPolicy.ladder(
             CustomProvider.of(base), anthropic, named, settings.customThinkingCap(entry.id, named),
         )
+        // Nothing to send is no verdict: a route whose ladder is empty, or whose only degree carries no field (a
+        // documented "no control at all", like Claude's no-off row or Gemma), was never asked anything, and writing it
+        // down as a model that refuses every control is a verdict about a question nobody asked. The page path sends a
+        // plain request there and writes nothing either.
+        if (ladder.none { it.fields.isNotEmpty() }) return ThinkingProbeResult(deferred = true)
         val turns = listOf(Turn("user", PROBE_SAMPLE))
+        fun bodyFor(attempt: Attempt) = if (anthropic) {
+            anthropicBody(named, PROBE_SYSTEM, turns, PROBE_TOKENS, attempt)
+        } else {
+            body(named, PROBE_SYSTEM, turns, PROBE_TOKENS, attempt)
+        }
         var thinkingUnder: Attempt? = null
         for (ask in ladder) {
             val field = ask.fields.firstOrNull() ?: continue
-            val attempt = Attempt(field, withTemperature = true, state = ask.state, judged = ask.judged)
-            val got = try {
-                support.post(id, url, headers, body(named, PROBE_SYSTEM, turns, PROBE_TOKENS, attempt))
-            } catch (e: EngineException) {
-                val refused = e.failure as? EngineFailure.Unavailable
-                val refusedField = refused != null &&
-                    (refused.reason.startsWith("HTTP 400") || refused.reason.startsWith("HTTP 422"))
-                // A field the server will not take is the next degree's turn. Anything else is the call failing, and a
-                // deferred result leaves the page's own ladder where it was.
-                if (refusedField) continue
-                return ThinkingProbeResult(deferred = true)
+            var withTemperature = true
+            while (true) {
+                val attempt = Attempt(field, withTemperature = withTemperature, state = ask.state, judged = ask.judged)
+                val got = try {
+                    support.post(id, url, headers, bodyFor(attempt))
+                } catch (e: EngineException) {
+                    val refused = e.failure as? EngineFailure.Unavailable
+                    val badRequest = refused != null &&
+                        (refused.reason.startsWith("HTTP 400") || refused.reason.startsWith("HTTP 422"))
+                    // Anything that is not a 400 or a 422 is the call failing - a network failure, a timeout, a key the
+                    // server would not take, a rate limit - and no verdict comes from it.
+                    if (!badRequest) return ThinkingProbeResult(deferred = true)
+                    val reason = refused!!.reason
+                    // The page path's rule, unchanged: the field is what the server refused when the 400 names it, or
+                    // when the request is not otherwise wrong. A 400 about the model, the key or the messages is the
+                    // call failing, and walking the ladder on it would end in a refusal nobody established.
+                    if (!(refusesField(reason, field.first) || !saysTheCallIsWrong(reason))) {
+                        return ThinkingProbeResult(deferred = true)
+                    }
+                    // A server that refused the temperature carries the same degree once more without it, the way the
+                    // page path's second attempt does.
+                    if (withTemperature && refusesField(reason, "temperature")) {
+                        withTemperature = false
+                        continue
+                    }
+                    break
+                }
+                val thought = thoughtTokens(got)
+                if (ask.judged && ask.state == ThinkingState.DISABLE && thought != null && thought > 0) {
+                    // A degree the server accepted and the model thought under anyway: the next one is tried, and this
+                    // one is kept as the field to write down if none of them stops it.
+                    if (thinkingUnder == null) thinkingUnder = attempt
+                    break
+                }
+                return ThinkingProbeResult(
+                    "${ask.state}|${field.first}=${field.second}",
+                    if (thought == 0) CustomAiEntry.THINKING_CONFIRMED else CustomAiEntry.THINKING_UNVERIFIED,
+                )
             }
-            val thought = thoughtTokens(got)
-            if (ask.judged && ask.state == ThinkingState.DISABLE && thought != null && thought > 0) {
-                // A degree the server accepted and the model thought under anyway: the next one is tried, and this one
-                // is kept as the field to write down if none of them stops it.
-                if (thinkingUnder == null) thinkingUnder = attempt
-                continue
-            }
-            return ThinkingProbeResult(
-                "${ask.state}|${field.first}=${field.second}",
-                if (thought == 0) CustomAiEntry.THINKING_CONFIRMED else CustomAiEntry.THINKING_UNVERIFIED,
-            )
         }
         // Every degree was refused, or every judged one went on thinking: the first that answered is the field this
         // model accepts, written the way the page's own path writes it, and the model is not recorded as refused.
         thinkingUnder?.let { return ThinkingProbeResult(stillThinking(it), CustomAiEntry.THINKING_UNVERIFIED) }
-        return ThinkingProbeResult(CustomAiEntry.THINKING_REFUSED)
+        // A refusal is written only for a ladder whose degrees the reply judges: a documented control the server turned
+        // down says nothing about whether the model keeps thinking, and the page path writes nothing for it either.
+        return if (ladder.any { it.judged }) ThinkingProbeResult(CustomAiEntry.THINKING_REFUSED)
+        else ThinkingProbeResult(deferred = true)
     }
 
     override suspend fun complete(c: Credential, system: String, turns: List<Turn>, maxOutputTokens: Int): String {

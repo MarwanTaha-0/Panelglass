@@ -55,6 +55,16 @@ object CompareDump {
     val enabled: Boolean get() = dumpEnabled
 
     /**
+     * The folder the last [open] used, kept apart from [target].
+     *
+     * [target] is the handle a write goes through and [close] drops it; this is what the dump knows it wrote, so a close
+     * after a plain close - an ordinary window that closed its dump and then a private one attaching - still removes the
+     * files instead of finding no handle and leaving them.
+     */
+    @Volatile
+    private var folder: File? = null
+
+    /**
      * Opens or closes the dump.
      *
      * Closing it also drops the folder handle and what the last fetch left in memory: a report written after the private
@@ -64,7 +74,7 @@ object CompareDump {
         synchronized(gate) {
             dumpEnabled = value
             if (value) return
-            val dir = target
+            val dir = target ?: folder
             close()
             lastMeta = ""
             lastSample = ""
@@ -89,6 +99,7 @@ object CompareDump {
         dir.listFiles()?.forEach { it.deleteRecursively() }
         root.listFiles()?.filter { it.name != CURRENT }?.forEach { it.deleteRecursively() }
         target = dir
+        folder = root
         dir
     }
 
@@ -164,20 +175,22 @@ object CompareDump {
             val copy = runCatching { bitmap.copy(Bitmap.Config.ARGB_8888, false) }.getOrNull() ?: return
             runCatching {
                 writer.execute {
-                    // The flag again, inside the thread that writes: the dump may have been closed between the copy and
-                    // the encode, and a private window's screenshot is the one file that must not land afterwards.
+                    // The flag again, inside the thread that writes, and the encode outside the lock: a private window's
+                    // attach takes the same lock, and it must not wait for a PNG. The file is written to a temporary name
+                    // and put in place under the lock, so a close that lands while the encode runs takes it with the
+                    // folder instead of leaving a screenshot behind.
+                    if (!enabled) {
+                        copy.recycle()
+                        return@execute
+                    }
+                    val temp = runCatching { File.createTempFile("capture", ".tmp", dir) }.getOrNull()
+                    val written = temp != null && runCatching {
+                        temp.outputStream().use { copy.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                    }.isSuccess
+                    copy.recycle()
                     synchronized(gate) {
-                        if (!enabled) {
-                            copy.recycle()
-                            return@execute
-                        }
-                        try {
-                            File(dir, name).outputStream().use { copy.compress(Bitmap.CompressFormat.PNG, 100, it) }
-                        } catch (_: Throwable) {
-                            // A dump that cannot be written is not worth a crash or a word on his screen.
-                        } finally {
-                            copy.recycle()
-                        }
+                        if (temp == null) return@execute
+                        if (!written || !enabled || !temp.renameTo(File(dir, name))) temp.delete()
                     }
                 }
             }

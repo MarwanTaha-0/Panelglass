@@ -141,6 +141,65 @@ class CustomThinkingOffTest {
         assertFalse(out.deferred, "a refusal was reported as deferred")
     }
 
+    /**
+     * The probe asks an Anthropic route in its own shape.
+     *
+     * The page path builds a Messages body for that route and a Chat Completions body for every other. A probe that sent
+     * the wrong one is answered 400 by the server and would write the model down as one that refuses every control,
+     * without ever having asked it a question it understood.
+     */
+    @Test
+    fun theProbeAsksAnthropicInItsOwnShape() = runBlocking {
+        val e = engine()
+        val base = server.url("/v1").toString()
+        e.anthropicBaseForTests = base
+        server.enqueue(
+            MockResponse().setBody(
+                """{"content":[{"type":"text","text":"12:23"}],"stop_reason":"end_turn",""" +
+                    """"usage":{"output_tokens_details":{"thinking_tokens":0}}}""",
+            ),
+        )
+
+        val entry = settings.current().customKeys.first()
+        val out = e.probeThinking(entry, "sk-custom", entry.model)
+
+        val request = server.takeRequest()
+        assertTrue(
+            "the probe posted to ${request.path}, which is not the route's own endpoint",
+            request.path?.endsWith("/messages") == true,
+        )
+        val body = bodyOf(request)
+        assertNotNull("the probe sent a Chat Completions body to an Anthropic route", body["system"])
+        assertFalse(out.deferred, "the probe of an Anthropic route decided nothing")
+    }
+
+    /** A route that documents no control for the model has nothing to ask, so it gets no verdict either. */
+    @Test
+    fun aRouteWithNothingToSendGetsNoVerdict() = runBlocking {
+        val e = engine(model = "claude-opus-5-5")
+        e.anthropicBaseForTests = server.url("/v1").toString()
+
+        val entry = settings.current().customKeys.first()
+        val out = e.probeThinking(entry, "sk-custom", entry.model)
+
+        assertTrue("a model with no control to send was given a verdict", out.deferred)
+        assertEquals("a question was asked that the route documents no control for", 0, server.requestCount)
+    }
+
+    /** A 400 about the model is the call failing, not the field being refused: it walks nothing and writes nothing. */
+    @Test
+    fun aBadRequestAboutTheModelIsNoVerdict() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(400).setBody("""{"error":{"message":"model not found"}}"""),
+        )
+
+        val out = probed()
+
+        assertTrue("a 400 about the model was written down as a refusal", out.deferred)
+        assertNull(out.degree)
+        assertEquals("the ladder was walked on a call that was wrong for another reason", 1, server.requestCount)
+    }
+
     /** With a result saved for the model, a page is one request carrying that degree and nothing else. */
     @Test
     fun aPageWithASavedResultSendsOneRequest() = runBlocking {

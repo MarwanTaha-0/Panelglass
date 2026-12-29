@@ -1149,7 +1149,7 @@ class SettingsViewModel @Inject constructor(
             // is a few small requests, and a page pays for it once and then the cost is gone for that model. Nothing
             // waits for this - a probe that fails, or never runs, leaves the page's own ladder as the last resort,
             // which is where it was.
-            if (!allowThinking && stored.isNotBlank()) probeThinking(entry, stored, key)
+            if (!allowThinking && stored.isNotBlank()) probeThinking(id, stored, key)
         }
     }
 
@@ -1161,8 +1161,11 @@ class SettingsViewModel @Inject constructor(
      * an address or a model that is no longer there. A probe that could not be made writes nothing at all, so the entry
      * keeps the page's own ladder as its fallback rather than being marked as a model that refuses every control.
      */
-    private fun probeThinking(entry: CustomAiEntry, model: String, typedKey: String?) {
+    private fun probeThinking(entryId: String, model: String, typedKey: String?) {
         viewModelScope.launch {
+            // The entry as the store has it now, not as the save built it: a new key resets the entry's header after the
+            // copy is made, and the probe has to ask with the header this entry will be sent with from now on.
+            val entry = repo.current().customKeys.firstOrNull { it.id == entryId } ?: return@launch
             if (entry.allowThinking) return@launch
             val key = typedKey?.takeIf { it.isNotBlank() }
                 ?: runCatching { registry.customKey(entry.id) }.getOrNull()?.takeIf { it.isNotBlank() }
@@ -1173,10 +1176,10 @@ class SettingsViewModel @Inject constructor(
             // The entry as it is stored now, read from the repository rather than from this view model's copy of it: a
             // save that changed the address or the model has its own probe, and this answer is about a question nobody
             // is asking any more.
-            val now = repo.current().customKeys.firstOrNull { it.id == entry.id } ?: return@launch
+            val now = repo.current().customKeys.firstOrNull { it.id == entryId } ?: return@launch
             if (now.allowThinking || now.baseUrl != entry.baseUrl || now.model != model) return@launch
-            repo.setCustomThinkingMode(entry.id, degree, probe.evidence)
-            repo.setCustomThinkingProfile(entry.id, model, degree)
+            repo.setCustomThinkingMode(entryId, degree, probe.evidence)
+            repo.setCustomThinkingProfile(entryId, model, degree)
         }
     }
 
