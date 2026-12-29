@@ -396,8 +396,10 @@ class SettingsRepository @Inject constructor(
      * Whether a restore would write the Custom AI entry list this file carries: a list too long for its setting is
      * refused rather than cut, and the addresses it names would then not change at all.
      */
-    fun acceptsCustomKeys(values: Map<String, String>): Boolean =
-        (values[K.customKeys.name]?.length ?: return false) <= MAX_LONG_SETTING_CHARS
+    fun acceptsCustomKeys(values: Map<String, String>): Boolean {
+        val raw = values[K.customKeys.name] ?: return false
+        return raw.length <= MAX_LONG_SETTING_CHARS
+    }
 
     private fun customKeysOf(raw: String?): List<CustomAiEntry> {
         if (raw.isNullOrBlank()) return emptyList()
