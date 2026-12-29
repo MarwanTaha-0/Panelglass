@@ -47,8 +47,7 @@ class AutoGlossaryBuilder @Inject constructor(
     /**
      * Whether a build would have anything new to read: the series has [AutoGlossary.MIN_CHAPTERS] translated chapters and
      * more of them than the last build saw. The automatic run asks this first, so it never spends a call on a quiet
-     * library - and never on one whose build is known to be empty, which is what a build after a single chapter is: every
-     * term it could write has to come back in a second chapter, so the call can only answer with nothing.
+     * library.
      */
     suspend fun worthBuilding(mangaId: Long): Boolean {
         val chapters = repo.glossaryLineChapters(mangaId)

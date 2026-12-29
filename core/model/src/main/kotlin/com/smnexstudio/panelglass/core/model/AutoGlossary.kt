@@ -31,16 +31,18 @@ object AutoGlossary {
     /**
      * How many different chapters a term has to appear in before it is the series' word rather than one chapter's.
      *
-     * Three mentions in one chapter is a page talking about something once - a scan credit, a noise the read pass made
-     * of a logo, a name a chapter says in passing. A series' own vocabulary comes back in the chapter after it.
+     * One: Marwan's call. Three mentions on both sides inside a single chapter is the series' own word, and waiting for
+     * a second chapter kept the first build of a series from writing anything at all - a call spent on a reply that
+     * could only be empty. The number stays here rather than in the rule itself so it can be raised again without
+     * touching the plan.
      */
-    const val MIN_CHAPTERS = 2
+    const val MIN_CHAPTERS = 1
 
     /**
      * Whether a series has as many translated chapters as a build needs before it can write a single row.
      *
-     * Every term a build may write has to come back in a second chapter, so a build over one chapter can only answer
-     * with nothing: the automatic run asks this before it spends a call, and the build itself refuses the same way.
+     * A build needs one: a term said three times on both sides inside one chapter is worth a row. The automatic run asks
+     * this before it spends a call, and the build itself refuses the same way.
      */
     fun enoughChapters(chapters: Int): Boolean = chapters >= MIN_CHAPTERS
 
@@ -290,7 +292,7 @@ object AutoGlossary {
         fresh: Boolean = false,
         genders: Map<String, Pronoun> = emptyMap(),
         /**
-         * The chapter each pair came from, in the same order as [pairs], for [MIN_CHAPTERS].
+         * The chapter each pair came from, in the same order as [pairs], for the [MIN_CHAPTERS] rule.
          *
          * Null, or a list that does not line up with the pairs, turns that rule off rather than guessing which chapter a
          * line belongs to - the same way [linesRead] of zero turns the share rule off.
@@ -350,7 +352,8 @@ object AutoGlossary {
             if (key(target) == key(source)) continue
             // A rendering outside the language it was translated into is not a translation of this series at all.
             if (tgt != null && !GlossaryFilter.inScript(target, tgt)) continue
-            // One chapter is not the series: a term has to come back in another one before it is worth a row.
+            // The chapter rule: [MIN_CHAPTERS] chapters have to say it. One is enough by Marwan's call, and the check
+            // stays here so raising the number again is the only change it takes.
             if (chaptersOf(term.source, term.target, pairs, chapterOf) < MIN_CHAPTERS) continue
             val k = key(source)
             if (!written.add(k)) continue

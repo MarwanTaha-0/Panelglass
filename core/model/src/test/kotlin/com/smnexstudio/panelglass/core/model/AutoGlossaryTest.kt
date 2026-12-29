@@ -93,22 +93,25 @@ class AutoGlossaryTest {
         assertTrue(plan.add.isEmpty(), "a Latin rendering was filed in an Arabic series: ${plan.add.map { it.target }}")
     }
 
-    /** A term said three times in one chapter is that chapter's word, and it is not a row until another says it. */
+    /**
+     * A term said three times on both sides inside one chapter is the series' word, and it is a row.
+     *
+     * It used to wait for a second chapter, which kept the first build of a series from writing anything at all: the
+     * call was spent on a reply that could only be empty. Marwan's call is that one chapter is enough.
+     */
     @Test
-    fun aTermSaidInOneChapterOnlyIsNotARow() {
+    fun aTermSaidInOneChapterIsARow() {
         val pairs = List(3) { "ミナ が来た" to "ثم مينة" }
         val found = listOf(AutoGlossary.Term("ミナ", "مينة", 3))
 
         val oneChapter = AutoGlossary.plan(series, emptyList(), found, pairs, chapterOf = List(3) { 10L }, tgt = Lang.AR)
-        val twoChapters = AutoGlossary.plan(series, emptyList(), found, pairs, chapterOf = listOf(10L, 10L, 11L), tgt = Lang.AR)
 
-        assertTrue(oneChapter.add.isEmpty(), "a word said in one chapter became a row: ${oneChapter.add.map { it.source }}")
-        assertEquals(listOf("ミナ"), twoChapters.add.map { it.source }, "a term the series says twice over was dropped")
+        assertEquals(listOf("ミナ"), oneChapter.add.map { it.source }, "a word said three times in one chapter was dropped")
     }
 
-    /** And a caller that gives no chapters turns that rule off rather than dropping everything. */
+    /** And a caller that gives no chapters turns the chapter rule off rather than dropping everything. */
     @Test
-    fun withoutChaptersTheTwoChapterRuleIsOff() {
+    fun withoutChaptersTheChapterRuleIsOff() {
         val pairs = List(3) { "ミナ が来た" to "ثم مينة" }
         val found = listOf(AutoGlossary.Term("ミナ", "مينة", 3))
 
@@ -620,16 +623,15 @@ class AutoGlossaryTest {
     }
 
     /**
-     * A build needs two chapters, and the automatic run asks before it spends a call.
+     * A build needs one translated chapter, and the automatic run asks before it spends a call.
      *
-     * Every term a build may write has to come back in a second chapter, so a build after one chapter can only answer
-     * with nothing - and it used to be asked anyway, on a threshold of its own that said one was enough.
+     * The number is the glossary's own, not the builder's: the two used to disagree, and a build after the first chapter
+     * was spent on a reply the plan could only answer with nothing.
      */
-    @Test fun aBuildWaitsForTwoChapters() {
-        assertEquals(2, AutoGlossary.MIN_CHAPTERS)
-        assertFalse(AutoGlossary.enoughChapters(1), "one chapter cannot produce a row")
+    @Test fun oneChapterIsEnoughForABuild() {
+        assertEquals(1, AutoGlossary.MIN_CHAPTERS)
         assertFalse(AutoGlossary.enoughChapters(0))
-        assertTrue(AutoGlossary.enoughChapters(2))
+        assertTrue(AutoGlossary.enoughChapters(1), "one chapter can produce a row")
         assertTrue(AutoGlossary.enoughChapters(9))
     }
 
