@@ -8,6 +8,13 @@ import com.smnexstudio.panelglass.core.model.TranslationContract
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material.icons.filled.ContentCopy
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -280,6 +287,12 @@ fun ApiKeyCard(
     routePrefix: String? = null,
     /** The last save could not learn this server's shape, so the id is stored exactly as it was typed. */
     shapeUnknown: Boolean = false,
+    /**
+     * The key saved for this entry, for the copy button beside the field: read only when he presses it, and never held
+     * in the sheet's state, because the key is masked on screen and this is the one way it leaves the entry without
+     * being shown. Null draws no copy button, which is what every other engine's sheet gets.
+     */
+    onCopyKey: (suspend () -> String?)? = null,
 ) {
     var key by remember(engine, entryKey) { mutableStateOf("") }
     var model by remember(engine, entryKey) { mutableStateOf(modelLabel(currentModel, routePrefix)) }
@@ -293,6 +306,16 @@ fun ApiKeyCard(
     // (saved host, new host) while the sheet asks whether the saved key may go to the new server.
     var hostPrompt by remember(engine, entryKey) { mutableStateOf<Pair<String, String>?>(null) }
     val keyFocus = remember { FocusRequester() }
+    // The copy button: the key goes to the clipboard and is never drawn, and the line under it says it went.
+    val clipboard = LocalClipboardManager.current
+    val copyScope = rememberCoroutineScope()
+    var copied by remember(engine, entryKey) { mutableStateOf(false) }
+    LaunchedEffect(copied) {
+        if (copied) {
+            delay(1600)
+            copied = false
+        }
+    }
     LaunchedEffect(engine, entryKey) { if (autoLoadModels && hasKey) onLoadModels?.invoke(null, currentBaseUrl.trim().ifEmpty { null }) }
     val wantsBaseUrl = engine == EngineId.CUSTOM
     val canSave = apiKeyCanSave(engine, hasKey, key, model, baseUrl)
@@ -329,13 +352,54 @@ fun ApiKeyCard(
             }
             Spacer(Modifier.height(14.dp))
         }
-        OutlinedTextField(
-            value = key, onValueChange = { key = it; hostPrompt = null },
-            placeholder = { Text(stringResource(if (hasKey) R.string.key_hint_saved else R.string.key_hint)) },
-            singleLine = true, visualTransformation = PasswordVisualTransformation(),
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
-            shape = RoundedCornerShape(14.dp), colors = fieldColors, modifier = Modifier.fillMaxWidth().focusRequester(keyFocus),
-        )
+        // The key row, with the room for the copy button kept whether or not it is drawn: the field's width does not
+        // change when there is something to copy, so nothing moves under his finger.
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            OutlinedTextField(
+                value = key, onValueChange = { key = it; hostPrompt = null },
+                placeholder = { Text(stringResource(if (hasKey) R.string.key_hint_saved else R.string.key_hint)) },
+                singleLine = true, visualTransformation = PasswordVisualTransformation(),
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
+                shape = RoundedCornerShape(14.dp), colors = fieldColors,
+                modifier = Modifier.weight(1f).focusRequester(keyFocus),
+            )
+            if (onCopyKey != null) {
+                Spacer(Modifier.width(8.dp))
+                Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                    // Something to copy is either what he typed or a key already saved; with neither there is no button.
+                    if (key.isNotBlank() || hasKey) {
+                        IconButton(
+                            onClick = {
+                                copyScope.launch {
+                                    val text = keyToCopy(key, onCopyKey.invoke()) ?: return@launch
+                                    clipboard.setText(AnnotatedString(text))
+                                    copied = true
+                                }
+                            },
+                            modifier = Modifier.size(48.dp),
+                        ) {
+                            Icon(
+                                Icons.Filled.ContentCopy,
+                                contentDescription = stringResource(R.string.key_copy),
+                                tint = Tokens.InkSoft, modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        if (onCopyKey != null) {
+            // The sentence that says it went, in a slot of a fixed height: the sheet does not grow for a line that
+            // lasts a second and a half, and the field above it does not move.
+            Box(Modifier.fillMaxWidth().height(18.dp), contentAlignment = Alignment.CenterEnd) {
+                if (copied) {
+                    Text(
+                        stringResource(R.string.key_copied),
+                        fontFamily = Jakarta, fontSize = 11.sp, lineHeight = 15.sp, color = Tokens.InkSoft,
+                    )
+                }
+            }
+        }
         if (engine.hasModel) {
             Spacer(Modifier.height(10.dp))
             // Editable dropdown: pick from the key's own model list, or type any id. Typing filters the list.
@@ -759,6 +823,12 @@ fun ApiKeyDialog(
     onLockAuth: ((Boolean) -> Unit)? = null,
     routePrefix: String? = null,
     shapeUnknown: Boolean = false,
+    /**
+     * The key saved for this entry, for the copy button beside the field: read only when he presses it, and never held
+     * in the sheet's state, because the key is masked on screen and this is the one way it leaves the entry without
+     * being shown. Null draws no copy button, which is what every other engine's sheet gets.
+     */
+    onCopyKey: (suspend () -> String?)? = null,
 ) {
     StickerDialog(onDismiss) {
         ApiKeyCard(
@@ -771,7 +841,7 @@ fun ApiKeyDialog(
             onTest = onTest, allowThinking = allowThinking, thinkingEvidence = thinkingEvidence, thinkingControl = thinkingControl,
             contract = contract, onContract = onContract, contractLocked = contractLocked, onLockContract = onLockContract,
             auth = auth, onAuth = onAuth, authLocked = authLocked, onLockAuth = onLockAuth,
-            routePrefix = routePrefix, shapeUnknown = shapeUnknown,
+            routePrefix = routePrefix, shapeUnknown = shapeUnknown, onCopyKey = onCopyKey,
         )
     }
 }
@@ -906,3 +976,12 @@ internal fun TranslationContract.label(): Int = when (this) {
     // A product's own name, so it reads the same in every language.
     TranslationContract.PLAMO_TRANSLATE -> R.string.key_contract_plamo
 }
+
+/**
+ * What the copy button copies: what he typed, and the saved key only when the field is empty.
+ *
+ * A key that is typed is the one he is about to save, so handing him the stored one instead would give him a key he no
+ * longer means. Null is nothing to copy, and then the button is not drawn at all.
+ */
+internal fun keyToCopy(typed: String, saved: String?): String? =
+    typed.takeIf { it.isNotBlank() } ?: saved?.takeIf { it.isNotBlank() }

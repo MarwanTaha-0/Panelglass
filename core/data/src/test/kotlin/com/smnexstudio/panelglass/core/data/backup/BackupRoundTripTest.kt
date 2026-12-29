@@ -10,8 +10,6 @@ import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
-import com.smnexstudio.panelglass.core.model.CustomAiEntry
-import com.smnexstudio.panelglass.core.model.CustomAuth
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -88,8 +86,16 @@ class BackupRoundTripTest {
         seed(before)
         val phoneA = AppBackup(db(), SettingsRepository(before), Extras("ar", setOf("one.example", "two.example")), fonts = Bundled())
         val settingsA = SettingsRepository(before).backupSettings()
-        // The file carries every key this test seeded: a setting added to the export without a value here fails below.
-        assertEquals(STRINGS.keys + INTS.keys + BOOLS.keys, settingsA.keys - setOf(ExtraSettings.APP_LANGUAGE, ExtraSettings.ALLOWED_HOSTS))
+        // The file carries every key this test seeded except the ones a file may not carry - everything that points the
+        // app's traffic somewhere or widens what it may do - so a setting added to the export without a value here still
+        // fails below.
+        assertEquals(
+            STRINGS.keys + INTS.keys + BOOLS.keys - NOT_CARRIED,
+            settingsA.keys - setOf(ExtraSettings.APP_LANGUAGE, ExtraSettings.ALLOWED_HOSTS),
+        )
+        for (name in NOT_CARRIED) {
+            assertTrue("$name travelled in a file", name !in settingsA)
+        }
 
         val file = phoneA.create("0.8.2", mihonFolder = "Mihon", saveFolder = "Downloads")
         val bytes = ByteArrayOutputStream().also { phoneA.write(file, it) }.toByteArray()
@@ -105,44 +111,26 @@ class BackupRoundTripTest {
             assertEquals("$key did not come back", value, settingsB[key])
         }
         assertEquals("the file brought settings this phone did not have", settingsA.keys, settingsB.keys)
-        // The two that live outside the DataStore.
+        // The two that live outside the DataStore: the language travels, and the allow list - a permission this phone
+        // granted, like the folders - is named in the file and left as this phone had it.
         assertEquals("ar", extras.language)
-        assertEquals(setOf("one.example", "two.example"), extras.hosts)
+        assertEquals(setOf<String>(), extras.hosts)
         // And the folders, which come back as names to pick again rather than as grants.
         assertEquals("Mihon", summary.mihonFolder)
         assertEquals("Downloads", summary.saveFolder)
         assertTrue("no folder permission is restored", SettingsRepository(after).current().mihonTreeUri == null)
     }
 
-    /** The locks on a shape and on a header ride in the entry they were set on: the other phone gets them back. */
-    @Test fun aLockedShapeComesBackWithItsEntry() = runBlocking {
-        val before = MemoryDataStore()
-        SettingsRepository(before).setCustomKeys(
-            listOf(
-                CustomAiEntry(
-                    "c1", "https://api.example.com/v1", "some/model", 1,
-                    contract = "PLAIN_INSTRUCTION", contractLocked = true,
-                    auth = CustomAuth.X_API_KEY, authLocked = true,
-                ),
-            ),
-        )
-        val phoneA = AppBackup(db(), SettingsRepository(before), Extras("ar", emptySet()), fonts = Bundled())
-        val bytes = ByteArrayOutputStream()
-            .also { phoneA.write(phoneA.create("0.9.2", mihonFolder = null, saveFolder = null), it) }
-            .toByteArray()
-
-        val after = MemoryDataStore()
-        val phoneB = AppBackup(db(), SettingsRepository(after), Extras("en", emptySet()), fonts = Bundled())
-        phoneB.restore(phoneB.read(ByteArrayInputStream(bytes)))
-
-        val restored = SettingsRepository(after).current().customKeys.single()
-        assertEquals("PLAIN_INSTRUCTION", restored.contract)
-        assertTrue("the lock did not come back with its entry", restored.contractLocked)
-        assertEquals(CustomAuth.X_API_KEY, restored.auth)
-        assertTrue("the header lock did not come back with its entry", restored.authLocked)
-    }
-
     private companion object {
+        /**
+         * What a file may not carry: the engine, its address and its key, the switch that moves between keys, and the
+         * three answers about what the app may do with the phone's network.
+         */
+        val NOT_CARRIED = setOf(
+            "readerEngineId", "batchEngineId", "customBaseUrl", "autoSwitchCustomKeys",
+            "translateOnOpen", "adBlockDefault", "prefetchWifiOnly", "downloadWifiOnly",
+        )
+
         val STRINGS = mapOf(
             "defaultSourceLang" to "KO",
             "defaultTargetLang" to "FR",
@@ -183,6 +171,7 @@ class BackupRoundTripTest {
             "hideAdBoxesDefault" to false,
             "themeChosen" to true,
             "prefetchWifiOnly" to false,
+            "autoSwitchCustomKeys" to true,
             "translateOnOpen" to true,
             "autoUpdateCheck" to false,
             "downloadWifiOnly" to true,

@@ -147,6 +147,31 @@ data class GlossaryEntry(
      * reading it found, offered rather than applied. Null when there is nothing to propose.
      */
     val suggestion: String? = null,
+    /**
+     * How many builds in a row have read a chapter that contradicts [pronoun], when the app decided that pronoun itself.
+     *
+     * A single contradicting answer is a model answering a question it was not sure about, and the row used to be
+     * rewritten on the first one. Two builds have to agree before the stored answer goes; a build that agrees again puts
+     * this back to zero. A pronoun he set by hand is never counted here: his row is his, and no build touches it.
+     */
+    @ColumnInfo(defaultValue = "0") val pronounDissent: Int = 0,
+    /**
+     * The gender those builds answered, when it is not the one stored.
+     *
+     * The count alone could not tell two builds that agreed from two that disagreed differently: a build saying SHE and
+     * the next saying THEY both counted, and the stored HE became THEY on the second. The count is only a count of the
+     * same answer, so the answer is kept beside it, and a different one starts the count again at one.
+     */
+    val pronounDissentValue: Pronoun? = null,
+    /**
+     * True for an automatic term a build did not find, which is kept rather than deleted.
+     *
+     * A term leaves the glossary when the series has stopped saying it, and that takes more than one reply missing it:
+     * a reply that came back malformed, or one read over a window that moved, would otherwise erase a term - and the
+     * pronoun and the count it carries - in one build. An uncertain row is not sent to the engine until a build finds it
+     * again.
+     */
+    @ColumnInfo(defaultValue = "0") val uncertain: Boolean = false,
 ) {
     /** This entry with both sides trimmed and cut to [MAX_CHARS]. */
     fun capped(): GlossaryEntry = copy(
@@ -232,14 +257,38 @@ object TranslationNotes {
      * Settings' notes until the user writes their own (docs/TRANSLATION_QUALITY.md › Translation notes). Notes the user
      * cleared stay empty: only a value never saved, or one this app itself wrote as a default, reads as this.
      */
-    const val DEFAULT = "Translate each line into the target language as a native would say it. When the target is Arabic, use " +
-        "plain Modern Standard Arabic, never dialect or stiff classical. Add nothing; omit nothing. Infer each " +
-        "speaker's gender from the art; keep verbs and adjectives agreeing. Keep names as written. Preserve " +
-        "formality, voice and profanity; never soften. Match the original line breaks; keep lines short for a " +
-        "bubble. Keep sound effects natural. Output only the translation, no notes or labels."
+    const val DEFAULT = "Translate comic dialogue as a native reader expects it. For Arabic: plain Modern Standard Arabic " +
+        "only, never Egyptian or Gulf dialect (no عايز، كده، أوي، علشان، الحين، ليش، وش، أبغى). Keep meaning, tone, " +
+        "formality and profanity; add nothing, omit nothing. Fix clear OCR errors only. Gender: follow the glossary and " +
+        "context; if unknown, use masculine; never switch a character's gender. Names: glossary rendering, else " +
+        "transliterate consistently. Keep lines short enough for their bubbles."
 
     /**
-     * The default that shipped before [DEFAULT], kept only so a phone that stored it can be moved to the new one.
+     * The default that shipped before [DEFAULT]: the same instruction without the sentence that told the model to infer
+     * each speaker's gender from the art, with the agreement clause kept in its place. Marwan wrote [DEFAULT] himself
+     * and approved it, so this one is retired the same way: a phone that stored it reads as the current default.
+     */
+    const val AGREEMENT_DEFAULT =
+        "Translate each line into the target language as a native would say it. When the target is Arabic, use " +
+            "plain Modern Standard Arabic, never dialect or stiff classical. Add nothing; omit nothing. Keep verbs and " +
+            "adjectives agreeing. Keep names as written. Preserve formality, voice and profanity; never soften. Match the " +
+            "original line breaks; keep lines short for a bubble. Keep sound effects natural. Output only the translation, " +
+            "no notes or labels."
+
+    /**
+     * The default that shipped before [AGREEMENT_DEFAULT]: the same text with the sentence that told the model to infer
+     * each speaker's gender from the art, which Marwan asked to remove. Kept so a phone that stored it reads as the
+     * current default instead of keeping that sentence for good.
+     */
+    const val GENDER_FROM_ART_DEFAULT =
+        "Translate each line into the target language as a native would say it. When the target is Arabic, use " +
+            "plain Modern Standard Arabic, never dialect or stiff classical. Add nothing; omit nothing. Infer each " +
+            "speaker's gender from the art; keep verbs and adjectives agreeing. Keep names as written. Preserve " +
+            "formality, voice and profanity; never soften. Match the original line breaks; keep lines short for a " +
+            "bubble. Keep sound effects natural. Output only the translation, no notes or labels."
+
+    /**
+     * The default that shipped before [AGREEMENT_DEFAULT], kept only so a phone that stored it can be moved on.
      *
      * A build that saved the old text as a value would otherwise leave him reading the old instructions for good: the
      * default is only what a value never saved reads as, and his is saved.
@@ -262,7 +311,7 @@ object TranslationNotes {
      * A set and not one value: a phone that never opened this setting still holds an older default, and matching only the
      * latest previous one would read that older text as his and keep it for good.
      */
-    val RETIRED_DEFAULTS = setOf(PREVIOUS_DEFAULT, EARLIER_DEFAULT)
+    val RETIRED_DEFAULTS = setOf(AGREEMENT_DEFAULT, GENDER_FROM_ART_DEFAULT, PREVIOUS_DEFAULT, EARLIER_DEFAULT)
 
     /**
      * What [saved] should read as: [DEFAULT] when nothing was saved, [DEFAULT] when what was saved is one of the texts

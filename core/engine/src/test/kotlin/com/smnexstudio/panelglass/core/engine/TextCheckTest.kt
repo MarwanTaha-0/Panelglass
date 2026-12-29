@@ -11,10 +11,14 @@ import org.junit.jupiter.api.Test
 /** What a hosted model's reply may be lettered as: the checks the on-device prompt already made. */
 class TextCheckTest {
     /** [pairs] are source to reply; the reply is tidied as an English target unless [tgt] says otherwise. */
-    private fun tidy(vararg pairs: Pair<String, String>, tgt: Lang = Lang.EN): List<String> {
+    private fun tidy(
+        vararg pairs: Pair<String, String>,
+        tgt: Lang = Lang.EN,
+        glossary: Map<String, String> = emptyMap(),
+    ): List<String> {
         val items = pairs.mapIndexed { i, p -> RegionItem(i, "img", RegionKind.ENCLOSED, p.first) }
         val reply = pairs.mapIndexed { i, p -> TranslatedItem(i, p.second) }
-        return TextCheck.tidy(reply, TranslateRequest(items, Lang.KO, tgt)).map { it.text }
+        return TextCheck.tidy(reply, TranslateRequest(items, Lang.KO, tgt, glossary = glossary)).map { it.text }
     }
 
     /** Seen on a phone (Gemma 4, Korean webtoon): the source came back in front of the translation. */
@@ -33,6 +37,65 @@ class TextCheckTest {
     @Test
     fun aStrayWritingSystemIsCleanedOut() {
         assertEquals(listOf("I was impressed by it"), tidy("그 가게는 물론 컸다" to "I was गहराईly impressed by it"))
+    }
+
+    /** Seen on a phone: a Korean name left in Hangul inside an Arabic line. The series' glossary says how it is written. */
+    @Test
+    fun aNameTheGlossaryHoldsIsWrittenAsTheSeriesWritesIt() {
+        assertEquals(
+            listOf("جينو قال إنه قادم"),
+            tidy("진우가 말했다" to "진우가 قال إنه قادم", tgt = Lang.AR, glossary = mapOf("진우" to "جينو")),
+        )
+    }
+
+    /**
+     * A name the glossary does not hold is transliterated rather than lettered in Hangul, and the line around it
+     * survives: a stray name used to cost the whole sentence, which was left as it was drawn.
+     */
+    @Test
+    fun aHangulNameTheGlossaryDoesNotHoldIsWrittenInTheTargetsOwnLetters() {
+        // An Arabic bubble with a Latin romanisation in it is not a name the reader can read as a name: 진우 is جينو.
+        assertEquals(listOf("جينو قال إنه قادم"), tidy("진우 말했다" to "진우 قال إنه قادم", tgt = Lang.AR))
+        // An English target has no script of its own to fall back on, so the name is romanised.
+        assertEquals(listOf("I saw jinu there"), tidy("진우" to "I saw 진우 there", tgt = Lang.EN))
+    }
+
+    /** The particle Korean glues onto a name is grammar, not part of the name: 진우가 is 진우. */
+    @Test
+    fun theParticleIsNotTransliteratedAsPartOfTheName() {
+        assertEquals(listOf("جينو قال إنه قادم"), tidy("진우가 말했다" to "진우가 قال إنه قادم", tgt = Lang.AR))
+        assertEquals(listOf("جينو قال إنه قادم"), tidy("진우는 말했다" to "진우는 قال إنه قادم", tgt = Lang.AR))
+        // And the initial ㄱ is the letter Arabic writes it with, not غ: 김 is كيم.
+        assertEquals(listOf("كيم قال إنه قادم"), tidy("김 말했다" to "김 قال إنه قادم", tgt = Lang.AR))
+    }
+
+    /**
+     * An unknown name that ends in a particle's syllable is still a name: 미나 is مينا, not مي.
+     *
+     * This is the one path with no glossary to put a name back, so a cut here is a name cut in half in the bubble.
+     */
+    @Test
+    fun anUnknownNameThatEndsInAParticleSyllableIsNotCutInHalf() {
+        assertEquals(listOf("مينا قال إنه قادم"), tidy("미나가 말했다" to "미나가 قال إنه قادم", tgt = Lang.AR))
+    }
+
+    /** A bubble that is only a name the series knows is lettered from the glossary, not dropped for having no Arabic. */
+    @Test
+    fun aBubbleThatIsOnlyAGlossaryNameIsLettered() {
+        assertEquals(
+            listOf("جينو"),
+            tidy("진우" to "진우", tgt = Lang.AR, glossary = mapOf("진우" to "جينو")),
+        )
+    }
+
+    /** A word that only begins with a name is not that name: the glossary answers for whole terms, not for prefixes. */
+    @Test
+    fun aLongerKoreanWordIsNotAnsweredByTheNameItStartsWith() {
+        // The glossary holds 진우, and 진우리 is not it: the name it begins with does not answer for the longer word.
+        assertEquals(
+            listOf("جينوري قال إنه قادم"),
+            tidy("진우리 말했다" to "진우리 قال إنه قادم", tgt = Lang.AR, glossary = mapOf("진우" to "جينو")),
+        )
     }
 
     @Test

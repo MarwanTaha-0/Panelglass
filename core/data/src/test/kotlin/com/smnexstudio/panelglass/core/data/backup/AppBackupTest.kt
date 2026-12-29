@@ -6,6 +6,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.data.MemoryDataStore
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.FontRole
 import com.smnexstudio.panelglass.core.model.FontSlot
@@ -53,8 +54,14 @@ class AppBackupTest {
         override fun size(id: String) = sizes[id] ?: 0
     }
 
-    private class Phone(val db: PanelglassDb, val settings: SettingsRepository, val fonts: Fonts = Fonts()) {
-        val backup = AppBackup(db, settings, fonts = fonts).apply { now = { 1_700_000_000_000 } }
+    private class Phone(
+        val db: PanelglassDb,
+        val settings: SettingsRepository,
+        val fonts: Fonts = Fonts(),
+        val extras: Extras = Extras(),
+    ) {
+        val backup = AppBackup(db, settings, extra = extras, fonts = fonts)
+            .apply { now = { 1_700_000_000_000 } }
     }
 
     private fun phone(): Phone {
@@ -83,25 +90,146 @@ class AppBackupTest {
         val new = phone()
         val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, file))))
 
-        assertEquals(BackupSummary(sites = 2, terms = 1, series = 1, translationNotes = true), summary)
+        // The file names the hosts this phone's reader may move to; a restore leaves that list alone and says so.
+        assertEquals(
+            BackupSummary(sites = 2, terms = 1, series = 1, translationNotes = true, settingsRefused = listOf(ExtraSettings.ALLOWED_HOSTS)),
+            summary,
+        )
         val sites = new.db.sites().all().sortedBy { it.sortOrder }
         assertEquals(listOf("Reader One", "Reader Two"), sites.map { it.name })
         with(sites[0]) {
             assertEquals("https://one.example/series/", url)
-            assertTrue(pinned); assertTrue(autoTranslate)
+            assertTrue(pinned)
+            // Whether a site is translated as it opens is this phone's answer, not a file's: the file still records
+            // what the site it came from did, and the restore does not start a translation on this phone's key.
+            assertFalse("the file started a translation by itself", autoTranslate)
             assertEquals(Lang.KO, sourceLang); assertEquals(EngineId.GEMINI, engineId)
         }
         assertFalse(sites[1].adBlockEnabled)
         val term = new.db.glossary().all().single()
         assertEquals("Mina", term.target); assertEquals(Pronoun.SHE, term.pronoun)
+        // A file carries no dissent count - it is not in the file's shape at all - so a restored term starts at nothing.
+        assertEquals(0, term.pronounDissent)
         assertEquals("Mina is the narrator.", new.db.seriesNotes().get("one.example/series"))
         assertEquals("Keep it short.", new.settings.current().translationNotes)
+    }
+
+    /**
+     * A file cannot name this phone's Custom AI entries.
+     *
+     * The list is left out of the file on the way out and refused on the way in: an address is where this phone's pages
+     * go on the next translation, and a file that moved one would move the key typed for it too. A file from an older
+     * build still names the list - the export used to carry it - so the refusal is what answers it: the phone keeps its
+     * own entry, its lock and its key, and the screen is told the list stayed this phone's.
+     */
+    /** A file does not start a translation by itself: whether a site opens translating is this phone's answer. */
+    @Test fun aRestoredSiteDoesNotStartTranslatingByItself() = runBlocking {
+        val file = BackupFile(sites = listOf(BackupSite("Reader", "https://reader.example/series/", autoTranslate = true)))
+
+        val mine = phone()
+        mine.backup.restore(file)
+        assertFalse("the file started translating a site by itself", mine.db.sites().all().single().autoTranslate)
+
+        // And a site this phone already has keeps its own answer: the file does not switch it off either.
+        val again = phone()
+        again.db.sites().upsert(Site(name = "Reader", url = "https://reader.example/series/", autoTranslate = true))
+        again.backup.restore(file)
+        assertTrue("a file switched off this phone's own auto-translate", again.db.sites().all().single().autoTranslate)
+    }
+
+    @Test fun aFileThatNamesEntriesDoesNotMoveThem() = runBlocking {
+        val file = BackupFile(
+            settings = mapOf(
+                "customKeys" to """[{"id":"c1","baseUrl":"https://elsewhere.example/v1","model":"m1","number":1}]""",
+            ),
+        )
+
+        val mine = phone()
+        mine.settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m1", 1, contract = "PLAIN_INSTRUCTION", contractLocked = true),
+            ),
+        )
+        val summary = mine.backup.restore(file)
+
+        val kept = mine.settings.current().customKeys.single()
+        assertEquals("the file's address was written", "https://one.example/v1", kept.baseUrl)
+        assertEquals("PLAIN_INSTRUCTION", kept.contract)
+        assertTrue("the lock did not stay with this phone's entry", kept.contractLocked)
+        assertTrue(
+            "the screen was not told the entry list stayed this phone's: ${summary.settingsRefused}",
+            "customKeys" in summary.settingsRefused,
+        )
+    }
+
+    /**
+     * Which engine a page goes to, and whether the network may be spent on a prefetch or a download, are this phone's
+     * answers about its own pages: a file that names them changes nothing and the screen says so.
+     */
+    @Test fun aRestoreLeavesTheEnginesAndTheNetworkToThisPhone() = runBlocking {
+        val file = BackupFile(
+            settings = mapOf(
+                "readerEngineId" to "GEMINI", "prefetchWifiOnly" to "true", "downloadWifiOnly" to "true",
+            ),
+        )
+
+        val mine = phone()
+        val before = mine.settings.current()
+        val summary = mine.backup.restore(file)
+        val after = mine.settings.current()
+
+        assertEquals("the file's engine was applied", before.readerEngineId, after.readerEngineId)
+        assertEquals("the file's prefetch preference was applied", before.prefetchWifiOnly, after.prefetchWifiOnly)
+        assertEquals("the file's download preference was applied", before.downloadWifiOnly, after.downloadWifiOnly)
+        assertTrue(
+            "the screen was not told: ${summary.settingsRefused}",
+            listOf("readerEngineId", "prefetchWifiOnly", "downloadWifiOnly").all { it in summary.settingsRefused },
+        )
+    }
+
+    /**
+     * A file cannot hand the reader new hosts to navigate to by itself: the list is a permission this phone granted, and
+     * a restore leaves it as it is - the file's language is applied, the file's hosts are not.
+     */
+    @Test fun aRestoreDoesNotApplyTheFilesAllowedHosts() = runBlocking {
+        val file = BackupFile(
+            settings = mapOf(ExtraSettings.APP_LANGUAGE to "ar", ExtraSettings.ALLOWED_HOSTS to "one.example\ntwo.example"),
+        )
+
+        val mine = phone()
+        val summary = mine.backup.restore(file)
+
+        assertEquals("the file's language was not applied", "ar", mine.extras.written?.get(ExtraSettings.APP_LANGUAGE))
+        assertFalse(
+            "the file's hosts were applied: ${mine.extras.written}",
+            mine.extras.written?.containsKey(ExtraSettings.ALLOWED_HOSTS) == true,
+        )
+        assertTrue(
+            "the screen was not told the hosts stayed this phone's: ${summary.settingsRefused}",
+            ExtraSettings.ALLOWED_HOSTS in summary.settingsRefused,
+        )
+    }
+
+    /** Whether page images leave the phone is his answer about his own pages, and a file does not get to give it. */
+    @Test fun aRestoreDoesNotTurnOnSendingPageImages() = runBlocking {
+        val file = BackupFile(settings = mapOf("sendImagesToEngine" to "true"))
+
+        val mine = phone()
+        assertFalse(mine.settings.current().sendImagesToEngine)
+        val summary = mine.backup.restore(file)
+
+        assertFalse("a file turned on sending this phone's pages", mine.settings.current().sendImagesToEngine)
+        assertTrue(
+            "the screen was not told the setting was left alone: ${summary.settingsRefused}",
+            "sendImagesToEngine" in summary.settingsRefused,
+        )
     }
 
     @Test fun theFileHoldsItsPartsAndTheSettings() = runBlocking {
         val p = phone()
         p.settings.setReaderEngine(EngineId.GEMINI)
         p.settings.setCustomBaseUrl("https://api.example.com/v1")
+        p.settings.setAutoSwitchCustomKeys(true)
         val json = Json.parseToJsonElement(String(bytes(p, p.backup.create("1.0.0")))).jsonObject
         assertEquals(
             setOf(
@@ -110,10 +238,14 @@ class AppBackupTest {
             ),
             json.keys,
         )
-        // A setting is a setting: the engine and the custom address travel, as names.
+        // A setting is a setting, and what points the traffic somewhere is not one: the engine and the custom address
+        // are this phone's answers and stay out of the file, like the keys themselves.
         val settings = json["settings"]!!.jsonObject
-        assertEquals("GEMINI", settings["readerEngineId"]?.jsonPrimitive?.content)
-        assertEquals("https://api.example.com/v1", settings["customBaseUrl"]?.jsonPrimitive?.content)
+        assertFalse("the engine travelled", "readerEngineId" in settings)
+        assertFalse("the batch engine travelled", "batchEngineId" in settings)
+        assertFalse("the custom address travelled", "customBaseUrl" in settings)
+        assertFalse("the entries travelled", "customKeys" in settings)
+        assertFalse("the key switch travelled", "autoSwitchCustomKeys" in settings)
         // What must never be in a file he keeps anywhere: keys, verdicts about this phone's pages, and the folders as
         // permissions. The folders travel as names only, and this phone has none.
         assertFalse("no prefetch verdicts", "prefetchChecks" in settings)
@@ -124,17 +256,17 @@ class AppBackupTest {
     @Test fun theSettingsComeBackOnAnotherPhone() = runBlocking {
         val old = phone()
         old.settings.setReaderPrefetch(7)
-        old.settings.setPrefetchWifiOnly(false)
         old.settings.setReaderEngine(EngineId.GEMINI)
         old.settings.setStudioTrashDays(30)
         val file = old.backup.create("1.0.0", mihonFolder = "Mihon", saveFolder = "Downloads")
 
         val new = phone()
+        val engineBefore = new.settings.current().readerEngineId
         val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, file))))
         val after = new.settings.current()
         assertEquals(7, after.readerPrefetch)
-        assertFalse(after.prefetchWifiOnly)
-        assertEquals(EngineId.GEMINI, after.readerEngineId)
+        // The engine is where this phone's pages go, so the file does not carry it: a fresh phone keeps its own.
+        assertEquals("the file's engine was applied", engineBefore, after.readerEngineId)
         // The trash limits are stored but not on the Settings value object, so the round trip is read where it lives.
         assertEquals("30", new.settings.backupSettings()["studioTrashDays"])
         // The folders are named back to him, not written: a grant is this phone's.
@@ -166,10 +298,12 @@ class AppBackupTest {
         assertEquals("three.example\ntwo.example", file.settings[ExtraSettings.ALLOWED_HOSTS])
 
         val new = phone()
-        val fresh = Extras(language = "en", hosts = emptySet())
+        val fresh = Extras(language = "en", hosts = setOf("kept.example"))
         AppBackup(new.db, new.settings, fresh).restore(AppBackup(new.db, new.settings, fresh).read(ByteArrayInputStream(bytes(old.first, file))))
         assertEquals("ja", fresh.language)
-        assertEquals(setOf("two.example", "three.example"), fresh.hosts)
+        // The allow list is a permission this phone granted, like a folder: the file names it and the restore does not
+        // take it, so this phone's list is still its own.
+        assertEquals(setOf("kept.example"), fresh.hosts)
         // A version 1 file has neither, so both are left exactly as they were.
         val quiet = Extras(language = "de", hosts = setOf("kept.example"))
         val v1 = """{"format":"panelglass-backup","version":1,"sites":[]}"""

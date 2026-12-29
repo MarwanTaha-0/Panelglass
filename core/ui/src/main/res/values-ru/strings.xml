@@ -119,6 +119,9 @@
     <string name="key_title">Ключ %1$s</string>
     <string name="key_hint">Ключ API</string>
     <string name="key_hint_saved">Ключ API (сохранён · оставьте пустым, чтобы не менять)</string>
+    <!-- Beside the key field: the key goes to the clipboard and is never shown. -->
+    <string name="key_copy">Копировать ключ</string>
+    <string name="key_copied">Скопировано</string>
     <string name="key_model">Модель</string>
     <string name="key_model_shape_unknown">Этот сервер ещё не сообщил форму своих идентификаторов моделей, поэтому список показывает их как есть. Сам id сохраняется и отправляется ровно так, как вы его ввели.</string>
     <string name="key_model_not_for_chat">не для перевода</string>
@@ -852,6 +855,9 @@
     <string name="set_engine_batches">Предпочитаемый движок для пакетов</string>
     <string name="set_engine_send_images">Отправлять изображения вместо текста</string>
     <string name="set_engine_send_images_note">Выкл.: телефон читает текст страницы, отправляются только слова. Вкл.: на каждую реплику движку уходит картинка, и он сам читает надписи. Это стоит гораздо больше токенов на страницу.</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">Создавать глоссарий автоматически</string>
+    <string name="set_auto_glossary_note">Сам создаёт глоссарий серии после завершённой главы. Выключение ничего не удаляет: сохранённые термины остаются, а ручное создание в Studio работает как прежде.</string>
     <string name="set_page_languages">Языки, заметки и звуковые эффекты</string>
     <string name="set_page_languages_short">Языки и заметки</string>
     <string name="set_page_languages_sub">%1$s → %2$s · эффекты: %3$s</string>
@@ -886,7 +892,7 @@
     <string name="backup_note">Резервная копия — это файл, который вы храните где угодно. В ней никогда нет ключей API, других настроек, скачанных моделей и файлов Студии.</string>
     <string name="backup_pick_folders">Выберите эти папки заново на этом телефоне: %1$s.</string>
     <string name="backup_fonts_missing">%1$d выборов шрифта из этой резервной копии нет на этом телефоне. Откройте «Шрифты из резервной копии», чтобы скачать их, или оставьте Авто.</string>
-    <string name="backup_settings_refused">%1$s настроек в этой резервной копии слишком длинные для этой версии и не были восстановлены. Ничего не обрезано.</string>
+    <string name="backup_settings_refused">Эти настройки из копии остались на телефоне, который её создал, поэтому этот телефон сохранил свои: %1$s</string>
     <string name="backup_fonts_done">Готово</string>
     <string name="backup_fonts_retry">Повторить</string>
     <string name="backup_fonts_downloading">Скачивание…</string>

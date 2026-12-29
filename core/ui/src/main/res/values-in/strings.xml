@@ -113,6 +113,9 @@
     <string name="key_title">Kunci %1$s</string>
     <string name="key_hint">Kunci API</string>
     <string name="key_hint_saved">Kunci API (tersimpan · biarkan kosong untuk mempertahankan)</string>
+    <!-- Beside the key field: the key goes to the clipboard and is never shown. -->
+    <string name="key_copy">Salin kunci</string>
+    <string name="key_copied">Tersalin</string>
     <string name="key_model">Model</string>
     <string name="key_model_shape_unknown">Server ini belum memberi tahu bentuk id modelnya, jadi daftar menampilkannya apa adanya. Id-nya sendiri disimpan dan dikirim persis seperti yang kamu tulis.</string>
     <string name="key_model_not_for_chat">tidak untuk terjemahan</string>
@@ -804,6 +807,9 @@
     <string name="set_engine_batches">Mesin pilihan untuk batch</string>
     <string name="set_engine_send_images">Kirim gambar, bukan teks</string>
     <string name="set_engine_send_images_note">Mati: ponsel membaca teks halaman dan hanya kata yang dikirim. Nyala: satu gambar per balon dikirim ke mesin dan mesin membaca hurufnya sendiri. Ini memakai jauh lebih banyak token per halaman.</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">Buat glosarium otomatis</string>
+    <string name="set_auto_glossary_note">Membuat glosarium tiap seri sendiri setelah bab selesai. Mematikannya tidak menghapus apa pun: istilah yang tersimpan tetap ada, dan pembuatan manual di Studio tetap berjalan.</string>
     <string name="set_page_languages">Bahasa, catatan &amp; efek suara</string>
     <string name="set_page_languages_short">Bahasa &amp; catatan</string>
     <string name="set_page_languages_sub">%1$s → %2$s · efek suara: %3$s</string>
@@ -838,7 +844,7 @@
     <string name="backup_note">Cadangan adalah file yang Anda simpan di mana saja. Cadangan tidak pernah berisi kunci API, pengaturan lain, model yang diunduh, atau file Studio.</string>
     <string name="backup_pick_folders">Pilih lagi folder ini di ponsel ini: %1$s.</string>
     <string name="backup_fonts_missing">%1$d pilihan font di cadangan ini tidak ada di ponsel ini. Buka “Font dari cadangan Anda” untuk mengunduhnya, atau biarkan Otomatis.</string>
-    <string name="backup_settings_refused">%1$s pengaturan di cadangan ini terlalu panjang untuk versi ini dan tidak dipulihkan. Tidak ada yang dipotong.</string>
+    <string name="backup_settings_refused">Pengaturan ini di cadangan tetap di ponsel yang membuatnya, jadi ponsel ini memakai miliknya sendiri: %1$s</string>
     <string name="backup_fonts_done">Selesai</string>
     <string name="backup_fonts_retry">Coba lagi</string>
     <string name="backup_fonts_downloading">Mengunduh…</string>

@@ -600,6 +600,9 @@ class SettingsViewModel @Inject constructor(
      */
     fun setSendImagesToEngine(v: Boolean) = viewModelScope.launch { repo.setSendImagesToEngine(v) }
 
+    /** Settings › Translation: whether a finished chapter builds its series' glossary by itself. */
+    fun setAutoGlossary(v: Boolean) = viewModelScope.launch { repo.setAutoGlossary(v) }
+
     /** Settings › About: the installed version, and a check for a newer release (shown by the app-wide dialog). */
     /**
      * The version the About page shows, and what a release link is built from. Production reads the installed
@@ -1109,10 +1112,18 @@ class SettingsViewModel @Inject constructor(
             // ever rewrites a number. What the entry's server takes the key in travels with it, so saving a model or an
             // address again never costs the header the server taught, or the one he picked; a new address resets both in
             // the repository, which is where every other per-address fact is dropped.
-            val entry = CustomAiEntry(
-                id, address, stored, existing?.number ?: CustomAiEntry.nextNumber(s.customKeys),
-                auth = existing?.auth ?: CustomAuth.BEARER,
-                authManual = existing?.authManual == true,
+            // An edited entry keeps everything the sheet had already settled on it - the two locks and what they
+            // pin, the shape, the thinking mechanism and its verdict, the marker between a page's lines - and only the
+            // fields this save is about are replaced. A fresh entry dropped all of it, so pressing the padlock and then
+            // saving wrote the lock and immediately lost it. What a changed model or address invalidates is dropped by
+            // the repository, which is where every other per-address fact is dropped.
+            val entry = existing?.copy(
+                baseUrl = address,
+                model = stored,
+                allowThinking = allowThinking,
+            ) ?: CustomAiEntry(
+                id, address, stored, CustomAiEntry.nextNumber(s.customKeys),
+                auth = CustomAuth.BEARER,
                 allowThinking = allowThinking,
             )
             val list = if (entryId == null) {
@@ -1121,16 +1132,30 @@ class SettingsViewModel @Inject constructor(
                 s.customKeys.map { if (it.id == id) entry else it }
             }
             repo.setCustomKeys(list)
+            // A save is his "start over on think-off": what the app had learned about this entry's model - the degree
+            // that worked and the mark that every degree was refused - goes, so the next page walks the ladder again.
+            // Only the learning goes; the locks, the shape and the marker between a page's lines stay.
+            repo.clearCustomThinking(id)
             if (key != null) {
                 registry.setCustomKey(id, key)
                 // A new key can be a different account or a different gateway: what the old one took the key in says
                 // nothing about this one, so the entry starts at Bearer again, a header he picked included, and the next
-                // test call learns it.
-                repo.setCustomAuth(id, CustomAuth.BEARER, manual = false)
+                // test call learns it. His lock on that header was an answer about the old key, so it opens with it -
+                // Marwan's call: a new key gets its own detection - and nothing else on the entry moves.
+                repo.resetCustomAuth(id)
             }
             if (completesSelection) repo.setEngine(needsKeyTarget, EngineId.CUSTOM)
         }
     }
+
+    /**
+     * The key saved for one entry, for the sheet's copy button.
+     *
+     * Read only when he presses copy, and never held in the sheet's state: the key is masked on screen, and this is the
+     * one way it leaves the entry without being shown. A keystore that cannot be read is no key to copy.
+     */
+    suspend fun savedCustomKey(entryId: String): String? =
+        runCatching { registry.customKey(entryId) }.getOrNull()?.takeIf { it.isNotBlank() }
 
     /**
      * Whether the last save could not learn the route's shape, so the id was kept exactly as he typed it. The field says

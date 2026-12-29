@@ -147,8 +147,14 @@ class ThinkingOffProbeTest {
         assertTrue(bodies[0].contains("reasoning_effort"))
     }
 
+    /**
+     * An entry-wide refusal is not a verdict on a model this version has not tried.
+     *
+     * The flag was written when one answer covered a whole entry; read as a gate it would leave a model that has a field
+     * of its own with none. So the first page asks the degrees, and only what this model's own answers say is kept.
+     */
     @Test
-    fun anEntryThatRefusedEveryMechanismSendsNoneOfThem() = runBlocking {
+    fun anEntryWideRefusalIsNotAVerdictOnAModelThatWasNeverTried() = runBlocking {
         val entry = CustomAiEntry(
             "c1", server.url("/v1").toString(), "nvidia/some-model", 1,
             thinkingMode = CustomAiEntry.THINKING_REFUSED,
@@ -157,9 +163,9 @@ class ThinkingOffProbeTest {
         engine(entry).translate(req)
         val bodies = sentBodies()
         assertEquals(1, bodies.size)
-        assertNull(
-            listOf("reasoning_effort", "chat_template_kwargs", "reasoning", "thinking").firstOrNull { bodies[0].contains(it) },
-            "a model that refused every mechanism was sent one anyway: ${bodies[0]}",
+        assertTrue(
+            listOf("reasoning_effort", "chat_template_kwargs", "enable_thinking").any { bodies[0].contains(it) },
+            "a model that was never tried was sent no degree at all: ${bodies[0]}",
         )
     }
 }

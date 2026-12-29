@@ -37,9 +37,9 @@ object DataModule {
      * user everything he had made, silently, on the first launch. And it was never only the rows: the page art is on
      * disk beside them, so `sweepOrphanFiles` deleted the pictures too once the rows were gone.
      *
-     * The reasons it was there are real: `exportSchema = false` leaves Room no schema on disk to compare against, so a
-     * migration can only be proven by the tests that replay it (the `Migration*Test`s), and a version number cannot
-     * promise a migration's SQL will run. So the case is handled where
+     * The reasons it was there are real: a version number cannot promise a migration's SQL will run, and the paths this
+     * build knows (the schemas committed under `core/data/schemas` and the tests that replay each one) say nothing about
+     * a file from a newer build, or from version 1 or 2, which has no migration at all. So the case is handled where
      * it belongs instead: [DatabaseGate] asks SQLite what version the file is on before Room touches it, and
      * [com.smnexstudio.panelglass.core.data.db.DatabaseHealth] opens it
      * once and records the outcome. Until that answer is OK the app gets an in-memory database - every query answered

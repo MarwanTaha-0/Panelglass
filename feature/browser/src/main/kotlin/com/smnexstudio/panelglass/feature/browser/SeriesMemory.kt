@@ -51,7 +51,11 @@ class SeriesMemory(
         val k = keyNow().takeIf { it.isNotEmpty() } ?: return
         val source = entry.source.trim(); val target = entry.target.trim()
         if (source.isEmpty() || target.isEmpty()) return
-        writes += scope.launch { glossary.upsert(entry.copy(seriesKey = k, source = source, target = target)) }
+        // A row he edits is his from then on, even one the app found by itself: the pronoun he set here is not a value
+        // the next build may re-examine, and the row stops being rewritten under him.
+        writes += scope.launch {
+            glossary.upsert(entry.copy(seriesKey = k, source = source, target = target, auto = false))
+        }
     }
 
     /** Takes a rendering the app proposed for one of his terms; the row stays his. */

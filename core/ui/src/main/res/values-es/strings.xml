@@ -115,6 +115,9 @@
     <string name="key_title">Clave de %1$s</string>
     <string name="key_hint">Clave de API</string>
     <string name="key_hint_saved">Clave de API (guardada · déjala vacía para conservarla)</string>
+    <!-- Beside the key field: the key goes to the clipboard and is never shown. -->
+    <string name="key_copy">Copiar clave</string>
+    <string name="key_copied">Copiado</string>
     <string name="key_model">Modelo</string>
     <string name="key_model_shape_unknown">Este servidor aún no ha dicho cuál es la forma de sus ids de modelo, así que la lista los muestra tal cual. El id se guarda y se envía tal como lo escribes.</string>
     <string name="key_model_not_for_chat">no sirve para traducir</string>
@@ -820,6 +823,9 @@
     <string name="set_engine_batches">Motor preferido para lotes</string>
     <string name="set_engine_send_images">Enviar imágenes en vez de texto</string>
     <string name="set_engine_send_images_note">Desactivado: el teléfono lee el texto de la página y solo se envían palabras. Activado: se envía una imagen por bocadillo al motor, que lee la letra por su cuenta. Cuesta muchos más tokens por página.</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">Crear el glosario automáticamente</string>
+    <string name="set_auto_glossary_note">Crea el glosario de cada serie solo al terminar un capítulo. Apagarlo no borra nada: los términos guardados se quedan, y la creación manual del Studio sigue funcionando.</string>
     <string name="set_page_languages">Idiomas, notas y efectos de sonido</string>
     <string name="set_page_languages_short">Idiomas y notas</string>
     <string name="set_page_languages_sub">%1$s → %2$s · efectos: %3$s</string>
@@ -854,7 +860,7 @@
     <string name="backup_note">Una copia es un archivo que guardas donde quieras. Nunca incluye claves de API, otros ajustes, modelos descargados ni archivos del Estudio.</string>
     <string name="backup_pick_folders">Vuelve a elegir estas carpetas en este teléfono: %1$s.</string>
     <string name="backup_fonts_missing">%1$d elecciones de fuente de esta copia no están en este teléfono. Abre «Fuentes de tu copia» para descargarlas o mantener Auto.</string>
-    <string name="backup_settings_refused">%1$s ajustes de esta copia eran demasiado largos para esta versión y no se restauraron. No se recortó nada.</string>
+    <string name="backup_settings_refused">Estos ajustes de la copia se quedaron en el teléfono que la creó; este teléfono conservó los suyos: %1$s</string>
     <string name="backup_fonts_done">Listo</string>
     <string name="backup_fonts_retry">Reintentar</string>
     <string name="backup_fonts_downloading">Descargando…</string>

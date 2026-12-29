@@ -303,12 +303,20 @@ class AppBackup @Inject constructor(
                     engineId = enumOrNull<EngineId>(b.engineId)?.takeIf { it.offered },
                     adBlockEnabled = b.adBlockEnabled,
                     hideAdBoxes = b.hideAdBoxes,
-                    autoTranslate = b.autoTranslate,
+                    // Whether a site is translated as it opens is this phone's answer, not a file's: an automatic start
+                    // spends this phone's key on a page the file chose, before anything on the screen said so. A site
+                    // this phone already has keeps its own answer; a new one starts off and waits for his tap.
+                    autoTranslate = false,
                 )
                 val key = addressKey(url)
                 val old = saved[key]
                 if (old != null) {
-                    db.sites().update(site.copy(id = old.id, sortOrder = old.sortOrder, iconUrl = old.iconUrl))
+                    db.sites().update(
+                        site.copy(
+                            id = old.id, sortOrder = old.sortOrder, iconUrl = old.iconUrl,
+                            autoTranslate = old.autoTranslate,
+                        ),
+                    )
                 } else {
                     val new = site.copy(sortOrder = order++)
                     saved[key] = new.copy(id = db.sites().upsert(new))
@@ -361,17 +369,23 @@ class AppBackup @Inject constructor(
         }
         // The two that live outside the DataStore, after the transaction for the same reason the notes and the settings
         // are: they cannot be rolled back, so they go where a failure before them leaves nothing written.
-        extra.write(backup.settings)
+        // The hosts the reader may move to by itself are a permission this phone granted, like the folder grants the
+        // file only names: a restore writes the file's language and leaves that list as it is. It is answered back with
+        // the settings the file could not use, so the screen says the list stayed this phone's.
+        extra.write(backup.settings - ExtraSettings.ALLOWED_HOSTS)
         // The list of picks the restore could not use, after the transaction like the settings above: it describes what
         // was just written and cannot be rolled back with it. A restore with nothing missing writes an empty one, so a
         // second file replaces the first one's list instead of adding to it.
         settings.setPendingFonts(pending)
+
         // The folders are named back, not restored: their grants are this phone's, and the screen says which to pick.
         return BackupSummary(
             sites, terms, series.size, backup.translationNotes != null,
             mihonFolder = backup.mihonFolder, saveFolder = backup.saveFolder,
             exportFolder = backup.exportFolder, fontsMissing = pending.size, pendingFonts = pending,
-            settingsRefused = refusedSettings,
+            // The hosts the file named are left as this phone had them, and the screen says so beside the settings the
+            // file could not use.
+            settingsRefused = if (ExtraSettings.ALLOWED_HOSTS in backup.settings) refusedSettings + ExtraSettings.ALLOWED_HOSTS else refusedSettings,
         )
     }
 

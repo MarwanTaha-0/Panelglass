@@ -18,8 +18,19 @@ import kotlinx.serialization.json.put
  */
 enum class ThinkingState { DISABLE, REDUCE, DEFAULT, UNKNOWN }
 
-/** What one route offers one model: the state, and the fields to send for it, in the order they are tried. */
-data class ThinkingAsk(val state: ThinkingState, val fields: List<Pair<String, JsonElement>>)
+/**
+ * What one route offers one model: the state, and the fields to send for it, in the order they are tried.
+ *
+ * [judged] says where the answer came from. A route or a model list naming a control for *this* model is taken at its
+ * word: it is sent once and nothing is learned from the reply. A table row names a *family*, which is a guess about a
+ * model nobody verified - so the reply is read (a degree that claims to stop the thinking and did not is that degree not
+ * working), the next degree is tried, and the winner is remembered for that model.
+ */
+data class ThinkingAsk(
+    val state: ThinkingState,
+    val fields: List<Pair<String, JsonElement>>,
+    val judged: Boolean = false,
+)
 
 /**
  * The one place a route's thinking controls are decided: provider, wire shape, and - where the provider documents it per
@@ -174,6 +185,46 @@ internal object ThinkingPolicy {
     }
 
     /**
+     * The degrees any OpenAI-compatible server may take, in the order that costs least when refused, as the fields the
+     * protocol itself defines. Nothing here names a model: which of them a given server accepts is decided by its own
+     * answers, and the winner is remembered for the model the entry actually uses.
+     */
+    private val GENERIC_LADDER = listOf(
+        ThinkingAsk(ThinkingState.DISABLE, listOf(off()), judged = true),
+        // Both switches promise the same thing the effort field does, so both are judged by the reply: a degree that
+        // came back with reasoning tokens did not turn the thinking off, and the walk goes on. Marked as a claim that
+        // says nothing, they were accepted on their first reply - a model that thought under them was recorded as
+        // settled, and every page after it thought.
+        ThinkingAsk(
+            ThinkingState.DISABLE,
+            listOf("chat_template_kwargs" to buildJsonObject { put("enable_thinking", false) }),
+            judged = true,
+        ),
+        ThinkingAsk(ThinkingState.DISABLE, listOf("enable_thinking" to JsonPrimitive(false)), judged = true),
+        // The effort field's own lowest value, last: Marwan's call is that it stays in the app. A server that refuses it
+        // answers 400 or 422, and the field is dropped and the walk goes on, so it costs one request and nothing else.
+        ThinkingAsk(ThinkingState.DISABLE, listOf(minimal()), judged = true),
+    )
+
+    /**
+     * The degrees to try for one route and model, cheapest first.
+     *
+     * One list for every model, and the same walk for all of them: a route whose own page names a control for this model
+     * answers once with it; a model the table documents answers with its row; an id nothing claims gets the default row,
+     * which is where the fields a compatible server takes live. The caller tries them in order, judges each answer (a
+     * 400 is that field refused, thinking tokens under a degree that claims to stop them is that degree not working) and
+     * remembers the winner, so a model this app has never heard of is asked something sensible on its first page.
+     */
+    fun ladder(provider: CustomProvider, anthropic: Boolean, model: String, cap: String? = null): List<ThinkingAsk> {
+        val asked = ask(provider, anthropic, model, cap)
+        // A route that documents one control for this model is not walked past it: its own page says what to send.
+        if (asked.state != ThinkingState.UNKNOWN) return listOf(asked)
+        // A route that documents no control at all is sent nothing: there is no degree to walk.
+        if (asked.fields.isEmpty()) return emptyList()
+        return GENERIC_LADDER
+    }
+
+    /**
      * What to send for a route and a model: a verified row where one exists, and the measured probe ladder everywhere
      * else. A route without a verified row is [UNKNOWN] - not a claim that the model cannot be turned off, and not a
      * reason to send nothing: the ladder is tried and the reply decides.
@@ -217,6 +268,7 @@ internal object ThinkingPolicy {
             provider == CustomProvider.GPT && named(id, OPENAI_REDUCE) -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
             provider == CustomProvider.GROK && named(id, GROK_DISABLE) -> ThinkingAsk(ThinkingState.DISABLE, listOf(off()))
             provider == CustomProvider.GROK && named(id, GROK_REDUCE) -> ThinkingAsk(ThinkingState.REDUCE, listOf(low()))
+            // No provider names a control for this id: the route's own generic degrees answer, and the reply decides.
             else -> unknown(provider)
         }
     }
@@ -244,6 +296,8 @@ internal object ThinkingPolicy {
                 off(),
                 "chat_template_kwargs" to buildJsonObject { put("enable_thinking", false) },
                 "enable_thinking" to JsonPrimitive(false),
+                // Marwan's call: the lowest effort value stays in the app, last, so a server that refuses it pays one
+                // dropped field and nothing else.
                 minimal(),
             ),
         )

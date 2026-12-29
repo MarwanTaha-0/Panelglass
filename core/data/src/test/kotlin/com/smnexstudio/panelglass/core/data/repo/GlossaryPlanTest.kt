@@ -43,6 +43,10 @@ class GlossaryPlanTest {
     private fun entry(source: String, target: String, auto: Boolean = false, suggestion: String? = null) =
         GlossaryEntry(seriesKey = series, source = source, target = target, auto = auto, suggestion = suggestion)
 
+    /** Lines the series filed, each term said [AutoGlossary.MIN_COUNT] times on both sides: a build counts these itself. */
+    private fun lines(vararg said: Pair<String, String>): List<Pair<String, String>> =
+        said.flatMap { (source, target) -> List(AutoGlossary.MIN_COUNT) { "$source が来た" to "ثم $target" } }
+
     /** A build over a series he has written terms in: his stay exactly as they are, and only the app's own are replaced. */
     @Test
     fun aBuildReplacesItsOwnTermsAndLeavesHis() = runBlocking {
@@ -53,6 +57,7 @@ class GlossaryPlanTest {
             series,
             repo.entries(series),
             listOf(AutoGlossary.Term("王都", "the royal capital", 6), AutoGlossary.Term("ギルド", "the guild", 4)),
+            lines("王都" to "the royal capital", "ギルド" to "the guild"),
         )
 
         repo.applyPlan(series, plan)
@@ -72,7 +77,9 @@ class GlossaryPlanTest {
     @Test
     fun aBuildClearsTheProposalsItMadeBeforeAndOffersTheOneItStillHolds() = runBlocking {
         repo.upsert(entry("ミナ", "Meena", suggestion = "Mina"))
-        val plan = AutoGlossary.plan(series, repo.entries(series), listOf(AutoGlossary.Term("ミナ", "Mina", 5)))
+        val plan = AutoGlossary.plan(
+            series, repo.entries(series), listOf(AutoGlossary.Term("ミナ", "Mina", 5)), lines("ミナ" to "Mina"),
+        )
         assertEquals("the plan skipped a proposal the write was about to clear", 1, plan.suggest.size)
 
         repo.applyPlan(series, plan)
@@ -80,7 +87,10 @@ class GlossaryPlanTest {
         assertEquals("the proposal replaced his rendering", "Meena", repo.entries(series).single().target)
 
         // A build that now reads it his way takes the proposal away rather than leaving it standing.
-        repo.applyPlan(series, AutoGlossary.plan(series, repo.entries(series), listOf(AutoGlossary.Term("ミナ", "Meena", 5))))
+        repo.applyPlan(
+            series,
+            AutoGlossary.plan(series, repo.entries(series), listOf(AutoGlossary.Term("ミナ", "Meena", 5)), lines("ミナ" to "Meena")),
+        )
         assertNull(repo.entries(series).single().suggestion)
     }
 
@@ -97,7 +107,9 @@ class GlossaryPlanTest {
         assertNull("the proposal outlived the press that took it", after.suggestion)
         assertEquals("the row came back as the app's own", false, after.auto)
         // And the next build leaves it alone, which is what keeping it his is for.
-        val plan = AutoGlossary.plan(series, repo.entries(series), listOf(AutoGlossary.Term("ミナ", "Meena", 5)))
+        val plan = AutoGlossary.plan(
+            series, repo.entries(series), listOf(AutoGlossary.Term("ミナ", "Meena", 5)), lines("ミナ" to "Meena"),
+        )
         assertTrue("the build proposed over the rendering he took", plan.add.isEmpty())
         assertEquals(1, plan.suggest.size)
     }
@@ -114,25 +126,41 @@ class GlossaryPlanTest {
         assertEquals("Meena", only.target)
     }
 
-    /** A term the build no longer finds leaves with it: an automatic glossary is what the series says now, not a pile. */
+    /**
+     * A term the build no longer finds is kept and marked, and it is out of the prompt until a build finds it again: one
+     * reply missing a term - malformed, or read over a window that moved - is not the series dropping it.
+     */
     @Test
-    fun aTermTheBuildNoLongerFindsIsDeleted() = runBlocking {
-        repo.applyPlan(series, AutoGlossary.plan(series, emptyList(), listOf(AutoGlossary.Term("王都", "the capital", 5), AutoGlossary.Term("ギルド", "the guild", 4))))
+    fun aTermTheBuildNoLongerFindsIsMarkedAndLeavesThePrompt() = runBlocking {
+        repo.applyPlan(
+            series,
+            AutoGlossary.plan(
+                series, emptyList(),
+                listOf(AutoGlossary.Term("王都", "the capital", 5), AutoGlossary.Term("ギルド", "the guild", 4)),
+                lines("王都" to "the capital", "ギルド" to "the guild"),
+            ),
+        )
         repo.upsert(entry("ミナ", "Meena"))
         assertEquals(3, repo.entries(series).size)
 
-        repo.applyPlan(series, AutoGlossary.plan(series, repo.entries(series), listOf(AutoGlossary.Term("王都", "the capital", 5))))
+        repo.applyPlan(
+            series,
+            AutoGlossary.plan(series, repo.entries(series), listOf(AutoGlossary.Term("王都", "the capital", 5)), lines("王都" to "the capital")),
+        )
 
-        val terms = repo.entries(series).map { it.source }
-        assertEquals(setOf("ミナ", "王都"), terms.toSet())
-        assertTrue("his term was deleted with the app's own", terms.contains("ミナ"))
+        val terms = repo.entries(series)
+        assertEquals("a term was deleted", setOf("ミナ", "王都", "ギルド"), terms.map { it.source }.toSet())
+        assertTrue("his term was marked with the app's own", terms.single { it.source == "ミナ" }.uncertain == false)
+        // Out of what the engines are told, until a build finds it again.
+        assertEquals(setOf("ミナ", "王都"), repo.forSeries(series).keys)
     }
 
     /** The same term with the same rendering, built twice, is one row and not two. */
     @Test
     fun theSameBuildTwiceWritesTheTermOnce() = runBlocking {
         val found = listOf(AutoGlossary.Term("王都", "the capital", 5))
-        repeat(2) { repo.applyPlan(series, AutoGlossary.plan(series, repo.entries(series), found)) }
+        val lines = lines("王都" to "the capital")
+        repeat(2) { repo.applyPlan(series, AutoGlossary.plan(series, repo.entries(series), found, lines)) }
 
         val terms = repo.entries(series)
         assertEquals("the second build wrote the same term again: ${terms.map { it.source }}", 1, terms.size)

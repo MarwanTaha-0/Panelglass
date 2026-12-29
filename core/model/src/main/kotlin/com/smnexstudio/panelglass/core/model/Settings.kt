@@ -60,6 +60,13 @@ data class Settings(
      * Only an engine that can read a crop uses this ([EngineId.readsCrops]); for the rest it changes nothing.
      */
     val sendImagesToEngine: Boolean = false,
+    /**
+     * Whether a series' own glossary is built by itself after a finished chapter.
+     *
+     * On unless he turns it off: the build is what gives a series its names and, with them, the characters' genders. Off
+     * stops only the automatic run - the Studio's own build still works - and touches nothing already stored.
+     */
+    val autoGlossary: Boolean = true,
     val adBlockDefault: Boolean = true,
     /** Hide the boxes a page draws itself; its own switch, and [Site.hideAdBoxes] overrides it site by site. */
     val hideAdBoxesDefault: Boolean = true,
@@ -241,6 +248,15 @@ data class Settings(
     val customThinkingCaps: Map<String, Map<String, String>> = emptyMap(),
     /** When [customThinkingCaps] was written for an entry: the facts expire rather than being trusted for ever. */
     val customThinkingCapsAt: Map<String, Long> = emptyMap(),
+    /**
+     * What one entry learned about one model's thinking control, keyed `"<entry id>|<model id>"`: the field that worked
+     * (the field and its value, as the engine stores it), or [CustomAiEntry.THINKING_REFUSED] when the model refused
+     * the route's own field.
+     *
+     * Per model rather than per entry because one entry holds several models, and a control that stops one is a 400 on
+     * the next: the answer a probe found for one model is not evidence about another.
+     */
+    val customThinkingProfiles: Map<String, String> = emptyMap(),
     /**
      * The addressing segment each route puts in front of its model ids, learned from that route's own list, keyed by
      * the normalised server address. A route that has taught nothing has no entry here, and its ids are stored and sent

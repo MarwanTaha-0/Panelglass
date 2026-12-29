@@ -207,6 +207,14 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     secondary = stringResource(UiR.string.set_engine_send_images_note),
                 ) { vm.setSendImagesToEngine(it) }
             }
+            CardDivider()
+            // The automatic glossary, on unless he turns it off. It stops the build that runs after a finished chapter
+            // and nothing else: no stored term is deleted, an entry he wrote stays his, and the Studio's own build is a
+            // press he makes and is never gated by this.
+            ToggleCardRow(
+                stringResource(UiR.string.set_auto_glossary), s.autoGlossary,
+                secondary = stringResource(UiR.string.set_auto_glossary_note),
+            ) { vm.setAutoGlossary(it) }
         }
 
         SectionLabel(stringResource(UiR.string.set_engines_device))
@@ -1440,8 +1448,9 @@ private fun BackupPage(vm: SettingsViewModel, onBack: (() -> Unit)?) {
                 // carries no font files, so a pick naming one this phone does not have could not letter a page.
                 val fonts = if (s.summary.fontsMissing == 0) "" else
                     "\n" + numberedString(UiR.string.backup_fonts_missing, s.summary.fontsMissing)
-                // A setting too long for this version is named instead of being written as a shorter, broken value:
-                // his list of servers is one JSON string, and a cut one reads back as no servers at all.
+                // The settings a file may not set are named instead of being written: they are answers about where
+                // this phone's pages go and what it may do with them, and a file from another phone - or one he was
+                // sent - does not get to change them without a tap. Each one is answered back so he knows what stayed.
                 val refused = if (s.summary.settingsRefused.isEmpty()) "" else
                     "\n" + stringResource(UiR.string.backup_settings_refused, s.summary.settingsRefused.joinToString(", "))
                 val line = stringResource(UiR.string.backup_restored) + "\n" + backupCounts(s.summary) + folders + fonts + refused

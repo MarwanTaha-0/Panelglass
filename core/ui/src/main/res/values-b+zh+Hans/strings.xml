@@ -113,6 +113,9 @@
     <string name="key_title">%1$s 密钥</string>
     <string name="key_hint">API 密钥</string>
     <string name="key_hint_saved">API 密钥（已保存 · 留空则保留）</string>
+    <!-- Beside the key field: the key goes to the clipboard and is never shown. -->
+    <string name="key_copy">复制密钥</string>
+    <string name="key_copied">已复制</string>
     <string name="key_model">模型</string>
     <string name="key_model_shape_unknown">此服务器尚未给出其模型 ID 的格式，因此列表按原样显示；ID 本身按你输入的原样保存并发送。</string>
     <string name="key_model_not_for_chat">不适用于翻译</string>
@@ -804,6 +807,9 @@
     <string name="set_engine_batches">批次首选引擎</string>
     <string name="set_engine_send_images">发送图片而不是文字</string>
     <string name="set_engine_send_images_note">关闭时，手机读取页面文字，只发送文字。开启时，每个气泡的图片都会发给引擎，由引擎自己识别文字，每页会消耗多得多的令牌。</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">自动建立术语表</string>
+    <string name="set_auto_glossary_note">每章完成后自动建立该系列的术语表。关闭不会删除任何已保存的词条，Studio 里的手动建立照常可用。</string>
     <string name="set_page_languages">语言、备注与音效</string>
     <string name="set_page_languages_short">语言与备注</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 音效：%3$s</string>
@@ -838,7 +844,7 @@
     <string name="backup_note">备份是保存在你所选位置的文件。它不包含 API 密钥、其他设置、已下载的模型或工作室文件。</string>
     <string name="backup_pick_folders">请在这台手机上重新选择这些文件夹：%1$s。</string>
     <string name="backup_fonts_missing">此备份中有 %1$d 个字体选择在本机上没有。打开“来自备份的字体”以下载它们，或保留自动。</string>
-    <string name="backup_settings_refused">此备份中有 %1$s 项设置超出本版本的长度，未予恢复。没有任何内容被截断。</string>
+    <string name="backup_settings_refused">备份中的这些设置留在了制作它的手机上，本机保留自己的设置：%1$s</string>
     <string name="backup_fonts_done">完成</string>
     <string name="backup_fonts_retry">重试</string>
     <string name="backup_fonts_downloading">正在下载…</string>

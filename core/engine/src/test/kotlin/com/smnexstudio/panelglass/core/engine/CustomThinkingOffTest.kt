@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.engine
 
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
+import com.smnexstudio.panelglass.core.engine.llm.ThinkingPolicy
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.CustomProvider
 import com.smnexstudio.panelglass.core.model.EngineException
@@ -44,14 +45,24 @@ class CustomThinkingOffTest {
     private val req = TranslateRequest(items, Lang.JA, Lang.EN)
     private val ok = """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]"},"finish_reason":"stop"}]}"""
 
+    /** The same page, from a reply that says the model thought before it wrote it. */
+    private val thoughtOk =
+        """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]"},"finish_reason":"stop"}],""" +
+            """"usage":{"completion_tokens_details":{"reasoning_tokens":40}}}"""
+
+    /** The same page, from a reply whose own usage says no reasoning at all: the degree worked. */
+    private val zeroThoughtOk =
+        """{"choices":[{"message":{"content":"[{\"i\":0,\"text\":\"Hello\"}]"},"finish_reason":"stop"}],""" +
+            """"usage":{"completion_tokens_details":{"reasoning_tokens":0}}}"""
+
     @BeforeEach fun start() { server = MockWebServer(); server.start() }
     @AfterEach fun stop() { server.shutdown() }
 
-    private suspend fun engine(allowThinking: Boolean = false): CustomOpenAiEngine {
+    private suspend fun engine(allowThinking: Boolean = false, model: String = "my-model"): CustomOpenAiEngine {
         val base = server.url("/v1").toString()
         settings.setCustomBaseUrl(base)
-        settings.setModel(EngineId.CUSTOM, "my-model")
-        settings.setCustomKeys(listOf(CustomAiEntry("c1", base, "my-model", 1, allowThinking = allowThinking)))
+        settings.setModel(EngineId.CUSTOM, model)
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", base, model, 1, allowThinking = allowThinking)))
         keys.setCustom("c1", "sk-custom")
         return CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
     }
@@ -204,5 +215,267 @@ class CustomThinkingOffTest {
         val e = assertThrows(EngineException::class.java) { runBlocking { engine().translate(req) } }
         val reason = (e.failure as EngineFailure.Unavailable).reason
         assertTrue("the page holds more text than one call may write" in reason, "the page's own cut lost its sentence: $reason")
+    }
+
+    /**
+     * An empty reply cut at the cap is a failure with a reason, never a blank page.
+     *
+     * Measured on Nemotron with no stop-thinking field: completion_tokens 1024, reasoning_tokens 1024, finish_reason
+     * "length", content empty. No degree may accept that as an answer - the cut is read before the content, so the walk
+     * goes on - and the last attempt ends in the sentence that says the model spent the ceiling thinking.
+     */
+    @Test
+    fun anEmptyReplyCutAfterThinkingFailsThePageAndIsNeverSaved() {
+        val empty = MockResponse().setBody(
+            """{"choices":[{"message":{"content":""},"finish_reason":"length"}],""" +
+                """"usage":{"completion_tokens":1024,"completion_tokens_details":{"reasoning_tokens":1024}}}""",
+        )
+        repeat(6) { server.enqueue(empty) }
+
+        val e = assertThrows(EngineException::class.java) {
+            runBlocking { engine(model = "nvidia/nemotron-3.5-lightning-30b-a3b").translate(req) }
+        }
+
+        val failure = e.failure
+        assertTrue(failure is EngineFailure.Unavailable, "an empty cut reply was not a failure: $failure")
+        val reason = (failure as EngineFailure.Unavailable).reason
+        assertTrue("after using 1024 of them to think" in reason, "the empty cut does not name the thinking: $reason")
+        // The cut was read before the content, so no degree took the empty answer as its own.
+        assertTrue(server.requestCount >= 3, "a degree accepted an empty cut reply: ${server.requestCount} requests")
+    }
+
+    /**
+     * A reply that thought is still a reply: the page is answered from it, not thrown away for the model's reasoning.
+     *
+     * Every degree this server takes comes back with reasoning tokens, so none of them stopped the thinking. The walk
+     * still costs its degrees, but the translation the model already produced is the page's answer, and what the entry
+     * learns for this model is that the field is accepted and the model thinks anyway - not that the server refused it.
+     */
+    @Test
+    fun aValidReplyThatThoughtIsKeptAsThePagesAnswer() = runBlocking {
+        repeat(4) { server.enqueue(MockResponse().setBody(thoughtOk)) }
+        val engine = engine(model = "vendor/mystery-7b")
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello"), out.map { it.text }, "a translation was thrown away because the model thought")
+        assertEquals(4, server.requestCount, "the walk asked more than its degrees")
+        val learned = settings.customThinkingProfile("c1", "vendor/mystery-7b")
+        assertTrue(
+            learned != null && learned.startsWith(CustomAiEntry.THINKING_STILL + "|"),
+            "what was learned is not an accepted-but-still-thinking field: $learned",
+        )
+        assertTrue(learned!!.contains("reasoning_effort"), "the field that was accepted was not written down: $learned")
+    }
+
+    /**
+     * The walk goes on past a degree that thought, and a later degree that stops it is the one remembered.
+     *
+     * The first degree is accepted and the reply says the model thought; the second comes back with no reasoning at all,
+     * which is that degree working. The page is answered by the second, and the entry learns the field that worked.
+     */
+    @Test
+    fun theWalkStillReachesADegreeThatStopsThinking() = runBlocking {
+        server.enqueue(MockResponse().setBody(thoughtOk))
+        server.enqueue(MockResponse().setBody(zeroThoughtOk))
+        val engine = engine(model = "vendor/mystery-7b")
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello"), out.map { it.text })
+        assertEquals(2, server.requestCount, "the walk stopped before the degree that worked")
+        assertTrue(bodyOf(server.takeRequest()).containsKey("reasoning_effort"))
+        assertTrue(bodyOf(server.takeRequest()).containsKey("chat_template_kwargs"), "the next degree was not tried")
+        val learned = settings.customThinkingProfile("c1", "vendor/mystery-7b")
+        assertTrue(
+            learned != null && learned.contains("chat_template_kwargs") && !learned.startsWith(CustomAiEntry.THINKING_STILL),
+            "the degree that worked was not the one remembered: $learned",
+        )
+    }
+
+    /**
+     * A model that never stops thinking costs one request on the pages after the first, and still answers.
+     *
+     * The first page paid the walk and kept its answer; every page after it sends the one field that was accepted and
+     * takes what comes back, because a walk it has already lost is not worth paying for again.
+     */
+    @Test
+    fun aModelThatNeverStopsThinkingCostsOneRequestOnLaterPages() = runBlocking {
+        repeat(4) { server.enqueue(MockResponse().setBody(thoughtOk)) }
+        val engine = engine(model = "vendor/mystery-7b")
+        engine.translate(req)
+        assertEquals(4, server.requestCount)
+        repeat(4) { server.takeRequest() }
+        val before = server.requestCount
+
+        server.enqueue(MockResponse().setBody(thoughtOk))
+        val second = engine.translate(req)
+
+        assertEquals(listOf("Hello"), second.map { it.text })
+        assertEquals(before + 1, server.requestCount, "a settled model was walked again")
+        assertEquals("none", bodyOf(server.takeRequest())["reasoning_effort"]?.jsonPrimitive?.content)
+    }
+
+    /**
+     * The same degrees are tried whatever the model is called: the ladder is the protocol's, not a model's.
+     *
+     * Measured on NVIDIA's qwen4 through Custom AI: `reasoning_effort: "none"` stopped the thinking in 3.9 s with zero
+     * thinking tokens, `minimal` came back HTTP 400, and the same request with neither thought for 14-38 s. So the effort
+     * field is the first degree for every id, the lowest effort value is the last one (Marwan's call: it stays in the
+     * app), and what a server takes is decided by its own answer.
+     */
+    @Test
+    fun theFirstDegreeIsTheEffortFieldAndMinimalIsTheLastDegree() = runBlocking {
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = engine(model = "qwen/qwen4-35b-a3b")
+
+        engine.translate(req)
+
+        val body = bodyOf(server.takeRequest())
+        assertEquals("none", body["reasoning_effort"]?.jsonPrimitive?.content)
+        assertFalse(body.toString().contains("minimal"), "a later degree was sent before the first was judged: $body")
+        assertEquals(1, server.requestCount, "the field is documented, so it is sent once and not probed")
+    }
+
+    /**
+     * Every id takes the same path, including the ids NVIDIA's own catalogue serves, because nothing reads the name.
+     *
+     * The ids below are the ones the catalogue answered with when this was written, and the same assertions hold for an
+     * id nobody has ever seen: the walk is the protocol's order of fields, and the server's answer decides which of them
+     * works.
+     */
+    @Test
+    fun everyIdTakesTheSamePathWhateverItIsCalled() {
+        val ids = listOf(
+            "qwen/qwen4-35b-a3b",
+            "nvidia/nemotron-3-ultra-550b-a55b",
+            "z-ai/glm-5.3-flash",
+            "vendor/mystery-7b",
+            "Qwen/Qwen3-235B-A22B",
+        )
+        for (id in ids) {
+            val ladder = ThinkingPolicy.ladder(CustomProvider.CUSTOM, anthropic = false, model = id)
+            assertEquals("reasoning_effort", ladder.first().fields.first().first, id)
+            assertEquals("none", ladder.first().fields.first().second.jsonPrimitive.content, id)
+            // Marwan's call: the lowest effort value stays in the app, as the last degree, so a server that refuses it
+            // pays one dropped field and nothing else.
+            assertTrue(
+                ladder.last().fields.any { (_, v) -> v.toString().contains("minimal") },
+                "$id did not end on the effort value the ladder carries last",
+            )
+        }
+        // OpenRouter keeps its own switch: its reasoning object is what it documents, not the effort field.
+        val openRouter = ThinkingPolicy.ask(CustomProvider.OPENROUTER, anthropic = false, model = "qwen/qwen-2.5-72b-instruct")
+        assertEquals("reasoning", openRouter.fields.first().first)
+    }
+
+    /** A 400 that names nothing is still the field's refusal on these routes: the page is asked again without it. */
+    @Test
+    fun aRefusedThinkingFieldIsDroppedAndThePageGoesOn() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Invalid request"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = engine(model = "qwen/qwen4-35b-a3b")
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello"), out.map { it.text })
+        assertEquals(2, server.requestCount)
+        assertTrue(bodyOf(server.takeRequest()).containsKey("reasoning_effort"), "the first request carried the field")
+        assertFalse(bodyOf(server.takeRequest()).containsKey("reasoning_effort"), "the second request carried it again")
+    }
+
+    /**
+     * A 422 on a field the app added is that field being refused, not the page failing.
+     *
+     * NVIDIA answers a top-level `enable_thinking` with 422 and an effort value it does not take with 400: the same
+     * refusal in two statuses. Dropping the field and going on is what the walk is for; failing the page would make a
+     * server's spelling of "unknown parameter" look like a broken page.
+     */
+    @Test
+    fun aFieldRefusedWith422IsDroppedLikeA400() = runBlocking {
+        server.enqueue(
+            MockResponse().setResponseCode(422)
+                .setBody("""{"error":{"message":"Unsupported parameter: enable_thinking"}}"""),
+        )
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = engine(model = "vendor/mystery-7b")
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello"), out.map { it.text }, "a refused field failed the page")
+        assertEquals(2, server.requestCount, "the walk did not go on after a 422")
+        assertTrue(bodyOf(server.takeRequest()).containsKey("reasoning_effort"))
+        assertFalse(bodyOf(server.takeRequest()).containsKey("reasoning_effort"), "the refused field was sent again")
+    }
+
+    /** What one model refused is remembered for that model, and is not held against the next one on the entry. */
+    @Test
+    fun theRefusalIsRememberedForThatModelOnly() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Invalid request"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = engine(model = "qwen/qwen4-35b-a3b")
+        engine.translate(req)
+        server.takeRequest(); server.takeRequest()
+
+        // The same model again: no field, so no refusal to pay twice.
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(req)
+        assertFalse(bodyOf(server.takeRequest()).containsKey("reasoning_effort"), "a refusal was not remembered")
+
+        // Another model on the same entry: the field is sent again, because one model's refusal says nothing about it.
+        val base = server.url("/v1").toString()
+        settings.setCustomKeys(listOf(CustomAiEntry("c1", base, "nvidia/nemotron-4-340b-instruct", 1)))
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(req)
+        assertEquals("none", bodyOf(server.takeRequest())["reasoning_effort"]?.jsonPrimitive?.content)
+    }
+
+    /**
+     * A refusal recorded on the entry before models were remembered says nothing about a model the table documents.
+     *
+     * The entry-level flag was written when one mechanism per entry was all the app knew, and a phone that ran 0.9.3
+     * carries one for every model on that entry. A documented field is sent regardless: the flag is read only where the
+     * table has no row, which is the only case it was ever evidence about.
+     */
+    @Test
+    fun aStaleEntryRefusalDoesNotSilenceAModel() = runBlocking {
+        server.enqueue(MockResponse().setBody(ok))
+        val base = server.url("/v1").toString()
+        settings.setCustomBaseUrl(base)
+        settings.setModel(EngineId.CUSTOM, "qwen/qwen4-35b-a3b")
+        settings.setCustomKeys(
+            listOf(CustomAiEntry("c1", base, "qwen/qwen4-35b-a3b", 1, thinkingMode = CustomAiEntry.THINKING_REFUSED)),
+        )
+        keys.setCustom("c1", "sk-custom")
+        val engine = CustomOpenAiEngine(testSupport(), keys, settings).apply { allowHttpForTests = true }
+
+        engine.translate(req)
+
+        assertEquals("none", bodyOf(server.takeRequest())["reasoning_effort"]?.jsonPrimitive?.content, "a stale entry flag silenced a documented field")
+    }
+
+    /**
+     * An id no row claims is still asked something, and what answers is remembered for it.
+     *
+     * The default row is the fields a compatible server may take, in the order that costs least when refused: the effort
+     * field first, then the chat template's own switch. Nothing in the walk knows the name, so a model this app has never
+     * heard of is asked sensibly on its first page and starts at its own answer on the next one.
+     */
+    @Test
+    fun anUnknownModelIsAskedSomethingAndLearns() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(400).setBody("""{"error":{"message":"Invalid request"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+        val engine = engine(model = "vendor/mystery-7b")
+
+        engine.translate(req)
+
+        assertTrue(bodyOf(server.takeRequest()).containsKey("reasoning_effort"), "the default row's first degree was not sent")
+        assertTrue(bodyOf(server.takeRequest()).containsKey("chat_template_kwargs"), "the next degree was not tried")
+
+        // The next page starts at the field that answered: one request, no refusal paid twice.
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(req)
+        assertEquals(3, server.requestCount, "the second page paid for a degree the entry had already settled")
+        assertTrue(bodyOf(server.takeRequest()).containsKey("chat_template_kwargs"))
     }
 }

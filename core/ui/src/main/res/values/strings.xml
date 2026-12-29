@@ -161,6 +161,9 @@
     <string name="key_title">%1$s key</string>
     <string name="key_hint">API key</string>
     <string name="key_hint_saved">API key (saved · leave empty to keep)</string>
+    <!-- Beside the key field: the key goes to the clipboard and is never shown. -->
+    <string name="key_copy">Copy key</string>
+    <string name="key_copied">Copied</string>
     <string name="key_model">Model</string>
     <string name="key_model_shape_unknown">This server has not told us the shape of its model ids yet, so the list shows them as given. The id itself is saved and sent exactly as you type it.</string>
     <string name="key_model_not_for_chat">not for translation</string>
@@ -891,6 +894,9 @@
     <string name="set_engine_batches">Preferred engine for batches</string>
     <string name="set_engine_send_images">Send images instead of text</string>
     <string name="set_engine_send_images_note">Off, the phone reads the page\'s text and only words are sent. On, one picture per bubble goes to the engine, which reads the lettering itself: many more tokens per page.</string>
+    <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
+    <string name="set_auto_glossary">Build the glossary automatically</string>
+    <string name="set_auto_glossary_note">Builds the glossary of each series by itself after a finished chapter. Turning it off deletes nothing: the terms already stored stay, and the manual build in Studio still works.</string>
     <string name="set_page_languages">Languages, notes &amp; sound effects</string>
     <string name="set_page_languages_short">Languages &amp; notes</string>
     <string name="set_page_languages_sub">%1$s → %2$s · sound effects: %3$s</string>
@@ -926,7 +932,7 @@
     <string name="backup_note">A backup is a file you keep wherever you choose. It never holds API keys, other settings, downloaded models or Studio files.</string>
     <string name="backup_pick_folders">Pick these folders again on this phone: %1$s.</string>
     <string name="backup_fonts_missing">%1$d font choices in this backup are not on this phone. Open “Fonts from your backup” to download them, or keep Auto.</string>
-    <string name="backup_settings_refused">%1$s settings in this backup were too long for this version and were not restored. Nothing was cut.</string>
+    <string name="backup_settings_refused">These settings in the backup stayed on the phone that made it, so this phone kept its own: %1$s</string>
     <string name="backup_fonts_done">Done</string>
     <string name="backup_fonts_retry">Try again</string>
     <string name="backup_fonts_downloading">Downloading…</string>
