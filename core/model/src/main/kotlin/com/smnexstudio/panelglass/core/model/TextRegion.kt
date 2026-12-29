@@ -106,9 +106,13 @@ data class TextRegion(
      *
      * A region the engine has to read from its picture has no text of its own, so it is never judged here: the crop is
      * what is asked about, and a picture is not short.
+     *
+     * A sound effect is not a bubble either. It is drawn lettering with its own rules - the dictionary, the cache, the
+     * montage - and its own setting decides whether it is translated at all, so the length rule leaves it alone: ドン is
+     * two characters and is the sound a page most often makes.
      */
     fun tooShortToAsk(): Boolean {
-        if (unread) return false
+        if (unread || kind == RegionKind.SFX) return false
         val trimmed = text.trim()
         return trimmed.count { !it.isWhitespace() } < 3 || trimmed.none { it.isLetter() }
     }
