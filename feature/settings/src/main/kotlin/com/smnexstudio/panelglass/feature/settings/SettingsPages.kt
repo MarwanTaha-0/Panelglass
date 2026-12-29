@@ -217,16 +217,19 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
             ) { vm.setAutoGlossary(it) }
         }
 
+        // The discs below are the batch choice: a batch is what a list of engines is picked for, and the engine a page
+        // is read with stays where it is until he moves it in its own row above. Marwan's rule: nothing here may change
+        // the browsing engine, and no failure, migration or fallback may either.
         SectionLabel(stringResource(UiR.string.set_engines_device))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             val all = com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore.ALL_TAGS
-            EngineOption(EngineId.GOOGLE, s.readerEngineId == EngineId.GOOGLE,
-                numberedString(UiR.string.packs_count, all.count { packs.has(it) }, all.size), onSelect = { vm.selectEngine(EngineTarget.BROWSING, EngineId.GOOGLE) },
+            EngineOption(EngineId.GOOGLE, s.batchEngineId == EngineId.GOOGLE,
+                numberedString(UiR.string.packs_count, all.count { packs.has(it) }, all.size), onSelect = { vm.selectEngine(EngineTarget.BATCHES, EngineId.GOOGLE) },
                 trailing = { TextAction(stringResource(UiR.string.packs_manage)) { sheets.packs = true } })
             for (m in vm.localModels) {
                 val state by vm.modelStates.getValue(m).collectAsStateWithLifecycle()
                 CardDivider()
-                EngineOption(m.engineId, s.readerEngineId == m.engineId, localSubtitle(m, state), onSelect = { vm.selectEngine(EngineTarget.BROWSING, m.engineId) },
+                EngineOption(m.engineId, s.batchEngineId == m.engineId, localSubtitle(m, state), onSelect = { vm.selectEngine(EngineTarget.BATCHES, m.engineId) },
                     trailing = {
                         when (state) {
                             ModelState.Missing -> TextAction(stringResource(UiR.string.action_download)) { vm.downloadModel(m) }
@@ -259,7 +262,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                     CustomKeyRows(vm, sheets, s)
                     return@forEachIndexed
                 }
-                val selected = s.readerEngineId == e
+                val selected = s.batchEngineId == e
                 val hasKey = e in keys
                 val open = openCloud == e
                 val toggleDetails = { openCloud = if (open) null else e }
@@ -268,7 +271,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                         EngineId.GEMINI -> stringResource(UiR.string.set_engine_gemini_sub)
                         else -> s.modelFor(e)
                     },
-                    onSelect = { vm.selectEngine(EngineTarget.BROWSING, e) },
+                    onSelect = { vm.selectEngine(EngineTarget.BATCHES, e) },
                     onOpen = toggleDetails,
                     trailing = {
                         // The mark, not the "Key saved" chip: the chip took the width the engine's own name needed and

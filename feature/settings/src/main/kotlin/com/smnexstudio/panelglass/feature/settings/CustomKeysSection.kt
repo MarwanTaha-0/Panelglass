@@ -91,16 +91,17 @@ internal data class CustomKeyTarget(val entryId: String?)
  * and every Custom AI row goes unmarked, while the row that would be used says so in words instead of with a tick.
  */
 internal fun markedCustomEntry(s: Settings): String? =
-    if (s.readerEngineId == EngineId.CUSTOM) s.customKeyInUse()?.id else null
+    if (s.batchEngineId == EngineId.CUSTOM) s.customKeyInUse()?.id else null
 
 @Composable
 internal fun CustomKeyRows(vm: SettingsViewModel, sheets: SettingsSheets, s: Settings) {
     val keyed by vm.customKeysWithKey.collectAsStateWithLifecycle()
     // Two different questions, and they are not the same one: which entry the app would use (the note under the row
     // names it even while another engine translates) and which entry may draw the tick (only while Custom AI is the
-    // engine). markedCustomEntry answers the second for both this list and the order sheet.
+    // batch choice, which is what this list selects). markedCustomEntry answers the second for both this list and the
+    // order sheet.
     val inUse = s.customKeyInUse()
-    val customOn = s.readerEngineId == EngineId.CUSTOM
+    val customOn = s.batchEngineId == EngineId.CUSTOM
     val full = s.customKeys.size >= CustomAiEntry.MAX
     var deleting by remember { mutableStateOf<CustomAiEntry?>(null) }
 
@@ -117,7 +118,7 @@ internal fun CustomKeyRows(vm: SettingsViewModel, sheets: SettingsSheets, s: Set
             pickable = true,
             onPick = {
                 vm.selectCustomEntry(entry.id)
-                vm.selectEngine(EngineTarget.BROWSING, EngineId.CUSTOM)
+                vm.selectEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
             },
             onKey = { sheets.customKeyFor = CustomKeyTarget(entry.id) },
             onDelete = { deleting = entry },

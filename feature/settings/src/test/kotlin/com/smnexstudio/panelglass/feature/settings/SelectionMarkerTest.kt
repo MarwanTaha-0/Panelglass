@@ -33,7 +33,8 @@ import org.robolectric.annotation.Config
 /**
  * Exactly one engine reads as selected at any moment.
  *
- * The engine rows draw their own tick from the reader's engine, and the Custom AI rows draw theirs from the entry in use
+ * The engine rows draw their own tick from the batch engine - the choice the list sets - and the Custom AI rows draw
+ * theirs from the entry in use
  * - which is why the rule that decides the second one lives in one place ([markedCustomEntry]). He saw the two light up
  * together before the flat list existed: Gemini chosen, and a Custom AI key still marked. This walks the states that
  * can produce that and fails if two markers are ever shown, in the flat rows and in the order sheet.
@@ -92,7 +93,7 @@ class SelectionMarkerTest {
     @Test
     fun withAnotherEngineSelectedNoCustomKeyIsMarked() {
         threeKeys()
-        runBlocking { rig.settings.setEngine(EngineTarget.BROWSING, EngineId.GEMINI) }
+        runBlocking { rig.settings.setEngine(EngineTarget.BATCHES, EngineId.GEMINI) }
         drawRows()
         assertEquals("a Custom AI key is marked while Gemini is the engine", 0, markers())
         assertNull("the rule still names an entry in use", markedCustomEntry(settings()))
@@ -102,7 +103,7 @@ class SelectionMarkerTest {
     fun withCustomAiSelectedExactlyOneKeyIsMarked() {
         threeKeys()
         runBlocking {
-            rig.settings.setEngine(EngineTarget.BROWSING, EngineId.CUSTOM)
+            rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
             rig.settings.setCustomSelectedKey("c2")
         }
         drawRows()
@@ -113,18 +114,18 @@ class SelectionMarkerTest {
     fun choosingGeminiAfterACustomKeyClearsTheKeyAndTheReverseMarksIt() {
         threeKeys()
         runBlocking {
-            rig.settings.setEngine(EngineTarget.BROWSING, EngineId.CUSTOM)
+            rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
             rig.settings.setCustomSelectedKey("c1")
         }
         drawRows()
         assertEquals("the Custom AI key is not marked to begin with", 1, markers())
         // The path he named: with a Custom AI key selected, choose Gemini.
-        runBlocking { rig.settings.setEngine(EngineTarget.BROWSING, EngineId.GEMINI) }
+        runBlocking { rig.settings.setEngine(EngineTarget.BATCHES, EngineId.GEMINI) }
         compose.waitForIdle()
         assertEquals("the Custom AI key stayed marked after Gemini was chosen", 0, markers())
         // And back: choosing the Custom AI key marks it again, once.
         runBlocking {
-            rig.settings.setEngine(EngineTarget.BROWSING, EngineId.CUSTOM)
+            rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
             rig.settings.setCustomSelectedKey("c1")
         }
         compose.waitForIdle()
@@ -135,7 +136,7 @@ class SelectionMarkerTest {
     fun autoSwitchOnStillMarksExactlyOneKey() {
         threeKeys()
         runBlocking {
-            rig.settings.setEngine(EngineTarget.BROWSING, EngineId.CUSTOM)
+            rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
             rig.settings.setAutoSwitchCustomKeys(true)
         }
         drawRows()
@@ -146,7 +147,7 @@ class SelectionMarkerTest {
     fun deletingTheSelectedKeyMarksTheOneThatTakesOver() {
         threeKeys()
         runBlocking {
-            rig.settings.setEngine(EngineTarget.BROWSING, EngineId.CUSTOM)
+            rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
             rig.settings.setCustomSelectedKey("c2")
         }
         drawRows()
@@ -162,7 +163,7 @@ class SelectionMarkerTest {
     fun reorderingLeavesExactlyOneKeyMarked() {
         threeKeys()
         runBlocking {
-            rig.settings.setEngine(EngineTarget.BROWSING, EngineId.CUSTOM)
+            rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
             rig.settings.setCustomSelectedKey("c2")
         }
         drawRows()
@@ -177,7 +178,7 @@ class SelectionMarkerTest {
     fun aKeyWithNoModelIsStillJustOneMarker() {
         runBlocking {
             rig.settings.setCustomKeys(listOf(CustomAiEntry("c1", "https://api.openai.com/v1", "", 1)))
-            rig.settings.setEngine(EngineTarget.BROWSING, EngineId.CUSTOM)
+            rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
             rig.settings.setCustomSelectedKey("c1")
         }
         drawRows()
@@ -187,7 +188,7 @@ class SelectionMarkerTest {
     @Test
     fun theOrderSheetMarksNoEntryWhileAnotherEngineTranslates() {
         threeKeys()
-        runBlocking { rig.settings.setEngine(EngineTarget.BROWSING, EngineId.GEMINI) }
+        runBlocking { rig.settings.setEngine(EngineTarget.BATCHES, EngineId.GEMINI) }
         drawOrderSheet()
         assertEquals("the order sheet still says a key is in use while Gemini translates", 0, chips())
     }
@@ -196,7 +197,7 @@ class SelectionMarkerTest {
     fun theOrderSheetMarksTheKeyInUseOnce() {
         threeKeys()
         runBlocking {
-            rig.settings.setEngine(EngineTarget.BROWSING, EngineId.CUSTOM)
+            rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
             rig.settings.setCustomSelectedKey("c2")
         }
         drawOrderSheet()
