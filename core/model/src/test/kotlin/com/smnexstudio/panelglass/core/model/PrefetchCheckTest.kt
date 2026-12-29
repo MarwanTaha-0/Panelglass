@@ -168,8 +168,8 @@ class PrefetchCheckTest {
         assertEquals(PrefetchVerdict.REJECTED, offscreenVerdict(checks, "plain.example", "MLKIT", 1f))
         // A hidden window that cannot draw this site does not take away the path the site already passed.
         assertEquals(PrefetchVerdict.TRUSTED, prefetchVerdict(checks, "plain.example", "MLKIT", 1f))
-        // And another zoom is another question.
-        assertEquals(PrefetchVerdict.UNCHECKED, offscreenVerdict(checks, "plain.example", "MLKIT", 1.4f))
+        // And another band is another question: 2.5 is over the middle band's own end.
+        assertEquals(PrefetchVerdict.UNCHECKED, offscreenVerdict(checks, "plain.example", "MLKIT", 2.5f))
     }
 
     @Test fun oneVerdictLandingDoesNotClearTheOther() = runBlocking {
@@ -207,8 +207,8 @@ class PrefetchCheckTest {
         val disagreed = setOf(prefetchEntry("tiles.example", "MLKIT", 1f, agrees = false))
         assertEquals(PrefetchVerdict.REJECTED, prefetchVerdict(disagreed, "tiles.example", "MLKIT", 1f))
         assertFalse(prefetchCannotFetch(disagreed, "tiles.example", "MLKIT", 1f))
-        // And another zoom is another question.
-        assertFalse(prefetchCannotFetch(checks, "canvas.example", "MLKIT", 1.4f))
+        // And another band is another question.
+        assertFalse(prefetchCannotFetch(checks, "canvas.example", "MLKIT", 2.5f))
     }
 
     @Test fun theNewestIdentityAnswerReplacesTheOldOne() = runBlocking {

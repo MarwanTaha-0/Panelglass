@@ -1677,6 +1677,7 @@ class SettingsRepository @Inject constructor(
             "engineId" to "the one engine the app had before it was split in two; read only while the reader's and the batch's choice are unset, then migrated into them",
             "bubbleFont" to "the font name from before the Studio's fonts; read only while the reader's font is unset, and it names a font this phone has",
             "prefetchChecks" to "what this phone's pages answered when they were checked for prepare-ahead: evidence, not a preference",
+            "batchCustomSelectedId" to "which of his own Custom AI entries the Studio's batches translate with: an answer about this phone's keys, left out and refused on the way in like the reader's own pick",
             "customRoutePrefixes" to "the addressing segment each server puts in front of its model ids: learned from that server's own list and cheap to learn again, so a file from another phone must not carry one",
             "customModelLists" to "the last model list each of his own Custom AI servers answered with: a cache the sheet opens on, fetched again on demand and never a source of truth",
             "customThinkingCaps" to "what those model lists said about turning thinking off, per model: read from the same reply as the list, expired after a week, and never a source of truth",

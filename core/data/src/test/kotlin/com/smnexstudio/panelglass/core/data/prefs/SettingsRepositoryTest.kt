@@ -278,10 +278,10 @@ class SettingsRepositoryTest {
 
         repo.setBatchCustomSelectedKey("c2")
 
-        assertEquals("the reader's key moved with the batch pick", "c1", repo.current().customKeyInUse()?.id)
-        assertEquals("the batch pick was not stored", "c2", repo.current().batchCustomKeyInUse()?.id)
+        assertEquals("c1", repo.current().customKeyInUse()?.id, "the reader's key moved with the batch pick")
+        assertEquals("c2", repo.current().batchCustomKeyInUse()?.id, "the batch pick was not stored")
         repo.setCustomSelectedKey("c2")
-        assertEquals("the reader's pick moved the batch one", "c2", repo.current().batchCustomKeyInUse()?.id)
+        assertEquals("c2", repo.current().batchCustomKeyInUse()?.id, "the reader's pick moved the batch one")
         repo.setCustomSelectedKey("c1")
         assertEquals("c2", repo.current().batchCustomKeyInUse()?.id, "the batch pick followed the reader's")
     }
@@ -295,8 +295,8 @@ class SettingsRepositoryTest {
 
         repo.setCustomKeys(listOf(one))
 
-        assertEquals("a deleted entry is still the batch's pick", null, repo.current().batchCustomSelectedId)
-        assertEquals("the batch falls back to the head of his order", "c1", repo.current().batchCustomKeyInUse()?.id)
+        assertEquals(null, repo.current().batchCustomSelectedId, "a deleted entry is still the batch's pick")
+        assertEquals("c1", repo.current().batchCustomKeyInUse()?.id, "the batch falls back to the head of his order")
     }
 
     /** Gloss and Overlay were removed on 2026-10-18: a saved one reads back as the default, Skip. */
