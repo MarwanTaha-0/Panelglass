@@ -19,7 +19,6 @@ import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.jsonObject
 import kotlinx.serialization.json.jsonPrimitive
 import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.SocketPolicy
 import okhttp3.mockwebserver.MockWebServer
 import org.junit.jupiter.api.AfterEach
 import org.junit.jupiter.api.Assertions.assertEquals
@@ -110,10 +109,16 @@ class CustomThinkingOffTest {
         assertEquals(1, server.requestCount, "a reply that said nothing about reasoning was judged twice")
     }
 
-    /** A network failure is no verdict at all: nothing is written, and the page's own ladder stays the fallback. */
+    /**
+     * A rate limit is no verdict at all: nothing is written, and the page's own ladder stays the fallback.
+     *
+     * The same branch answers a socket failure - the support layer types an IOException as a failure of the call, and
+     * anything that is not a 400 or a 422 defers - but a dropped socket cannot be exercised here: the plain JVM unit
+     * test has no Robolectric, and the support layer logs the failure through android.util.Log before it throws.
+     */
     @Test
-    fun theProbeDefersOnANetworkFailureInsteadOfRefusing() = runBlocking {
-        server.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+    fun theProbeDefersOnARateLimitInsteadOfRefusing() = runBlocking {
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"rate limited"}}"""))
 
         val out = probed()
 
