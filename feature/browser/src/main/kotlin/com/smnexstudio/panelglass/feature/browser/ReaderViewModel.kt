@@ -891,7 +891,16 @@ class ReaderViewModel @Inject constructor(
         }
         refreshPrefetchNetwork()
         if (settings.value.readerPrefetch <= 0 || !prefetchNetworkAllowed.value) {
+            // The bar is told which of the two it is, in the same words the plan's own early stop uses: a reader with
+            // prepare-ahead off and one on a metered connection looked the same - a line that never changed - and the
+            // two states that name them were only ever written by a plan that had already started.
             noteGate("gate SKIPPED pages=${settings.value.readerPrefetch} network=$prefetchNetworkAllowed")
+            setGate(
+                prefetchWhyAfterPlan(
+                    prepareAheadOn = settings.value.readerPrefetch > 0,
+                    networkAllowed = prefetchNetworkAllowed.value,
+                ),
+            )
             return
         }
         val view = web ?: return
