@@ -141,7 +141,7 @@ class CustomOpenAiEngine @Inject constructor(
      * the JSON contract, the pair contract, the numbered and plain turns, and PLaMo. Without it a batch that moved off a
      * model went on asking the one it left, in every shape but the JSON one.
      */
-    private fun entryNamed(id: String?): CustomAiEntry? {
+    private suspend fun entryNamed(id: String?): CustomAiEntry? {
         val s = settings.current()
         return id?.let { want -> s.customKeys.firstOrNull { it.id == want } } ?: s.customKeyInUse()
     }
