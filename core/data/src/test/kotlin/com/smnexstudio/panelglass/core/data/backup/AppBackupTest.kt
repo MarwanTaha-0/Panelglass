@@ -54,20 +54,13 @@ class AppBackupTest {
         override fun size(id: String) = sizes[id] ?: 0
     }
 
-    /** The key store as a restore sees it: the ids it was told to forget. */
-    private class Keys : KeyBinding {
-        val forgotten = mutableSetOf<String>()
-        override suspend fun forget(ids: Collection<String>) { forgotten += ids }
-    }
-
     private class Phone(
         val db: PanelglassDb,
         val settings: SettingsRepository,
         val fonts: Fonts = Fonts(),
-        val keys: Keys = Keys(),
         val extras: Extras = Extras(),
     ) {
-        val backup = AppBackup(db, settings, extra = extras, fonts = fonts, keys = keys)
+        val backup = AppBackup(db, settings, extra = extras, fonts = fonts)
             .apply { now = { 1_700_000_000_000 } }
     }
 
@@ -119,14 +112,14 @@ class AppBackupTest {
     }
 
     /**
-     * A file that names an entry at another address does not hand it the key typed for the old one.
+     * A file cannot name this phone's Custom AI entries.
      *
-     * The key is not in the file - it never is - it is on the phone, filed under the entry's id. So a file naming `c1`
-     * at another server was the way a secret reached a server that never had it, on the app's own next call.
+     * The list is left out of the file on the way out and refused on the way in: an address is where this phone's pages
+     * go on the next translation, and a file that moved one would move the key typed for it too. A file from an older
+     * build still names the list - the export used to carry it - so the refusal is what answers it: the phone keeps its
+     * own entry, its lock and its key, and the screen is told the list stayed this phone's.
      */
-    @Test fun aRestoredEntryAtAnotherAddressLosesItsKey() = runBlocking {
-        // A file that still names its entries - an older build's, or one written by hand: the export carries no entry
-        // list any more, and the guard is what answers the file that does.
+    @Test fun aFileThatNamesEntriesDoesNotMoveThem() = runBlocking {
         val file = BackupFile(
             settings = mapOf(
                 "customKeys" to """[{"id":"c1","baseUrl":"https://elsewhere.example/v1","model":"m1","number":1}]""",
@@ -136,28 +129,36 @@ class AppBackupTest {
         val mine = phone()
         mine.settings.setCustomKeys(
             listOf(
-                CustomAiEntry("c1", "https://one.example/v1", "m1", 1),
-                CustomAiEntry("c2", "https://two.example/v1", "m2", 2),
+                CustomAiEntry("c1", "https://one.example/v1", "m1", 1, contract = "PLAIN_INSTRUCTION", contractLocked = true),
             ),
         )
-        mine.backup.restore(file)
+        val summary = mine.backup.restore(file)
 
-        // c1 moved to another server, and c2 is not in the file at all: both keys would have had no entry left to use.
-        assertEquals(setOf("c1", "c2"), mine.keys.forgotten)
-        assertEquals("https://elsewhere.example/v1", mine.settings.current().customKeys.single().baseUrl)
+        val kept = mine.settings.current().customKeys.single()
+        assertEquals("the file's address was written", "https://one.example/v1", kept.baseUrl)
+        assertEquals("PLAIN_INSTRUCTION", kept.contract)
+        assertTrue("the lock did not stay with this phone's entry", kept.contractLocked)
+        assertTrue(
+            "the screen was not told the entry list stayed this phone's: ${summary.settingsRefused}",
+            "customKeys" in summary.settingsRefused,
+        )
     }
 
-    /** An entry the file left as it was keeps its key: a restore does not ask for what was never in question. */
-    @Test fun aRestoredEntryTheFileDidNotMoveKeepsItsKey() = runBlocking {
-        val other = phone()
-        other.settings.setCustomKeys(listOf(CustomAiEntry("c1", "https://one.example/v1/", "m1", 1)))
-        val file = other.backup.create("1.0.0")
+    /** Whether the network may be spent on a prefetch or a download is this phone's answer, and a file does not give it. */
+    @Test fun aRestoreDoesNotChangeWhatTheNetworkMayBeSpentOn() = runBlocking {
+        val file = BackupFile(settings = mapOf("prefetchWifiOnly" to "true", "downloadWifiOnly" to "true"))
 
         val mine = phone()
-        mine.settings.setCustomKeys(listOf(CustomAiEntry("c1", "https://one.example/v1", "m1", 1)))
-        mine.backup.restore(mine.backup.read(ByteArrayInputStream(bytes(other, file))))
+        val before = mine.settings.current()
+        val summary = mine.backup.restore(file)
+        val after = mine.settings.current()
 
-        assertTrue("an unchanged entry was made to ask for its key again: ${mine.keys.forgotten}", mine.keys.forgotten.isEmpty())
+        assertEquals("the file's prefetch preference was applied", before.prefetchWifiOnly, after.prefetchWifiOnly)
+        assertEquals("the file's download preference was applied", before.downloadWifiOnly, after.downloadWifiOnly)
+        assertTrue(
+            "the screen was not told: ${summary.settingsRefused}",
+            "prefetchWifiOnly" in summary.settingsRefused && "downloadWifiOnly" in summary.settingsRefused,
+        )
     }
 
     /**
@@ -228,7 +229,6 @@ class AppBackupTest {
     @Test fun theSettingsComeBackOnAnotherPhone() = runBlocking {
         val old = phone()
         old.settings.setReaderPrefetch(7)
-        old.settings.setPrefetchWifiOnly(false)
         old.settings.setReaderEngine(EngineId.GEMINI)
         old.settings.setStudioTrashDays(30)
         val file = old.backup.create("1.0.0", mihonFolder = "Mihon", saveFolder = "Downloads")
@@ -237,7 +237,6 @@ class AppBackupTest {
         val summary = new.backup.restore(new.backup.read(ByteArrayInputStream(bytes(old, file))))
         val after = new.settings.current()
         assertEquals(7, after.readerPrefetch)
-        assertFalse(after.prefetchWifiOnly)
         assertEquals(EngineId.GEMINI, after.readerEngineId)
         // The trash limits are stored but not on the Settings value object, so the round trip is read where it lives.
         assertEquals("30", new.settings.backupSettings()["studioTrashDays"])

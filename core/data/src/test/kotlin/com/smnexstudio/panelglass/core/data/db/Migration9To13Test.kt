@@ -175,8 +175,11 @@ class Migration9To13Test {
             assertNull(term.pronounDissentValue)
             assertEquals(0, term.pronounDissent)
             assertFalse(term.uncertain)
-            // And a row written now carries both, so a build can record them.
-            db.glossary().upsert(term.copy(id = 0, source = "バン", pronounDissent = 1, pronounDissentValue = Pronoun.HE))
+            // And a row the app's own build wrote carries both, so a build can record them: only the app's own rows are
+            // ever marked, never one he typed himself, which is why the row here is an auto one.
+            db.glossary().upsert(
+                term.copy(id = 0, source = "バン", pronounDissent = 1, pronounDissentValue = Pronoun.HE, auto = true),
+            )
             db.glossary().markUncertain(db.glossary().forSeries("studio/7").single { it.source == "バン" }.id)
             val moved = db.glossary().forSeries("studio/7").single { it.source == "バン" }
             assertEquals(Pronoun.HE, moved.pronounDissentValue)

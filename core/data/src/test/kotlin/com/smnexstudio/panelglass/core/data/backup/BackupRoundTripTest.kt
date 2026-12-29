@@ -123,8 +123,11 @@ class BackupRoundTripTest {
         assertTrue("no folder permission is restored", SettingsRepository(after).current().mihonTreeUri == null)
     }
 
-    /** The locks on a shape and on a header ride in the entry they were set on: the other phone gets them back. */
-    @Test fun aLockedShapeComesBackWithItsEntry() = runBlocking {
+    /**
+     * The entry list is not in a file: a server and the shape and header typed for it are where this phone's pages go,
+     * so the export leaves them out and a file that still names them is refused rather than written.
+     */
+    @Test fun theEntryListStaysThisPhones() = runBlocking {
         val before = MemoryDataStore()
         SettingsRepository(before).setCustomKeys(
             listOf(
@@ -136,19 +139,17 @@ class BackupRoundTripTest {
             ),
         )
         val phoneA = AppBackup(db(), SettingsRepository(before), Extras("ar", emptySet()), fonts = Bundled())
+        assertTrue("the entries travelled in a file", "customKeys" !in SettingsRepository(before).backupSettings())
         val bytes = ByteArrayOutputStream()
             .also { phoneA.write(phoneA.create("0.9.2", mihonFolder = null, saveFolder = null), it) }
             .toByteArray()
 
         val after = MemoryDataStore()
         val phoneB = AppBackup(db(), SettingsRepository(after), Extras("en", emptySet()), fonts = Bundled())
-        phoneB.restore(phoneB.read(ByteArrayInputStream(bytes)))
+        val summary = phoneB.restore(phoneB.read(ByteArrayInputStream(bytes)))
 
-        val restored = SettingsRepository(after).current().customKeys.single()
-        assertEquals("PLAIN_INSTRUCTION", restored.contract)
-        assertTrue("the lock did not come back with its entry", restored.contractLocked)
-        assertEquals(CustomAuth.X_API_KEY, restored.auth)
-        assertTrue("the header lock did not come back with its entry", restored.authLocked)
+        assertTrue("a file's entries were written", SettingsRepository(after).current().customKeys.isEmpty())
+        assertTrue("the screen was not told: ${summary.settingsRefused}", "customKeys" in summary.settingsRefused)
     }
 
     private companion object {

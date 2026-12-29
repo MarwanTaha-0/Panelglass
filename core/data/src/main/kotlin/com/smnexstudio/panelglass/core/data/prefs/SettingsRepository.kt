@@ -384,23 +384,6 @@ class SettingsRepository @Inject constructor(
             .getOrDefault(emptyMap())
     }
 
-    /**
-     * The Custom AI entries a backup's settings name, or null when the file says nothing about them.
-     *
-     * Read before the write a restore makes, so the keys an entry's new address must not inherit are dropped first: a
-     * key belongs to the address it was typed for, and the file carries the entries but never the keys.
-     */
-    fun customKeysIn(values: Map<String, String>): List<CustomAiEntry>? = values[K.customKeys.name]?.let { customKeysOf(it) }
-
-    /**
-     * Whether a restore would write the Custom AI entry list this file carries: a list too long for its setting is
-     * refused rather than cut, and the addresses it names would then not change at all.
-     */
-    fun acceptsCustomKeys(values: Map<String, String>): Boolean {
-        val raw = values[K.customKeys.name] ?: return false
-        return raw.length <= MAX_LONG_SETTING_CHARS
-    }
-
     private fun customKeysOf(raw: String?): List<CustomAiEntry> {
         if (raw.isNullOrBlank()) return emptyList()
         return runCatching { CustomAiEntry.numbered(customKeysJson.decodeFromString<List<CustomAiEntry>>(raw)) }
@@ -1550,8 +1533,7 @@ class SettingsRepository @Inject constructor(
         refused += values.keys.filter { name -> NOT_FROM_A_FILE.any { it.name == name } }
         dataStore.edit { p ->
             for (key in BACKUP_STRINGS) kept[key.name]?.let {
-                val cap = if (key in LONG_STRINGS) MAX_LONG_SETTING_CHARS else MAX_SETTING_CHARS
-                if (it.length > cap) refused += key.name else p[key] = it
+                if (it.length > MAX_SETTING_CHARS) refused += key.name else p[key] = it
             }
             // Every number comes back inside the range its own setting allows, the way its setter writes it: a file
             // from another phone, or one written by a version with a wider range, must not leave a value behind that no
@@ -1598,15 +1580,6 @@ class SettingsRepository @Inject constructor(
 
         /** Longest string a restored setting may be: an address or a font id, never a document. */
         const val MAX_SETTING_CHARS = 512
-
-        /**
-         * The settings that are lists written as one JSON string, and so are longer than a single address by nature: the
-         * servers he added are one entry each with an address, a model and an id.
-         */
-        private val LONG_STRINGS: Set<Preferences.Key<String>> = setOf(K.customKeys)
-
-        /** The ceiling those may reach. A backup of a hundred servers is a few tens of kilobytes, never more. */
-        const val MAX_LONG_SETTING_CHARS = 64 * 1024
 
         /**
          * What a backup carries, by type, because a value has to be written back as the type its setting is stored as.

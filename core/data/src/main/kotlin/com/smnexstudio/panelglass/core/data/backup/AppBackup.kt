@@ -4,7 +4,6 @@ import androidx.room.withTransaction
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.work.StopSignal
-import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.FontId
 import com.smnexstudio.panelglass.core.model.FontSlot
@@ -160,27 +159,6 @@ interface FontPresence {
     }
 }
 
-/**
- * What the data layer asks the key store to do when a restore moves an entry's address.
- *
- * A Custom AI key is a secret typed for one server, and the backup carries the entries but never the secrets: the key
- * stays on the phone, filed under the entry's id. That is what makes a file able to hand a key to a server that never
- * had it - the file names `c1` at another address, and the key typed for `c1`'s old one is sent there on the next call.
- * The store lives beside this layer and the entry list lives in the settings, so the one action the restore needs is
- * filled in where both are visible, the same seam as [ExtraSettings] and [FontPresence].
- */
-interface KeyBinding {
-    /**
-     * Forgets the stored keys of [ids], so each of those entries asks for its own key again.
-     *
-     * Nothing is asked of the user for an entry the file did not change: its key is not in [ids] and is left alone.
-     */
-    suspend fun forget(ids: Collection<String>) {}
-
-    /** A build without the key store: nothing to forget. */
-    object None : KeyBinding
-}
-
 /** Why a file could not be read as a backup. */
 enum class BackupProblem {
     /** Not a Panelglass backup, damaged, or larger than any backup could be. */
@@ -212,8 +190,6 @@ class AppBackup @Inject constructor(
     private val extra: ExtraSettings = ExtraSettings.None,
     /** The catalogue and its files, which live behind the renderer; see [FontPresence]. */
     private val fonts: FontPresence = FontPresence.None,
-    /** The stored Custom AI keys, which a restore may have to forget; see [KeyBinding]. */
-    private val keys: KeyBinding = KeyBinding.None,
 ) {
     /** The clock of [create]; swapped in tests. */
     internal var now: () -> Long = System::currentTimeMillis
@@ -308,10 +284,6 @@ class AppBackup @Inject constructor(
      * it back and leaves the phone with none of the file's rows, which is what "stopped" has to mean.
      */
     suspend fun restore(backup: BackupFile, stop: StopSignal? = null): BackupSummary {
-        // The entries as they are now, before the file's are written: what a key was typed for is only knowable from
-        // the entry the phone held a moment ago. The keys themselves are dropped further in, where the restore can no
-        // longer be stopped or fail - see the last stop check below.
-        val keysBefore = settings.current().customKeys
         var sites = 0
         var terms = 0
         var pending = emptyList<RestoredFont>()
@@ -376,15 +348,6 @@ class AppBackup @Inject constructor(
             // In the transaction, and last: a restore leaves the app with the file's notes and its rows, or with
             // neither. The preferences write cannot be rolled back, so it goes as late as possible - a failure before
             // it takes the whole transaction with it, and a failure after it has nothing left to undo.
-            // The keys a moved entry must not inherit go here: inside the transaction, after every way this restore can
-            // still be stopped, and only once the file's entry list is one the write will take - a list too long for its
-            // setting is refused, and dropping keys for addresses that are never written would cost them for nothing.
-            // The key store is a different file from the settings, so the two cannot be one transaction; of the two
-            // orders only this one is safe, and this is the latest it can be made: a crash between them leaves an entry
-            // asking for a key it has to enter again, never a new address holding the key typed for the old one.
-            if (settings.acceptsCustomKeys(backup.settings)) {
-                keys.forget(keysToForget(keysBefore, settings.customKeysIn(backup.settings).orEmpty()))
-            }
             backup.translationNotes?.let { settings.setTranslationNotes(it) }
             // The settings, last for the same reason the notes are: a preferences write cannot be rolled back, so it
             // goes where a failure before it takes the whole transaction with it. A version 1 file has none, which
@@ -491,29 +454,6 @@ class AppBackup @Inject constructor(
 
         /** The file's name as the save dialog offers it, with the day it was made. */
         fun fileName(date: LocalDate): String = "panelglass-backup-$date.json"
-
-        /**
-         * The entries whose stored key must not survive a restore.
-         *
-         * One the file moved: the same id at another address, so the key typed for the old server would be sent to the
-         * new one on the next call, by an app that had no reason to doubt it. One the file dropped: the entry is gone
-         * and a secret with nothing left to use it is a secret kept for nothing. An entry the file left exactly as it
-         * was is in neither, which is what keeps a restore from asking for keys that were never in question.
-         *
-         * The address is compared the way [addressKey] compares a site's: a trailing slash or the case of the scheme
-         * and host is not a different server.
-         */
-        internal fun keysToForget(before: List<CustomAiEntry>, after: List<CustomAiEntry>): Set<String> {
-            val was = before.associateBy { it.id }
-            val now = after.associateBy { it.id }
-            val forget = LinkedHashSet<String>()
-            for ((id, entry) in now) {
-                val old = was[id] ?: continue
-                if (addressKey(old.baseUrl) != addressKey(entry.baseUrl)) forget += id
-            }
-            for (id in was.keys) if (id !in now) forget += id
-            return forget
-        }
 
         private val JSON = Json { ignoreUnknownKeys = true; encodeDefaults = true; prettyPrint = true }
 
