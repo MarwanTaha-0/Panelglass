@@ -13,16 +13,23 @@ answer `SKIPPED`, so the app behaves exactly as it did before.
 Each condition is asked in order, and each can only reject.
 
 - **C1 - ink on both boundary rows.** At least `minInkPx` (8) ink pixels on each of the two rows that face each other,
-  and their ink spans within `spanTolerancePx` (8) at both ends, so the two sides sit in one horizontal band. A span
-  ignores its two outermost ink columns (`spanEdgeTrim`): two stray pixels otherwise moved 018-019's span by thirteen
-  pixels over lettering that spans 21..312.
+  and their ink spans sharing at least `minSpanOverlap` (0.50) of the shorter one, so the two sides sit in one horizontal
+  band. A span ignores its two outermost ink columns (`spanEdgeTrim`): two stray pixels otherwise moved 018-019's span by
+  thirteen pixels over lettering that spans 21..312.
+
+  A +/-8 px tolerance on each end of the span, as first specified, was measured over the 140 boundaries and rejected
+  nine real cuts (377 10-11, 27-28, 28-29, 30-31, 51-52, 53-54, 378 25-26, 38-39, 66-67; end differences 14 to 175 px)
+  while buying no precision, because nothing else rejects those boundaries. Overlap is what "one band" needs; equal
+  extents is not.
 - **C2 - the two rows agree column-wise.** The Pearson correlation of the two rows' luminance profiles, vetoing below
   `minRowCorrelation` (0.80). **This must run on luminance, never on the contrast mask:** on the mask the four real cuts
   score 0.739 / 0.435 / 0.618 / 0.512 and a pair that is not a seam at all scores 0.942. On luminance the same four score
   0.911 / 0.977 / 0.957 / 0.964, and a pair that is not a seam has a flat row with no profile to correlate.
 - **C3 - the crossing component continues.** At least `minContinuationPx` (10) of its ink within `continuationRows` (2)
   rows on each side of the seam, and its two column footprints overlapping at `minFootprintOverlap` (0.80) within
-  `footprintTolerancePx` (20).
+  `footprintTolerancePx` (20). A component that reaches both page edges within `pageEdgeMarginPx` (3) is a band - the
+  join itself or a panel edge - and does not count: exactly one boundary in 140 turns on such a component (377 66-67,
+  one component spanning x0..939, not cut) and none of the 84 cut boundaries needs one.
 
 **Ink** is a pixel far from its local background (a box blur of radius 2) **or** far from the page's own background
 estimate (the median luminance of the strips). The local form is what makes white lettering on a black bubble and black
@@ -47,9 +54,18 @@ be would clip real ones. When the guard is hit the boundary is left as it is tod
 
 ## Validation
 
-140 hand-labelled boundaries (152 labelled, 12 UNSURE excluded), scored as built: CUT precision 1.000 (no false
-positives), recall 0.929 (six misses, all art, none a text seam): 377 20-21, 21-22, 30-31, 42-43, 54-55 and 76-77. Five
-were the empty-edge mask case and one was C2 at 0.811 against a 0.85 bar, which is why C2 is now a veto at 0.80. Thresholds are set from that labelled set, never from the seven fixtures, which exist to pin the
+140 hand-labelled boundaries (152 labelled, 12 UNSURE excluded). The build before these changes scored precision 1.000,
+recall 0.929, with six misses (377 20-21, 21-22, 30-31, 42-43, 54-55, 76-77): five were the empty-edge mask case and one
+was C2 at 0.811 against a 0.85 bar.
+
+The current build, re-scored on both chapters with the rules above: **TP 84, FP 1, FN 0, TN 55 - precision 0.988, recall
+1.000**. The single false positive is 377 72-73, the boundary the labeller corrected to NOT CUT after a numeric audit.
+Its ink is four pale vertical speed-line streaks (component luminance 134..224 on a 255 page) that continue 16 rows on
+each side of the join with footprint overlap 1.00 and a row correlation of 0.975. No pixel rule separates it from a real
+cut: raising the contrast threshold to 90 keeps it, and requiring strongly-inked pixels (|luminance - background| >= 100)
+would drop it only by also dropping the five dark-region cuts, whose pages are dark enough that no pixel differs from the
+background by 100. It is a boundary where pale art genuinely continues across a page join, and it is left in place rather
+than tuned away. Thresholds are set from that labelled set, never from the seven fixtures, which exist to pin the
 logic: four cut pairs must read `CUT`, the blank pair and a blank page edge must read `CLEAN`.
 
 ## The read stage runs on every seam

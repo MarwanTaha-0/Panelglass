@@ -19,7 +19,7 @@ import java.io.File
  * light bubble *and* white strokes on dark art - a darkness mask scores zero on the second, which is what made the
  * offline experiment miss "LET US LIVE?".
  *
- * The rest belong to the three conditions: [minInkPx] and [spanTolerancePx] to C1, [minRowCorrelation] to C2,
+ * The rest belong to the three conditions: [minInkPx] and [minSpanOverlap] to C1, [minRowCorrelation] to C2,
  * [minContinuationPx], [continuationRows], [footprintTolerancePx] and [minFootprintOverlap] to C3, and
  * [maxTextCrossings] to how many text elements one seam unit may carry before it answers
  * [SeamVerdict.Kind.AMBIGUOUS] instead of quietly taking the biggest one.
@@ -31,8 +31,16 @@ data class SeamConfig(
     val blurRadius: Int = 0,
     /** C1: ink pixels each boundary row needs. */
     val minInkPx: Int = 0,
-    /** C1: how far the two rows' ink spans may differ at either end and still lie in one band. */
-    val spanTolerancePx: Int = 0,
+    /**
+     * C1: the share of the shorter row's ink span that the two rows must have in common.
+     *
+     * This replaced a +/-8 px tolerance on each end of the span. Measured over the 140 labelled boundaries, that
+     * tolerance rejected nine real cuts (377 10-11, 27-28, 28-29, 30-31, 51-52, 53-54, 378 25-26, 38-39, 66-67, with
+     * end-to-end differences of 14 to 175 px) and bought no precision at all, because the same boundaries are rejected
+     * by nothing else. A shared band is what C1 is for, and overlap says that without demanding the two rows have the
+     * same extent.
+     */
+    val minSpanOverlap: Float = 0f,
     /**
      * C1: how many of the outermost ink columns a row's span ignores.
      *
@@ -57,6 +65,14 @@ data class SeamConfig(
     val footprintTolerancePx: Int = 0,
     val minFootprintOverlap: Float = 0f,
     /** How many text crossings one seam unit may describe. More than this is the bail-out. */
+    /**
+     * C3: a component that reaches both page edges is a band, not an element, and is not a crossing.
+     *
+     * Measured: exactly one boundary in 140 turns on such a component (377 66-67, one component spanning x0..939) and
+     * it is not cut, while none of the 84 cut boundaries needs one. A page-wide band at the seam is a panel edge or the
+     * join itself, never a letter or a figure.
+     */
+    val pageEdgeMarginPx: Int = 0,
     val maxTextCrossings: Int = 0,
     /** Two images of one sliced page are the same width; this is the pixel slack the equality check allows. */
     val widthTolerancePx: Int = 0,
@@ -64,7 +80,7 @@ data class SeamConfig(
     /** Whether every value the detector needs has been set. */
     val isSet: Boolean
         get() = stripRows > 0 && bandRows > 0 && contrast > 0f && blurRadius > 0 && minInkPx > 0 &&
-            spanTolerancePx > 0 && spanEdgeTrim > 0 && minRowCorrelation > 0f && minContinuationPx > 0 &&
+            minSpanOverlap > 0f && spanEdgeTrim > 0 && minRowCorrelation > 0f && minContinuationPx > 0 &&
             continuationRows > 0 && footprintTolerancePx > 0 && minFootprintOverlap > 0f && maxTextCrossings > 0 &&
             maxLineHeightShare > 0f
 
@@ -79,13 +95,14 @@ data class SeamConfig(
             contrast = 30f,
             blurRadius = 2,
             minInkPx = 8,
-            spanTolerancePx = 8,
+            minSpanOverlap = 0.5f,
             spanEdgeTrim = 2,
             minRowCorrelation = 0.80f,
             minContinuationPx = 10,
             continuationRows = 2,
             footprintTolerancePx = 20,
             minFootprintOverlap = 0.8f,
+            pageEdgeMarginPx = 3,
             maxTextCrossings = 1,
             maxLineHeightShare = 0.82f,
             widthTolerancePx = 1,
@@ -166,7 +183,7 @@ object SeamDetector {
      * The three conditions the slice leaves behind, in the order they are asked:
      *
      * - **C1**: the two boundary rows both carry ink, at least [SeamConfig.minInkPx] on each side, and their ink spans
-     *   line up within [SeamConfig.spanTolerancePx] at both ends: the two sides sit in one shared horizontal band. A span
+     *   share at least [SeamConfig.minSpanOverlap] of the shorter one: the two sides sit in one horizontal band. A span
      *   ignores its [SeamConfig.spanEdgeTrim] outermost ink columns, because two stray pixels otherwise move it: on his
      *   own pages that is what turned 018-019's span into a thirteen-pixel difference over lettering at 21..312.
      * - **C2**: the two boundary rows agree column-wise: their luminance profiles correlate at least
@@ -215,8 +232,7 @@ object SeamDetector {
         val inkAbove = band.ink(seam - 1) ?: return SeamVerdict.clean()
         val inkBelow = band.ink(seam) ?: return SeamVerdict.clean()
         if (inkAbove.count < config.minInkPx || inkBelow.count < config.minInkPx) return SeamVerdict.clean()
-        if (kotlin.math.abs(inkAbove.first - inkBelow.first) > config.spanTolerancePx) return SeamVerdict.clean()
-        if (kotlin.math.abs(inkAbove.last - inkBelow.last) > config.spanTolerancePx) return SeamVerdict.clean()
+        if (spanOverlap(inkAbove, inkBelow) < config.minSpanOverlap) return SeamVerdict.clean()
 
         // C2: the two rows agree column-wise. A flat row has no profile, so the pair is not a seam.
         val corr = correlation(
@@ -230,6 +246,8 @@ object SeamDetector {
         val crossings = ArrayList<SeamCrossing>()
         for (index in components.indices) {
             val comp = components[index]
+            // A component that reaches both page edges is a band, not an element: the join itself or a panel edge.
+            if (comp.rect.left <= config.pageEdgeMarginPx && comp.rect.right >= width - config.pageEdgeMarginPx) continue
             val up = columns(labels, comp, seam - config.continuationRows until seam)
             val down = columns(labels, comp, seam until seam + config.continuationRows)
             if (up.size < config.minContinuationPx || down.size < config.minContinuationPx) continue
@@ -399,6 +417,15 @@ object SeamDetector {
             for (x in 0 until width) if (labels[base + x] == comp.index) cols += x
         }
         return cols.toIntArray()
+    }
+
+    /** The share of the shorter ink span that the two rows have in common: whether they sit in one band. */
+    private fun spanOverlap(a: Band.InkRow, b: Band.InkRow): Float {
+        val lo = maxOf(a.first, b.first)
+        val hi = minOf(a.last, b.last)
+        val shared = (hi - lo + 1).coerceAtLeast(0)
+        val shorter = minOf(a.last - a.first + 1, b.last - b.first + 1)
+        return if (shorter <= 0) 0f else shared.toFloat() / shorter
     }
 
     /** Whether two boxes share at least one pixel: a component belongs to a line when it sits inside its box. */
