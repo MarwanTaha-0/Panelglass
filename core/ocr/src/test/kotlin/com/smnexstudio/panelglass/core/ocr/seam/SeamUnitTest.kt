@@ -136,6 +136,55 @@ class SeamUnitTest {
         assertEquals(0xFFFF0000.toInt(), bottom.pixels[0 * 4 + 2])
     }
 
+    /** The owned box's rows above the seam row are the upper page's ignore box; the rest belong to the lower page. */
+    @Test
+    fun theOwnedBoxBecomesAnIgnoreBoxOnEachPage() {
+        val band = SeamBandGeometry(width = 200, rows = 128, seamRowInBand = 64)
+        val owned = IntRect(80, 40, 130, 90)
+
+        val above = ignoreRegion(owned, band, above = true)
+        assertEquals(IntRect(80, 40, 130, 64), above, "the upper page ignores its own rows 40..64")
+        val below = ignoreRegion(owned, band, above = false)
+        assertEquals(IntRect(80, 0, 130, 26), below, "the lower page ignores rows 0..26 of its own, which are band rows 64..90")
+    }
+
+    @Test
+    fun aPageWithNoOwnedRowsIgnoresNothing() {
+        val band = SeamBandGeometry(width = 200, rows = 128, seamRowInBand = 64)
+        assertEquals(null, ignoreRegion(IntRect(80, 70, 130, 90), band, above = true))
+        assertEquals(null, ignoreRegion(IntRect(80, 10, 130, 40), band, above = false))
+    }
+
+    /** Composing a patch changes pixels, never the page's shape. */
+    @Test
+    fun composingAPatchKeepsThePageShape() {
+        val page = IntArray(10 * 20) { 0xFF000000.toInt() }
+        val patch = SeamPatch(pageRowTop = 8, width = 10, height = 4, pixels = IntArray(40) { 0xFFFF0000.toInt() })
+        val composed = composePage(page, 10, 20, patch)
+        assertEquals(200, composed.size)
+        assertEquals(0xFFFF0000.toInt(), composed[8 * 10 + 0], "the patch lands on its own rows")
+        assertEquals(0xFFFF0000.toInt(), composed[11 * 10 + 9])
+        assertEquals(0xFF000000.toInt(), composed[7 * 10 + 0], "and nothing outside them")
+        assertEquals(0xFF000000.toInt(), composed[12 * 10 + 0])
+    }
+
+    @Test
+    fun aTransparentPatchPixelLeavesThePageAlone() {
+        val page = IntArray(4 * 4) { 0xFF112233.toInt() }
+        val patch = SeamPatch(pageRowTop = 0, width = 4, height = 1, pixels = intArrayOf(0, 0xFF445566.toInt(), 0, 0))
+        val composed = composePage(page, 4, 4, patch)
+        assertEquals(0xFF112233.toInt(), composed[0], "a transparent pixel does not erase the page")
+        assertEquals(0xFF445566.toInt(), composed[1])
+    }
+
+    @Test
+    fun aPatchOutsideItsPageIsRefused() {
+        val page = IntArray(4 * 4)
+        val patch = SeamPatch(pageRowTop = 3, width = 4, height = 4, pixels = IntArray(16))
+        val failed = runCatching { composePage(page, 4, 4, patch) }.isFailure
+        assertTrue(failed, "a patch that runs past the page is a bug, not a clip")
+    }
+
     @Test
     fun anExportKeepsItsShape() {
         val shape = SeamExportShape(width = 940, height = 1943, comicInfoPageCount = 77)

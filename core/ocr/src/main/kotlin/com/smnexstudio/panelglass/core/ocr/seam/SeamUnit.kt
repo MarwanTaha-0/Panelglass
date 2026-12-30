@@ -167,6 +167,44 @@ internal fun dilate(pixels: IntArray, width: Int, height: Int, radius: Int): Int
     return IntArray(pixels.size) { if (out[it]) pixels[it] else 0 }
 }
 
+/**
+ * The box one page's detector must ignore, given the region the seam unit owns in the joined band.
+ *
+ * The owned box is in band coordinates, so its rows above the seam row belong to the page above and the rest to the page
+ * below, shifted into that page's own rows. A page with no owned rows in the box ignores nothing, which is the common
+ * case: a seam's text usually sits on one side of the join.
+ */
+fun ignoreRegion(owned: IntRect, band: SeamBandGeometry, above: Boolean): IntRect? {
+    val top = if (above) owned.top.coerceAtLeast(0) else owned.top.coerceAtLeast(band.seamRowInBand)
+    val bottom = if (above) owned.bottom.coerceAtMost(band.seamRowInBand) else owned.bottom.coerceAtMost(band.rows)
+    if (top >= bottom) return null
+    val shift = if (above) 0 else band.seamRowInBand
+    return IntRect(owned.left, top - shift, owned.right, bottom - shift)
+}
+
+/**
+ * Draws one patch into its page and returns the page, which keeps its own width and height.
+ *
+ * The patch is a layer over the page, never a replacement for it: a page that lost a row here would not open in the
+ * reader, so the size is checked rather than assumed.
+ */
+fun composePage(page: IntArray, pageWidth: Int, pageHeight: Int, patch: SeamPatch): IntArray {
+    require(page.size == pageWidth * pageHeight) { "the page is ${pageWidth}x${pageHeight}, the pixels are ${page.size}" }
+    require(patch.width == pageWidth) { "the patch is ${patch.width} wide, the page is $pageWidth" }
+    require(patch.pageRowTop >= 0 && patch.pageRowTop + patch.height <= pageHeight) {
+        "the patch covers rows ${patch.pageRowTop}..${patch.pageRowTop + patch.height} of a $pageHeight row page"
+    }
+    val out = page.copyOf()
+    for (y in 0 until patch.height) {
+        val base = (patch.pageRowTop + y) * pageWidth
+        for (x in 0 until pageWidth) {
+            val pixel = patch.pixels[y * patch.width + x]
+            if ((pixel ushr 24) != 0) out[base + x] = pixel
+        }
+    }
+    return out
+}
+
 /** What an export must still be after a seam layer is composed into it. */
 data class SeamExportShape(val width: Int, val height: Int, val comicInfoPageCount: Int)
 
