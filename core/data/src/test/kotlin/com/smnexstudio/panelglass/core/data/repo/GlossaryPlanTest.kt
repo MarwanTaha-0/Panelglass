@@ -59,7 +59,8 @@ class GlossaryPlanTest {
         // A row the app wrote follows another rendering only after [AutoGlossary.TARGET_CORROBORATION] builds have read
         // it, so this build is run that many times. His row is read by every one of them and must never move.
         // One chapter per build: the count is of chapters, so four builds over one chapter would be one.
-        repeat(AutoGlossary.TARGET_CORROBORATION - 1) { build ->
+        // One build records the baseline and counts nothing, so the four that count come after it.
+        repeat(AutoGlossary.TARGET_CORROBORATION) { build ->
             repo.applyPlan(
                 series,
                 AutoGlossary.plan(
@@ -76,7 +77,7 @@ class GlossaryPlanTest {
         repo.applyPlan(
             series,
             AutoGlossary.plan(
-                series, repo.entries(series), found, said, fresh = true, chapterOf = List(said.size) { "ch4" },
+                series, repo.entries(series), found, said, fresh = true, chapterOf = List(said.size) { "ch5" },
             ),
         )
 

@@ -404,13 +404,22 @@ object AutoGlossary {
                     backed == null -> mineOwn
                     // Nothing new was read: the row stands exactly as it is.
                     !fresh -> mineOwn
-                    // A row from before the chapters were recorded: this build is the baseline, and the upgrade is not a
-                    // reading. [NEVER_RECORDED] is how such a row says so, because an empty list is also what a row that
-                    // has counted nothing yet carries.
-                    NEVER_RECORDED in mineOwn.seenChapters -> mineOwn.copy(seenChapters = backed.sorted())
+                    // A row that has recorded no chapter yet: this build is the baseline, and it counts nothing. That is
+                    // a row just written - the term came back after he deleted the one before it, or the app wrote it on
+                    // this build - and a row from before the chapters were recorded, which says so with
+                    // [NEVER_RECORDED]. The upgrade and a new row are not readings of the series.
+                    mineOwn.seenChapters.isEmpty() || NEVER_RECORDED in mineOwn.seenChapters ->
+                        mineOwn.copy(seenChapters = backed.sorted())
                     else -> {
                         val counting = candidate?.let { key(it) == key(target) } == true
-                        val unseen = if (counting) backed.filter { it !in mineOwn.seenChapters } else backed
+                        // A chapter the row already recorded is not evidence again for the rendering it recorded it for.
+                        // A different rendering starts its own list: the chapters counted towards the last one are not
+                        // spent on it, or a second rendering read in the same chapters would stand still for ever.
+                        val unseen = if (candidate == null || counting) {
+                            backed.filter { it !in mineOwn.seenChapters }
+                        } else {
+                            backed
+                        }
                         if (unseen.isEmpty()) {
                             // Said again only in the chapters this rendering has already been counted in.
                             mineOwn
@@ -445,9 +454,10 @@ object AutoGlossary {
             // pronoun he set by hand is his.
             add += GlossaryEntry(
                 seriesKey = seriesKey, source = source, target = target, pronoun = gender, auto = true,
-                // The chapters this build read it in, so the next build's reading is judged against them rather than
-                // against the same lines a second time.
-                seenChapters = chaptersBacking(source, target, pairs, chapterOf, candidate = null)?.sorted() ?: emptyList(),
+                // A new row records nothing yet: the build after it reads the chapters and records them as the baseline,
+                // and the count starts from the change after that. The row's own rendering is what it was written with,
+                // so there is nothing to count on the build that wrote it.
+                seenChapters = emptyList(),
             )
             if (add.size >= MAX_TERMS) break
         }

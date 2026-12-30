@@ -474,11 +474,17 @@ class AutoGlossaryTest {
     fun theAppsOwnTermFollowsANewRendering() {
         var rows = listOf(entry(21, "王都", "the capital", auto = true))
         val found = listOf(AutoGlossary.Term("王都", "the royal capital", 5))
+        val said = lines("王都" to "the royal capital")
+
+        // The first build on the row is the baseline: it records the chapter it read and counts nothing.
+        rows = AutoGlossary.plan(
+            series, rows, found, said, fresh = true, chapterOf = List(said.size) { "c0" },
+        ).add
+        assertEquals(listOf("the capital"), rows.map { it.target }, "the baseline build replaced the rendering")
 
         repeat(AutoGlossary.TARGET_CORROBORATION - 1) { build ->
             val plan = AutoGlossary.plan(
-                series, rows, found, lines("王都" to "the royal capital"), fresh = true,
-                chapterOf = List(2) { "c" + build },
+                series, rows, found, said, fresh = true, chapterOf = List(said.size) { "c" + (build + 1) },
             )
             rows = plan.add
             assertEquals(
@@ -489,7 +495,7 @@ class AutoGlossaryTest {
         }
 
         val plan = AutoGlossary.plan(
-            series, rows, found, lines("王都" to "the royal capital"), fresh = true, chapterOf = List(2) { "c3" },
+            series, rows, found, said, fresh = true, chapterOf = List(said.size) { "c4" },
         )
 
         assertEquals(listOf("the royal capital"), plan.add.map { it.target })
@@ -523,13 +529,16 @@ class AutoGlossaryTest {
     @Test
     fun aNewRenderingDoesNotHandTheRowAGenderFromOneBuild() {
         val already = listOf(
-            GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "Mina", pronoun = Pronoun.HE, auto = true),
+            GlossaryEntry(
+                id = 21, seriesKey = series, source = "ミナ", target = "Mina", pronoun = Pronoun.HE, auto = true,
+                seenChapters = listOf("6"),
+            ),
         )
 
         // A chapter finished since the last build: the only kind of build that may count a dissent at all.
         val plan = AutoGlossary.plan(
             series, already, listOf(AutoGlossary.Term("ミナ", "Meena", 5)), lines("ミナ" to "Meena"),
-            fresh = true, genders = mapOf("ミナ" to Pronoun.SHE), chapterOf = List(2) { "7" },
+            fresh = true, genders = mapOf("ミナ" to Pronoun.SHE), chapterOf = List(3) { "7" },
         )
 
         val row = plan.add.single()
@@ -542,7 +551,7 @@ class AutoGlossaryTest {
         // The second build, over a chapter the first did not read, agrees: the pronoun moves and the count is cleared.
         val second = AutoGlossary.plan(
             series, listOf(row.copy(id = 21)), listOf(AutoGlossary.Term("ミナ", "Meena", 5)), lines("ミナ" to "Meena"),
-            fresh = true, genders = mapOf("ミナ" to Pronoun.SHE), chapterOf = List(2) { "8" },
+            fresh = true, genders = mapOf("ミナ" to Pronoun.SHE), chapterOf = List(3) { "8" },
         )
 
         val moved = second.add.single()
@@ -669,7 +678,9 @@ class AutoGlossaryTest {
      * changes on the fourth build that reads it.
      */
     @Test fun aNewRenderingTakesFourBuildsBeforeItReplacesTheStoredOne() {
-        var row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
+        var row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf("0"),
+        )
         val pairs = List(3) { "ミナ が来た" to "ثم مينه" }
         val found = listOf(AutoGlossary.Term("ミナ", "مينه", 3))
 
@@ -700,7 +711,9 @@ class AutoGlossaryTest {
      * real builds had counted.
      */
     @Test fun aRebuildBetweenRealBuildsDoesNotClearTheCount() {
-        var row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
+        var row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf("x"),
+        )
         val pairs = List(3) { "ミナ が来た" to "ثم مينه" }
         val found = listOf(AutoGlossary.Term("ミナ", "مينه", 3))
 
@@ -731,7 +744,9 @@ class AutoGlossaryTest {
      * replace the row.
      */
     @Test fun aRebuildWithoutANewChapterDoesNotCountTowardsTheRendering() {
-        var row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
+        var row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf("x"),
+        )
         val pairs = List(3) { "ミナ が来た" to "ثم مينه" }
         val found = listOf(AutoGlossary.Term("ミナ", "مينه", 3))
 
@@ -856,7 +871,9 @@ class AutoGlossaryTest {
      * each count is its own - and the stored rendering coming back takes the count away with it.
      */
     @Test fun twoRenderingsTwoChaptersEachNeverAddUpToFour() {
-        var row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
+        var row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf("13"),
+        )
 
         fun build(rendering: String, chapters: List<String>) = AutoGlossary.plan(
             series, listOf(row), listOf(AutoGlossary.Term("ミナ", rendering, 3)),
@@ -870,22 +887,23 @@ class AutoGlossaryTest {
             listOf(
                 "ミナ が来た" to "ثم مينه",
                 "ミナ が来た" to "ثم مينه",
+                "ミナ が来た" to "ثم مينه",
                 "ミナ が来た" to "ثم ميناء",
                 "ミナ が来た" to "ثم ميناء",
             ),
-            fresh = true, chapterOf = listOf("14", "15", "16", "17"),
+            fresh = true, chapterOf = listOf("14", "14", "15", "16", "17"),
         ).add.single()
         assertEquals(2, row.targetDissent, "two renderings' chapters added up to four")
         assertEquals(listOf("14", "15"), row.seenChapters)
 
         // The other rendering in its own chapters: it starts its own count, and the first one's chapters are not spent
         // on it.
-        row = build("ميناء", listOf("16", "17")).add.single()
+        row = build("ميناء", listOf("16", "16", "17")).add.single()
         assertEquals(2, row.targetDissent, "the second rendering counted the first one's chapters")
         assertEquals(listOf("16", "17"), row.seenChapters)
 
         // The stored rendering comes back: nothing is counting, and the chapters go with the candidate.
-        row = build("مينة", listOf("18", "19")).add.single()
+        row = build("مينة", listOf("18", "18", "19")).add.single()
         assertEquals(0, row.targetDissent)
         assertTrue(row.seenChapters.isEmpty(), "the chapters outlived the rendering they were counted for")
         assertEquals("مينة", row.target)
@@ -893,7 +911,9 @@ class AutoGlossaryTest {
 
     /** The same chapter read by four builds is one chapter, so it counts once. */
     @Test fun theSameChapterCountsOnceHoweverManyBuildsReadIt() {
-        val row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf("4"),
+        )
         val pairs = buildLines(listOf(5L, 5L, 5L))
         val chapterOf = buildChapters(listOf(5L, 5L, 5L))
 
@@ -950,6 +970,38 @@ class AutoGlossaryTest {
         assertEquals(listOf("3", "4"), recorded.seenChapters)
     }
 
+    /**
+     * A row he deleted by hand comes back as a new row, with nothing of the one before it.
+     *
+     * There is no tombstone: the delete leaves nothing behind, so the build that reads the term again writes it as a row
+     * it has just made - no count, no chapters, the rendering it read - and the build after that records its chapters as
+     * the baseline. Nothing of the old row's count can replace a rendering.
+     */
+    @Test fun aDeletedRowComesBackAsANewRowWithNoOldCount() {
+        val pairs = buildLines(listOf(5L, 5L, 5L))
+
+        // He deleted the row, so the build sees no row at all and writes one.
+        val back = AutoGlossary.plan(
+            series, emptyList(), mina, pairs, fresh = true, chapterOf = buildChapters(listOf(5L, 5L, 5L)),
+        ).add.single()
+
+        assertEquals("مينه", back.target)
+        assertEquals(0, back.targetDissent, "the row came back with a count behind it")
+        assertNull(back.targetDissentValue)
+        assertTrue(back.seenChapters.isEmpty(), "the row came back carrying the chapters of the one he deleted")
+
+        // The build after it reads another rendering: that is the baseline, and it counts nothing.
+        val other = listOf(AutoGlossary.Term("ミナ", "ميناء", 3))
+        val baseline = AutoGlossary.plan(
+            series, listOf(back), other, List(3) { "ミナ が来た" to "ثم ميناء" }, fresh = true,
+            chapterOf = List(3) { "6" },
+        ).add.single()
+
+        assertEquals("مينه", baseline.target, "the first build on the returned row replaced its rendering")
+        assertEquals(0, baseline.targetDissent, "the first build on the returned row counted")
+        assertEquals(listOf("6"), baseline.seenChapters)
+    }
+
     /** A build that reads the stored rendering again forgets what was counting towards another one. */
     @Test fun theStoredRenderingAgainForgetsTheCountTowardsAnother() {
         val row = GlossaryEntry(
@@ -973,16 +1025,19 @@ class AutoGlossaryTest {
      * two spellings hands the count two chapters' worth of evidence.
      */
     @Test fun aChapterWithTwoRenderingsBacksTheOneItSaysMost() {
-        val row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
-        // One chapter: مينه twice and ميناء once, so مينه takes the chapter.
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf("4"),
+        )
+        // One chapter: مينه three times and ميناء once, so مينه takes the chapter.
         val pairs = listOf(
+            "ミナ が来た" to "ثم مينه",
             "ミナ が来た" to "ثم مينه",
             "ミナ が来た" to "ثم مينه",
             "ミナ が来た" to "ثم ميناء",
         )
 
         val written = AutoGlossary.plan(
-            series, listOf(row), mina, pairs, fresh = true, chapterOf = List(3) { "5" },
+            series, listOf(row), mina, pairs, fresh = true, chapterOf = List(pairs.size) { "5" },
         ).add.single()
 
         assertEquals(1, written.targetDissent, "one chapter was counted twice")
@@ -991,16 +1046,18 @@ class AutoGlossaryTest {
 
     /** The chapter's own answer does not depend on the order the chapters are read in. */
     @Test fun theChaptersBackedDoNotDependOnTheOrderTheyAreReadIn() {
-        val five = listOf("ミナ が来た" to "ثم مينه", "ミナ が来た" to "ثم مينه")
+        val five = listOf("ミナ が来た" to "ثم مينه", "ミナ が来た" to "ثم مينه", "ミナ が来た" to "ثم مينه")
         val six = listOf("ミナ が来た" to "ثم ميناء", "ミナ が来た" to "ثم ميناء")
-        val row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf("4"),
+        )
 
         fun run(pairs: List<Pair<String, String>>, chapters: List<String>) = AutoGlossary.plan(
             series, listOf(row), mina, pairs, fresh = true, chapterOf = chapters,
         ).add.single()
 
-        val forward = run(five + six, listOf("5", "5", "6", "6"))
-        val backward = run(six + five, listOf("6", "6", "5", "5"))
+        val forward = run(five + six, listOf("5", "5", "5", "6", "6"))
+        val backward = run(six + five, listOf("6", "6", "5", "5", "5"))
 
         assertEquals(forward.targetDissent, backward.targetDissent)
         assertEquals(forward.seenChapters, backward.seenChapters)
@@ -1022,11 +1079,12 @@ class AutoGlossaryTest {
         val pairs = listOf(
             "ミナ が来た" to "ثم مينه",
             "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينه",
             "ミナ が来た" to "ثم مينة",
         )
 
         val written = AutoGlossary.plan(
-            series, listOf(row), mina, pairs, fresh = true, chapterOf = listOf("5", "5", "6"),
+            series, listOf(row), mina, pairs, fresh = true, chapterOf = listOf("5", "5", "5", "6"),
         ).add.single()
 
         assertEquals(0, written.targetDissent, "a build that still read the stored rendering kept the count")
@@ -1037,7 +1095,9 @@ class AutoGlossaryTest {
 
     /** Four chapters in one build are four: the count is of chapters, not of builds. */
     @Test fun fourChaptersInOneBuildReplaceTheRenderingAtOnce() {
-        val row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf("1"),
+        )
         val pairs = listOf(2L, 3L, 4L, 5L).map { "ミナ が来た" to "ثم مينه" }
 
         val written = AutoGlossary.plan(

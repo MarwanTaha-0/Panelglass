@@ -78,8 +78,8 @@ class AutoGlossaryBuilder @Inject constructor(
         val pairs = filed.map { it.source to it.target }
         // Which chapter each pair came from, so a term said three times in one chapter is not the series' word, and so
         // a rendering is only replaced by chapters that really say it.
-        val chapterOf = chapterOfLines(filed, chapterKeys(repo, filed))
         if (pairs.isEmpty()) return GlossaryBuildResult.Skipped(chapters)
+        val chapterOf = chapterOfLines(filed, chapterKeys(repo, mangaId, filed))
 
         val engineId = settings.current().batchEngineId
         // A PLaMo Translate entry is a translation engine behind a chat endpoint: it refuses a system message, so it is
@@ -147,10 +147,13 @@ class AutoGlossaryBuilder @Inject constructor(
  * Read from the chapter rows rather than the lines, because a line knows only the chapter's id, and the id is not what
  * the reader would name: a chapter imported again gets a new one.
  */
-internal suspend fun chapterKeys(repo: StudioRepository, filed: List<SeriesLine>): Map<Long, String> =
-    filed.map { it.chapterId }.distinct()
-        .mapNotNull { id -> repo.getChapter(id)?.let { id to it.glossaryKey() } }
-        .toMap()
+internal suspend fun chapterKeys(repo: StudioRepository, mangaId: Long, filed: List<SeriesLine>): Map<Long, String> {
+    val wanted = filed.mapTo(HashSet()) { it.chapterId }
+    if (wanted.isEmpty()) return emptyMap()
+    // One query for the series, not one per line: a build reads up to [AutoGlossary.MAX_PAIRS] lines, and a batch's
+    // speed is watched - a chapter read per line would be hundreds of queries for one build.
+    return repo.chaptersIn(mangaId).filter { it.id in wanted }.associate { it.id to it.glossaryKey() }
+}
 
 /**
  * Which chapter each of a build's lines came from, in the lines' own order, by chapter key.

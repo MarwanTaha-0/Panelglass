@@ -185,9 +185,12 @@ data class GlossaryEntry(
      * not: the pairs a build reads are the newest lines of the series, so a chapter stays in that window for a while, and
      * four builds over it are one chapter's phrasing read four times. The list belongs to the candidate rendering and not
      * to the row - a chapter that counted towards one rendering is not spent for the next one - so a different rendering
-     * starts its own list, and the stored rendering coming back takes the candidate and its list away. A row written
-     * before the column existed carries [AutoGlossary.NEVER_RECORDED] instead of a chapter: the first build after the
-     * upgrade records the chapters it finds and counts nothing, because the upgrade itself is not a reading.
+     * starts its own list, and the stored rendering coming back takes the candidate and its list away.
+     *
+     * An empty list is a row that has recorded nothing yet, and the build that reads it next is the baseline: it records
+     * the chapters it finds and counts nothing. That is a row the app has just written - the term came back after he
+     * deleted the one before it, and nothing of that row survives the delete - and a row from before the column existed,
+     * which carries [AutoGlossary.NEVER_RECORDED] and records the same way.
      */
     @ColumnInfo(defaultValue = "'-1'") val seenChapters: List<String> = emptyList(),
     /**
