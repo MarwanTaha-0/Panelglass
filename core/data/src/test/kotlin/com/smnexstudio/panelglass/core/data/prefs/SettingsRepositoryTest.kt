@@ -349,6 +349,29 @@ class SettingsRepositoryTest {
         assertEquals("c3", repo.current().customSelectedId, "the run put back a key he had already replaced")
     }
 
+    /**
+     * A run cut short by a killed process keeps the key it was on, and his own still comes back when the run ends.
+     *
+     * Nothing restores at start-up on purpose: the batch stays resumable, so carrying on continues on the key that was
+     * answering. The held key is in the store, not in memory, which is what lets the restarted process put his back.
+     */
+    @Test fun aRunCutShortByAProcessDeathKeepsItsKeyAndStillPutsHisBack() = runBlocking {
+        val one = CustomAiEntry("c1", "https://one.example/v1", "m-one", 1)
+        val two = CustomAiEntry("c2", "https://two.example/v1", "m-two", 2)
+        repo.setCustomKeys(listOf(one, two))
+        repo.setCustomSelectedKey("c1")
+        repo.rememberCustomSelectionForTheRun()
+        repo.setCustomSelectedKey("c2")
+
+        // The process that comes back reads the same store: the key the run was on, and the held key still in it.
+        val restarted = SettingsRepository(store)
+        assertEquals("c2", restarted.current().customKeyInUse()?.id, "a start-up restored a key the run was still using")
+
+        restarted.restoreCustomSelection()
+
+        assertEquals("c1", restarted.current().customSelectedId, "the restarted process could not put his own key back")
+    }
+
     /** A restore that names an entry that has gone writes nothing: a selection no row carries is not an answer. */
     @Test fun aRestoreOfAKeyThatIsGoneLeavesTheRunKeyInPlace() = runBlocking {
         val one = CustomAiEntry("c1", "https://one.example/v1", "m-one", 1)

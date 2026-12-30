@@ -182,9 +182,9 @@ class CustomKeysMigrationTest {
 
         assertEquals("c2", settings.current().customSelectedId, "the batch's pick did not become the selection")
         assertEquals(
-            "the single address an older version reads did not follow the selection",
             "m-two",
             settings.current().modelFor(EngineId.CUSTOM),
+            "the single address an older version reads did not follow the selection",
         )
         assertNull(
             store.data.first()[stringPreferencesKey("batchCustomSelectedId")],

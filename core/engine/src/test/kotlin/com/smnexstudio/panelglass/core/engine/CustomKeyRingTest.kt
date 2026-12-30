@@ -56,8 +56,10 @@ class CustomKeyRingTest {
         val out = engine.translate(req)
 
         assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
-        // The second key translated it, and the selection is the one that answered.
-        assertEquals("c2", settings.current().customKeyInUse()?.id)
+        assertEquals(2, server.requestCount, "the page was not asked twice")
+        // The second key answered, and the walk left his pointer where it was: the ring reads the selection and never
+        // writes it. In the reader that keeps the key he chose; in a batch the ladder is what moves it.
+        assertEquals("c1", settings.current().customKeyInUse()?.id, "the walk moved his selection")
         // Nothing was rearranged: his order is exactly as he set it.
         assertEquals(listOf("c1", "c2", "c3"), settings.current().customKeys.map { it.id })
         assertEquals(listOf("m-one", "m-two", "m-three"), settings.current().customKeys.map { it.model })
@@ -111,8 +113,58 @@ class CustomKeyRingTest {
         val out = engine.translate(req)
 
         assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
-        assertEquals("c2", settings.current().customKeyInUse()?.id)
+        assertEquals(2, server.requestCount, "the page was not asked twice")
+        assertEquals("c1", settings.current().customKeyInUse()?.id, "the walk moved his selection")
         assertEquals(listOf("c1", "c2", "c3"), settings.current().customKeys.map { it.id })
+    }
+
+    /**
+     * A key that answers is the only key asked: no walk, no second request, and his pointer stays on it.
+     *
+     * The other half of the walk's rule, and the one that costs him nothing: a healthy key is asked once, and the ring
+     * never reaches for another one behind it.
+     */
+    @Test
+    fun aHealthySelectedKeyIsTheOnlyKeyAsked() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        settings.setCustomSelectedKey("c2")
+        server.enqueue(MockResponse().setBody(ok))
+
+        val out = engine.translate(req)
+
+        assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
+        assertEquals(1, server.requestCount, "a key that answered was not the only one asked")
+        assertEquals("Bearer k-two", server.takeRequest().getHeader("Authorization"), "the page was not asked at his key")
+        assertEquals("c2", settings.current().customKeyInUse()?.id, "a healthy key moved his selection")
+    }
+
+    /**
+     * The walk starts at his selected key and wraps: the ones after it in his order, then the ones before it, each once.
+     *
+     * Nothing is rearranged to do it - the walk reads the order and rotates over it in memory - so a key that answers
+     * second is second in the list for good.
+     */
+    @Test
+    fun theWalkStartsAtTheSelectedKeyAndWrapsAroundHisOrder() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        settings.setCustomSelectedKey("c3")
+        repeat(3) {
+            server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"Rate limit reached for requests"}}"""))
+        }
+
+        val e = assertThrows(EngineException::class.java) { runBlocking { engine.translate(req) } }
+        val keys = ((e.failure as? EngineFailure.CustomKeysExhausted)?.keys).orEmpty()
+
+        // c3 is where he is, so it is tried first, then the order wraps to the head and stops before him.
+        assertEquals(listOf("Custom AI 3", "Custom AI 1", "Custom AI 2"), keys.map { it.label })
+        assertEquals(
+            listOf("Bearer k-three", "Bearer k-one", "Bearer k-two"),
+            List(3) { server.takeRequest().getHeader("Authorization") },
+        )
+        assertEquals("c3", settings.current().customKeyInUse()?.id, "the walk moved his selection")
+        assertEquals(listOf("c1", "c2", "c3"), settings.current().customKeys.map { it.id }, "the walk rewrote his order")
     }
 
     @BeforeEach fun start() { server = MockWebServer(); server.start() }
