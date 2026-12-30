@@ -249,9 +249,10 @@ class StudioBatchRunnerTest {
         blocks.refusedForRun("c2")
         assertTrue("the key was not blocked to begin with", blocks.isBlocked("c2"))
         val gate = HoldingGate()
-        val runner = runnerFor(translator().also { it.gate = gate }, blocks = blocks)
+        val translator = translator().also { it.gate = gate }
+        val runner = runnerFor(translator, blocks = blocks)
         runner.start(listOf(ch))
-        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        withTimeout(10_000) { translator.runs.first { it[ch]?.paused == PauseReason.USER } }
 
         assertFalse("the run kept the key blocked from the run before it", blocks.isBlocked("c2"))
 
