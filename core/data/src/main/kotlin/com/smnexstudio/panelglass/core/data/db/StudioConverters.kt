@@ -39,6 +39,9 @@ class StudioConverters {
      * The chapters a glossary row has counted, as JSON: a chapter key is a printed number or a title, so it can hold a
      * comma and a separator that cannot is the only one that reads back.
      *
+     * The only `List<String>` column in the database, so it is the only converter Room can pair with one - an unused
+     * generic pair that used to sit beside it had to go, because two converters for the same pair of types stop KSP.
+     *
      * A value that cannot be read comes back as [AutoGlossary.UNKNOWN] rather than as an empty list. Empty means "no
      * chapter counted yet", and a damaged column read that way would count every chapter of the series again. The two
      * marks the app writes are read as themselves.
@@ -57,10 +60,6 @@ class StudioConverters {
     @TypeConverter fun stringSetToText(v: Set<String>): String = json.encodeToString(v)
     @TypeConverter fun textToStringSet(v: String): Set<String> =
         runCatching { json.decodeFromString<Set<String>>(v) }.getOrDefault(emptySet())
-
-    @TypeConverter fun stringListToText(v: List<String>): String = json.encodeToString(v)
-    @TypeConverter fun textToStringList(v: String): List<String> =
-        runCatching { json.decodeFromString<List<String>>(v) }.getOrDefault(emptyList())
 
     internal companion object {
         /**
