@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.engine
 
+import com.smnexstudio.panelglass.core.engine.llm.CustomKeyRing
 import com.smnexstudio.panelglass.core.engine.llm.CustomOpenAiEngine
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineException
