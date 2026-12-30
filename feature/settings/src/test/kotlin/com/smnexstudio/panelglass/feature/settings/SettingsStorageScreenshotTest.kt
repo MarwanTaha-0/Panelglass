@@ -1269,8 +1269,8 @@ class SettingsStorageScreenshotTest {
             TryState(
                 input = "こんにちは",
                 output = "Hello there",
-                // The words the box builds: the engine that answered, the key of it, its model, and the time.
-                via = listOf(EngineId.CUSTOM.uiName(), "Custom AI 2", "gpt-4.1-mini", "412 ms").joinToString(" · "),
+                // The words the box builds: the engine that answered is named once, so the key carries it.
+                via = tryViaLine(EngineId.CUSTOM.uiName(), "Custom AI 2", "gpt-4.1-mini", 412),
             ),
             onInput = {}, onRun = {}, onAddKey = {}, onUseOnDevice = {}, onDownloadPacks = {},
         )

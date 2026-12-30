@@ -42,6 +42,27 @@ import org.robolectric.Shadows.shadowOf
  */
 @OptIn(ExperimentalCoroutinesApi::class)
 @RunWith(RobolectricTestRunner::class)
+/**
+ * The Try line names the engine once: a key of his own is already named after it, another engine's name adds something.
+ */
+class TryViaLineTest {
+    @Test fun aCustomKeyIsNotPrecededByItsOwnEngineName() {
+        assertEquals(
+            "Custom AI 2 · gpt-4.1-mini · 412 ms",
+            tryViaLine("Custom AI", "Custom AI 2", "gpt-4.1-mini", 412),
+        )
+    }
+
+    @Test fun anotherEnginesNameIsKept() {
+        assertEquals("Google Translate · 412 ms", tryViaLine("Google Translate", null, null, 412))
+        assertEquals("Qwen · Custom AI 1 · qwen3 · 412 ms", tryViaLine("Qwen", "Custom AI 1", "qwen3", 412))
+    }
+
+    @Test fun aKeyThatIsNotNamedAfterItsEngineKeepsBoth() {
+        assertEquals("Gemma · Local key · gemma-3 · 412 ms", tryViaLine("Gemma", "Local key", "gemma-3", 412))
+    }
+}
+
 class SettingsViewModelTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private lateinit var rig: SettingsRig
@@ -223,10 +244,13 @@ class SettingsViewModelTest {
         assertEquals("the box asked a key that is not the one he selected", listOf("two.example"), attempted.distinct())
         val via = s.via.orEmpty()
         // The line names the engine that answered, not the row he pressed: it used to read "Preferred engine for
-        // batches" about a call Custom AI answered.
-        assertTrue(
-            "the line names the setting rather than the engine that answered: $via",
-            via.startsWith(com.smnexstudio.panelglass.core.model.EngineId.CUSTOM.displayName),
+        // batches" about a call Custom AI answered. The engine is named once - the key's own name already carries it.
+        val engineName = com.smnexstudio.panelglass.core.model.EngineId.CUSTOM.displayName
+        assertTrue("the line does not start with the key that answered: $via", via.startsWith("Custom AI 2"))
+        assertEquals(
+            "the engine is named more than once in the line: $via",
+            1,
+            Regex(Regex.escape(engineName)).findAll(via).count(),
         )
         assertTrue("the line does not name the key that answered: $via", via.contains("Custom AI 2"))
         assertTrue("the line does not name the key's model: $via", via.contains("m-two"))

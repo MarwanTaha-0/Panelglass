@@ -1605,8 +1605,7 @@ class SettingsViewModel @Inject constructor(
                 val named = entry?.let { CustomAiEntry.label(it.number) }
                 val model = entry?.model?.takeIf { it.isNotBlank() }
                     ?: s.modelFor(out.engine).takeIf { out.engine.hasModel }
-                val via = listOfNotNull(out.engine.uiName(context), named, model, "${out.elapsedMs} ms")
-                    .joinToString(" · ")
+                val via = tryViaLine(out.engine.uiName(context), named, model, out.elapsedMs)
                 _tryState.update { it.copy(running = false, output = out.items.firstOrNull()?.text ?: "", via = via) }
             } catch (e: EngineException) {
                 _tryState.update { it.copy(running = false, failure = e.failure) }
@@ -1617,4 +1616,17 @@ class SettingsViewModel @Inject constructor(
             }
         }
     }
+}
+
+/**
+ * The line under the Try box: the engine that answered, the key of it when it was one of his own, its model, and the
+ * time the call took.
+ *
+ * The engine is named once. A Custom AI key is already named after its engine ("Custom AI 2"), so the engine's own name
+ * is dropped when the key's name begins with it, and kept when it says something the key's name does not (Google
+ * Translate, Qwen, Gemma).
+ */
+internal fun tryViaLine(engineName: String, keyName: String?, model: String?, elapsedMs: Long): String {
+    val head = engineName.takeUnless { name -> keyName != null && keyName.startsWith(name, ignoreCase = true) }
+    return listOfNotNull(head, keyName, model, "$elapsedMs ms").joinToString(" · ")
 }
