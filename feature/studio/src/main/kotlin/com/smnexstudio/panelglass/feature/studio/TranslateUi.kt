@@ -219,23 +219,24 @@ internal fun TranslationCard(
                             when (failure) {
                                 is EngineFailure.MissingKey -> PrimaryPill(stringResource(UiR.string.action_add_key).uppercase(), letterSpaced = true, onClick = { onAddKey(failure.engine) })
                                 is EngineFailure.PackMissing -> PrimaryPill(stringResource(UiR.string.action_download).uppercase(), letterSpaced = true, onClick = { onDownloadPacks(failure.tags) })
-                                else -> if (remaining.isNotEmpty()) {
+                                // A batch is behind this chapter whenever it has work left, and then this button is the
+                                // batch's: it carries on the whole run from the chapter it stopped on, whether this
+                                // chapter has pages left or is already done. Review is for a chapter with no batch.
+                                else -> if (remaining.isNotEmpty() || continueTheBatch) {
                                     val fresh = run == null && translated == 0 && pages.none { StudioStage.DETECTED in it.stages || it.failed != null }
                                     PrimaryPill(
                                         stringResource(
                                             when {
-                                                fresh -> UiR.string.studio_translate
-                                                // A batch is behind this chapter: the press is about the batch, and the
-                                                // label says so rather than promising this chapter alone.
                                                 continueTheBatch -> UiR.string.studio_translate_continue_batch
+                                                fresh -> UiR.string.studio_translate
                                                 else -> UiR.string.studio_translate_continue
                                             },
                                         ).uppercase(),
                                         letterSpaced = true,
                                         onClick = {
                                             when {
-                                                fresh -> onTranslate()
                                                 continueTheBatch -> onContinueBatch()
+                                                fresh -> onTranslate()
                                                 else -> onContinue(remaining.mapTo(linkedSetOf()) { it.id })
                                             }
                                         },

@@ -148,6 +148,59 @@ class TranslateCardBatchScreenshotTest {
         compose.runOnIdle { assertTrue("the press did not carry the batch", carriedTheBatch) }
     }
 
+    /**
+     * The same chapter once it is finished, Arabic: the batch still has work left, so the button is still the batch's.
+     *
+     * He said the button must run the whole batch, not this chapter. A chapter the batch already finished is where he
+     * would look first after a stop, so Review cannot be the only thing there: the batch's own button is.
+     */
+    @Test
+    fun aFinishedChapterOfAStoppedBatchSaysContinueTheBatchInArabic() =
+        finishedChapterOfAStoppedBatch("studio-card-continue-batch-done-ar", LayoutDirection.Rtl)
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w411dp-h500dp-xxhdpi")
+    fun aFinishedChapterOfAStoppedBatchSaysContinueTheBatchInEnglish() =
+        finishedChapterOfAStoppedBatch("studio-card-continue-batch-done-en", LayoutDirection.Ltr)
+
+    /** A chapter every page of which is translated, with a stopped batch behind it: the button is the batch's. */
+    private fun finishedChapterOfAStoppedBatch(name: String, direction: LayoutDirection) {
+        val pages = List(3) { index ->
+            StudioPage(
+                id = index + 10L, chapterId = 1L, index = index, file = "page-$index.png", width = 800, height = 1200,
+                stages = StudioStage.entries.toSet(),
+            )
+        }
+        var carriedTheBatch = false
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides direction) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Column(Modifier.fillMaxWidth()) {
+                        TranslationCard(
+                            engine = EngineId.QWEN15_LOCAL, src = Lang.EN, tgt = Lang.AR, pages = pages,
+                            run = ChapterRun(1L, RunPhase.DONE),
+                            continueTheBatch = true, onContinueBatch = { carriedTheBatch = true },
+                            onTranslate = { error("a finished chapter is not translated again from here") },
+                            onContinue = { error("the press must carry the batch, not this chapter's pages") },
+                            onTranslateAgain = { error("nothing here offers a redo") }, onCancel = {},
+                            onChangeEngine = {}, onAddKey = {}, onDownloadPacks = {},
+                            onReview = { error("a batch's chapter must not offer Review instead of the batch") },
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        save(name, compose.activity.window.decorView)
+        // Review belongs to a chapter with no batch behind it, and the chapter's own Continue is not there either.
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_review).uppercase()).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_translate_continue).uppercase()).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_translate_continue_batch).uppercase())
+            .performSemanticsAction(SemanticsActions.OnClick)
+        compose.runOnIdle { assertTrue("the press did not carry the batch", carriedTheBatch) }
+    }
+
     @Test
     fun continueCapturesOnlyTheRemainingPageWithoutOfferingAChapterRedo() {
         val pages = List(3) { index ->
