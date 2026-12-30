@@ -1310,8 +1310,12 @@ class SettingsViewModel @Inject constructor(
         // Set here, not inside the coroutine: a Try tapped straight after this pick must already be about the batches.
         tryTarget = EngineTarget.BATCHES
         viewModelScope.launch {
-            repo.setCustomSelectedKey(id)
-            if (registry.hasKey(EngineId.CUSTOM)) repo.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
+            // His own pick, so it is the one the end of a run puts back if a batch is going (see the repository).
+            repo.setCustomSelectedKey(id, hisOwn = true)
+            // The engine follows the pick only when that entry can actually answer. A row with no key yet is a key he
+            // is about to type, and moving the batches engine to Custom AI for it left the page naming an engine with
+            // no key behind it and no row marked as the one that translates.
+            if (registry.customKey(id) != null) repo.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
         }
     }
 
