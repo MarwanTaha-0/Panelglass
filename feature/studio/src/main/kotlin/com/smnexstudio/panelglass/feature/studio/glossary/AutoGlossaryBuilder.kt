@@ -144,8 +144,9 @@ class AutoGlossaryBuilder @Inject constructor(
 /**
  * Which chapter each of a build's lines came from, in the lines' own order.
  *
- * One entry per line, and the line's own chapter: the plan turns its chapter rules off when the list does not line up
- * with the pairs, so a mapping that dropped, doubled or reordered a line would quietly stop a stored rendering from
- * ever being replaced - the failure this function exists to keep in one place.
+ * One entry per line, and the line's own chapter. A list that does not line up with the pairs is read as no chapter
+ * information at all - [AutoGlossary.chaptersOf] answers `Int.MAX_VALUE` - so the chapter rules do not fail, they turn
+ * off: a mapping that dropped, doubled or reordered a line would quietly let one chapter's phrasing count as the
+ * series' and replace a stored rendering. Keeping the mapping in one place is what lets a test hold it.
  */
 internal fun chapterOfLines(filed: List<SeriesLine>): List<Long> = filed.map { it.chapterId }
