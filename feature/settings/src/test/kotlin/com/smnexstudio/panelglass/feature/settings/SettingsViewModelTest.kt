@@ -195,7 +195,7 @@ class SettingsViewModelTest {
         val vm = vm()
         settings.setCustomKeys(
             listOf(
-                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c1", "https://one.example/v1", "m-one", 1),
                 // The shape is his own pick, so the box asks this one and the reply below is the only one it can be
                 // reading: the ladder that walks the other shapes would spend the one answer on a second request and
                 // report a network failure instead of what answered.

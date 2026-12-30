@@ -72,10 +72,15 @@ class KeyRowOrderTest {
             .map { node -> node.config.getOrNull(SemanticsProperties.Text).orEmpty().joinToString("") { it.text } }
             .filter { ROW_NAME.matches(it) }
 
-    /** The row the tick is on, which is the entry the app translates with. */
+    /**
+     * The row the tick is on, which is the entry the app translates with.
+     *
+     * The first description is the row's name; the disc's own state adds a word of its own after it, so the name is read
+     * alone rather than as one joined string.
+     */
     private fun tickedRow(): String =
         compose.onAllNodes(isSelected()).fetchSemanticsNodes().single()
-            .config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().joinToString("")
+            .config.getOrNull(SemanticsProperties.ContentDescription).orEmpty().firstOrNull().orEmpty()
 
     private fun drawRows() {
         val vm = rig.vm()
