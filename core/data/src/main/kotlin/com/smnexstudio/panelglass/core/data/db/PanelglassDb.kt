@@ -117,13 +117,18 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
  *
  * Additive and defaulted to `-1`, which is no chapter at all: a row written before this has no record of the chapters it
  * was counted in, and guessing them would make the upgrade itself evidence. The first build after it records what it
- * finds and counts nothing. No table is rebuilt and no row is touched.
+ * finds and counts nothing. The counts the previous version wrote came from a series-wide rule and not from chapters, so
+ * they are cleared rather than carried into a rule they were never measured under. No table is rebuilt and no row is
+ * dropped.
  */
 val MIGRATION_16_17 = object : Migration(16, 17) {
     override fun migrate(db: SupportSQLiteDatabase) {
         // `-1` is no chapter: it is how a row written before this says its chapters were never recorded, and the first
         // build after the upgrade turns it into the chapters it really read.
         db.execSQL("ALTER TABLE `glossary` ADD COLUMN `seenChapters` TEXT NOT NULL DEFAULT '-1'")
+        // The counts written before this version came from the series-wide rule, not from chapters: none of them may
+        // stand behind a replacement, so they go. What is stored stays, and the build that follows starts from nothing.
+        db.execSQL("UPDATE `glossary` SET `targetDissent` = 0, `targetDissentValue` = NULL WHERE `targetDissent` > 0")
     }
 }
 

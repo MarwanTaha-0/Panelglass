@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.data.db
 
 import androidx.room.TypeConverter
+import com.smnexstudio.panelglass.core.model.AutoGlossary
 import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.SfxEdit
@@ -34,9 +35,18 @@ class StudioConverters {
     @TypeConverter fun sfxToText(v: SfxEdit?): String? = v?.let { json.encodeToString(it) }
     @TypeConverter fun textToSfx(v: String?): SfxEdit? = v?.let { runCatching { json.decodeFromString<SfxEdit>(retiredSfxModes(it)) }.getOrNull() }
 
-    /** Chapter ids of a glossary row's reading, comma separated: small numbers, and a list nobody sorts by. */
+    /**
+     * Chapter ids of a glossary row's reading, comma separated: small numbers, and a list nobody sorts by.
+     *
+     * A value that cannot be read comes back as [AutoGlossary.UNKNOWN] rather than as an empty list. Empty means "no
+     * chapter counted yet", and a damaged column read that way would count every chapter of the series again.
+     */
     @TypeConverter fun chaptersToText(v: List<Long>): String = v.joinToString(",")
-    @TypeConverter fun textToChapters(v: String): List<Long> = v.split(',').mapNotNull { it.trim().toLongOrNull() }
+    @TypeConverter fun textToChapters(v: String): List<Long> {
+        if (v.isBlank()) return emptyList()
+        val ids = v.split(',').map { it.trim().toLongOrNull() }
+        return if (ids.any { it == null }) listOf(AutoGlossary.UNKNOWN) else ids.filterNotNull()
+    }
 
     @TypeConverter fun stringMapToText(v: Map<String, String>): String = json.encodeToString(v)
     @TypeConverter fun textToStringMap(v: String): Map<String, String> =

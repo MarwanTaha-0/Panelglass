@@ -211,7 +211,7 @@ class GlossaryRepository @Inject constructor(private val db: PanelglassDb) {
     suspend fun takeSuggestion(seriesKey: String, entry: GlossaryEntry, offered: String) {
         val target = offered.trim().take(GlossaryEntry.MAX_CHARS)
         if (target.isEmpty()) return
-        db.glossary().upsert(entry.copy(seriesKey = seriesKey, target = target, suggestion = null, auto = false).capped())
+        db.glossary().upsert(entry.asHisOwn(target).copy(seriesKey = seriesKey).capped())
     }
 
     /** When this series' automatic glossary was last built, and how many translated chapters it had read by then. */

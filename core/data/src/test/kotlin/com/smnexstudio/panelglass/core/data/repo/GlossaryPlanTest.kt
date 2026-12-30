@@ -58,15 +58,27 @@ class GlossaryPlanTest {
 
         // A row the app wrote follows another rendering only after [AutoGlossary.TARGET_CORROBORATION] builds have read
         // it, so this build is run that many times. His row is read by every one of them and must never move.
-        repeat(AutoGlossary.TARGET_CORROBORATION - 1) {
-            repo.applyPlan(series, AutoGlossary.plan(series, repo.entries(series), found, said, fresh = true))
+        // One chapter per build: the count is of chapters, so four builds over one chapter would be one.
+        repeat(AutoGlossary.TARGET_CORROBORATION - 1) { build ->
+            repo.applyPlan(
+                series,
+                AutoGlossary.plan(
+                    series, repo.entries(series), found, said, fresh = true,
+                    chapterOf = List(said.size) { build.toLong() + 1 },
+                ),
+            )
         }
 
         val before = repo.entries(series).associateBy { it.source }
         assertEquals("the app's own term followed one build's rendering", "the capital", before["王都"]?.target)
         assertEquals("the old guild", before["ギルド"]?.target)
 
-        repo.applyPlan(series, AutoGlossary.plan(series, repo.entries(series), found, said, fresh = true))
+        repo.applyPlan(
+            series,
+            AutoGlossary.plan(
+                series, repo.entries(series), found, said, fresh = true, chapterOf = List(said.size) { 4L },
+            ),
+        )
 
         val terms = repo.entries(series).associateBy { it.source }
         assertEquals("a term he wrote was changed by the build", "Meena", terms["ミナ"]?.target)

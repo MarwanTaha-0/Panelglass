@@ -196,6 +196,21 @@ data class GlossaryEntry(
      */
     @ColumnInfo(defaultValue = "0") val uncertain: Boolean = false,
 ) {
+    /**
+     * This entry as his own, with [rendering] as the translation he chose.
+     *
+     * A row he edited is his: nothing is counting towards replacing it, and no chapter is recorded against a candidate
+     * that is gone. An old candidate left standing would come back over his decision the moment its count filled.
+     */
+    fun asHisOwn(rendering: String = target): GlossaryEntry = copy(
+        target = rendering,
+        auto = false,
+        suggestion = null,
+        targetDissent = 0,
+        targetDissentValue = null,
+        seenChapters = emptyList(),
+    )
+
     /** This entry with both sides trimmed and cut to [MAX_CHARS]. */
     fun capped(): GlossaryEntry = copy(
         source = source.trim().take(MAX_CHARS),

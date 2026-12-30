@@ -378,45 +378,58 @@ object AutoGlossary {
                 // that reads another is a chapter's phrasing, not the series changing its word. The count lives on the
                 // row, so it adds up across builds, and only the same rendering counts towards it.
                 //
-                // The evidence is the term's own, and it is a chapter: a build that reads the rendering in a chapter it
-                // has not been counted in yet is new evidence, and the same chapter read again is not - the pairs are
-                // the newest lines of the series, so a chapter stays in that window for a while, and four builds over it
-                // are one chapter's phrasing read four times. A build over the same chapters as the last one is not
-                // evidence against the count either: it neither adds to it nor clears it, which is what the pronoun count
-                // does in the same place.
+                // The evidence is the term's own, and it is a chapter: a chapter this build read the rendering in, that
+                // the row has not been counted in yet, is new evidence. The pairs are the newest lines of the series, so
+                // a chapter stays in that window for a while, and four builds over it are one chapter's phrasing read
+                // four times. A chapter backs one rendering only - the one it says most in its own lines - so two
+                // renderings in one chapter are one chapter's evidence, not two.
                 //
                 // The chapters belong to the rendering being counted ([GlossaryEntry.targetDissentValue]), not to the
-                // row: a chapter that counted towards one rendering is not spent for the next one, or a second rendering
-                // would be read in chapters already burned and never reach its count. A different rendering therefore
-                // starts its own list, and the count starts again at one. The stored rendering coming back takes the
-                // candidate away, and with it the list.
-                val saidIn = chaptersSaying(source, target, pairs, chapterOf)
-                val counting = mineOwn.targetDissentValue?.let { key(it) == key(target) } == true
+                // row: a chapter that counted towards one rendering is not spent for the next one. A different rendering
+                // starts its own list and its own count, and the stored rendering coming back - in this build's own
+                // answer, or in any chapter it read - takes the candidate away, with the list and the count.
+                val candidate = mineOwn.targetDissentValue
+                val backed = chaptersBacking(source, target, pairs, chapterOf, candidate)
+                val storedBacked = chaptersBacking(source, mineOwn.target, pairs, chapterOf, candidate)
                 val rendering = when {
-                    // The stored rendering again: nothing is being counted, and nothing is recorded against a candidate.
-                    same -> mineOwn.copy(targetDissent = 0, targetDissentValue = null, seenChapters = emptyList())
+                    // The chapters could not be read: nothing is counted and nothing changes. Read as empty they would
+                    // count every chapter of the series over again.
+                    UNKNOWN in mineOwn.seenChapters -> mineOwn
+                    // The series has not moved on: this build's own answer is the stored rendering, or a chapter it read
+                    // still says it. Whatever was counting towards another rendering is forgotten.
+                    same || storedBacked?.isNotEmpty() == true ->
+                        mineOwn.copy(targetDissent = 0, targetDissentValue = null, seenChapters = emptyList())
+                    // No chapter for a line: no increase and no change. Counting the build as new evidence is what the
+                    // old chapter rule did, and it counted the same lines again on every build.
+                    backed == null -> mineOwn
                     // Nothing new was read: the row stands exactly as it is.
                     !fresh -> mineOwn
-                    // A row from before the chapters were recorded: this build is the baseline, and the upgrade is not
-                    // a reading. [NEVER_RECORDED] is how such a row says so, because an empty list is also what a row
-                    // that has counted nothing yet carries.
-                    NEVER_RECORDED in mineOwn.seenChapters -> mineOwn.copy(seenChapters = saidIn?.sorted() ?: emptyList())
-                    // The same rendering, said again only in the chapters it has already been counted in.
-                    counting && saidIn != null && saidIn.all { it in mineOwn.seenChapters } -> mineOwn
+                    // A row from before the chapters were recorded: this build is the baseline, and the upgrade is not a
+                    // reading. [NEVER_RECORDED] is how such a row says so, because an empty list is also what a row that
+                    // has counted nothing yet carries.
+                    NEVER_RECORDED in mineOwn.seenChapters -> mineOwn.copy(seenChapters = backed.sorted())
                     else -> {
-                        val dissent = if (counting) mineOwn.targetDissent + 1 else 1
-                        // A rendering that is starting its count starts its list: the chapters it was read in now.
-                        val chapters = if (counting) {
-                            if (saidIn == null) mineOwn.seenChapters else (mineOwn.seenChapters + saidIn).sorted()
+                        val counting = candidate?.let { key(it) == key(target) } == true
+                        val unseen = if (counting) backed.filter { it !in mineOwn.seenChapters } else backed
+                        if (unseen.isEmpty()) {
+                            // Said again only in the chapters this rendering has already been counted in.
+                            mineOwn
                         } else {
-                            saidIn?.sorted() ?: emptyList()
-                        }
-                        if (dissent >= TARGET_CORROBORATION) {
-                            mineOwn.copy(
-                                target = target, targetDissent = 0, targetDissentValue = null, seenChapters = chapters,
-                            )
-                        } else {
-                            mineOwn.copy(targetDissent = dissent, targetDissentValue = target, seenChapters = chapters)
+                            // Every chapter this build read it in counts: four of them in one build are four, and a
+                            // chapter read again is none.
+                            val dissent = (if (counting) mineOwn.targetDissent else 0) + unseen.size
+                            val chapters = if (counting) {
+                                (mineOwn.seenChapters + unseen).sorted()
+                            } else {
+                                backed.sorted()
+                            }
+                            if (dissent >= TARGET_CORROBORATION) {
+                                mineOwn.copy(
+                                    target = target, targetDissent = 0, targetDissentValue = null, seenChapters = chapters,
+                                )
+                            } else {
+                                mineOwn.copy(targetDissent = dissent, targetDissentValue = target, seenChapters = chapters)
+                            }
                         }
                     }
                 }
@@ -434,7 +447,7 @@ object AutoGlossary {
                 seriesKey = seriesKey, source = source, target = target, pronoun = gender, auto = true,
                 // The chapters this build read it in, so the next build's reading is judged against them rather than
                 // against the same lines a second time.
-                seenChapters = chaptersSaying(source, target, pairs, chapterOf)?.sorted() ?: emptyList(),
+                seenChapters = chaptersBacking(source, target, pairs, chapterOf, candidate = null)?.sorted() ?: emptyList(),
             )
             if (add.size >= MAX_TERMS) break
         }
@@ -494,24 +507,53 @@ object AutoGlossary {
     }
 
     /**
-     * The chapters of [pairs] that say [source] as [target], or null when the caller gave no chapters.
+     * The chapters of [pairs] that back [target] as [source]'s rendering, or null when the caller gave no chapters.
      *
-     * The same both-sides rule as [countIn] and the same alignment rule as [chaptersOf]: a list that does not line up
-     * with the pairs is no chapter information at all, and the chapter rules turn off rather than guessing which chapter
-     * a line belongs to.
+     * A chapter backs one rendering: the one it says most often in its own lines. Two renderings in one chapter are
+     * therefore one chapter's evidence and not two, and a chapter that has both the stored rendering and a candidate
+     * gives itself to one of them. On a tie the rendering already being counted ([candidate]) keeps the chapter - it has
+     * the count behind it - and on a tie again the rendering whose line comes first in the chapter takes it.
+     *
+     * The answer does not depend on the order the chapters are read in: each chapter is decided from its own lines.
+     *
+     * Null is no chapter information at all, the same alignment rule as [chaptersOf]: a list that does not line up with
+     * the pairs turns the chapter rules off rather than guessing which chapter a line belongs to.
      */
-    fun chaptersSaying(
+    fun chaptersBacking(
         source: String,
         target: String,
         pairs: List<Pair<String, String>>,
         chapterOf: List<Long>?,
+        candidate: String?,
     ): Set<Long>? {
         val chapters = chapterOf?.takeIf { it.size == pairs.size } ?: return null
-        val said = LinkedHashSet<Long>()
-        for (i in pairs.indices) {
-            if (countIn(source, target, listOf(pairs[i])) > 0) said += chapters[i]
+        val wanted = key(target)
+        val back = LinkedHashSet<Long>()
+        // Each chapter's own lines, in the order the series wrote them.
+        val byChapter = LinkedHashMap<Long, MutableList<Int>>()
+        for (i in pairs.indices) byChapter.getOrPut(chapters[i]) { ArrayList() } += i
+        for ((chapter, lines) in byChapter) {
+            val said = LinkedHashMap<String, Int>()
+            val firstAt = LinkedHashMap<String, Int>()
+            for (i in lines) {
+                val line = pairs[i]
+                val mentions = GlossaryMatch.count(source, line.first)
+                if (mentions <= 0) continue
+                val rendering = key(line.second)
+                said[rendering] = (said[rendering] ?: 0) + mentions
+                if (rendering !in firstAt) firstAt[rendering] = i
+            }
+            if (said.isEmpty()) continue
+            val most = said.values.max()
+            val tied = said.filterValues { it == most }.keys
+            val winner = when {
+                tied.size == 1 -> tied.first()
+                candidate != null && key(candidate) in tied -> key(candidate)
+                else -> tied.minByOrNull { firstAt.getValue(it) } ?: tied.first()
+            }
+            if (winner == wanted) back += chapter
         }
-        return said
+        return back
     }
 
     /**
@@ -636,5 +678,14 @@ object AutoGlossary {
      * the mark goes with that write.
      */
     const val NEVER_RECORDED = -1L
+
+    /**
+     * What a row carries in [GlossaryEntry.seenChapters] when the stored list could not be read.
+     *
+     * A damaged column read as an empty list would count every chapter of the series over again, which is the one
+     * failure that could replace a rendering on a bad write. Read as this, the row counts nothing and changes nothing
+     * until a build writes a list it can read.
+     */
+    const val UNKNOWN = -2L
 
 }
