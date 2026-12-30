@@ -17,7 +17,15 @@ import javax.inject.Singleton
  * own call can be in flight together - so every entry point is synchronized.
  */
 @Singleton
-class KeyBlocks @Inject constructor(private val now: () -> Long = System::currentTimeMillis) {
+class KeyBlocks(private val now: () -> Long) {
+    /**
+     * One for the process, built by the container.
+     *
+     * A test that wants to move the clock builds its own with the primary constructor: the injected one takes the wall
+     * clock, and the injection point stays a plain no-argument constructor rather than a function nothing can provide.
+     */
+    @Inject constructor() : this(System::currentTimeMillis)
+
     private val until = HashMap<String, Long>()
 
     /** Whether [id] may not be tried now. An expired window is dropped as it is read. */

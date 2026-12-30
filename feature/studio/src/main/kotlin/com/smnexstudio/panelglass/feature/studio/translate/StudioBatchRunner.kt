@@ -492,8 +492,9 @@ class StudioBatchRunner @Inject constructor(
                     // a chapter he started by hand, or by a batch that was put away while it was paused.
                     if (from.paused) translator.pauseBatch() else translator.resumeBatch()
                     // A new run starts with every key given its chance again: a key that refused in an earlier run is
-                    // not banned until the app restarts.
-                    blocks.clear()
+                    // not banned until the app restarts. A resume is the same run carried on, so a key it already
+                    // rejected stays rejected instead of being asked again for the rest of the batch.
+                    if (!resume) blocks.clear()
                     // His key, kept for the whole batch: the run moves the tick to the key that is answering, and this is
                     // what the end puts back. Kept once, so a resumed batch still restores the key he picked before it.
                     settings.rememberCustomSelectionForTheRun()

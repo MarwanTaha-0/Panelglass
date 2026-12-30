@@ -2,11 +2,11 @@ package com.smnexstudio.panelglass.core.engine.llm
 
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
+import com.smnexstudio.panelglass.core.engine.KeyBlocks
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
-import com.smnexstudio.panelglass.core.engine.KeyBlocks
 import com.smnexstudio.panelglass.core.model.KeyTrouble
 import com.smnexstudio.panelglass.core.model.KeyWalk
 import com.smnexstudio.panelglass.core.model.maySwitchKey
@@ -58,15 +58,6 @@ class CustomKeyRing(
     @Volatile private var pickSeen: Int? = null
 
     /**
-     * Which of his keys may not be tried, and until when: this session only.
-     *
-     * A key at its request limit is out until the window the provider itself named passes, and is available again after
-     * it; a key that refused, or whose quota is spent, is out for the rest of the run. Nothing here is stored, so a
-     * restart gives every key its chance again.
-     */
-    private val blocks = KeyBlocks()
-
-    /**
      * Runs [attempt] with a key, walking his order when auto-switch allows it, and answers what the first success did.
      *
      * [prefer] is the entry the caller is working with - a Studio batch's own pick - and it is where the walk starts
@@ -101,8 +92,10 @@ class CustomKeyRing(
         val walks = s.autoSwitchCustomKeys && prefer == null
         // A pick of his own starts the session's blocks over: the key he asks for is asked.
         val pick = s.customPickStamp
-        if (pickSeen != null && pick != pickSeen) blocks.clear()
-        pickSeen = pick
+        val seen = pickSeen
+        // The first call only records the stamp it starts under: a ring built after his pick already has it, and the
+        // blocks it was handed belong to that pick. A pick made after this call is what clears them.
+        if (seen == null) pickSeen = pick else if (pick != seen) { blocks.clear(); pickSeen = pick }
         val blocked: (Int) -> Boolean = { i -> blocks.isBlocked(order[i].id) }
         // A page does not pay for a key that is already out: it begins at the first key after the one he selected that
         // may be tried. With the walk off his own key is asked whatever was said about it - that is what no switching is.

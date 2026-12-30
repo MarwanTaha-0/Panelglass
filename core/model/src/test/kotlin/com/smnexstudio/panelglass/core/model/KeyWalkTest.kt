@@ -15,7 +15,7 @@ import org.junit.jupiter.api.Test
 class KeyWalkTest {
     private val order = listOf("c1", "c2", "c3", "c4")
 
-    /** Which of his keys may not be tried. What makes one blocked is [com.smnexstudio.panelglass.core.engine.KeyBlocks]. */
+    /** Which of his keys may not be tried. What makes one blocked is the engine's own memory of the run. */
     private val blockedIds = mutableSetOf<String>()
     private val blocked: (Int) -> Boolean = { i -> order[i] in blockedIds }
 
