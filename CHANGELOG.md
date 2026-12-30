@@ -5,6 +5,25 @@ versions follow [Semantic Versioning](https://semver.org/). A pull request adds 
 release time a maintainer renames that heading to the version and date (see CONTRIBUTING › Releases). The release
 workflow publishes the version's section as the GitHub Release notes.
 
+## [0.9.7] - 2026-12-30
+
+### Added
+
+- **Several keys of his own, and one of them chosen** (Settings › Engines › Custom AI, the reader, Studio): his OpenAI-compatible servers used to be one address with one key. They are a list now - each entry keeps its own address, its own model and its own key, the number travels with the entry wherever it is drawn, and the entry the app translates with is his choice rather than a position in the list, so it is still his after a backup and a restore. A batch that moves to another entry for the rest of its own run folds that move into the same choice instead of writing a second one, and the entry he picked comes back when the batch ends.
+- **The walk over his keys** (every engine of his own): when a key is the reason a page failed, the app moves through his order by his own rule - it starts at the key he chose, its first move is one step forward, and every move after that looks one step back first, because that is the key the run has already worked with, and goes two steps forward past it when that key may not be tried; both directions wrap around his order. A key at its request limit is out until the window the provider itself named passes and is available again after it, a key that refused or whose quota is spent is out for the rest of the run, a key that answered is available again, and the run stops when every key is out and reports what each one said. A page asks each of his keys at most once, whatever the clock does to a limit window - it used to be able to come back round to the key it started on - and a key he picks himself is always asked: a pick of his own starts the blocks over and drops the reader's memory of which key answered last, so the key he asks for is the key that is called.
+- **The reader's next page starts at the key that answered** (the reader): a key that stopped answering was asked first on every page and cost a request each time. The entry that answered last is remembered for the session, so the pages after it go straight there, and it is dropped the moment he picks another key.
+- **Continue batch** (Studio › a chapter): a chapter a stopped batch holds now carries the whole batch on from the chapter it stopped on, and says so - the button reads Continue batch rather than Continue - whether that chapter still has pages left or is already done. Review is offered only for a chapter with no batch behind it. A press that finds the batch no longer stopped says so plainly instead of doing nothing, and the card draws no button at all until it knows which of the two it is.
+
+### Changed
+
+- **A chapter he started by hand follows the same rule as a batch** (Studio › a chapter): three pages in a row at one of his own entries is the model, not the page - a hand-started chapter used to keep one model and stop on the third page, so the same chapter behaved one way inside a batch and another way on its own. It now moves to the next key under the same walk and asks the three pages again there, in their order, before it carries on past them. It moves without writing his selection: a hand run has no end-of-run restore behind it, so the key he chose stays his.
+- **The Try line names the engine that answered, once** (Settings › Engines): the line under the Try box named the row he pressed rather than the engine that answered, so a call Custom AI answered read as the batches preference. It names the engine that answered, the key of it when the answer came from one of his own, that key's model and the time the call took - and the engine's name is not repeated in front of a key whose own name already begins with it.
+- **The two notes say what the switch does** (Settings › Engines › Custom AI): the note on the order window and the note on the auto-switch row were written for a switch that owned the entry the reader translates with. The order note now says the automatic switch follows that order; the switch note says which failures move to another key in his order and translate the page again, and that a busy server or a lost connection does not switch keys. Both are his wording, in every language the app speaks.
+
+### Removed
+
+- **The note about a choice that is no longer locked** (Settings › Engines › Custom AI): the note that said the entry in use was the first one in his order described the old rule and was drawn nowhere. It is gone from every language.
+
 ## [0.9.6] - 2026-12-30
 
 ### Added
