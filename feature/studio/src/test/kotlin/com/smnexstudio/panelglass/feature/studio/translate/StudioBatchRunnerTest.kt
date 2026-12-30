@@ -228,7 +228,9 @@ class StudioBatchRunnerTest {
         settings.setCustomSelectedKey("c2")
 
         gate.open.complete(Unit)
-        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        // Waited for the key itself, not for the queue: the queue reads all-done a step before the drive's own end
+        // writes his key back, and a test that asserts on that read is a test that fails on the machine's load.
+        withTimeout(20_000) { while (settings.current().customSelectedId != "c1") delay(10) }
 
         assertEquals("his own key did not come back when the batch ended", "c1", settings.current().customSelectedId)
     }
@@ -265,7 +267,8 @@ class StudioBatchRunnerTest {
         settings.setCustomSelectedKey("c2")
         gate.open.complete(Unit)
         withTimeout(20_000) { translated(second) }
-        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        // The key itself, for the same reason: the queue reads all-done before the drive's end writes his key back.
+        withTimeout(20_000) { while (settings.current().customSelectedId != "c1") delay(10) }
 
         assertEquals(
             "his own key did not come back when the last batch ended",
