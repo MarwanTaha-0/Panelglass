@@ -11,7 +11,7 @@ package com.smnexstudio.panelglass.core.model
  * - both directions wrap around his order, and when nothing is left the caller reports what each key said.
  *
  * A key that may not be tried is one at its request limit, until the provider's own window passes, or one that refused
- * outright, for the rest of the run ([KeyBlocks] holds both).
+ * outright, for the rest of the run.
  */
 object KeyWalk {
 
@@ -48,45 +48,4 @@ object KeyWalk {
         }
         return null
     }
-}
-
-/**
- * Which of his keys may not be tried, and until when: the memory of one session's walk.
- *
- * In memory only, and held by whatever owns the walk for the life of the process - nothing here is stored, so a restart
- * begins at the key he selected with every key available again.
- *
- * A key at its request limit is blocked for the window the provider itself named, and is available again once that
- * passes; a key that refused outright is blocked for the rest of the run. [now] is injected so a test can move the clock.
- */
-class KeyBlocks(private val now: () -> Long = System::currentTimeMillis) {
-    private val until = HashMap<String, Long>()
-
-    /** Whether [id] may not be tried now. An expired window is dropped as it is read. */
-    fun isBlocked(id: String): Boolean {
-        val at = until[id] ?: return false
-        if (at <= now()) {
-            until.remove(id)
-            return false
-        }
-        return true
-    }
-
-    /** The key at [id] is at its request limit: it may be tried again once [windowMs] has passed. */
-    fun limitedFor(id: String, windowMs: Long) {
-        until[id] = now() + windowMs.coerceAtLeast(0)
-    }
-
-    /** The key at [id] refused, or its quota is spent: nothing in this run is worth asking it again. */
-    fun refusedForRun(id: String) {
-        until[id] = Long.MAX_VALUE
-    }
-
-    /** A key that answered is available again, whatever an earlier call said about it. */
-    fun answered(id: String) {
-        until.remove(id)
-    }
-
-    /** A new run starts with every key given its chance again. */
-    fun clear() = until.clear()
 }
