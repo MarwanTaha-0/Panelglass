@@ -859,7 +859,9 @@ class AutoGlossaryTest {
         // The other rendering again, in the chapters it counted in before: it starts over instead of standing still.
         row = build("مينه", listOf(14L, 14L, 15L)).add.single()
         assertEquals(1, row.targetDissent, "the count did not start over")
-        assertEquals("مينه", row.target)
+        assertEquals("مينه", row.targetDissentValue)
+        // One count is not four: the row keeps the rendering it has until the count is full.
+        assertEquals("مينة", row.target)
     }
 
     /** The same chapter read by four builds is one chapter, so it counts once. */
