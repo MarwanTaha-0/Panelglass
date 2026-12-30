@@ -78,6 +78,18 @@ class CustomKeyRing(
             return attempt(CustomAiEntry(CustomAiEntry.FIRST_ID, s.customBaseUrl, s.modelFor(engine)), key)
         }
         val selection = s.customKeyInUse()?.id
+        // A pick of his own is his newest word, and it is read before the start is chosen: it starts the session's
+        // blocks over and drops the reader's memory of which key answered last. Dropping the memory later would leave
+        // this very page routed to the key that answered before his press - the thing his pick is meant to overrule.
+        val pick = s.customPickStamp
+        val seen = pickSeen
+        // The first call only records the stamp it starts under: a ring built after his pick already has it, and the
+        // blocks it was handed belong to that pick. A pick made after this call is what clears them.
+        if (seen == null) pickSeen = pick else if (pick != seen) {
+            blocks.clear()
+            readerFailover = null
+            pickSeen = pick
+        }
         // A page that names its entry is answered at that entry and nowhere else; the reader's page starts at the key
         // that answered last, and at the selection when nothing has or when he has picked another key since.
         val remembered = readerFailover?.takeIf { it.first == selection }?.second
@@ -90,18 +102,6 @@ class CustomKeyRing(
         // decides where to move. Walking here would spend the other keys under the page and hide from the ladder which
         // model answered, and every page would start again at the entry the batch had already left.
         val walks = s.autoSwitchCustomKeys && prefer == null
-        // A pick of his own starts the session's blocks over: the key he asks for is asked.
-        val pick = s.customPickStamp
-        val seen = pickSeen
-        // The first call only records the stamp it starts under: a ring built after his pick already has it, and the
-        // blocks it was handed belong to that pick. A pick made after this call is what clears them - and it drops the
-        // reader's own memory too, or a key he asks for while the same selection still stands would be routed past by
-        // the key that answered last, which is the very thing his pick is meant to overrule.
-        if (seen == null) pickSeen = pick else if (pick != seen) {
-            blocks.clear()
-            readerFailover = null
-            pickSeen = pick
-        }
         val blocked: (Int) -> Boolean = { i -> blocks.isBlocked(order[i].id) }
         // A page does not pay for a key that is already out: it begins at the first key after the one he selected that
         // may be tried. With the walk off his own key is asked whatever was said about it - that is what no switching is.
