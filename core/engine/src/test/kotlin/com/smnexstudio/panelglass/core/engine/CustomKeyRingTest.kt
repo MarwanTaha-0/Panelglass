@@ -280,8 +280,10 @@ class CustomKeyRingTest {
     /**
      * A key he picks himself is asked, whatever an earlier page said about it.
      *
-     * A pick of his own is his newest word: it starts the blocks over, so a key that refused earlier in the session is
-     * not skipped past while an alternative exists.
+     * A pick of his own is his newest word: it starts the blocks over and drops the reader's memory of which key
+     * answered last, so a key that refused earlier in the session is not skipped past while an alternative exists. It
+     * has to be both: the block alone left the reader's memory routing the page to the key that answered before his
+     * press, and the page was never asked at the key he chose.
      */
     @Test
     fun aKeyHePicksHimselfIsAskedEvenIfItRefusedBefore() = runBlocking {

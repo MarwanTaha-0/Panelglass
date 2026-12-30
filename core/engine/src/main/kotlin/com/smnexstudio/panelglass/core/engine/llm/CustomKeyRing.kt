@@ -94,8 +94,14 @@ class CustomKeyRing(
         val pick = s.customPickStamp
         val seen = pickSeen
         // The first call only records the stamp it starts under: a ring built after his pick already has it, and the
-        // blocks it was handed belong to that pick. A pick made after this call is what clears them.
-        if (seen == null) pickSeen = pick else if (pick != seen) { blocks.clear(); pickSeen = pick }
+        // blocks it was handed belong to that pick. A pick made after this call is what clears them - and it drops the
+        // reader's own memory too, or a key he asks for while the same selection still stands would be routed past by
+        // the key that answered last, which is the very thing his pick is meant to overrule.
+        if (seen == null) pickSeen = pick else if (pick != seen) {
+            blocks.clear()
+            readerFailover = null
+            pickSeen = pick
+        }
         val blocked: (Int) -> Boolean = { i -> blocks.isBlocked(order[i].id) }
         // A page does not pay for a key that is already out: it begins at the first key after the one he selected that
         // may be tried. With the walk off his own key is asked whatever was said about it - that is what no switching is.
