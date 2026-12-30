@@ -871,7 +871,6 @@
     <string name="set_custom_delete_cd">%1$s 삭제</string>
     <string name="set_custom_auto">키 자동 전환</string>
     <string name="set_custom_auto_note">거부된 키, 잔액이 소진된 키, 요청 한도에 도달한 키는 순서의 다른 키로 넘어가고 페이지가 다시 번역됩니다. 서버가 혼잡하거나 연결이 끊긴 경우에는 키를 바꾸지 않습니다.</string>
-    <string name="set_custom_auto_on_note">자동 전환이 켜져 있습니다. 사용 중인 키는 순서의 첫 번째 키입니다.</string>
     <string name="set_custom_pick_note">Custom AI가 번역에 사용할 키를 고르세요.</string>
     <string name="set_custom_order">순서</string>
     <string name="set_custom_order_note">자동 전환은 이 순서를 따릅니다.</string>

@@ -871,7 +871,6 @@
     <string name="set_custom_delete_cd">%1$s を削除</string>
     <string name="set_custom_auto">キーを自動で切り替える</string>
     <string name="set_custom_auto_note">拒否されたキー、残高が尽きたキー、リクエスト上限に達したキーは、あなたの順序の別のキーに切り替わり、ページはもう一度翻訳されます。サーバーが混雑している場合や接続が切れた場合はキーを切り替えません。</string>
-    <string name="set_custom_auto_on_note">自動切り替えがオンです。使用中のキーは並び順の 1 番目のキーです。</string>
     <string name="set_custom_pick_note">Custom AI が翻訳に使うキーを選びます。</string>
     <string name="set_custom_order">並び順</string>
     <string name="set_custom_order_note">自動切り替えはこの順序に従います。</string>

@@ -871,7 +871,6 @@
     <string name="set_custom_delete_cd">删除 %1$s</string>
     <string name="set_custom_auto">自动切换密钥</string>
     <string name="set_custom_auto_note">被拒绝的密钥、余额用尽的密钥或已达请求上限的密钥会切换到顺序中的另一个密钥，页面会重新翻译。服务器繁忙或连接中断不会切换密钥。</string>
-    <string name="set_custom_auto_on_note">自动切换已开启：正在使用的是你顺序中的第一个密钥。</string>
     <string name="set_custom_pick_note">选择 Custom AI 翻译时使用的密钥。</string>
     <string name="set_custom_order">顺序</string>
     <string name="set_custom_order_note">自动切换按此顺序进行。</string>

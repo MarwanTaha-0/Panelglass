@@ -959,7 +959,6 @@
     <string name="set_custom_delete_cd">Delete %1$s</string>
     <string name="set_custom_auto">Switch keys automatically</string>
     <string name="set_custom_auto_note">A rejected key, one whose balance is spent, or one that has hit its request limit moves to another key in your order, and the page is translated again. A busy server or a lost connection does not switch keys.</string>
-    <string name="set_custom_auto_on_note">Auto-switch is on: the key in use is the first one in your order.</string>
     <string name="set_custom_pick_note">Pick the key Custom AI translates with.</string>
     <string name="set_custom_order">Order</string>
     <string name="set_custom_order_note">Automatic switching follows this order.</string>

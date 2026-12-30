@@ -887,7 +887,6 @@
     <string name="set_custom_delete_cd">Excluir %1$s</string>
     <string name="set_custom_auto">Trocar de chave automaticamente</string>
     <string name="set_custom_auto_note">Uma chave recusada, uma com o saldo esgotado ou uma que atingiu o limite de pedidos passa para outra chave da sua ordem, e a página é traduzida de novo. Um servidor ocupado ou uma ligação perdida não troca de chave.</string>
-    <string name="set_custom_auto_on_note">A troca automática está ativa: a chave em uso é a primeira da sua ordem.</string>
     <string name="set_custom_pick_note">Escolha a chave com que o Custom AI traduz.</string>
     <string name="set_custom_order">Ordem</string>
     <string name="set_custom_order_note">A troca automática segue esta ordem.</string>

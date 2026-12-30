@@ -871,7 +871,6 @@
     <string name="set_custom_delete_cd">ลบ %1$s</string>
     <string name="set_custom_auto">สลับคีย์อัตโนมัติ</string>
     <string name="set_custom_auto_note">คีย์ที่ถูกปฏิเสธ คีย์ที่เครดิตหมด หรือคีย์ที่ถึงขีดจำกัดคำขอ จะย้ายไปยังคีย์อื่นในลำดับของคุณ และหน้าจะถูกแปลใหม่อีกครั้ง เซิร์ฟเวอร์ที่ไม่ว่างหรือการเชื่อมต่อที่ขาดหายจะไม่สลับคีย์</string>
-    <string name="set_custom_auto_on_note">สลับอัตโนมัติเปิดอยู่: คีย์ที่ใช้คือคีย์แรกในลำดับของคุณ</string>
     <string name="set_custom_pick_note">เลือกคีย์ที่ Custom AI ใช้แปล</string>
     <string name="set_custom_order">ลำดับ</string>
     <string name="set_custom_order_note">การสลับอัตโนมัติเป็นไปตามลำดับนี้</string>

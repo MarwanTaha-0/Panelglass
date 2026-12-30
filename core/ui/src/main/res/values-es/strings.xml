@@ -887,7 +887,6 @@
     <string name="set_custom_delete_cd">Eliminar %1$s</string>
     <string name="set_custom_auto">Cambiar de clave automáticamente</string>
     <string name="set_custom_auto_note">Una clave rechazada, una con el saldo agotado o una que alcanzó su límite de solicitudes pasa a otra clave de tu orden, y la página se traduce de nuevo. Un servidor ocupado o una conexión perdida no cambia de clave.</string>
-    <string name="set_custom_auto_on_note">El cambio automático está activo: la clave en uso es la primera de tu orden.</string>
     <string name="set_custom_pick_note">Elige la clave con la que traduce Custom AI.</string>
     <string name="set_custom_order">Orden</string>
     <string name="set_custom_order_note">El cambio automático sigue este orden.</string>

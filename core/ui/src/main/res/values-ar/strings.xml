@@ -969,7 +969,6 @@
     <string name="set_custom_delete_cd">حذف %1$s</string>
     <string name="set_custom_auto">تبديل المفاتيح تلقائيًا</string>
     <string name="set_custom_auto_note">المفتاح المرفوض أو اللي رصيده خلص أو وصل حد طلباته بيتنقل لمفتاح تاني في ترتيبك، والصفحة بتترجم تاني. الخادم المشغول أو انقطاع الاتصال لا بيبدّل المفاتيح.</string>
-    <string name="set_custom_auto_on_note">التبديل التلقائي مفعّل: المفتاح المستخدم هو الأول في ترتيبك.</string>
     <string name="set_custom_pick_note">اختر المفتاح الذي يترجم به Custom AI.</string>
     <string name="set_custom_order">الترتيب</string>
     <string name="set_custom_order_note">التبديل التلقائي بيمشي على الترتيب ده.</string>
