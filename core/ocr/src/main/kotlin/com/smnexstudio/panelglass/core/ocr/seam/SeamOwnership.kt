@@ -1,0 +1,165 @@
+package com.smnexstudio.panelglass.core.ocr.seam
+
+import com.smnexstudio.panelglass.core.model.IntRect
+
+/**
+ * What the app's own detection found on the two strips of one seam.
+ *
+ * The seam detector says where something crosses; this is what says what it is. Step C wires it to the text detector the
+ * app already runs: the comic text detector and its missed-text pass. Nothing here calls a model, so the ownership rules
+ * are testable on their own.
+ */
+interface SeamTextSource {
+    /** The text lines the app's detector found, in the joined strip's coordinates. */
+    fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine>
+
+    /** Lettering the missed-text pass found and the line detector did not: empty when the pass is off or found nothing. */
+    fun missedLettering(above: EdgeImage, below: EdgeImage): List<SeamTextLine>
+}
+
+/**
+ * The ownership pass's thresholds.
+ *
+ * [seamMarginPx] how close a line box has to come to the seam row to be treated as crossing it. [minGlyphInkPx] how
+ * much ink of a line's own crossing component proves that glyphs cross the row even when the box stops short - the
+ * descender and punctuation case. [sfxUnits] whether crossing sound-effect lettering is carried at all.
+ *
+ * Both thresholds are unset in [UNSET], which makes the pass answer "no unit" rather than guess, the same way an unset
+ * [SeamConfig] makes the detector answer nothing.
+ */
+data class SeamOwnershipConfig(
+    val seamMarginPx: Int = 0,
+    val minGlyphInkPx: Int = 0,
+    val sfxUnits: Boolean = false,
+) {
+    val isSet: Boolean get() = seamMarginPx > 0 && minGlyphInkPx > 0
+
+    companion object {
+        val UNSET = SeamOwnershipConfig()
+
+        /** What the tests run on: a few pixels of slack at the seam, and a little ink as proof. */
+        val PROVISIONAL = SeamOwnershipConfig(seamMarginPx = 4, minGlyphInkPx = 3, sfxUnits = false)
+    }
+}
+
+/** Why a seam owns a unit. */
+enum class SeamUnitSource {
+    /** A text line's box reaches the seam row. */
+    LINE_BOX,
+
+    /** Two recognised lines sit against the row on either side: the text itself is split. */
+    SPLIT_TEXT,
+
+    /** A line's own glyph ink crosses the row although its box stops short. */
+    GLYPH_INK,
+
+    /** Lettering the missed-text pass found, when sound effects are carried. */
+    MISSED_LETTERING,
+}
+
+/** One seam unit: the line that crosses, and the two pages it belongs to. */
+data class SeamUnit(val above: SeamPage, val below: SeamPage, val line: IntRect, val source: SeamUnitSource)
+
+/** The pass's answer: a unit, or why there is none. */
+data class SeamOwnershipResult(val unit: SeamUnit?, val reason: String)
+
+/**
+ * Decides whether a detected seam owns a unit of its own.
+ *
+ * The rules, in the order they are asked:
+ *
+ * 1. Anything but a cut owns nothing.
+ * 2. Two recognised lines that sit against the row on either side, overlapping horizontally, mean the text itself is
+ *    split: the seam owns the pair's box.
+ * 3. A text line whose box reaches the seam row, within [SeamOwnershipConfig.seamMarginPx], owns the seam.
+ * 4. A line whose box stops short still owns the seam when its own crossing component carries at least
+ *    [SeamOwnershipConfig.minGlyphInkPx] of ink inside the line's box: a descender or a punctuation mark crosses even
+ *    when the box does not.
+ * 5. Sound-effect lettering is artwork unless [SeamOwnershipConfig.sfxUnits] is on, and even then it owns the seam only
+ *    when the missed-text pass actually found it. Nothing is guessed.
+ *
+ * Doubt resolves the other way here than it does in detection. Detection doubt means not cut, because a false cut costs
+ * a whole element. Ownership doubt means unit, because a false unit costs one small item while a false single owner
+ * reproduces the broken line this work exists to fix.
+ */
+object SeamOwnership {
+
+    fun decide(
+        candidate: SeamCandidate,
+        above: EdgeImage,
+        below: EdgeImage,
+        config: SeamOwnershipConfig,
+        source: SeamTextSource,
+    ): SeamOwnershipResult {
+        val verdict = candidate.verdict
+        if (!config.isSet) return SeamOwnershipResult(null, "ownership thresholds unset")
+        if (verdict.kind != SeamVerdict.Kind.CUT) {
+            return SeamOwnershipResult(null, "not a cut: ${verdict.kind}")
+        }
+        val seam = above.height
+        val margin = config.seamMarginPx
+        val lines = source.lines(above, below)
+
+        // Two recognised lines against the row on either side: the text itself is split.
+        val lastAbove = lines.filter { it.rect.bottom in (seam - margin)..seam }.maxByOrNull { it.rect.right - it.rect.left }
+        val firstBelow = lines.filter { it.rect.top in seam..(seam + margin) }.maxByOrNull { it.rect.right - it.rect.left }
+        if (lastAbove != null && firstBelow != null && horizontallyOverlaps(lastAbove.rect, firstBelow.rect)) {
+            val box = IntRect(
+                minOf(lastAbove.rect.left, firstBelow.rect.left),
+                lastAbove.rect.top,
+                maxOf(lastAbove.rect.right, firstBelow.rect.right),
+                firstBelow.rect.bottom,
+            )
+            return unit(box, SeamUnitSource.SPLIT_TEXT, candidate)
+        }
+
+        // A line box that reaches the seam row, with the margin as slack.
+        val crossing = lines.firstOrNull { reaches(it.rect, seam, margin) }
+        if (crossing != null) {
+            return unit(crossing.rect, SeamUnitSource.LINE_BOX, candidate)
+        }
+
+        // A descender or a punctuation mark: the line's own ink crosses although its box stops short.
+        for (line in lines) {
+            val ink = verdict.components
+                .filter { intersects(it.rect, line.rect) || descends(it.rect, line.rect, margin) }
+                .sumOf { it.inkAbove + it.inkBelow }
+            if (ink >= config.minGlyphInkPx) return unit(line.rect, SeamUnitSource.GLYPH_INK, candidate)
+        }
+
+        // Sound effects: artwork unless they are carried, and then only when the missed-text pass found them.
+        if (config.sfxUnits) {
+            val missed = source.missedLettering(above, below).firstOrNull { reaches(it.rect, seam, margin) }
+            if (missed != null) return unit(missed.rect, SeamUnitSource.MISSED_LETTERING, candidate)
+        }
+
+        return SeamOwnershipResult(
+            null,
+            if (config.sfxUnits) {
+                "art: no text line reaches the seam and the missed-text pass found no lettering"
+            } else {
+                "art: no text line reaches the seam, and sound effects are not carried"
+            },
+        )
+    }
+
+    private fun unit(box: IntRect, source: SeamUnitSource, candidate: SeamCandidate): SeamOwnershipResult =
+        SeamOwnershipResult(SeamUnit(candidate.above, candidate.below, box, source), source.name.lowercase())
+
+    /** Whether the box comes within [margin] rows of the seam row. */
+    private fun reaches(box: IntRect, seam: Int, margin: Int): Boolean =
+        box.top <= seam - 1 + margin && box.bottom >= seam - margin
+
+    private fun horizontallyOverlaps(a: IntRect, b: IntRect): Boolean = a.left < b.right && b.left < a.right
+
+    private fun intersects(a: IntRect, b: IntRect): Boolean =
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
+
+    /** Whether [crossing] sits just outside [line] on the side its glyphs would hang from: a descender or a comma. */
+    private fun descends(crossing: IntRect, line: IntRect, gap: Int): Boolean {
+        if (!horizontallyOverlaps(crossing, line)) return false
+        val below = crossing.top - line.bottom
+        val above = line.top - crossing.bottom
+        return below in -gap..gap || above in -gap..gap
+    }
+}

@@ -1,0 +1,123 @@
+package com.smnexstudio.panelglass.core.ocr.seam
+
+import com.smnexstudio.panelglass.core.model.IntRect
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotNull
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+import java.io.File
+
+/**
+ * The ownership pass: which detected seams own a unit of their own.
+ *
+ * The seams here are drawn and the text source is a stub, so each test is one rule and nothing else: a line across the
+ * seam owns it, a seam with no line owns nothing, two lines split by the row own it, a descender owns it from a box that
+ * stops short, and sound effects are carried only when the setting says so and the missed-text pass found them.
+ */
+class SeamOwnershipTest {
+
+    private val seam = SeamConfig.PROVISIONAL
+    private val own = SeamOwnershipConfig.PROVISIONAL
+
+    private fun strip(width: Int = 200, height: Int = 64, fill: Int = 250): IntArray = IntArray(width * height) { fill }
+
+    private fun IntArray.stroke(width: Int, rows: IntRange, from: Int, to: Int, value: Int = 10) {
+        for (y in rows) for (x in from until to) this[y * width + x] = value
+    }
+
+    /** A pair where a stroke crosses the boundary, and the verdict the detector gives it. */
+    private fun crossingSeam(from: Int = 90, to: Int = 120): Triple<EdgeImage, EdgeImage, SeamCandidate> {
+        val w = 200
+        val above = EdgeImage(w, 64, strip(w).also { it.stroke(w, 62..63, from, to) })
+        val below = EdgeImage(w, 64, strip(w).also { it.stroke(w, 0..1, from, to) })
+        val verdict = SeamDetector.compare(above, below, seam, lines = SeamLineMapper.NONE)
+        val pages = SeamPage(File("/tmp/377-072.png"), w, 1000, "072") to SeamPage(File("/tmp/377-073.png"), w, 1000, "073")
+        return Triple(above, below, SeamCandidate(pages.first, pages.second, verdict))
+    }
+
+    /** A source that reports [lines] and nothing else. */
+    private fun source(vararg lines: IntRect, missed: List<IntRect> = emptyList()) = object : SeamTextSource {
+        override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = lines.map { SeamTextLine(it) }
+        override fun missedLettering(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = missed.map { SeamTextLine(it) }
+    }
+
+    @Test
+    fun aLineAcrossTheSeamOwnsIt() {
+        val (above, below, candidate) = crossingSeam()
+        assertEquals(SeamVerdict.Kind.CUT, candidate.verdict.kind, "the stroke crosses")
+        val line = IntRect(85, 60, 125, 70)
+        val result = SeamOwnership.decide(candidate, above, below, own, source(line))
+        assertNotNull(result.unit, result.reason)
+        assertEquals(line, result.unit!!.line)
+        assertEquals(SeamUnitSource.LINE_BOX, result.unit!!.source)
+        assertEquals("072", result.unit!!.above.label)
+        assertEquals("073", result.unit!!.below.label)
+    }
+
+    /**
+     * The 377 72-73 shape: pale speed lines that cross the join, and no lettering anywhere.
+     *
+     * That boundary is the detector's one false positive in 140, and this is why it is harmless: with no text line on
+     * it, ownership produces no unit, so the page is left exactly as it is today.
+     */
+    @Test
+    fun aSeamWithNoTextLineProducesNoUnit() {
+        val w = 200
+        val above = EdgeImage(w, 64, strip(w).also { it.stroke(w, 40..63, 60, 80, value = 200) })
+        val below = EdgeImage(w, 64, strip(w).also { it.stroke(w, 0..20, 60, 80, value = 200) })
+        val verdict = SeamDetector.compare(above, below, seam, lines = SeamLineMapper.NONE)
+        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "the pale streaks do cross: ${verdict.reason}")
+        assertTrue(verdict.crossings.isEmpty(), "and they carry no line")
+        val pages = SeamPage(File("/tmp/377-072.png"), w, 1000, "072") to SeamPage(File("/tmp/377-073.png"), w, 1000, "073")
+        val result = SeamOwnership.decide(SeamCandidate(pages.first, pages.second, verdict), above, below, own, source())
+        assertNull(result.unit, "no text line means no unit: ${result.reason}")
+        assertTrue(result.reason.contains("art"), result.reason)
+    }
+
+    @Test
+    fun twoLinesSplitByTheSeamOwnIt() {
+        val (above, below, candidate) = crossingSeam()
+        val justAbove = IntRect(80, 50, 130, 62)
+        val justBelow = IntRect(80, 66, 130, 78)
+        val result = SeamOwnership.decide(candidate, above, below, own, source(justAbove, justBelow))
+        assertNotNull(result.unit, result.reason)
+        assertEquals(SeamUnitSource.SPLIT_TEXT, result.unit!!.source)
+        assertEquals(IntRect(80, 50, 130, 78), result.unit!!.line)
+    }
+
+    /** A descender: the box stops well above the seam, but the line's own ink crosses it. */
+    @Test
+    fun aDescenderWhoseBoxStopsAboveTheSeamOwnsIt() {
+        val (above, below, candidate) = crossingSeam()
+        val wellAbove = IntRect(85, 30, 125, 58)
+        val result = SeamOwnership.decide(candidate, above, below, own, source(wellAbove))
+        assertNotNull(result.unit, result.reason)
+        assertEquals(SeamUnitSource.GLYPH_INK, result.unit!!.source)
+    }
+
+    /** Sound effects are artwork unless they are carried, whatever the missed-text pass found. */
+    @Test
+    fun soundEffectsAreArtworkWhenTheyAreNotCarried() {
+        val (above, below, candidate) = crossingSeam()
+        val missed = listOf(IntRect(85, 60, 125, 70))
+        val off = SeamOwnership.decide(candidate, above, below, own, source(missed = missed))
+        assertNull(off.unit, "sfx off means no unit: ${off.reason}")
+
+        val on = SeamOwnership.decide(candidate, above, below, own.copy(sfxUnits = true), source(missed = missed))
+        assertNotNull(on.unit, on.reason)
+        assertEquals(SeamUnitSource.MISSED_LETTERING, on.unit!!.source)
+
+        val onButNothingFound = SeamOwnership.decide(candidate, above, below, own.copy(sfxUnits = true), source())
+        assertNull(onButNothingFound.unit, "never guessed: ${onButNothingFound.reason}")
+    }
+
+    /** An unset ownership config owns nothing, the same way an unset detector config decides nothing. */
+    @Test
+    fun anUnsetConfigOwnsNothing() {
+        val (above, below, candidate) = crossingSeam()
+        val result = SeamOwnership.decide(candidate, above, below, SeamOwnershipConfig.UNSET, source(IntRect(85, 60, 125, 70)))
+        assertNull(result.unit)
+        assertTrue(result.reason.contains("unset"), result.reason)
+    }
+}

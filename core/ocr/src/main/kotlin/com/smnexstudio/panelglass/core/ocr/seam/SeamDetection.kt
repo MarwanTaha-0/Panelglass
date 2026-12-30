@@ -135,6 +135,8 @@ data class SeamVerdict(
     val kind: Kind,
     val crossings: List<IntRect> = emptyList(),
     val reason: String? = null,
+    /** Every component that continued across the seam, whether or not a line was mapped to it. */
+    val components: List<SeamCrossing> = emptyList(),
 ) {
     enum class Kind {
         /** Nothing crosses the seam: the two pages are separate. */
@@ -275,6 +277,7 @@ object SeamDetector {
             return SeamVerdict(
                 SeamVerdict.Kind.CUT,
                 reason = "art only: ${crossings.size} components cross the seam, no text line does",
+                components = crossings,
             )
         }
 
@@ -286,6 +289,7 @@ object SeamDetector {
                 return SeamVerdict(
                     SeamVerdict.Kind.CLEAN,
                     reason = "line taller than the compute guard: ${tall.bottom - tall.top} > $guard, boundary left as it is",
+                    components = crossings,
                 )
             }
         }
@@ -294,8 +298,9 @@ object SeamDetector {
                 SeamVerdict.Kind.AMBIGUOUS,
                 crossingLines,
                 reason = "${crossingLines.size} lines cross the seam: ${crossingLines.joinToString { "x${it.left}..${it.right}" }}",
+                components = crossings,
             )
-            else -> SeamVerdict(SeamVerdict.Kind.CUT, crossingLines)
+            else -> SeamVerdict(SeamVerdict.Kind.CUT, crossingLines, components = crossings)
         }
     }
 

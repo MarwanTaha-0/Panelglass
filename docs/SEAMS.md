@@ -68,6 +68,27 @@ background by 100. It is a boundary where pale art genuinely continues across a 
 than tuned away. Thresholds are set from that labelled set, never from the seven fixtures, which exist to pin the
 logic: four cut pairs must read `CUT`, the blank pair and a blank page edge must read `CLEAN`.
 
+## Ownership: does a seam own a unit?
+
+The detector says where something crosses. Ownership says what it is, and it runs the app's text detection on **every**
+detected seam. The element is a text line, and a seam owns a unit when any of these holds:
+
+1. two recognised lines sit against the row on either side and overlap horizontally - the text itself is split - and the
+   unit's box is the pair;
+2. a line's box reaches the seam row within `seamMarginPx`;
+3. a line's own crossing ink crosses the row although its box stops short, within `seamMarginPx` of it: a descender or a
+   punctuation mark;
+4. sound-effect lettering, and only when the SFX setting carries it and the missed-text pass actually found it. Never
+   guessed.
+
+Doubt resolves the other way here than it does in detection. Detection doubt means not cut, because a false cut costs a
+whole element. Ownership doubt means unit, because a false unit costs one small item while a false single owner
+reproduces the broken line this work exists to fix.
+
+**377 72-73, the detector's one false positive, owns nothing.** Its ink is pale speed lines and it carries no text line,
+so ownership produces no unit, the page is untouched, and the whole cost of the false positive is one wasted check. It is
+not worth a rule that would also drop the five dark-region cuts.
+
 ## The read stage runs on every seam
 
 Shape alone found 11 of the 26 text seams (recall 0.42). The OCR pass must therefore run on **every** seam the detector
