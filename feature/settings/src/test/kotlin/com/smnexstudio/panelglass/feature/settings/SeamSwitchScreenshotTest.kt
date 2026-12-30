@@ -69,11 +69,45 @@ class SeamSwitchScreenshotTest {
         compose.onNodeWithText(compose.activity.getString(UiR.string.set_seams)).assertExists()
     }
 
+}
+
+/**
+ * The same row in English.
+ *
+ * Its own class because the locale is a class annotation: a test method cannot ask for another one, and the Arabic class
+ * drew Arabic whatever the layout direction was.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "en-rUS-ldltr-w411dp-h1600dp-xxhdpi")
+class SeamSwitchEnglishScreenshotTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
     @Test
     fun theSeamSwitchOffInEnglish() {
-        row(checked = false, rtl = false)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Column(Modifier.padding(16.dp)) {
+                        TokenCard {
+                            ToggleCardRow(
+                                compose.activity.getString(UiR.string.set_seams), false,
+                                secondary = compose.activity.getString(UiR.string.set_seams_note),
+                            ) {}
+                        }
+                    }
+                }
+            }
+        }
         compose.waitForIdle()
-        capture("settings-seams-off-en", compose.activity.window.decorView)
-        compose.onNodeWithText(compose.activity.getString(UiR.string.set_seams_note)).assertExists()
+        val bitmap = Bitmap.createBitmap(
+            compose.activity.window.decorView.width,
+            compose.activity.window.decorView.height,
+            Bitmap.Config.ARGB_8888,
+        )
+        compose.activity.window.decorView.draw(Canvas(bitmap))
+        File("build/screenshots").apply { mkdirs() }.resolve("settings-seams-off-en.png").outputStream()
+            .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        compose.onNodeWithText(compose.activity.getString(UiR.string.set_seams)).assertExists()
     }
 }

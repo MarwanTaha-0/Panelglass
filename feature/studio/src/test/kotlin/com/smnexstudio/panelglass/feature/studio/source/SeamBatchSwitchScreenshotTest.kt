@@ -103,11 +103,73 @@ class SeamBatchSwitchScreenshotTest {
         compose.onNodeWithText(compose.activity.getString(UiR.string.set_seams)).assertExists()
     }
 
+}
+
+/**
+ * The same sheet in English.
+ *
+ * Its own class for the same reason as the settings row: the locale is a class annotation, and the Arabic class drew
+ * Arabic whatever the layout direction was.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "en-rUS-ldltr-w411dp-h914dp-xxhdpi")
+class SeamBatchSwitchEnglishScreenshotTest {
+
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    private fun chapter(name: String, number: Float, pages: Int) = SourceChapter(
+        name = name,
+        uri = Uri.parse("content://mihon/local/tomb-raider-king/" + name),
+        format = ChapterFormat.FOLDER,
+        number = number,
+        title = name,
+        pages = pages,
+        size = 1024L,
+        info = null,
+    )
+
+    private fun series() = SourceSeries(
+        name = "Tomb Raider King",
+        uri = Uri.parse("content://mihon/local/tomb-raider-king"),
+        key = "local/tomb-raider-king",
+        info = null,
+        chapters = listOf(chapter("Ch 001", 1f, 20), chapter("Ch 002", 2f, 18)),
+    )
+
     @Test
     fun theSeamSwitchInTheBatchSheetInEnglish() {
-        sheet(seams = false, rtl = false)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    MihonScreenLayout(
+                        content = { Column(Modifier.fillMaxSize()) { ChapterList(series()) } },
+                        sheets = {
+                            BatchSheet(
+                                series = series(),
+                                settings = Settings(seamsEnabled = false),
+                                tgt = Lang.AR,
+                                fonts = RoleFonts.single(null),
+                                translated = emptySet(),
+                                fontChoices = FontChoices(emptyList(), null, {}, {}),
+                                onSetFont = { _, _ -> },
+                                onSetSfx = {},
+                                onSetQuality = {},
+                                onSetBudget = {},
+                                onStart = { _, _ -> },
+                                onDismiss = {},
+                            )
+                        },
+                    )
+                }
+            }
+        }
         compose.waitForIdle()
-        capture("batch-sheet-seams-off-en", compose.activity.window.decorView)
+        val view = compose.activity.window.decorView
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File("build/screenshots").apply { mkdirs() }.resolve("batch-sheet-seams-off-en.png").outputStream()
+            .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         compose.onNodeWithText(compose.activity.getString(UiR.string.set_seams)).assertExists()
     }
 }
