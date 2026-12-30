@@ -83,10 +83,9 @@ class SeamBatchSwitchScreenshotTest {
                                 fontChoices = FontChoices(emptyList(), null, {}, {}),
                                 onSetFont = { _, _ -> },
                                 onSetSfx = {},
-                                onSetSeams = {},
                                 onSetQuality = {},
                                 onSetBudget = {},
-                                onStart = {},
+                                onStart = { _, _ -> },
                                 onDismiss = {},
                             )
                         },

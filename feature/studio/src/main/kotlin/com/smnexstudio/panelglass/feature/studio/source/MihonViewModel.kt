@@ -208,8 +208,6 @@ class MihonViewModel @Inject constructor(
 
     fun setSfxMode(v: SfxMode) = viewModelScope.launch { settings.setSfxMode(v) }
 
-    /** The seam feature's one switch. Settings writes the same value, so the two places can only agree. */
-    fun setSeamsEnabled(v: Boolean) = viewModelScope.launch { settings.setSeamsEnabled(v) }
     fun setPatchQuality(v: Int) = viewModelScope.launch { settings.setPatchQuality(v) }
     fun setPagePixelBudget(v: Int) = viewModelScope.launch { settings.setPagePixelBudget(v) }
 
@@ -1160,7 +1158,11 @@ class MihonViewModel @Inject constructor(
      * storage is what a phone short of room cannot hold. A manga with the series' title is reused when the Studio
      * already has one, so translating a series twice does not make two mangas.
      */
-    fun startBatch(series: SourceSeries, indexes: List<Int>) {
+    /**
+     * Starts a batch. [seams] is the sheet's choice for this run only: it may differ from the stored setting, and it is
+     * carried with the batch rather than written back.
+     */
+    fun startBatch(series: SourceSeries, indexes: List<Int>, seams: Boolean = false) {
         if (indexes.isEmpty()) return
         // Taken before the questions read anything: tapping Start, backing into chapter selection and tapping it again
         // inside that window used to copy every chapter in twice and run the whole series twice on the engine.

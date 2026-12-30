@@ -398,12 +398,13 @@ fun MihonScreen(
                 fontChoices = FontChoices(fontFavourites, null, vm::toggleFontFavourite, onManage = onOpenFonts),
                 onSetFont = vm::setFontFor,
                 onSetSfx = vm::setSfxMode,
-                onSetSeams = vm::setSeamsEnabled,
+
                 onSetQuality = vm::setPatchQuality,
                 onSetBudget = vm::setPagePixelBudget,
-                onStart = { chosen ->
+                onStart = { chosen, seams ->
                     batching = false
-                    vm.startBatch(open, chosen)
+                    // The sheet's own choice for this batch, which may differ from the stored setting.
+                    vm.startBatch(open, chosen, seams)
                 },
                 onDismiss = { batching = false },
             )

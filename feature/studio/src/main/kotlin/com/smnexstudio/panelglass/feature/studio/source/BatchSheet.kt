@@ -121,11 +121,10 @@ internal fun BatchSheet(
     fontChoices: FontChoices,
     onSetFont: (FontRole, String?) -> Unit,
     onSetSfx: (SfxMode) -> Unit,
-    /** The seam feature's one switch: the same setting Settings shows, written back through the same setter. */
-    onSetSeams: (Boolean) -> Unit,
+    /** Starts the batch with the seam path or without it: the sheet's own choice, for this run only. */
+    onStart: (List<Int>, Boolean) -> Unit,
     onSetQuality: (Int) -> Unit,
     onSetBudget: (Int) -> Unit,
-    onStart: (List<Int>) -> Unit,
     onDismiss: () -> Unit,
 ) {
     val numbers = series.chapters.map { it.number }
@@ -148,6 +147,9 @@ internal fun BatchSheet(
     val untranslated = remember(numbers, translated) {
         ChapterSelection.order(numbers).filterTo(mutableSetOf()) { it !in translated }
     }
+    // The seam path for this batch only: it starts at the stored setting every time the sheet opens, and changing it
+    // here writes nothing. Every new batch starts again from the stored value.
+    var seams by rememberSaveable { mutableStateOf(settings.seamsEnabled) }
     var ticked by rememberSaveable(
         stateSaver = listSaver<Set<Int>, Int>(save = { it.toList() }, restore = { it.toSet() }),
     ) { mutableStateOf(untranslated) }
@@ -188,7 +190,9 @@ internal fun BatchSheet(
             fonts = fonts,
             onRow = { choosing = it },
             onFontRow = { browsing = it.name },
-            onStart = { onStart(chosen) },
+            seams = seams,
+            onToggleSeams = { seams = it },
+            onStart = { onStart(chosen, seams) },
         )
     }
 
@@ -313,6 +317,9 @@ internal fun BatchSheetBody(
     onRow: (String) -> Unit,
     onFontRow: (FontRole) -> Unit = {},
     onToggleRange: (Boolean) -> Unit,
+    /** The seam path for this batch only, and the toggle that changes it: it is not written to the stored setting. */
+    seams: Boolean = false,
+    onToggleSeams: (Boolean) -> Unit = {},
     onStart: () -> Unit,
 ) {
     // The sheet wraps what it holds and stops at three quarters of the space it has (see StudioSheet): a short list is
@@ -349,8 +356,8 @@ internal fun BatchSheetBody(
             // whichever place he sets it in, the batch he starts from here uses it. Off is exactly the old behaviour.
             SheetSwitchRow(
                 label = stringResource(UiR.string.set_seams),
-                checked = settings.seamsEnabled,
-                onChecked = onSetSeams,
+                checked = seams,
+                onChecked = onToggleSeams,
             )
             // Faded and inert until the switch is on: no tap, no picker, nothing that suggests it works.
             Row(Modifier.fillMaxWidth().alpha(if (rangeOn) 1f else DISABLED_ALPHA), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
