@@ -1187,7 +1187,7 @@ class AutoGlossaryTest {
 
         val written = AutoGlossary.plan(
             series, listOf(row), mina, pairs, fresh = true,
-            chapterOf = listOf("5", "5", "5", "6", "6", "8", "9", "10", "11"),
+            chapterOf = listOf("5", "5", "5", "6", "7", "8", "9", "10", "11"),
         ).add.single()
 
         assertEquals(0, written.targetDissent, "the chapters that never said the term hid the stored rendering's share")
