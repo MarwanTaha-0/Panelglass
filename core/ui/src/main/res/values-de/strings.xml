@@ -829,6 +829,8 @@
     <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
     <string name="set_auto_glossary">Glossar automatisch aufbauen</string>
     <string name="set_auto_glossary_note">Baut das Glossar jeder Serie nach einem fertigen Kapitel von selbst auf. Ausschalten löscht nichts: gespeicherte Begriffe bleiben, und der Aufbau im Studio funktioniert weiter.</string>
+    <string name="set_seams">Über Seitengrenzen geteilte Blasen</string>
+    <string name="set_seams_note">Findet die Nahtstellen, an denen eine Seite zweigeteilt wurde, und führt eine über die Naht geschnittene Zeile als eigenen Eintrag. Aus ist genau das alte Verhalten: kein Prüflauf, keine zusätzlichen Abrufe. Derselbe Schalter steht im Fenster, in dem ein Stapel startet.</string>
     <string name="set_page_languages">Sprachen, Hinweise &amp; Soundeffekte</string>
     <string name="set_page_languages_short">Sprachen &amp; Hinweise</string>
     <string name="set_page_languages_sub">%1$s → %2$s · Soundeffekte: %3$s</string>

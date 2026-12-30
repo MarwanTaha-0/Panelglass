@@ -813,6 +813,8 @@
     <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
     <string name="set_auto_glossary">Buat glosarium otomatis</string>
     <string name="set_auto_glossary_note">Membuat glosarium tiap seri sendiri setelah bab selesai. Mematikannya tidak menghapus apa pun: istilah yang tersimpan tetap ada, dan pembuatan manual di Studio tetap berjalan.</string>
+    <string name="set_seams">Pisahkan balon antarhalaman</string>
+    <string name="set_seams_note">Menemukan sambungan tempat satu halaman dipotong jadi dua, dan menghitung baris yang terpotong di sambungan itu sebagai butir tersendiri. Dimatikan berarti persis perilaku lama: tanpa pemindaian dan tanpa pembacaan tambahan. Sakelar yang sama ada di jendela tempat pemrosesan dimulai.</string>
     <string name="set_page_languages">Bahasa, catatan &amp; efek suara</string>
     <string name="set_page_languages_short">Bahasa &amp; catatan</string>
     <string name="set_page_languages_sub">%1$s → %2$s · efek suara: %3$s</string>

@@ -829,6 +829,8 @@
     <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
     <string name="set_auto_glossary">Crea il glossario automaticamente</string>
     <string name="set_auto_glossary_note">Crea da solo il glossario di ogni serie a capitolo finito. Spegnerlo non cancella nulla: i termini salvati restano, e la creazione manuale nello Studio funziona ancora.</string>
+    <string name="set_seams">Nuvolette divise tra pagine</string>
+    <string name="set_seams_note">Trova le giunture dove una pagina è stata tagliata in due e tratta una riga tagliata dalla giuntura come voce a sé. Spento è esattamente il comportamento di prima: nessuna scansione e nessuna lettura in più. Lo stesso interruttore è nella finestra da cui parte un gruppo.</string>
     <string name="set_page_languages">Lingue, note ed effetti sonori</string>
     <string name="set_page_languages_short">Lingue e note</string>
     <string name="set_page_languages_sub">%1$s → %2$s · effetti: %3$s</string>

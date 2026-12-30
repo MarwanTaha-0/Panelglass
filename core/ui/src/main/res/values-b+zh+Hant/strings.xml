@@ -813,6 +813,8 @@
     <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
     <string name="set_auto_glossary">自動建立術語表</string>
     <string name="set_auto_glossary_note">每章完成後自動建立該系列的術語表。關閉不會刪除任何已儲存的詞條，Studio 裡的手動建立照常可用。</string>
+    <string name="set_seams">跨頁對話框拆分</string>
+    <string name="set_seams_note">找出把一頁切成兩半的接縫，並把跨接縫被切斷的一行文字單獨當作一項。關閉就是原本的行為：不掃描，也不多讀。批次工作開始的視窗裡也有同一個開關。</string>
     <string name="set_page_languages">語言、備註與音效</string>
     <string name="set_page_languages_short">語言與備註</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 音效：%3$s</string>

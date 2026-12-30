@@ -813,6 +813,8 @@
     <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
     <string name="set_auto_glossary">用語集を自動で作成</string>
     <string name="set_auto_glossary_note">章が終わると、そのシリーズの用語集を自動で作成します。オフにしても保存済みの用語は消えず、Studio での手動作成はそのまま使えます。</string>
+    <string name="set_seams">ページをまたぐ吹き出しを分割</string>
+    <string name="set_seams_note">1ページが2枚に切り分けられた継ぎ目を見つけ、継ぎ目で切れたセリフを独立した項目として扱います。オフならこれまでとまったく同じで、走査も追加の読み込みもしません。同じスイッチは一括処理を開始する画面にもあります。</string>
     <string name="set_page_languages">言語・メモ・効果音</string>
     <string name="set_page_languages_short">言語とメモ</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 効果音：%3$s</string>
