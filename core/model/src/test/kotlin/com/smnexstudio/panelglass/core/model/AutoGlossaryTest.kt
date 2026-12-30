@@ -1072,23 +1072,6 @@ class AutoGlossaryTest {
         assertEquals(0, written.targetDissent)
     }
 
-    /** A damaged list is recorded again from the chapters the build can see, rather than freezing the row for ever. */
-    @Test fun aDamagedChapterListIsRecordedAgainInsteadOfFreezingTheRow() {
-        val row = GlossaryEntry(
-            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true,
-            seenChapters = listOf(AutoGlossary.UNKNOWN),
-        )
-
-        val written = AutoGlossary.plan(
-            series, listOf(row), mina, buildLines(listOf(5L, 5L, 5L)), fresh = true,
-            chapterOf = buildChapters(listOf(5L, 5L, 5L)),
-        ).add.single()
-
-        assertEquals(0, written.targetDissent, "a damaged list counted")
-        assertEquals(listOf("5"), written.seenChapters, "a damaged list was left in place, and the row is frozen")
-        assertEquals("مينة", written.target)
-    }
-
     /**
      * A chapter that carries both renderings gives each its own words, not the term's.
      *
@@ -1180,18 +1163,27 @@ class AutoGlossaryTest {
     }
 
     /** A list that could not be read counts nothing and changes nothing: read as empty it would count the series again. */
+    /**
+     * A list that could not be read counts nothing, and the build records what it can see instead of leaving the row
+     * frozen with the damaged one.
+     *
+     * Counted as empty it would count the series again; left in place it never becomes readable, and no build after it
+     * could ever move the row.
+     */
     @Test fun anUnreadableChapterListCountsNothing() {
         val row = GlossaryEntry(
             id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true,
             targetDissent = 2, targetDissentValue = "مينه", seenChapters = listOf(AutoGlossary.UNKNOWN),
         )
 
-        val plan = AutoGlossary.plan(
+        val written = AutoGlossary.plan(
             series, listOf(row), mina, buildLines(listOf(5L, 5L, 5L)), fresh = true,
             chapterOf = buildChapters(listOf(5L, 5L, 5L)),
-        )
+        ).add.single()
 
-        assertTrue(plan.add.isEmpty(), "a damaged chapter list was counted")
+        assertEquals(0, written.targetDissent, "a damaged chapter list was counted")
+        assertEquals(listOf("5"), written.seenChapters, "the damaged list was left in place and the row is frozen")
+        assertEquals("مينة", written.target)
     }
 
     /** No chapter for a line is no evidence at all: the row neither counts nor changes. */
