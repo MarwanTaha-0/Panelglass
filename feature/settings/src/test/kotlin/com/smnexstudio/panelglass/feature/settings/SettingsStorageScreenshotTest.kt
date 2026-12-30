@@ -1638,8 +1638,7 @@ class SettingsStorageScreenshotTest {
 
     /**
      * The engine page with Custom AI's section open and [engine] selected. Exactly one thing on the page may read as
-     * chosen: with Gemini selected the entries still show their keys, but none of them a tick, and the marker that is
-     * Custom AI's own is explained in words instead.
+     * chosen: with Gemini selected the entries still show their keys, but none of them a tick.
      */
     private fun enginePageWithCustom(name: String, engine: EngineId) {
         rig = SettingsRig(ApplicationProvider.getApplicationContext())
