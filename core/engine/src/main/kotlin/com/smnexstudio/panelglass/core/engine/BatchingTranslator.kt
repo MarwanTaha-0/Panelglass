@@ -56,7 +56,32 @@ class TranslateJob(
      * recorded against it, so deleting the chapter can take them. The reader has no chapter and leaves it null.
      */
     val chapterId: Long? = null,
+    /**
+     * A seam unit's own line, sent as the page's last item in the same call: the crop of the band that crosses the join,
+     * read by the engine like an unread region. It is optional ([TranslateRequest.optionalItems]): a reply that misses it
+     * or answers it twice is still the page's reply, and its own reading lands in [SeamJob.result] rather than in the
+     * page's list. Null for every page that carries no seam, which is every page today.
+     */
+    val seam: SeamJob? = null,
 )
+
+/**
+ * The seam item a page rides with: its own id (the unit's key, not the page's), the crop of the band it carries, and the
+ * deferred the reading lands in.
+ *
+ * [result] completes with the unit's translation, or with null when the engine did not answer it: a seam whose line did
+ * not come back is a seam with no layer, never a page failure. It completes when the page's call returns, so a caller
+ * reads it after [BatchingTranslator.translateReading] and never waits for a call of its own.
+ */
+class SeamJob(
+    /** The unit's own id, so the engine sees an item that is not the page and the reply cannot be confused with one. */
+    val imageId: String,
+    /** The band's crop: the element crossing the join, tight to it, never the whole page. */
+    val crop: Bitmap,
+    val kind: RegionKind = RegionKind.ENCLOSED,
+) {
+    val result = kotlinx.coroutines.CompletableDeferred<Reading?>()
+}
 
 /** A region's translation, and what the engine read when the region was [TextRegion.unread]. */
 class Reading(val text: String, val source: String?)
@@ -107,6 +132,8 @@ class BatchingTranslator @Inject constructor(
          * the translator's own scope, so without carrying it here the waits of a page would be counted nowhere.
          */
         val ledger: WaitLedger? = null,
+        /** Rides with the page without being part of it: a reply that misses it, or answers it twice, is still a reply. */
+        val optional: Boolean = false,
     ) {
         val result = CompletableDeferred<Reading>()
         /** Set when the caller stopped waiting; the batch it was flushed into is cancelled once every member is. */
@@ -192,10 +219,28 @@ class BatchingTranslator @Inject constructor(
             }
             pending += i to p
         }
-        if (pending.isEmpty()) return out.toList()
+        // The seam item goes in last, after every one of the page's own items: the page is what the call is for, and the
+        // unit is one small item riding with it. Its reading never enters [out]: it is the unit's, not a region's.
+        val seamJob = job.seam
+        val seamPending = seamJob?.let { seam ->
+            Pending(
+                RegionItem(0, seam.imageId, seam.kind, ""), seam.crop, cfg.src, cfg.tgt, cfg.glossary, job.priorContext,
+                read = true, notes = cfg.notes, contextLines = cfg.contextLines, customEntryId = cfg.customEntryId,
+                optional = true,
+            )
+        }
+        if (pending.isEmpty() && seamPending == null) return out.toList()
 
-        val mine = pending.map { it.second }.distinct()
+        val mine = pending.map { it.second }.distinct() + listOfNotNull(seamPending)
         enqueue(cfg.engineId, mine, job.immediate)
+        // The seam's own reading is delivered where it belongs and never held against the page: the page's call may land
+        // before the unit's if the budget split them, and the page must not wait for an item it does not depend on.
+        if (seamJob != null && seamPending != null) {
+            scope.launch {
+                val reading = runCatching { seamPending.result.await() }.getOrNull()?.takeIf { it.text.isNotBlank() }
+                seamJob.result.complete(reading)
+            }
+        }
         try {
             // A blank answer is no translation, not the source: lettered, the original went back onto the page in the
             // target's font, and it was fed back as the next group's continuity context. Left null, the region stays
@@ -252,7 +297,14 @@ class BatchingTranslator @Inject constructor(
         // A call carries at most MAX_ITEMS text items and at most MAX_IMAGES pictures: a crop is what the provider
         // bills per request, and every item of a page a vision engine reads carries one, so a page of 60 bubbles used
         // to go as a single call of 60 images.
-        val take = CallBudget.take(lane.items.size) { lane.items[it].read }
+        // A seam item waiting in the lane keeps one item slot and one picture slot in this call, so the unit rides with
+        // its page instead of costing a call of its own.
+        val seamWaiting = lane.items.any { it.optional }
+        val take = CallBudget.take(
+            lane.items.size, { lane.items[it].read },
+            reserveItems = if (seamWaiting) 1 else 0,
+            reserveImages = if (seamWaiting) 1 else 0,
+        )
         val members = ArrayList(lane.items.subList(0, take))
         lane.items.subList(0, take).clear()
         lane.flushJob?.cancel(); lane.flushJob = null
@@ -305,9 +357,12 @@ class BatchingTranslator @Inject constructor(
                 montageIdx = crops.map { it.index }
             }
         }
+        // An item that rides with the page is optional in the reply: it is the seam's, and a model that fumbles it must
+        // not cost the page a second call.
+        val optional = batch.indices.filter { batch[it].optional }.toSet()
         val req = TranslateRequest(
             items, src, tgt, glossary, context, montage, montageIdx, readImages, batch.first().notes,
-            contextLines = contextLines, customEntryId = batch.first().customEntryId,
+            contextLines = contextLines, customEntryId = batch.first().customEntryId, optionalItems = optional,
         )
 
         var attempt = 0

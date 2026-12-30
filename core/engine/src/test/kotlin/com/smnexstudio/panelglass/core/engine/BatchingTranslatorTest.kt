@@ -210,6 +210,61 @@ class BatchingTranslatorTest {
         } finally { server.shutdown() }
     }
 
+    /** The seam item rides with the page, last, under its own id, and a reply that leaves it out is still the page's. */
+    @Test
+    fun theSeamItemRidesLastAndAMissingAnswerNeverFailsThePage() = runBlocking {
+        val server = MockWebServer().apply { start() }
+        try {
+            keys.set(EngineId.GEMINI, "g-key")
+            gemini.baseUrl = server.url("/v1beta").toString()
+            // The page's two bubbles, and nothing for the unit: exactly the reply a model gives when it runs out of room.
+            server.enqueue(MockResponse().setBody("""{"candidates":[{"content":{"parts":[{"text":"[{\"i\":0,\"text\":\"Hello\"},{\"i\":1,\"text\":\"Thanks\"}]"}]}}]}"""))
+            val seam = SeamJob("seam-key", android.graphics.Bitmap.createBitmap(120, 60, android.graphics.Bitmap.Config.ARGB_8888))
+            val job = TranslateJob(
+                "screen", TranslateConfig(Lang.JA, Lang.EN, EngineId.GEMINI),
+                listOf(region("こんにちは"), region("ありがとう")),
+                crops = emptyMap(), immediate = true, seam = seam,
+            )
+
+            val out = translator.translateReading(job)
+
+            assertEquals("the page is translated whole", listOf("Hello", "Thanks"), out.map { it?.text })
+            assertEquals("one call: a missing optional item never buys a repair", 1, server.requestCount)
+            val body = Json.parseToJsonElement(server.takeRequest().body.readUtf8()).jsonObject
+            val parts = body["contents"]!!.jsonArray[0].jsonObject["parts"]!!.jsonArray
+            val payload = Json.parseToJsonElement(parts[0].jsonObject["text"]!!.jsonPrimitive.content).jsonArray
+            assertEquals("the unit is the page's last item", 3, payload.size)
+            assertEquals("2", payload[2].jsonObject["i"]!!.jsonPrimitive.content)
+            assertEquals("it carries its own id, not the page's", "seam-key", payload[2].jsonObject["imageId"]!!.jsonPrimitive.content)
+            assertEquals("its own crop rides with it", "Item 2", parts[1].jsonObject["text"]!!.jsonPrimitive.content)
+            assertEquals("no answer for the unit is a seam with no layer", null, withTimeout(5_000) { seam.result.await() })
+        } finally { server.shutdown() }
+    }
+
+    /** The unit's line lands in its own deferred, never in the page's list. */
+    @Test
+    fun theSeamReadingLandsInItsOwnDeferred() = runBlocking {
+        val server = MockWebServer().apply { start() }
+        try {
+            keys.set(EngineId.GEMINI, "g-key")
+            gemini.baseUrl = server.url("/v1beta").toString()
+            server.enqueue(MockResponse().setBody("""{"candidates":[{"content":{"parts":[{"text":"[{\"i\":0,\"text\":\"Hello\"},{\"i\":1,\"text\":\"Thanks\"},{\"i\":2,\"source\":\"とぎれた\",\"text\":\"the cut line\"}]"}]}}]}"""))
+            val seam = SeamJob("seam-key", android.graphics.Bitmap.createBitmap(120, 60, android.graphics.Bitmap.Config.ARGB_8888))
+            val job = TranslateJob(
+                "screen", TranslateConfig(Lang.JA, Lang.EN, EngineId.GEMINI),
+                listOf(region("こんにちは"), region("ありがとう")),
+                immediate = true, seam = seam,
+            )
+
+            val out = translator.translateReading(job)
+
+            assertEquals("the page's list holds the page's regions and nothing else", 2, out.size)
+            val reading = withTimeout(5_000) { seam.result.await() }
+            assertEquals("the cut line", reading?.text)
+            assertEquals("とぎれた", reading?.source)
+        } finally { server.shutdown() }
+    }
+
     /** An item the engine answered with an empty string came back as the source and was lettered as if translated. */
     @Test
     fun anEmptyAnswerLeavesTheBubbleAsDrawnInsteadOfTheSource() = runBlocking {

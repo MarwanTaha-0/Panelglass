@@ -146,6 +146,12 @@ class TranslateRequest(
      * keeps for reading (see [TranslateConfig.customEntryId]).
      */
     val customEntryId: String? = null,
+    /**
+     * Items that ride with a page without being part of it: the seam unit's own line, which is one small item on a page
+     * whose bubbles are what the call is for. A reply that misses one, or answers it twice, is still the page's reply
+     * and is never sent again for it. Empty for every request that has no such item.
+     */
+    val optionalItems: Set<Int> = emptySet(),
 ) {
     /** Subset request for retries/fallbacks. The montage is dropped: its cell numbering would no longer match. */
     fun withItems(subset: List<RegionItem>): TranslateRequest {
@@ -156,6 +162,9 @@ class TranslateRequest(
             // A subset is the same page's work: the entry it belongs to travels with it, or a retry inside a batch goes
             // back to the selection the app keeps for reading.
             customEntryId = customEntryId,
+            // Only the optional items the subset still carries: a retry asks for the page's missing bubbles, and an
+            // optional one that is not in the subset cannot come back.
+            optionalItems = optionalItems intersect ids,
         )
     }
 }

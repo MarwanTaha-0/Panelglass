@@ -183,10 +183,18 @@ object LlmContract {
      *
      * The answer must still carry exactly the items that were asked for: an id that was not requested is ignored, and
      * a requested id that is missing makes the whole reply unusable (which is what triggers the retry).
+     *
+     * [optional] ids are not part of that judgement. An item the page rides with but does not depend on - the seam
+     * unit's own line - may come back, may be missing, or may even be answered twice, and the page's reply is still a
+     * reply: it is one item on a page whose own bubbles are what the call is for, and a model that fumbles that one id
+     * must not cost the page another call. An optional item that comes back once is returned where it sits in [expected];
+     * one that does not come back, or comes back twice, is simply not in the answer.
      */
-    fun parse(engine: EngineId, raw: String, expected: List<RegionItem>): List<TranslatedItem> {
+    fun parse(
+        engine: EngineId, raw: String, expected: List<RegionItem>, optional: Set<Int> = emptySet(),
+    ): List<TranslatedItem> {
         for (candidate in candidates(raw)) {
-            val answer = answer(engine, candidate, expected)
+            val answer = answer(engine, candidate, expected, optional)
             if (answer != null) return answer
         }
         throw EngineException(EngineFailure.Malformed(engine))
@@ -198,13 +206,15 @@ object LlmContract {
      * Every requested id must be present exactly once, and nothing else may be invented: an id that was not
      * requested is ignored, but a requested id that is missing makes the candidate unusable.
      */
-    private fun answer(engine: EngineId, candidate: String, expected: List<RegionItem>): List<TranslatedItem>? =
-        arrayAnswer(candidate, expected) ?: compactAnswer(candidate, expected)
+    private fun answer(
+        engine: EngineId, candidate: String, expected: List<RegionItem>, optional: Set<Int>,
+    ): List<TranslatedItem>? = arrayAnswer(candidate, expected, optional) ?: compactAnswer(candidate, expected, optional)
 
     /** The array form: `[{"i":0,"text":"..."}]`, which a model may still write even though the prompt asks for the map. */
-    private fun arrayAnswer(candidate: String, expected: List<RegionItem>): List<TranslatedItem>? {
+    private fun arrayAnswer(candidate: String, expected: List<RegionItem>, optional: Set<Int>): List<TranslatedItem>? {
         val items = usable(candidate) ?: return null
         val want = expected.map { it.i }.toSet()
+        val required = want - optional
         val out = HashMap<Int, String>(expected.size)
         val source = HashMap<Int, String>()
         for (el in items) {
@@ -212,13 +222,17 @@ object LlmContract {
             val i = intOf(obj["i"]) ?: return null
             val text = textOf(obj) ?: return null
             if (i in want) {
-                if (i in out) return null
+                if (i in out) {
+                    // An optional id answered twice is dropped, not fatal: the page's own items are the judgement.
+                    if (i in optional) continue
+                    return null
+                }
                 out[i] = text
                 sourceOf(obj)?.let { source[i] = it }
             }
         }
-        if (out.size != want.size) return null
-        return expected.map { TranslatedItem(it.i, out.getValue(it.i), source[it.i]) }
+        if (!out.keys.containsAll(required)) return null
+        return expected.mapNotNull { item -> out[item.i]?.let { TranslatedItem(item.i, it, source[item.i]) } }
     }
 
     /**
@@ -227,11 +241,12 @@ object LlmContract {
      * Read as strictly as the array was - every requested id once, nothing invented - and a wrapper object holding the
      * map (`{"translations":{...}}`) is accepted, because a model told "an object" sometimes names the object.
      */
-    private fun compactAnswer(candidate: String, expected: List<RegionItem>): List<TranslatedItem>? {
+    private fun compactAnswer(candidate: String, expected: List<RegionItem>, optional: Set<Int>): List<TranslatedItem>? {
         val root = runCatching { Json.parseToJsonElement(candidate) }.getOrNull() as? JsonObject ?: return null
         val map = if (root.keys.all { it.trim().toIntOrNull() != null }) root
         else root.values.singleOrNull() as? JsonObject ?: return null
         val want = expected.map { it.i }.toSet()
+        val required = want - optional
         val out = HashMap<Int, TranslatedItem>(expected.size)
         for ((k, v) in map) {
             val i = k.trim().toIntOrNull() ?: return null
@@ -242,10 +257,14 @@ object LlmContract {
                 else -> return null
             }
             if (text == null) return null
-            if (out.put(i, TranslatedItem(i, text, source)) != null) return null
+            if (out.put(i, TranslatedItem(i, text, source)) != null) {
+                // As in the array form: a duplicated optional id is dropped, a duplicated page id is not.
+                if (i in optional) { out[i] = TranslatedItem(i, text, source); continue }
+                return null
+            }
         }
-        if (out.size != want.size) return null
-        return expected.map { out.getValue(it.i) }
+        if (!out.keys.containsAll(required)) return null
+        return expected.mapNotNull { out[it.i] }
     }
 
     /**

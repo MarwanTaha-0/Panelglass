@@ -21,14 +21,22 @@ object CallBudget {
     /**
      * How many of [items] the next call takes: at most [MAX_ITEMS] items, and at most [MAX_IMAGES] of those that send
      * a picture. Never 0 for a non-empty list, so a lane always makes progress.
+     *
+     * [reserveItems] and [reserveImages] leave room for an item that is queued behind the ones being taken and has to
+     * ride in the same call: a seam unit's line, which is the last item of the page it belongs to. The reservation is
+     * per call, not per page, so a page of sixty bubbles still goes as two calls - the second one carrying the unit.
      */
-    fun take(items: Int, isImage: (Int) -> Boolean): Int {
+    fun take(
+        items: Int, isImage: (Int) -> Boolean, reserveItems: Int = 0, reserveImages: Int = 0,
+    ): Int {
         if (items <= 0) return 0
+        val itemCap = (MAX_ITEMS - reserveItems).coerceAtLeast(1)
+        val imageCap = (MAX_IMAGES - reserveImages).coerceAtLeast(1)
         var n = 0
         var images = 0
-        while (n < items && n < MAX_ITEMS) {
+        while (n < items && n < itemCap) {
             if (isImage(n)) {
-                if (images >= MAX_IMAGES) break
+                if (images >= imageCap) break
                 images++
             }
             n++

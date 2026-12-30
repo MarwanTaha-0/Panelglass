@@ -111,7 +111,7 @@ abstract class LlmEngine(
         onRequest()
         val first = complete(c, system, turns, budget)
         return try {
-            LlmContract.parse(id, first, req.items)
+            LlmContract.parse(id, first, req.items, req.optionalItems)
         } catch (e: EngineException) {
             if (e.failure !is EngineFailure.Malformed) throw e
             // Keep what the reply got right and ask only for the rest: one fresh request carrying just those items,
@@ -119,9 +119,10 @@ abstract class LlmEngine(
             // used to be the local engines' path only; a hosted provider re-sent the system prompt, the whole payload,
             // its own bad reply and the repair note, paying about twice the page's input to be told what it missed.
             val kept = LlmContract.salvage(first, req.items)
-            val missing = req.items.filter { it.i !in kept }
+            // An optional item is never asked for again: the page's own items are what the repair call is for.
+            val missing = req.items.filter { it.i !in kept && it.i !in req.optionalItems }
             // Every item was there, only wrapped in junk the strict parse refuses: no second call at all.
-            if (missing.isEmpty()) return req.items.map { kept.getValue(it.i) }
+            if (missing.isEmpty()) return req.items.mapNotNull { kept[it.i] }
             val missingIds = missing.map { it.i }.toSet()
             val read = req.readImages.keys.filter { it in missingIds }.toSet()
             val again = listOf(Turn(
@@ -145,7 +146,7 @@ abstract class LlmEngine(
             onRequest()
             val rest = LlmContract.parse(id, complete(c, system, again, repairBudget), missing)
                 .associateBy { it.i }
-            req.items.map { kept[it.i] ?: rest.getValue(it.i) }
+            req.items.mapNotNull { kept[it.i] ?: rest[it.i] }
         }
     }
 
