@@ -98,7 +98,7 @@ internal fun SettingsHub(
         }
 
         // The browsing choice: the engine the pages he opens are read with, which is what this row leads to.
-        val model = if (s.readerEngineId.hasModel) s.modelFor(s.readerEngineId).takeIf { it.isNotBlank() } else null
+        val model = if (s.readerEngineId.hasModel) engineModelFor(s, s.readerEngineId).takeIf { it.isNotBlank() } else null
         val sfx = stringResource(if (s.sfxMode == SfxMode.SKIP) UiR.string.studio_sfx_keep else UiR.string.studio_sfx_replace)
         val theme = themeName(s.appTheme)
 

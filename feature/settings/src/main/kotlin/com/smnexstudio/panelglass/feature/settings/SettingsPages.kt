@@ -306,7 +306,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         val selected = if (target == EngineTarget.BROWSING) s.readerEngineId else s.batchEngineId
         EnginePickerSheet(
             selected = selected,
-            keyed = { e -> KeyedEngineState(hasKey = e in keys, model = s.modelFor(e)) },
+            keyed = { e -> KeyedEngineState(hasKey = e in keys, model = engineModelFor(s, e)) },
             onSelect = { e -> vm.selectEngine(target, e) },
             onNeedsKey = { e -> vm.selectEngine(target, e) },
             onDismiss = { picking = null },
@@ -327,9 +327,23 @@ private fun engineValue(s: Settings, target: EngineTarget): String {
         EngineTarget.BROWSING -> s.readerEngineId
         EngineTarget.BATCHES -> s.batchEngineId
     }
-    val model = if (id.hasModel) s.modelFor(id).takeIf { it.isNotBlank() } else null
+    val model = if (id.hasModel) engineModelFor(s, id).takeIf { it.isNotBlank() } else null
     return listOfNotNull(id.uiName(), model).joinToString(" · ")
 }
+
+/**
+ * The model an engine's line names.
+ *
+ * Every other engine keeps [Settings.modelFor]. Custom AI names the entry the app translates with, because the model an
+ * engine carries is one stored string and Custom AI's is mirrored from that entry alone - so a row or a sheet read that
+ * mirror and named a key the choice beside it did not use. He saw the list tick Custom AI 13 while both sheets said
+ * nemotron: one of them was reading a field nothing writes for the choice it belonged to.
+ *
+ * The entry is the same for both choices, which is the point of one selection: a row drawn for the batches and one drawn
+ * for browsing cannot disagree about which key the app would use.
+ */
+internal fun engineModelFor(s: Settings, e: EngineId): String =
+    if (e != EngineId.CUSTOM) s.modelFor(e) else s.customKeyInUse()?.let { entry -> entry.model.ifBlank { entry.baseUrl } }.orEmpty()
 
 /** An on-device model's line under its name, by its download state. */
 @Composable
