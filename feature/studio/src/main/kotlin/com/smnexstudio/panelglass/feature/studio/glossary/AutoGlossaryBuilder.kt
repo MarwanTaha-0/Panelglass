@@ -10,6 +10,7 @@ import com.smnexstudio.panelglass.core.model.AutoGlossary
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.RunLog
+import com.smnexstudio.panelglass.core.model.SeriesLine
 import com.smnexstudio.panelglass.core.model.TranslationContract
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -75,8 +76,9 @@ class AutoGlossaryBuilder @Inject constructor(
         }
         val filed = repo.glossaryLines(mangaId, AutoGlossary.MAX_PAIRS)
         val pairs = filed.map { it.source to it.target }
-        // Which chapter each pair came from, so a term said three times in one chapter is not the series' word.
-        val chapterOf = filed.map { it.chapterId }
+        // Which chapter each pair came from, so a term said three times in one chapter is not the series' word, and so
+        // a rendering is only replaced by chapters that really say it.
+        val chapterOf = chapterOfLines(filed)
         if (pairs.isEmpty()) return GlossaryBuildResult.Skipped(chapters)
 
         val engineId = settings.current().batchEngineId
@@ -138,3 +140,12 @@ class AutoGlossaryBuilder @Inject constructor(
         const val GONE = "series-gone"
     }
 }
+
+/**
+ * Which chapter each of a build's lines came from, in the lines' own order.
+ *
+ * One entry per line, and the line's own chapter: the plan turns its chapter rules off when the list does not line up
+ * with the pairs, so a mapping that dropped, doubled or reordered a line would quietly stop a stored rendering from
+ * ever being replaced - the failure this function exists to keep in one place.
+ */
+internal fun chapterOfLines(filed: List<SeriesLine>): List<Long> = filed.map { it.chapterId }
