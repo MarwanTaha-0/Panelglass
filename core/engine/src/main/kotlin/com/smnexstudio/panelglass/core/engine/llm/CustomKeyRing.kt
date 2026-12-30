@@ -65,12 +65,12 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
                 continue
             }
             try {
-                val value = attempt(entry, key)
-                // The key that answered is the one the app uses from now on, and his order is left exactly as he set it.
-                // Unless the caller named the entry it belongs to: a batch works through its own pick, and a batch's
-                // page is not what moves the key the reader is on.
-                if (prefer == null && entry.id != selectedId) settings.setCustomSelectedKey(entry.id)
-                return value
+                // The key that answered is this call's, and the selection stays where he put it: the walk is how a page
+                // gets finished, not a way to move what he chose. It used to be written here, and a page that failed
+                // once quietly changed the key every screen named - the selection is his answer, and a refusal is the
+                // engine's. A Studio batch carries the entry it moved to for the rest of its own run (the ladder in
+                // StudioTranslator), and the next run starts at his selection again.
+                return attempt(entry, key)
             } catch (e: EngineException) {
                 if (!walks || !e.failure.maySwitchKey) throw e
                 troubles += KeyTrouble(label, e.failure)

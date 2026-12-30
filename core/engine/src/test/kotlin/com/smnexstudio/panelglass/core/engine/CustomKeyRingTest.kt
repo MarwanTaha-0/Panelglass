@@ -25,8 +25,8 @@ import org.junit.jupiter.api.Test
  *
  * What each test pins down is a decision, not an implementation: a key the provider refuses hands over and the same
  * page is translated once; with auto-switch off nothing moves; a busy server or a status nobody classified never walks
- * his keys; when every key has been tried the failure carries each one; and the pointer that moved is still there after
- * a restart while his order is exactly as he arranged it.
+ * his keys; when every key has been tried the failure carries each one; and the walk never writes the key he selected,
+ * so a restart still reads his own answer while his order is exactly as he arranged it.
  */
 class CustomKeyRingTest {
     private lateinit var server: MockWebServer
@@ -207,8 +207,8 @@ class CustomKeyRingTest {
         assertEquals(2, server.requestCount)
         assertEquals("Bearer k-two", server.takeRequest().getHeader("Authorization"))
         assertEquals("Bearer k-three", server.takeRequest().getHeader("Authorization"))
-        // The pointer moved to the key that answered; his order did not.
-        assertEquals("c3", settings.current().customSelectedId)
+        // The key that answered finished the page; the selection he made did not move, and neither did his order.
+        assertEquals("c2", settings.current().customSelectedId)
         assertEquals(listOf("c1", "c2", "c3"), settings.current().customKeys.map { it.id })
     }
 
@@ -301,7 +301,7 @@ class CustomKeyRingTest {
         // The empty entry is not a call at all: it hands over without spending a request.
         assertEquals(listOf("Hello", "Thanks"), out.sortedBy { it.i }.map { it.text })
         assertEquals(1, server.requestCount)
-        assertEquals("c2", settings.current().customSelectedId)
+        assertEquals("c1", settings.current().customSelectedId, "the walk moved his selection")
         assertNull(keys.getCustom("c1"))
     }
 
@@ -343,8 +343,15 @@ class CustomKeyRingTest {
         assertEquals("/one/v1/chat/completions", server.takeRequest().path)
     }
 
+    /**
+     * The key he selected survives the walk and a restart.
+     *
+     * The walk used to write the key that answered, so a page that failed once changed the key every screen named. A
+     * second repository over the same store is what a restart reads: it reads his own answer, not the last key that
+     * happened to work.
+     */
     @Test
-    fun thePointerThatMovedIsStillThereAfterARestart() = runBlocking {
+    fun theSelectionHeMadeIsStillThereAfterARestart() = runBlocking {
         val engine = threeKeys()
         settings.setAutoSwitchCustomKeys(true)
         settings.setCustomSelectedKey("c1")
@@ -352,8 +359,7 @@ class CustomKeyRingTest {
         server.enqueue(MockResponse().setBody(ok))
         engine.translate(req)
 
-        // A second repository over the same store is what a restart reads: the pointer is stored, not remembered.
-        assertEquals("c2", testSettings(ds).current().customSelectedId)
+        assertEquals("c1", testSettings(ds).current().customSelectedId)
     }
 
     @Test
