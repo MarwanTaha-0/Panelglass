@@ -870,11 +870,11 @@
     <string name="set_custom_delete_last">Custom AI sẽ không còn khóa nào.</string>
     <string name="set_custom_delete_cd">Xóa %1$s</string>
     <string name="set_custom_auto">Tự động đổi khóa</string>
-    <string name="set_custom_auto_note">Khóa bị từ chối hoặc hết hạn mức sẽ chuyển sang khóa kế tiếp trong thứ tự của bạn và trang được dịch lại. Máy chủ bận hoặc mất kết nối không đổi khóa.</string>
+    <string name="set_custom_auto_note">Khóa bị từ chối, khóa đã hết số dư hoặc khóa đã đạt giới hạn yêu cầu sẽ chuyển sang khóa khác trong thứ tự của bạn, và trang được dịch lại. Máy chủ bận hoặc mất kết nối không đổi khóa.</string>
     <string name="set_custom_auto_on_note">Tự động đổi đang bật: khóa đang dùng là khóa đầu tiên trong thứ tự của bạn.</string>
     <string name="set_custom_pick_note">Chọn khóa mà Custom AI dùng để dịch.</string>
     <string name="set_custom_order">Thứ tự</string>
-    <string name="set_custom_order_note">Tự động đổi đi theo thứ tự này, thử khóa đầu tiên trước. Thứ tự của bạn không bao giờ tự sắp xếp lại.</string>
+    <string name="set_custom_order_note">Việc chuyển tự động đi theo thứ tự này.</string>
     <string name="set_custom_order_single">Chuyển khóa cần nhiều hơn một khóa. Thêm một khóa nữa để thứ tự này có ý nghĩa.</string>
     <string name="set_custom_badge_saved">Đã lưu</string>
     <string name="set_custom_badge_none">Không có khóa</string>

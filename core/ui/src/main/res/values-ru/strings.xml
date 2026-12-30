@@ -918,11 +918,11 @@
     <string name="set_custom_delete_last">У Custom AI не останется ключей.</string>
     <string name="set_custom_delete_cd">Удалить %1$s</string>
     <string name="set_custom_auto">Переключать ключи автоматически</string>
-    <string name="set_custom_auto_note">Ключ, который отклонён или чья квота исчерпана, передаёт работу следующему ключу в вашем порядке, и страница переводится заново. Занятый сервер или оборванное соединение ключи не переключают.</string>
+    <string name="set_custom_auto_note">Отклонённый ключ, ключ с исчерпанным балансом или ключ, достигший лимита запросов, переходит на другой ключ в вашем порядке, и страница переводится заново. Занятый сервер или потерянное соединение ключи не меняют.</string>
     <string name="set_custom_auto_on_note">Автопереключение включено: используется первый ключ в вашем порядке.</string>
     <string name="set_custom_pick_note">Выберите ключ, которым переводит Custom AI.</string>
     <string name="set_custom_order">Порядок</string>
-    <string name="set_custom_order_note">Автопереключение идёт по этому порядку, начиная с первого ключа. Ваш порядок никогда не меняется сам.</string>
+    <string name="set_custom_order_note">Автопереключение идёт по этому порядку.</string>
     <string name="set_custom_order_single">Для переключения нужно больше одного ключа. Добавьте ещё один, и этот порядок начнёт работать.</string>
     <string name="set_custom_badge_saved">Сохранён</string>
     <string name="set_custom_badge_none">Нет ключа</string>

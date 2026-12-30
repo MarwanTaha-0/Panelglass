@@ -886,11 +886,11 @@
     <string name="set_custom_delete_last">Custom AI se retrouvera sans clé.</string>
     <string name="set_custom_delete_cd">Supprimer %1$s</string>
     <string name="set_custom_auto">Changer de clé automatiquement</string>
-    <string name="set_custom_auto_note">Une clé refusée ou dont le quota est épuisé cède la place à la clé suivante de votre ordre, et la page est traduite de nouveau. Un serveur saturé ou une connexion coupée ne change jamais de clé.</string>
+    <string name="set_custom_auto_note">Une clé refusée, une clé dont le solde est épuisé ou une clé qui a atteint sa limite de requêtes passe à une autre clé de votre ordre, et la page est retraduite. Un serveur surchargé ou une connexion perdue ne change pas de clé.</string>
     <string name="set_custom_auto_on_note">Le changement automatique est actif : la clé utilisée est la première de votre ordre.</string>
     <string name="set_custom_pick_note">Choisissez la clé avec laquelle Custom AI traduit.</string>
     <string name="set_custom_order">Ordre</string>
-    <string name="set_custom_order_note">Le changement automatique suit cet ordre, la première clé en premier. Votre ordre ne se réorganise jamais tout seul.</string>
+    <string name="set_custom_order_note">Le basculement automatique suit cet ordre.</string>
     <string name="set_custom_order_single">Le basculement demande plus d\'une clé. Ajoutez-en une autre pour que cet ordre serve à quelque chose.</string>
     <string name="set_custom_badge_saved">Enregistrée</string>
     <string name="set_custom_badge_none">Aucune clé</string>

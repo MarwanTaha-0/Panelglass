@@ -886,11 +886,11 @@
     <string name="set_custom_delete_last">Custom AI resterà senza chiavi.</string>
     <string name="set_custom_delete_cd">Elimina %1$s</string>
     <string name="set_custom_auto">Cambia chiave automaticamente</string>
-    <string name="set_custom_auto_note">Una chiave rifiutata o con la quota esaurita passa alla chiave successiva del tuo ordine e la pagina viene tradotta di nuovo. Un server occupato o una connessione caduta non cambia mai chiave.</string>
+    <string name="set_custom_auto_note">Una chiave rifiutata, una con il credito esaurito o una che ha raggiunto il limite di richieste passa a un\'altra chiave del tuo ordine, e la pagina viene ritradotta. Un server occupato o una connessione caduta non cambia chiave.</string>
     <string name="set_custom_auto_on_note">Il cambio automatico è attivo: la chiave in uso è la prima del tuo ordine.</string>
     <string name="set_custom_pick_note">Scegli la chiave con cui traduce Custom AI.</string>
     <string name="set_custom_order">Ordine</string>
-    <string name="set_custom_order_note">Il cambio automatico segue questo ordine, prima la prima chiave. Il tuo ordine non si riordina mai da solo.</string>
+    <string name="set_custom_order_note">Il cambio automatico segue questo ordine.</string>
     <string name="set_custom_order_single">Il cambio richiede più di una chiave. Aggiungine un\'altra e questo ordine servirà a qualcosa.</string>
     <string name="set_custom_badge_saved">Salvata</string>
     <string name="set_custom_badge_none">Nessuna chiave</string>

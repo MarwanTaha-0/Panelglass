@@ -886,11 +886,11 @@
     <string name="set_custom_delete_last">Für Custom AI bleibt kein Schlüssel übrig.</string>
     <string name="set_custom_delete_cd">%1$s löschen</string>
     <string name="set_custom_auto">Schlüssel automatisch wechseln</string>
-    <string name="set_custom_auto_note">Ein abgelehnter Schlüssel oder einer mit aufgebrauchtem Kontingent übergibt an den nächsten Schlüssel deiner Reihenfolge, und die Seite wird erneut übersetzt. Ein überlasteter Server oder eine abgebrochene Verbindung wechselt keine Schlüssel.</string>
+    <string name="set_custom_auto_note">Ein abgelehnter Schlüssel, ein Schlüssel mit aufgebrauchtem Guthaben oder einer, der sein Anfragenlimit erreicht hat, wechselt zu einem anderen Schlüssel in deiner Reihenfolge, und die Seite wird erneut übersetzt. Ein ausgelasteter Server oder eine unterbrochene Verbindung wechselt die Schlüssel nicht.</string>
     <string name="set_custom_auto_on_note">Der automatische Wechsel ist an: Der Schlüssel in Gebrauch ist der erste deiner Reihenfolge.</string>
     <string name="set_custom_pick_note">Wähle den Schlüssel, mit dem Custom AI übersetzt.</string>
     <string name="set_custom_order">Reihenfolge</string>
-    <string name="set_custom_order_note">Der automatische Wechsel folgt dieser Reihenfolge, zuerst der erste Schlüssel. Deine Reihenfolge ändert sich nie von selbst.</string>
+    <string name="set_custom_order_note">Die automatische Umschaltung folgt dieser Reihenfolge.</string>
     <string name="set_custom_order_single">Der Wechsel braucht mehr als einen Schlüssel. Füge einen weiteren hinzu, dann bedeutet diese Reihenfolge etwas.</string>
     <string name="set_custom_badge_saved">Gespeichert</string>
     <string name="set_custom_badge_none">Kein Schlüssel</string>

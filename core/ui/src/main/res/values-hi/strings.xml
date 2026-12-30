@@ -886,11 +886,11 @@
     <string name="set_custom_delete_last">Custom AI के लिए कोई कुंजी नहीं बचेगी।</string>
     <string name="set_custom_delete_cd">%1$s हटाएँ</string>
     <string name="set_custom_auto">कुंजियाँ अपने आप बदलें</string>
-    <string name="set_custom_auto_note">अस्वीकृत कुंजी या जिसका कोटा खत्म हो गया है, आपके क्रम की अगली कुंजी को जगह देती है और पेज फिर से अनुवादित होता है। व्यस्त सर्वर या टूटा कनेक्शन कुंजियाँ नहीं बदलता।</string>
+    <string name="set_custom_auto_note">अस्वीकृत कुंजी, जिसका बैलेंस खत्म हो गया या जो अपनी अनुरोध सीमा तक पहुँच गई, आपके क्रम में किसी दूसरी कुंजी पर चली जाती है, और पेज फिर से अनुवाद होता है। व्यस्त सर्वर या टूटा कनेक्शन कुंजियाँ नहीं बदलता।</string>
     <string name="set_custom_auto_on_note">अपने आप बदलना चालू है: इस्तेमाल हो रही कुंजी आपके क्रम की पहली कुंजी है।</string>
     <string name="set_custom_pick_note">वह कुंजी चुनें जिससे Custom AI अनुवाद करे।</string>
     <string name="set_custom_order">क्रम</string>
-    <string name="set_custom_order_note">अपने आप बदलना इसी क्रम से चलता है, पहले पहली कुंजी। आपका क्रम कभी खुद नहीं बदलता।</string>
+    <string name="set_custom_order_note">स्वचालित स्विचिंग इसी क्रम से चलती है।</string>
     <string name="set_custom_order_single">बदलने के लिए एक से अधिक कुंजी चाहिए। एक और कुंजी जोड़ें, तभी यह क्रम काम आएगा।</string>
     <string name="set_custom_badge_saved">सहेजी गई</string>
     <string name="set_custom_badge_none">कोई कुंजी नहीं</string>

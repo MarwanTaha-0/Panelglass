@@ -870,11 +870,11 @@
     <string name="set_custom_delete_last">Custom AI tidak akan punya kunci lagi.</string>
     <string name="set_custom_delete_cd">Hapus %1$s</string>
     <string name="set_custom_auto">Ganti kunci otomatis</string>
-    <string name="set_custom_auto_note">Kunci yang ditolak atau kuotanya habis akan beralih ke kunci berikutnya dalam urutanmu dan halaman diterjemahkan ulang. Server sibuk atau koneksi terputus tidak mengganti kunci.</string>
+    <string name="set_custom_auto_note">Kunci yang ditolak, kunci yang saldonya habis, atau kunci yang mencapai batas permintaan berpindah ke kunci lain dalam urutan Anda, dan halaman diterjemahkan ulang. Server sibuk atau koneksi terputus tidak mengganti kunci.</string>
     <string name="set_custom_auto_on_note">Ganti otomatis aktif: kunci yang dipakai adalah kunci pertama dalam urutanmu.</string>
     <string name="set_custom_pick_note">Pilih kunci yang dipakai Custom AI untuk menerjemahkan.</string>
     <string name="set_custom_order">Urutan</string>
-    <string name="set_custom_order_note">Ganti otomatis mengikuti urutan ini, kunci pertama lebih dulu. Urutanmu tidak pernah berubah sendiri.</string>
+    <string name="set_custom_order_note">Pergantian otomatis mengikuti urutan ini.</string>
     <string name="set_custom_order_single">Pergantian butuh lebih dari satu kunci. Tambahkan kunci lain agar urutan ini berguna.</string>
     <string name="set_custom_badge_saved">Tersimpan</string>
     <string name="set_custom_badge_none">Tanpa kunci</string>
