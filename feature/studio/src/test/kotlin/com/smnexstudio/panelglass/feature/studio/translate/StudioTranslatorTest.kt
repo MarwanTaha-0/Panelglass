@@ -479,7 +479,7 @@ class StudioTranslatorTest {
                 CustomAiEntry("c2", "https://two.example/v1", "m-two"),
             ),
         )
-        settings.setBatchCustomSelectedKey("c1")
+        settings.setCustomSelectedKey("c1")
         stages.failOnEntry += "c1"
         val t = translator()
 
@@ -491,7 +491,7 @@ class StudioTranslatorTest {
             "the run's own log says it moved: ${RunLog.snapshot().takeLast(3)}",
             RunLog.snapshot().any { it.contains("model moved: c1 -> c2") },
         )
-        assertEquals("the batch's own pick was not rewritten", "c1", settings.current().batchCustomSelectedId)
+        assertEquals("the selection was not rewritten by the move", "c1", settings.current().customSelectedId)
         assertEquals(
             "the model that spent its quota was asked about one page, and the batch moved off it",
             listOf("p1"),
@@ -521,7 +521,7 @@ class StudioTranslatorTest {
                 CustomAiEntry("c2", "https://two.example/v1", "m-two"),
             ),
         )
-        settings.setBatchCustomSelectedKey("c1")
+        settings.setCustomSelectedKey("c1")
         stages.failOnEntry += "c1"
         stages.failOnEntryWith = EngineFailure.RateLimited(EngineId.CUSTOM)
         val t = translator()
@@ -558,7 +558,7 @@ class StudioTranslatorTest {
                 CustomAiEntry("c2", "https://two.example/v1", "m-two"),
             ),
         )
-        settings.setBatchCustomSelectedKey("c1")
+        settings.setCustomSelectedKey("c1")
         stages.failOnEntry += "c1"
         // A model that has stopped answering without saying so: each page's own failure, three in a row.
         stages.failOnEntryWith = EngineFailure.Unavailable(EngineId.CUSTOM, "Watchdog: translate 45s")
@@ -600,7 +600,7 @@ class StudioTranslatorTest {
                 CustomAiEntry("c2", "https://two.example/v1", "m-two"),
             ),
         )
-        settings.setBatchCustomSelectedKey("c1")
+        settings.setCustomSelectedKey("c1")
         stages.failOnEntry += "c1"
         val t = translator()
 

@@ -41,6 +41,9 @@ internal class StartupTasks(
             settings.migrateCustomKeysOnce()
             keys.adoptLegacyCustomKey(CustomAiEntry.FIRST_ID)
         }
+        // After the list exists: the key he picked for batches, when there is one, becomes the one key this version
+        // translates with. Behind its own flag, so a start that dies halfway runs it again and nothing is written twice.
+        settings.migrateCustomSelectionOnce()
         // Nothing is fetched before the first-open setup is answered (what, how big, which network: MainActivity).
         if (!settings.firstDownloadsChosen()) return
         // The models first: queuing returns at once, while the pack fetch waits for the packs to finish.

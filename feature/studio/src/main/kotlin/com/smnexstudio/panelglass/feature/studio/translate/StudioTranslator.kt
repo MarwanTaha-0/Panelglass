@@ -317,9 +317,8 @@ class StudioTranslator @Inject constructor(
             notes = s.translationNotes,
             // The same switch the reader reads: one choice, both paths. Off sends the on-device OCR's text.
             imageInput = s.sendImagesToEngine,
-            // The batch's own key, not the one the reader is on: the engines list in Settings is the batch's choice, and
-            // a key picked there must not follow the reader's last pick (or be moved by it).
-            customEntryId = s.batchCustomKeyInUse()?.id,
+            // The one key he selected: the reader's pages and this batch translate with the same entry.
+            customEntryId = s.customKeyInUse()?.id,
         )
         // A pair with one language on both sides is not a translation: the engine is asked to turn Arabic into Arabic,
         // it hands the source back, and that source is lettered onto the page in the app's own font and written out as
@@ -363,7 +362,7 @@ class StudioTranslator @Inject constructor(
                 src = manga.srcLang,
                 tgt = tgt,
                 notes = s.translationNotes,
-                customEntryId = s.batchCustomKeyInUse()?.id,
+                customEntryId = s.customKeyInUse()?.id,
             )
             engine.translate(request).firstOrNull { it.i == 0 }?.text?.trim().orEmpty()
         }.mapCatching { out -> out.ifEmpty { throw IllegalStateException("the engine answered with nothing") } }

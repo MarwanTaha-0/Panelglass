@@ -265,38 +265,37 @@ class SettingsRepositoryTest {
     }
 
     /**
-     * The custom key a batch uses is its own pick, and writing it never moves the reader's.
+     * One selected key governs every Custom AI path.
      *
-     * The two choices are his separately: the engines list is the batch one, and a key picked there must not change what
-     * the page he is reading translates with.
+     * Two selections used to exist - one the reader translated with and one a Studio batch did - and the engines list
+     * could only mark one of them, so a key he picked for batches left the reader on another one and the screen showed
+     * both answers at once. Marwan's call: one key, chosen once, used everywhere.
      */
-    @Test fun theBatchCustomKeyIsStoredOnItsOwn() = runBlocking {
+    @Test fun theSelectedKeyIsTheOnlyPick() = runBlocking {
         val one = CustomAiEntry("c1", "https://one.example/v1", "m-one", 1)
         val two = CustomAiEntry("c2", "https://two.example/v1", "m-two", 2)
         repo.setCustomKeys(listOf(one, two))
-        repo.setCustomSelectedKey("c1")
 
-        repo.setBatchCustomSelectedKey("c2")
-
-        assertEquals("c1", repo.current().customKeyInUse()?.id, "the reader's key moved with the batch pick")
-        assertEquals("c2", repo.current().batchCustomKeyInUse()?.id, "the batch pick was not stored")
         repo.setCustomSelectedKey("c2")
-        assertEquals("c2", repo.current().batchCustomKeyInUse()?.id, "the reader's pick moved the batch one")
-        repo.setCustomSelectedKey("c1")
-        assertEquals("c2", repo.current().batchCustomKeyInUse()?.id, "the batch pick followed the reader's")
+
+        assertEquals("c2", repo.current().customSelectedId)
+        assertEquals("c2", repo.current().customKeyInUse()?.id)
+        // The single address and model an older version reads follow the same selection, as they always did.
+        assertEquals("https://two.example/v1", repo.current().customBaseUrl)
+        assertEquals("m-two", repo.current().modelFor(EngineId.CUSTOM))
     }
 
-    /** A key he deletes is forgotten by both choices, so neither points at an entry that has gone. */
-    @Test fun deletingTheBatchKeyClearsItsOwnPick() = runBlocking {
+    /** A key he deletes is forgotten by the selection, so it never points at an entry that has gone. */
+    @Test fun deletingTheSelectedKeyClearsThePick() = runBlocking {
         val one = CustomAiEntry("c1", "https://one.example/v1", "m-one", 1)
         val two = CustomAiEntry("c2", "https://two.example/v1", "m-two", 2)
         repo.setCustomKeys(listOf(one, two))
-        repo.setBatchCustomSelectedKey("c2")
+        repo.setCustomSelectedKey("c2")
 
         repo.setCustomKeys(listOf(one))
 
-        assertEquals(null, repo.current().batchCustomSelectedId, "a deleted entry is still the batch's pick")
-        assertEquals("c1", repo.current().batchCustomKeyInUse()?.id, "the batch falls back to the head of his order")
+        assertEquals(null, repo.current().customSelectedId, "a deleted entry is still the pick")
+        assertEquals("c1", repo.current().customKeyInUse()?.id, "the app falls back to the head of his order")
     }
 
     /** Gloss and Overlay were removed on 2026-10-18: a saved one reads back as the default, Skip. */

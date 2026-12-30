@@ -80,26 +80,25 @@ internal data class CustomKeyTarget(val entryId: String?)
  * is an entry's key sheet, from its key button.
  *
  * Picking an entry picks Custom AI with that key, so the page never shows two things chosen at once: either Gemini or
- * one entry. With auto-switch on the discs are read-only and mark the head of his order, which is what the app follows.
+ * one entry.
  */
 /**
  * Which of his Custom AI entries reads as in use, or null.
  *
  * One rule for every place that draws a marker - the flat rows here and the order sheet below - so two markers can
  * never light up at once. An entry reads as in use only while Custom AI is the engine that translates: choose Gemini
- * and every Custom AI row goes unmarked, while the row that would be used says so in words instead of with a tick.
+ * and every Custom AI row goes unmarked, and the engine's own row is the one tick on the page.
  */
 internal fun markedCustomEntry(s: Settings): String? =
-    if (s.batchEngineId == EngineId.CUSTOM) s.batchCustomKeyInUse()?.id else null
+    if (s.batchEngineId == EngineId.CUSTOM) s.customKeyInUse()?.id else null
 
 @Composable
 internal fun CustomKeyRows(vm: SettingsViewModel, sheets: SettingsSheets, s: Settings) {
     val keyed by vm.customKeysWithKey.collectAsStateWithLifecycle()
-    // Two different questions, and they are not the same one: which entry the app would translate with, which the muted
-    // note below names, and which entry a batch translates with, which is what the tick shows - this list is where a
-    // batch's entry is chosen, and the reader's key is not what it moves.
-    val wouldUse = s.customKeyInUse()
-    val picked = s.batchCustomKeyInUse()
+    // One question: which entry the app translates with, in the reader and in a batch alike. The tick is that answer,
+    // and a press here is what writes it - drawn only while Custom AI is the engine that translates, so the page never
+    // shows two things chosen at once.
+    val picked = s.customKeyInUse()
     val customOn = s.batchEngineId == EngineId.CUSTOM
     val full = s.customKeys.size >= CustomAiEntry.MAX
     var deleting by remember { mutableStateOf<CustomAiEntry?>(null) }
@@ -110,16 +109,10 @@ internal fun CustomKeyRows(vm: SettingsViewModel, sheets: SettingsSheets, s: Set
             label = CustomAiEntry.label(entry.number),
             subtitle = modelLabel(entry.model.ifBlank { entry.baseUrl }),
             inUse = entry.id == picked?.id,
-            wouldUse = entry.id == wouldUse?.id,
             customOn = customOn,
             hasKey = entry.id in keyed,
-            // Auto-switch drives the pointer along the order. The disc stays tappable while it is on, so a tap says why
-            // it changed nothing instead of doing nothing in silence.
             pickable = true,
-            onPick = {
-                vm.selectCustomEntry(entry.id)
-                vm.selectEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
-            },
+            onPick = { vm.selectCustomEntry(entry.id) },
             onKey = { sheets.customKeyFor = CustomKeyTarget(entry.id) },
             onDelete = { deleting = entry },
         )
@@ -189,7 +182,6 @@ private fun CustomKeyRow(
     label: String,
     subtitle: String,
     inUse: Boolean,
-    wouldUse: Boolean,
     customOn: Boolean,
     hasKey: Boolean,
     pickable: Boolean,
@@ -232,12 +224,6 @@ private fun CustomKeyRow(
             Spacer(Modifier.width(8.dp))
             KeyState(hasKey)
         }
-        // The muted marker is explained in words, so a faint ring with no tick is never a mystery.
-        if (wouldUse && !customOn) Text(
-            stringResource(UiR.string.set_custom_would_use), fontFamily = Jakarta, fontSize = 11.sp,
-            color = Tokens.InkFaint, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.padding(start = 42.dp, top = 2.dp),
-        )
     }
 }
 

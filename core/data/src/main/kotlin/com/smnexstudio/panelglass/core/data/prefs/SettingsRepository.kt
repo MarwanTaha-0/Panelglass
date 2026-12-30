@@ -87,6 +87,9 @@ private val ENGINE_SPLIT_DONE = booleanPreferencesKey("engineSplitDone")
 
 /** The single Custom AI of an older version has been written as the first entry of the list, once per install. */
 private val CUSTOM_KEYS_MIGRATED = booleanPreferencesKey("customKeysMigrated")
+
+/** The two Custom AI selections of an older version have been merged into the one key this version translates with. */
+private val CUSTOM_SELECTION_MERGED = booleanPreferencesKey("customSelectionMerged")
 private val CUSTOM_MODEL_LISTS = stringPreferencesKey("customModelLists")
 
 /** The capability map is plain JSON too: a map of entry id to model id to a short token. */
@@ -243,10 +246,8 @@ class SettingsRepository @Inject constructor(
         /** What each entry learned about one model's thinking field: "<entry id>|<model id>" to the field that worked. */
         val customThinkingProfiles = reg(stringPreferencesKey("customThinkingProfiles"))
         val customThinkingCapsAt = reg(stringPreferencesKey("customThinkingCapsAt"))
-        /** Which entry the app translates with; absent means the head of the order. */
+        /** Which entry the app translates with, in the reader and in a batch alike; absent means the head of the order. */
         val customSelectedId = reg(stringPreferencesKey("customSelectedId"))
-        /** The batch choice's own key pick, kept apart from [customSelectedId]. */
-        val batchCustomSelectedId = reg(stringPreferencesKey("batchCustomSelectedId"))
         /** Whether a key that fails hands over to the next one in his order. */
         val autoSwitchCustom = reg(booleanPreferencesKey("autoSwitchCustomKeys"))
         /** The language pairs last set in Settings, newest first (`JA>EN KO>EN`). */
@@ -330,7 +331,6 @@ class SettingsRepository @Inject constructor(
             customThinkingCapsAt = customThinkingCapsAtOf(p[K.customThinkingCapsAt]),
             customThinkingProfiles = stringMapOf(p[K.customThinkingProfiles]),
             customSelectedId = p[K.customSelectedId]?.takeIf { it.isNotBlank() },
-            batchCustomSelectedId = p[K.batchCustomSelectedId]?.takeIf { it.isNotBlank() },
             autoSwitchCustomKeys = p[K.autoSwitchCustom] ?: d.autoSwitchCustomKeys,
         )
     }
@@ -1164,8 +1164,6 @@ class SettingsRepository @Inject constructor(
             }
             val selected = p[K.customSelectedId]
             if (selected != null && keptNow.none { it.id == selected }) p.remove(K.customSelectedId)
-            val batchSelected = p[K.batchCustomSelectedId]
-            if (batchSelected != null && keptNow.none { it.id == batchSelected }) p.remove(K.batchCustomSelectedId)
             // Whatever the app uses after this write - the entry still selected, or the head - is the one the single
             // address of an older version describes, so a reader of that address is never left describing a deleted one.
             mirrorCustomAddress(p, keptNow, p[K.customSelectedId])
@@ -1436,13 +1434,31 @@ class SettingsRepository @Inject constructor(
     }
 
     /**
-     * Which entry a Studio batch translates with; null puts it back at the head of his order.
+     * The second selection an older version kept for a Studio batch, merged into [K.customSelectedId] once per install.
      *
-     * Its own key in the store, so a pick here never rewrites the one the reader uses.
+     * Named here rather than in [K] because nothing writes it any more: it is only ever read by the merge below.
      */
-    suspend fun setBatchCustomSelectedKey(id: String?) {
+    private val LEGACY_BATCH_SELECTED = stringPreferencesKey("batchCustomSelectedId")
+
+    /**
+     * The two Custom AI selections an older version kept become the one key this version translates with.
+     *
+     * The batch's pick wins, because it is the key the work was done with; an install that never picked one for batches
+     * keeps the key it read with, and an id whose entry has gone is not written at all - the head of his order answers
+     * then, which is what a missing selection has always meant. Safe to run twice: the flag goes in the same edit.
+     */
+    suspend fun migrateCustomSelectionOnce() {
         dataStore.edit { p ->
-            if (id.isNullOrBlank()) p.remove(K.batchCustomSelectedId) else p[K.batchCustomSelectedId] = id
+            if (p[CUSTOM_SELECTION_MERGED] == true) return@edit
+            val entries = customKeysOf(p[K.customKeys])
+            val kept = entries.mapTo(HashSet()) { it.id }
+            val batchPick = p[LEGACY_BATCH_SELECTED]?.takeIf { it.isNotBlank() && it in kept }
+            if (batchPick != null) p[K.customSelectedId] = batchPick
+            p.remove(LEGACY_BATCH_SELECTED)
+            p[CUSTOM_SELECTION_MERGED] = true
+            // The single address an older version reads describes the selection this version uses, as it does on every
+            // other write of the selection.
+            mirrorCustomAddress(p, entries, p[K.customSelectedId])
         }
     }
 
@@ -1630,7 +1646,7 @@ class SettingsRepository @Inject constructor(
          * back so the restore screen can say it stayed this phone's.
          */
         private val NOT_FROM_A_FILE: Set<Preferences.Key<*>> = setOf(
-            K.readerEngine, K.batchEngine, K.customBaseUrl, K.customKeys, K.customSelectedId, K.batchCustomSelectedId,
+            K.readerEngine, K.batchEngine, K.customBaseUrl, K.customKeys, K.customSelectedId,
             K.autoSwitchCustom, K.translateOnOpen, K.autoGlossary, K.adBlock, K.prefetchWifiOnly,
             K.downloadWifiOnly, K.sendImages,
         )
@@ -1677,7 +1693,7 @@ class SettingsRepository @Inject constructor(
             "engineId" to "the one engine the app had before it was split in two; read only while the reader's and the batch's choice are unset, then migrated into them",
             "bubbleFont" to "the font name from before the Studio's fonts; read only while the reader's font is unset, and it names a font this phone has",
             "prefetchChecks" to "what this phone's pages answered when they were checked for prepare-ahead: evidence, not a preference",
-            "batchCustomSelectedId" to "which of his own Custom AI entries the Studio's batches translate with: an answer about this phone's keys, left out and refused on the way in like the reader's own pick",
+            "customSelectedId" to "which of his own Custom AI entries the app translates with: an answer about this phone's keys, left out and refused on the way in",
             "customRoutePrefixes" to "the addressing segment each server puts in front of its model ids: learned from that server's own list and cheap to learn again, so a file from another phone must not carry one",
             "customModelLists" to "the last model list each of his own Custom AI servers answered with: a cache the sheet opens on, fetched again on demand and never a source of truth",
             "customThinkingCaps" to "what those model lists said about turning thinking off, per model: read from the same reply as the list, expired after a week, and never a source of truth",

@@ -141,11 +141,13 @@ class SettingsViewModelTest {
     }
 
     /**
-     * The engines list is the batch's choice: picking one of his own entries there sets the entry a batch translates
-     * with, and leaves the key the reader translates with where it was. Without it the batch and its ladder always
-     * started from the head of his order, however he arranged it.
+     * A press in the list sets the one key the app translates with, and puts the batch engine on Custom AI.
+     *
+     * Two selections used to exist and the list could only mark one of them: the tick said one key while the engine row
+     * named another. Marwan's call: one key, for the reader's pages and a batch alike. The browsing engine is his own
+     * setting and a Custom AI press does not touch it.
      */
-    @Test fun pickingACustomEntryInTheListSetsTheBatchEntryAndNotTheReaders() = runBlocking<Unit> {
+    @Test fun pickingACustomEntrySetsTheOneKeyAndTheBatchesEngine() = runBlocking<Unit> {
         val vm = vm()
         settings.setCustomKeys(
             listOf(
@@ -153,20 +155,21 @@ class SettingsViewModelTest {
                 CustomAiEntry("c2", "https://two.example/v1", "m-two"),
             ),
         )
+        registry.setCustomKey("c2", "invented-key")
         vm.selectCustomEntry("c2")
-        withTimeout(5_000) { while (settings.current().batchCustomSelectedId != "c2") delay(10) }
-        assertEquals("the batch translates with the entry he picked", "c2", settings.current().batchCustomKeyInUse()?.id)
-        assertNull("the key the reader translates with was not moved", settings.current().customSelectedId)
+        withTimeout(5_000) { while (settings.current().customSelectedId != "c2") delay(10) }
+        assertEquals("the app translates with the entry he picked", "c2", settings.current().customKeyInUse()?.id)
+        batchEngineBecomes(EngineId.CUSTOM)
+        assertEquals("a Custom AI pick moved the browsing engine", EngineId.GOOGLE, settings.current().readerEngineId)
     }
 
     /**
-     * Auto-switch does not lock the batch's own pick.
+     * Auto-switch neither locks the pick nor moves it.
      *
-     * The lock existed because a pick used to move the reader's key and the switch owned that pointer. The pick writes
-     * the batch's entry now, and inside a batch the ring walks nothing - the ladder decides - so the one choice that
-     * still meant something with the switch on was the one the list refused.
+     * The lock existed while a pick moved the reader's key and the switch owned that pointer. There is one selection
+     * now, and the switch only lets the key ring walk his order when a key refuses - it never writes the selection.
      */
-    @Test fun autoSwitchDoesNotLockTheBatchsOwnPick() = runBlocking<Unit> {
+    @Test fun autoSwitchDoesNotLockThePick() = runBlocking<Unit> {
         val vm = vm()
         settings.setCustomKeys(
             listOf(
@@ -174,11 +177,11 @@ class SettingsViewModelTest {
                 CustomAiEntry("c2", "https://two.example/v1", "m-two"),
             ),
         )
+        registry.setCustomKey("c1", "invented-key")
         settings.setAutoSwitchCustomKeys(true)
         vm.selectCustomEntry("c2")
-        withTimeout(5_000) { while (settings.current().batchCustomSelectedId != "c2") delay(10) }
-        assertEquals("c2", settings.current().batchCustomKeyInUse()?.id)
-        assertNull("the reader's key was moved by a batch pick", settings.current().customSelectedId)
+        withTimeout(5_000) { while (settings.current().customSelectedId != "c2") delay(10) }
+        assertEquals("c2", settings.current().customKeyInUse()?.id)
     }
 
     /** Try answers about the choice he picked last: the batch engine can be checked without changing what the reader uses. */

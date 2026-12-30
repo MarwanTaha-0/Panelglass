@@ -233,19 +233,17 @@ data class Settings(
     val customBaseUrl: String = "",
     /**
      * His own OpenAI-compatible servers, in the order he arranged them. The order is his and never reorders itself; what
-     * the app translates with is [customSelectedId], which moves through it when auto-switch is on.
+     * the app translates with is [customSelectedId].
      */
     val customKeys: List<CustomAiEntry> = emptyList(),
-    /** Which of [customKeys] the app translates with; null, or an entry that has since gone, means the head of the order. */
-    val customSelectedId: String? = null,
     /**
-     * Which of [customKeys] a Studio batch translates with, kept apart from [customSelectedId].
+     * Which of [customKeys] the app translates with, in the reader and in a Studio batch alike: one key, chosen once.
      *
-     * Marwan's call: the two choices are his separately. Picking a key in the engines list - which is the batch choice -
-     * must not move the key the reader translates with, and the other way round. Null, or an entry that has since gone,
-     * means the head of his order, so a phone that never picked one for batches reads the same as before.
+     * Marwan's call, after the screen showed a tick on one key and an engine row naming another: a key he picks is the
+     * key every Custom AI path uses, whether the engine he set for browsing is Custom AI or the batches one is. Null, or
+     * an entry that has since gone, means the head of his order.
      */
-    val batchCustomSelectedId: String? = null,
+    val customSelectedId: String? = null,
     /** Whether a key that fails hands over to the next one in his order. Off: he picks the key and a failure changes nothing. */
     val autoSwitchCustomKeys: Boolean = false,
     /**
@@ -277,13 +275,9 @@ data class Settings(
      */
     val customRoutePrefixes: Map<String, String> = emptyMap(),
 ) {
-    /** The Custom AI entry the app translates with: the selected one, else the head of his order. */
+    /** The Custom AI entry the app translates with - the reader's pages and a Studio batch alike: the selected one. */
     fun customKeyInUse(): CustomAiEntry? =
         customSelectedId?.let { id -> customKeys.firstOrNull { it.id == id } } ?: customKeys.firstOrNull()
-
-    /** The Custom AI entry a Studio batch translates with: its own pick, else the head of his order. */
-    fun batchCustomKeyInUse(): CustomAiEntry? =
-        batchCustomSelectedId?.let { id -> customKeys.firstOrNull { it.id == id } } ?: customKeys.firstOrNull()
 
     /** Where [id] sits in his order, 0-based; -1 when it is not in it. */
     fun customKeyIndex(id: String): Int = customKeys.indexOfFirst { it.id == id }

@@ -5,6 +5,9 @@ import com.smnexstudio.panelglass.core.data.secure.BlobCrypto
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.stringPreferencesKey
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
@@ -145,4 +148,93 @@ class CustomKeysMigrationTest {
         assertEquals("c1", settings.current().customKeyInUse()?.id)
         assertTrue(settings.current().autoSwitchCustomKeys)
     }
+
+    /** The second selection an older version kept, written the way that version wrote it. */
+    private suspend fun legacyBatchPick(id: String) {
+        store.edit { it[stringPreferencesKey("batchCustomSelectedId")] = id }
+    }
+
+    private suspend fun twoEntries() {
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one", 1),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two", 2),
+            ),
+        )
+    }
+
+    /**
+     * An install that picked a key for batches keeps that key as the one selection.
+     *
+     * Two selections used to exist - one the reader translated with and one a Studio batch did - and the engines list
+     * could only mark one of them, so a key he picked for batches left the reader on another one. Marwan's call: one
+     * key. The batch's pick wins because it is the one the work was done with.
+     */
+    @Test
+    fun theBatchesPickBecomesTheOneSelection() = runBlocking {
+        oldInstall()
+        start()
+        twoEntries()
+        settings.setCustomSelectedKey("c1")
+        legacyBatchPick("c2")
+
+        settings.migrateCustomSelectionOnce()
+
+        assertEquals("c2", settings.current().customSelectedId, "the batch's pick did not become the selection")
+        assertEquals(
+            "the single address an older version reads did not follow the selection",
+            "m-two",
+            settings.current().modelFor(EngineId.CUSTOM),
+        )
+        assertNull(
+            store.data.first()[stringPreferencesKey("batchCustomSelectedId")],
+            "the second selection is still stored",
+        )
+    }
+
+    /** A phone that never picked a key for batches keeps the key it read with. */
+    @Test
+    fun anInstallWithNoBatchPickKeepsTheKeyItReadsWith() = runBlocking {
+        oldInstall()
+        start()
+        twoEntries()
+        settings.setCustomSelectedKey("c2")
+
+        settings.migrateCustomSelectionOnce()
+
+        assertEquals("c2", settings.current().customSelectedId)
+    }
+
+    /** A batch pick whose entry has gone is not written: the head of his order answers, as a missing pick always did. */
+    @Test
+    fun aBatchPickWhoseEntryHasGoneIsNotWritten() = runBlocking {
+        oldInstall()
+        start()
+        twoEntries()
+        settings.setCustomSelectedKey("c1")
+        legacyBatchPick("c9")
+
+        settings.migrateCustomSelectionOnce()
+
+        assertEquals("c1", settings.current().customSelectedId, "a deleted entry's id became the selection")
+        assertEquals("c1", settings.current().customKeyInUse()?.id)
+    }
+
+    /** The merge is once per install: a later start never moves his selection again. */
+    @Test
+    fun theMergeRunsOnce() = runBlocking {
+        oldInstall()
+        start()
+        twoEntries()
+        settings.setCustomSelectedKey("c1")
+        legacyBatchPick("c2")
+        settings.migrateCustomSelectionOnce()
+        assertEquals("c2", settings.current().customSelectedId)
+
+        legacyBatchPick("c1")
+        settings.migrateCustomSelectionOnce()
+
+        assertEquals("c2", settings.current().customSelectedId, "the merge ran twice and moved his selection")
+    }
+
 }

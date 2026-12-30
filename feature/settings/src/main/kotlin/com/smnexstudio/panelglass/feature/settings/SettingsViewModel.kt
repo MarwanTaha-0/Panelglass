@@ -1240,7 +1240,6 @@ class SettingsViewModel @Inject constructor(
             val s = settings.value
             if (s.customKeyIndex(id) < 0) return@launch
             val wasInUse = s.customKeyInUse()?.id == id
-            val wasTheBatchesPick = s.batchCustomSelectedId == id
             val successor = s.customSuccessor(id)
             // Deleting renumbers: what is left compacts in its numeric order, and his arrangement stays as he set it.
             repo.setCustomKeys(CustomAiEntry.numbered(s.customKeys.filterNot { it.id == id }))
@@ -1248,8 +1247,6 @@ class SettingsViewModel @Inject constructor(
             // Nothing about an entry outlives it, its cached model list included.
             repo.forgetCustomModelList(id)
             if (wasInUse && successor != null) repo.setCustomSelectedKey(successor.id)
-            // The batch's pick is handed on the same way, so the entry the confirmation named is the one a batch uses.
-            if (wasTheBatchesPick && successor != null) repo.setBatchCustomSelectedKey(successor.id)
         }
     }
 
@@ -1302,17 +1299,20 @@ class SettingsViewModel @Inject constructor(
     fun setRateLimitPerMinute(v: Int) = viewModelScope.launch { repo.setRateLimitPerMinute(v) }
 
     /**
-     * Picking one of his own Custom AI entries in the engines list, which is the batch's choice.
+     * Picking one of his own Custom AI entries in the engines list.
      *
-     * The reader's key is not moved by it: the two choices are his separately, and the list is where a batch's entry is
-     * picked. Written to the batch's own store, so the Studio's batch and its ladder start from the entry he picked
-     * instead of the head of his order.
+     * One key, for every Custom AI path: the reader's pages and a Studio batch translate with the entry he picks here,
+     * so a tick on one row and an engine row naming another cannot happen. Marwan's call, after the screen did exactly
+     * that. The batch engine goes to Custom AI with the pick, because a key he chose is a key he wants working; the
+     * browsing engine is not touched, and stays whatever he set it to.
      */
     fun selectCustomEntry(id: String) {
-        // Auto-switch no longer locks this: it walks the reader's keys, and this pick is the batch's own - and inside a
-        // batch the ring walks nothing, so the ladder is what decides. A locked list refused him the one choice that
-        // still meant something with the switch on.
-        viewModelScope.launch { repo.setBatchCustomSelectedKey(id) }
+        // Set here, not inside the coroutine: a Try tapped straight after this pick must already be about the batches.
+        tryTarget = EngineTarget.BATCHES
+        viewModelScope.launch {
+            repo.setCustomSelectedKey(id)
+            if (registry.hasKey(EngineId.CUSTOM)) repo.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
+        }
     }
 
     /**
