@@ -155,6 +155,77 @@ class SeamDetectorTest {
         assertTrue(none.crossings.isEmpty())
     }
 
+    /**
+     * A large dark region still counts as content at its edge.
+     *
+     * The local background alone sees nothing inside a big dark panel - every pixel looks like its neighbourhood - and
+     * that is what made five of the six misses in the 140-boundary validation. The page's own background is the second
+     * test, so a panel counts at the edge; a blank page still has no ink under either.
+     */
+    @Test
+    fun aLargeDarkRegionStillCarriesInkAtItsEdge() {
+        val w = 200
+        val above = strip(w).also { for (y in 40..63) for (x in 0 until w) it[y * w + x] = 10 }
+        val below = strip(w).also { for (y in 0..9) for (x in 0 until w) it[y * w + x] = 10 }
+        val band = SeamDetector.bandOf(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config)
+        val inkAbove = band.ink(63)
+        val inkBelow = band.ink(64)
+        assertNotNull(inkAbove, "the dark panel is ink at the boundary row")
+        assertNotNull(inkBelow, "the dark panel is ink at the boundary row below")
+        assertTrue(inkAbove!!.count >= config.minInkPx, "ink above: $inkAbove")
+        assertTrue(inkBelow!!.count >= config.minInkPx, "ink below: $inkBelow")
+        assertEquals(0, inkAbove.first)
+        assertEquals(w - 1, inkAbove.last)
+    }
+
+    /** A box taller than the compute guard leaves the boundary alone, and says so. */
+    @Test
+    fun aLineTallerThanTheComputeGuardLeavesTheBoundaryAlone() {
+        val (above, below) = crossingPair(200, 90, 120)
+        val tall = SeamTextLine(IntRect(85, -500, 125, 900))
+        val verdict = SeamDetector.compare(above, below, config, { listOf(tall) }, pageHeight = 1600)
+        assertEquals(SeamVerdict.Kind.CLEAN, verdict.kind, "a 1400px box over a 1600px page is not an element")
+        assertTrue(verdict.reason.orEmpty().contains("compute guard"), verdict.reason)
+
+        val ordinary = SeamTextLine(IntRect(85, 60, 125, 70))
+        val cut = SeamDetector.compare(above, below, config, { listOf(ordinary) }, pageHeight = 1600)
+        assertEquals(SeamVerdict.Kind.CUT, cut.kind, "an ordinary line is not touched by the guard")
+    }
+
+    /** The bail-out names the lines it found, so the boundary can be found again. */
+    @Test
+    fun theBailOutNamesItsLines() {
+        val w = 200
+        val above = strip(w).also {
+            it.stroke(w, 62..63, 40, 60)
+            it.stroke(w, 62..63, 140, 160)
+        }
+        val below = strip(w).also {
+            it.stroke(w, 0..1, 40, 60)
+            it.stroke(w, 0..1, 140, 160)
+        }
+        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, twoLines)
+        assertEquals(SeamVerdict.Kind.AMBIGUOUS, verdict.kind)
+        assertTrue(verdict.reason.orEmpty().contains("2 lines cross the seam"), verdict.reason)
+    }
+
+    /** The scanner names the boundary on the bail-out, so a log line can be traced back to two pages. */
+    @Test
+    fun theScannerNamesTheBoundaryOnTheBailOut() {
+        val pages = listOf(
+            SeamPage(File("/tmp/378-bottom.jpg"), 200, 1000, "378-bottom"),
+            SeamPage(File("/tmp/379-top.jpg"), 200, 1000, "379-top"),
+        )
+        val scanner = SeamScanner(config, twoLines) { _, fromBottom, _ ->
+            val markRows = if (fromBottom) 60..63 else 0..3
+            EdgeImage(200, 64, strip(200).also { it.stroke(200, markRows, 90, 120) })
+        }
+        val seams = scanner.scan(pages)
+        assertEquals(1, seams.size)
+        assertEquals(SeamVerdict.Kind.AMBIGUOUS, seams.single().verdict.kind)
+        assertTrue(seams.single().verdict.reason.orEmpty().contains("378-bottom -> 379-top"), seams.single().verdict.reason)
+    }
+
     /** A mark that stops above the boundary is that page's own: nothing crosses. */
     @Test
     fun aMarkThatStopsShortOfTheBoundaryIsClean() {

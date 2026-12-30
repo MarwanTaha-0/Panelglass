@@ -43,6 +43,13 @@ data class SeamConfig(
     val spanEdgeTrim: Int = 0,
     /** C2: how alike the two boundary rows' luminance profiles must be. */
     val minRowCorrelation: Float = 0f,
+    /**
+     * The compute guard on a crossing line's box, as a share of the page's height.
+     *
+     * Not a semantic cap: his measured elements reach 0.434 of page height at the median and 1.000 at the maximum, so a
+     * cap on what an element may be would clip real ones. This only stops the work when a box is implausibly tall.
+     */
+    val maxLineHeightShare: Float = 0f,
     /** C3: ink pixels the crossing component needs within [continuationRows] rows on each side of the seam. */
     val minContinuationPx: Int = 0,
     val continuationRows: Int = 0,
@@ -57,8 +64,9 @@ data class SeamConfig(
     /** Whether every value the detector needs has been set. */
     val isSet: Boolean
         get() = stripRows > 0 && bandRows > 0 && contrast > 0f && blurRadius > 0 && minInkPx > 0 &&
-            spanTolerancePx > 0 && spanEdgeTrim > 0 && minRowCorrelation > 0f && minContinuationPx > 0 && continuationRows > 0 &&
-            footprintTolerancePx > 0 && minFootprintOverlap > 0f && maxTextCrossings > 0
+            spanTolerancePx > 0 && spanEdgeTrim > 0 && minRowCorrelation > 0f && minContinuationPx > 0 &&
+            continuationRows > 0 && footprintTolerancePx > 0 && minFootprintOverlap > 0f && maxTextCrossings > 0 &&
+            maxLineHeightShare > 0f
 
     companion object {
         /** What the app holds until validation lands: nothing is decided, nothing changes. */
@@ -73,12 +81,13 @@ data class SeamConfig(
             minInkPx = 8,
             spanTolerancePx = 8,
             spanEdgeTrim = 2,
-            minRowCorrelation = 0.85f,
+            minRowCorrelation = 0.80f,
             minContinuationPx = 10,
             continuationRows = 2,
             footprintTolerancePx = 20,
             minFootprintOverlap = 0.8f,
             maxTextCrossings = 1,
+            maxLineHeightShare = 0.82f,
             widthTolerancePx = 1,
         )
     }
@@ -186,6 +195,7 @@ object SeamDetector {
         below: EdgeImage,
         config: SeamConfig,
         lines: SeamLineMapper = SeamLineMapper.NONE,
+        pageHeight: Int = 0,
     ): SeamVerdict {
         if (!config.isSet) return SeamVerdict.skipped("thresholds unset")
         if (kotlin.math.abs(above.width - below.width) > config.widthTolerancePx) {
@@ -239,23 +249,46 @@ object SeamDetector {
             .map { it.rect }
             .distinct()
             .sortedBy { it.left }
+        if (crossingLines.isEmpty()) return SeamVerdict.clean()
+
+        // The compute guard, not a semantic cap: a box this tall is not an element the unit can carry.
+        if (pageHeight > 0) {
+            val guard = (pageHeight * config.maxLineHeightShare).toInt()
+            val tall = crossingLines.firstOrNull { it.bottom - it.top > guard }
+            if (tall != null) {
+                return SeamVerdict(
+                    SeamVerdict.Kind.CLEAN,
+                    reason = "line taller than the compute guard: ${tall.bottom - tall.top} > $guard, boundary left as it is",
+                )
+            }
+        }
         return when {
-            crossingLines.isEmpty() -> SeamVerdict.clean()
-            crossingLines.size > config.maxTextCrossings -> SeamVerdict(SeamVerdict.Kind.AMBIGUOUS, crossingLines)
+            crossingLines.size > config.maxTextCrossings -> SeamVerdict(
+                SeamVerdict.Kind.AMBIGUOUS,
+                crossingLines,
+                reason = "${crossingLines.size} lines cross the seam: ${crossingLines.joinToString { "x${it.left}..${it.right}" }}",
+            )
             else -> SeamVerdict(SeamVerdict.Kind.CUT, crossingLines)
         }
     }
 
     /**
      * The contrast mask over the band: a pixel is marked when its luminance is far from the average of its
-     * neighbourhood. White lettering on a black bubble and black lettering on a white one are the same case here, which
-     * a darkness threshold cannot do, and flat art stays unmarked because its neighbourhood is the same colour.
+     * neighbourhood **or** far from the page's own background.
+     *
+     * The local form is what makes white lettering on a black bubble and black lettering on a white one the same case,
+     * which a darkness threshold cannot do, and it is the form the lettering case depends on. But on its own it loses a
+     * large dark region: a big panel produces no local deviation at its facing edge, so C1 saw an empty edge and five of
+     * the six misses in the 140-boundary validation were that. The global form is the second test: a pixel far from the
+     * page's background estimate is content whatever its neighbourhood says, so a large dark panel counts at the edge.
+     * A blank page still has no ink under either form, which is what keeps 019-020 clean.
      */
-    private fun mask(above: EdgeImage, below: EdgeImage, top: Int, bottom: Int, config: SeamConfig): BooleanArray {
+    internal fun mask(above: EdgeImage, below: EdgeImage, top: Int, bottom: Int, config: SeamConfig): BooleanArray {
         val width = above.width
         val rows = bottom - top
         val out = BooleanArray(width * rows)
         val r = config.blurRadius
+        val background = background(above, below)
         for (y in top until bottom) {
             for (x in 0 until width) {
                 var sum = 0
@@ -271,12 +304,45 @@ object SeamDetector {
                     }
                 }
                 val local = sum.toFloat() / n
-                if (kotlin.math.abs(luminanceAt(above, below, x, y) - local) > config.contrast) {
+                val here = luminanceAt(above, below, x, y)
+                if (kotlin.math.abs(here - local) > config.contrast || kotlin.math.abs(here - background) > config.contrast) {
                     out[(y - top) * width + x] = true
                 }
             }
         }
         return out
+    }
+
+    /**
+     * The page's own background: the median luminance of the two strips, sampled so it costs nothing.
+     *
+     * A median rather than a mean, because a page that is half black bubble would drag a mean into the middle of
+     * nothing and the estimate has to be one of the two colours that are actually there.
+     */
+    internal fun background(above: EdgeImage, below: EdgeImage): Int {
+        val step = 4
+        val samples = ArrayList<Int>((above.width / step + 1) * ((above.height + below.height) / step + 1))
+        var y = 0
+        while (y < above.height + below.height) {
+            var x = 0
+            while (x < above.width) {
+                samples += luminanceAt(above, below, x, y)
+                x += step
+            }
+            y += step
+        }
+        if (samples.isEmpty()) return 0
+        samples.sort()
+        return samples[samples.size / 2]
+    }
+
+    /** The band for one pair, for the tests that measure C1 on its own. */
+    internal fun bandOf(above: EdgeImage, below: EdgeImage, config: SeamConfig): Band {
+        val seam = above.height
+        val rows = above.height + below.height
+        val top = (seam - config.bandRows).coerceAtLeast(0)
+        val bottom = (seam + config.bandRows).coerceAtMost(rows)
+        return Band(mask(above, below, top, bottom, config), above.width, top, bottom - top, config.spanEdgeTrim)
     }
 
     private fun luminanceAt(above: EdgeImage, below: EdgeImage, x: Int, y: Int): Int =
@@ -346,7 +412,7 @@ object SeamDetector {
     }
 
     /** The band's own rows, so nothing outside it is ever looked at or kept. */
-    private class Band(
+    internal class Band(
         val mask: BooleanArray,
         val width: Int,
         val top: Int,
@@ -443,7 +509,7 @@ object SeamDetector {
     }
 
     /** One row's ink: how much of it there is, and where it starts and ends. */
-    class InkRow(val first: Int, val last: Int, val count: Int)
+    internal class InkRow(val first: Int, val last: Int, val count: Int)
 
     /** One connected mark in the band: its box in the joined strip, its area, and where it sits in the band. */
     class Comp(
@@ -522,8 +588,15 @@ class SeamScanner(
             if (abovePage != null && above != null) {
                 val top = read(page, false, config.stripRows)
                 if (top != null) {
-                    val verdict = SeamDetector.compare(above, top, config, lines)
-                    if (verdict.isCut) out += SeamCandidate(abovePage, page, verdict)
+                    val verdict = SeamDetector.compare(above, top, config, lines, page.height)
+                    if (verdict.isCut) {
+                        val named = if (verdict.kind == SeamVerdict.Kind.AMBIGUOUS) {
+                            verdict.copy(reason = "${abovePage.label} -> ${page.label}: ${verdict.reason}")
+                        } else {
+                            verdict
+                        }
+                        out += SeamCandidate(abovePage, page, named)
+                    }
                 }
             }
             // The page just read replaces the strip held for the one before it: never two, never a whole chapter.
