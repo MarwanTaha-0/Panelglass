@@ -3,10 +3,15 @@ name: OCR symbol probe
 
 on:
   workflow_dispatch:
+  # Its own files, and the two main-source files it measures: any other change to the OCR tests must not start an
+  # emulator.
   push:
     paths:
-      - 'core/ocr/src/androidTest/**'
       - '.github/workflows/ocr-symbol-probe.yml'
+      - 'core/ocr/src/androidTest/assets/probe/**'
+      - 'core/ocr/src/androidTest/kotlin/com/smnexstudio/panelglass/core/ocr/SymbolProbeTest.kt'
+      - 'core/ocr/src/main/kotlin/com/smnexstudio/panelglass/core/ocr/TextDetector.kt'
+      - 'core/ocr/src/main/kotlin/com/smnexstudio/panelglass/core/ocr/QuestionMarkInk.kt'
 
 permissions:
   contents: read

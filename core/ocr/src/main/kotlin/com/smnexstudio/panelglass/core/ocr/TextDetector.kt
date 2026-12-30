@@ -118,9 +118,37 @@ class MlKitTextDetector @Inject constructor() : TextDetector {
             if (text.isEmpty()) continue
             val rect = IntRect(b.left, b.top, b.right, b.bottom)
             val vertical = lang.mayBeVertical && isVertical(line, rect)
-            out += TextLine(bbox = rect, text = text, vertical = vertical, angle = uprightTilt(line.angle), confidence = line.confidence)
+            out += TextLine(
+                bbox = rect, text = withQuestionMark(bitmap, line, text), vertical = vertical,
+                angle = uprightTilt(line.angle), confidence = line.confidence,
+            )
         }
         return out
+    }
+
+    /**
+     * The line's text, with a trailing P that is really a question mark read as one.
+     *
+     * A comic font can draw its question mark so close to a P that the recogniser reads the letter and the line ends
+     * "LARGEP" - the reader sees a statement where the page asks a question. The symbol is its own box even when the
+     * letter is wrong, so the ink inside that box decides: [QuestionMarkInk] answers only when the glyph is a shape with
+     * a separate dot under it, and everything else is left exactly as the recogniser returned it. A real P is never
+     * rewritten, which is what the measurement over seven fonts was for.
+     */
+    private fun withQuestionMark(bitmap: Bitmap, line: Text.Line, text: String): String {
+        val last = text.last()
+        if (last != 'P' && last != 'p') return text
+        val symbol = line.elements.lastOrNull()?.symbols?.lastOrNull() ?: return text
+        if (!symbol.text.equals("P", ignoreCase = true)) return text
+        val box = symbol.boundingBox ?: return text
+        val w = box.width()
+        val h = box.height()
+        if (w < 3 || h < 6) return text
+        if (box.left < 0 || box.top < 0 || box.right > bitmap.width || box.bottom > bitmap.height) return text
+        val argb = IntArray(w * h)
+        bitmap.getPixels(argb, 0, w, box.left, box.top, w, h)
+        if (!QuestionMarkInk.looksLikeQuestionMark(argb, w, h)) return text
+        return text.dropLast(1) + "?"
     }
 
     /** Vertical CJK text reaches us as tall, narrow lines whose elements stack top-to-bottom. */
