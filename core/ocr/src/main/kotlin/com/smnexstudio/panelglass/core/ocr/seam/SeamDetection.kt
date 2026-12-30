@@ -82,7 +82,7 @@ data class SeamConfig(
         get() = stripRows > 0 && bandRows > 0 && contrast > 0f && blurRadius > 0 && minInkPx > 0 &&
             minSpanOverlap > 0f && spanEdgeTrim > 0 && minRowCorrelation > 0f && minContinuationPx > 0 &&
             continuationRows > 0 && footprintTolerancePx > 0 && minFootprintOverlap > 0f && maxTextCrossings > 0 &&
-            maxLineHeightShare > 0f
+            pageEdgeMarginPx > 0 && maxLineHeightShare > 0f
 
     companion object {
         /** What the app holds until validation lands: nothing is decided, nothing changes. */
@@ -156,7 +156,7 @@ data class SeamVerdict(
     val isCut: Boolean get() = kind == Kind.CUT || kind == Kind.AMBIGUOUS
 
     companion object {
-        fun clean() = SeamVerdict(Kind.CLEAN)
+        fun clean(reason: String? = null) = SeamVerdict(Kind.CLEAN, reason = reason)
         fun skipped(reason: String) = SeamVerdict(Kind.SKIPPED, reason = reason)
     }
 }
@@ -231,17 +231,20 @@ object SeamDetector {
         val band = Band(mask(above, below, top, bottom, config), width, top, bottom - top, config.spanEdgeTrim)
 
         // C1: ink on both boundary rows, and the two rows' ink in one band.
-        val inkAbove = band.ink(seam - 1) ?: return SeamVerdict.clean()
-        val inkBelow = band.ink(seam) ?: return SeamVerdict.clean()
-        if (inkAbove.count < config.minInkPx || inkBelow.count < config.minInkPx) return SeamVerdict.clean()
-        if (spanOverlap(inkAbove, inkBelow) < config.minSpanOverlap) return SeamVerdict.clean()
+        val inkAbove = band.ink(seam - 1) ?: return SeamVerdict.clean("c1: no ink on row ${seam - 1}")
+        val inkBelow = band.ink(seam) ?: return SeamVerdict.clean("c1: no ink on row $seam")
+        if (inkAbove.count < config.minInkPx || inkBelow.count < config.minInkPx) {
+            return SeamVerdict.clean("c1: ink ${inkAbove.count}/${inkBelow.count} under ${config.minInkPx}")
+        }
+        val shared = spanOverlap(inkAbove, inkBelow)
+        if (shared < config.minSpanOverlap) return SeamVerdict.clean("c1: spans share ${"%.2f".format(shared)}")
 
         // C2: the two rows agree column-wise. A flat row has no profile, so the pair is not a seam.
         val corr = correlation(
             luminanceRow(above, below, seam - 1),
             luminanceRow(above, below, seam),
-        ) ?: return SeamVerdict.clean()
-        if (corr < config.minRowCorrelation) return SeamVerdict.clean()
+        ) ?: return SeamVerdict.clean("c2: a boundary row is flat, no profile to compare")
+        if (corr < config.minRowCorrelation) return SeamVerdict.clean("c2: correlation ${"%.3f".format(corr)}")
 
         // C3: the components that continue across the seam.
         val (components, labels) = band.components()
@@ -261,7 +264,7 @@ object SeamDetector {
             crossings += SeamCrossing(comp.rect, comp.area, up.size, down.size, overlap)
         }
 
-        if (crossings.isEmpty()) return SeamVerdict.clean()
+        if (crossings.isEmpty()) return SeamVerdict.clean("c3: ${components.size} components in the band, none continues")
 
         // The element is a line: map the crossing components onto the lines found here, then count lines.
         val crossingLines = lines.lines(crossings)

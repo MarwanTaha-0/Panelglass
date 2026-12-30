@@ -1,19 +1,14 @@
 package com.smnexstudio.panelglass.core.ocr.seam
 
-import android.graphics.BitmapFactory
 import com.smnexstudio.panelglass.core.model.IntRect
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
-import org.junit.runner.RunWith
-import org.robolectric.RobolectricTestRunner
-import org.robolectric.annotation.Config
-import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /** The box that holds every crossing: what a line detector answers for one line of lettering. */
-private fun union(crossings: List<SeamCrossing>): IntRect = IntRect(
+internal fun union(crossings: List<SeamCrossing>): IntRect = IntRect(
     crossings.minOf { it.rect.left },
     crossings.minOf { it.rect.top },
     crossings.maxOf { it.rect.right },
@@ -21,12 +16,12 @@ private fun union(crossings: List<SeamCrossing>): IntRect = IntRect(
 )
 
 /** One line across all the crossing ink, and nothing when there is none. */
-private val oneLine = SeamLineMapper { crossings ->
+internal val oneLine = SeamLineMapper { crossings ->
     if (crossings.isEmpty()) emptyList() else listOf(SeamTextLine(union(crossings)))
 }
 
 /** Two lines, split at the middle of the crossing ink: the bail-out case. */
-private val twoLines = SeamLineMapper { crossings ->
+internal val twoLines = SeamLineMapper { crossings ->
     if (crossings.isEmpty()) {
         emptyList()
     } else {
@@ -175,7 +170,7 @@ class SeamDetectorTest {
         assertNotNull(inkBelow, "the dark panel is ink at the boundary row below")
         assertTrue(inkAbove!!.count >= config.minInkPx, "ink above: $inkAbove")
         assertTrue(inkBelow!!.count >= config.minInkPx, "ink below: $inkBelow")
-        assertEquals(0, inkAbove.first)
+        assertEquals(2, inkAbove.first, "the span ignores the two outermost ink columns")
         assertEquals(w - 1, inkAbove.last)
     }
 
@@ -307,86 +302,3 @@ class SeamDetectorTest {
  * test splits it. Step C replaces it with the app's text detector. The numbers printed here are the measurement Step B
  * replaces the provisional thresholds with.
  */
-@RunWith(RobolectricTestRunner::class)
-@GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34])
-class SeamFixtureTest {
-
-    private val config = SeamConfig.PROVISIONAL
-
-    private fun strip(name: String): EdgeImage {
-        val stream = requireNotNull(javaClass.getResourceAsStream("/seam/$name.jpg")) { "missing fixture /seam/$name.jpg" }
-        val bitmap = stream.use { BitmapFactory.decodeStream(it) }
-        assertNotNull(bitmap, "the fixture /seam/$name.jpg did not decode")
-        return toEdge(bitmap!!)
-    }
-
-    /** Compares one pair and reports what it measured, with the line stub and with no lines at all. */
-    private fun compare(above: String, below: String): SeamVerdict {
-        val started = System.currentTimeMillis()
-        val verdict = SeamDetector.compare(strip(above), strip(below), config, lines = oneLine)
-        val elapsed = System.currentTimeMillis() - started
-        val art = SeamDetector.compare(strip(above), strip(below), config, lines = SeamLineMapper.NONE)
-        println("seam $above -> $below: ${verdict.kind} ${elapsed}ms lines=${verdict.crossings} no-line=${art.kind}")
-        // The same pixels, only the lines changed: with no line the crossing ink is art, which is still a seam but
-        // carries no text element.
-        if (art.kind != SeamVerdict.Kind.CLEAN) {
-            assertEquals(SeamVerdict.Kind.CUT, art.kind, "art only is still a seam: $above -> $below")
-            assertTrue(art.crossings.isEmpty(), "art carries no line: $above -> $below")
-        }
-        return verdict
-    }
-
-    /** 035 to 036: the bubble's next line is cut across the boundary. */
-    @Test
-    fun aBubbleCutAcrossTheSeamIsFlagged() {
-        val verdict = compare("035-bottom", "036-top")
-        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "035-036 is cut in his pages: $verdict")
-        assertEquals(1, verdict.crossings.size)
-    }
-
-    /** 036 to 037: the same bubble, one line lower. */
-    @Test
-    fun theNextBubbleLineCutAcrossTheSeamIsFlagged() {
-        val verdict = compare("036-bottom", "037-top")
-        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "036-037 is cut in his pages: $verdict")
-    }
-
-    /** 017 to 018: sound-effect lettering cut across the boundary. */
-    @Test
-    fun aSoundEffectCutAcrossTheSeamIsFlagged() {
-        val verdict = compare("017-bottom", "018-top")
-        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "017-018 is cut in his pages: $verdict")
-    }
-
-    /** 018 to 019: the same sound effect, one step lower. */
-    @Test
-    fun theNextSoundEffectCutAcrossTheSeamIsFlagged() {
-        val verdict = compare("018-bottom", "019-top")
-        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "018-019 is cut in his pages: $verdict")
-    }
-
-    /** Two lines over the same seam are the bail-out, not a cut. */
-    @Test
-    fun twoLinesOverOneSeamBailOut() {
-        val verdict = SeamDetector.compare(strip("035-bottom"), strip("036-top"), config, lines = twoLines)
-        println("seam 035-bottom -> 036-top with two lines: ${verdict.kind} ${verdict.crossings}")
-        assertEquals(SeamVerdict.Kind.AMBIGUOUS, verdict.kind, "two lines over one seam: ${verdict.crossings}")
-        assertEquals(2, verdict.crossings.size)
-    }
-
-    /** 019 to 020: the negative case. Both edges are blank, and it must never be flagged. */
-    @Test
-    fun theBlankPairIsNeverFlagged() {
-        val verdict = compare("019-bottom", "020-top")
-        assertEquals(SeamVerdict.Kind.CLEAN, verdict.kind, "019-020 is not a seam: $verdict")
-        assertTrue(verdict.crossings.isEmpty())
-    }
-
-    /** 037's own bottom edge is blank: paired with a page that has ink at its top, it still decides nothing. */
-    @Test
-    fun theBottomEdgeOfTheLastBubblePageIsNotASeam() {
-        val verdict = compare("037-bottom", "035-top")
-        assertEquals(SeamVerdict.Kind.CLEAN, verdict.kind, "037's bottom edge is blank: $verdict")
-    }
-}
