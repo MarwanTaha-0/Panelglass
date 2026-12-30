@@ -6,7 +6,9 @@ import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.KeyBlocks
 import com.smnexstudio.panelglass.core.model.KeyTrouble
+import com.smnexstudio.panelglass.core.model.KeyWalk
 import com.smnexstudio.panelglass.core.model.maySwitchKey
 
 /**
@@ -38,6 +40,18 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
      * begins again at the key he selected. A batch's page names its entry, so a batch never reads this.
      */
     private var readerFailover: Pair<String?, String>? = null
+
+    /**
+     * Which of his keys may not be tried, and until when: this session only.
+     *
+     * A key at its request limit is out until the window the provider itself named passes, and is available again after
+     * it; a key that refused, or whose quota is spent, is out for the rest of the run. Nothing here is stored, so a
+     * restart gives every key its chance again.
+     */
+    private val blocks = KeyBlocks()
+
+    /** A new run begins with every key given its chance again. */
+    fun forgetBlocks() = blocks.clear()
 
     /**
      * Runs [attempt] with a key, walking his order when auto-switch allows it, and answers what the first success did.
@@ -72,32 +86,51 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
         // decides where to move. Walking here would spend the other keys under the page and hide from the ladder which
         // model answered, and every page would start again at the entry the batch had already left.
         val walks = s.autoSwitchCustomKeys && prefer == null
-        val walk = if (walks) order.drop(start) + order.take(start) else listOf(order[start])
+        val blocked: (Int) -> Boolean = { i -> blocks.isBlocked(order[i].id) }
+        // A page does not pay for a key that is already out: it begins at the first key after the one he selected that
+        // may be tried. With the walk off his own key is asked whatever was said about it - that is what no switching is.
+        var at = if (walks && blocked(start)) KeyWalk.first(order.size, start, blocked) ?: start else start
+        // His rule: the first move from the starting key is one step forward, and every move after it steps back one
+        // first. See [KeyWalk].
+        var firstMove = true
 
         val troubles = mutableListOf<KeyTrouble>()
-        for (entry in walk) {
+        while (true) {
+            val entry = order[at]
             val label = CustomAiEntry.label(entry.number)
             val key = keys.getCustom(entry.id)
             if (key == null) {
                 val failure = EngineFailure.MissingKey(engine)
                 if (!walks) throw EngineException(failure)
                 troubles += KeyTrouble(label, failure)
-                continue
-            }
-            try {
+                blocks.refusedForRun(entry.id)
+            } else try {
                 // The key that answered is this call's, and the selection stays where he put it: the walk is how a page
                 // gets finished, not a way to move what he chose. It used to be written here, and a page that failed
                 // once quietly changed the key every screen named - the selection is his answer, and a refusal is the
                 // engine's. A Studio batch carries the entry it moved to for the rest of its own run (the ladder in
                 // StudioTranslator), and the next run starts at his selection again.
                 val value = attempt(entry, key)
-                // The reader's next page starts where this one answered. The selection itself is never written.
+                // A key that answered is available again, and the reader's next page starts where this one answered.
+                // The selection itself is never written.
+                blocks.answered(entry.id)
                 if (prefer == null) readerFailover = if (entry.id == selection) null else selection to entry.id
                 return value
             } catch (e: EngineException) {
                 if (!walks || !e.failure.maySwitchKey) throw e
                 troubles += KeyTrouble(label, e.failure)
+                // What the failure says about this key: a limit has the provider's own window, and a refusal or a spent
+                // quota has no answer left in this run.
+                if (e.failure is EngineFailure.RateLimited) {
+                    blocks.limitedFor(entry.id, (e.failure as EngineFailure.RateLimited).retryAfterMs)
+                } else {
+                    blocks.refusedForRun(entry.id)
+                }
             }
+            val next = if (firstMove) KeyWalk.first(order.size, at, blocked) else KeyWalk.after(order.size, at, blocked)
+            if (next == null) break
+            at = next
+            firstMove = false
         }
         throw EngineException(EngineFailure.CustomKeysExhausted(engine, troubles))
     }
