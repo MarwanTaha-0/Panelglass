@@ -10,6 +10,7 @@ import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.TranslationContract
 import com.smnexstudio.panelglass.core.render.StudioFonts
 import com.smnexstudio.panelglass.core.model.UserFont
 import kotlinx.coroutines.CompletableDeferred
@@ -195,7 +196,13 @@ class SettingsViewModelTest {
         settings.setCustomKeys(
             listOf(
                 CustomAiEntry("c1", "https://one.example/v1", "m-one"),
-                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+                // The shape is his own pick, so the box asks this one and the reply below is the only one it can be
+                // reading: the ladder that walks the other shapes would spend the one answer on a second request and
+                // report a network failure instead of what answered.
+                CustomAiEntry(
+                    "c2", "https://two.example/v1", "m-two", 2,
+                    contract = TranslationContract.PLAIN_INSTRUCTION.name, contractManual = true,
+                ),
             ),
         )
         registry.setCustomKey("c1", "invented-key")
@@ -204,8 +211,9 @@ class SettingsViewModelTest {
         settings.setBatchEngine(EngineId.CUSTOM)
         vm.selectEngine(EngineTarget.BATCHES, EngineId.CUSTOM).join()
         vm.setTryInput("invented line")
-        // One answer for the page, so the box also reports what answered rather than only that it failed.
-        rig.replies += 200 to """{"choices":[{"message":{"content":"{\"0\":\"ترجمة\"}"}}]}"""
+        // One answer for the one line the box sends, in the target language, so the box also reports what answered
+        // rather than only that it failed.
+        rig.replies += 200 to """{"choices":[{"message":{"content":"an invented line"}}]}"""
         attempted.clear()
 
         vm.tryTranslate()
