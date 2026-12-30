@@ -94,3 +94,22 @@ not worth a rule that would also drop the five dark-region cuts.
 Shape alone found 11 of the 26 text seams (recall 0.42). The OCR pass must therefore run on **every** seam the detector
 reports, not on a sample of them, and this must not be optimised into a sample later: the seam detector's job is to say
 where to look, not to decide which seams are worth reading.
+
+## The page gives up the box the unit owns
+
+A seam unit's text is sent once, with the unit, never twice. The page's own request excludes it through the ignore list
+at the region source that found it: `planSeamExclusion` sorts a page's regions against the unit's box, and
+`DetectionStage` applies it in both of its entries (`detectAll` and `detectTiled`), which the batch's whole-page
+detection (`detectStudioPage`) goes through. The exclusion is a box the detector is told to ignore, never blanked pixels:
+blanking would erase ink the page still owns and would leave a hole if the unit failed.
+
+A region that reaches more than `SEAM_MERGE_SLACK_PX` past the unit's box holds a line that is not the seam's, because
+the detector put both in one box. That region stays with the page and the unit for that boundary is dropped
+(`SeamRegionPlan.seamTextMerged`): the page translates exactly as it does today rather than losing a line, and the seam is
+skipped rather than duplicating text.
+
+Two region sources are not wired yet, and neither changes what a batch sends today:
+
+- the reader's viewport. Its bitmap is a window onto the page and the unit's box is in the page's own rows, so the box
+  cannot be placed until the viewport carries its page offset;
+- a box the user draws in the Studio. That box is what the user asked to read, so a seam's claim does not override it.

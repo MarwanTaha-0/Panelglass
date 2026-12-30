@@ -353,6 +353,9 @@ class TranslationPipeline @Inject constructor(
             val deferred = ArrayList<IntRect>()
             // An engine that reads the crops gets boxes with unread text instead of OCR.
             val read = !cfg.readsCrops
+            // TODO(seam wiring, step 2 of the plan): the reader's viewport. Its pixels are a window onto the page and a
+            // seam unit's box is in the page's own rows, so the box cannot be placed here until the viewport carries
+            // its page offset. The batch translates whole pages (detectStudioPage) and is where a unit is translated.
             val detected = gates.detect.withPermit {
                 coroutineContext.ensureActive()
                 // A viewport is a window onto a page: containers cut by its edge are partial and are dropped.
@@ -574,7 +577,14 @@ class TranslationPipeline @Inject constructor(
      * region of interest. An engine that reads the crops gets unread regions. A page taller than
      * [TileDetection.TALL_ASPECT] widths is detected in overlapping tiles. Regions come in reading order.
      */
-    suspend fun detectStudioPage(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> = withContext(Dispatchers.Default) {
+    suspend fun detectStudioPage(
+        bitmap: Bitmap, cfg: TranslateConfig,
+        /**
+         * Boxes a seam unit owns on this page, in the page's own pixels: the page gives them up and the unit carries
+         * their text. Empty is every page today, and the detection is then exactly what it was.
+         */
+        ignore: List<IntRect> = emptyList(),
+    ): List<TextRegion> = withContext(Dispatchers.Default) {
         val src = PageSource.of(bitmap)
         if (src.width < MIN_EDGE || src.height < MIN_EDGE) return@withContext emptyList()
         val read = !cfg.readsCrops
@@ -582,7 +592,8 @@ class TranslationPipeline @Inject constructor(
         runCatching { detector.warmUp(cfg.src, recognizers = read) }
         gates.detect.withPermit {
             coroutineContext.ensureActive()
-            if (TileDetection.isTall(src.width, src.height)) detection.detectTiled(src, cfg.src, read) else detection.detectAll(src, cfg.src, read = read)
+            if (TileDetection.isTall(src.width, src.height)) detection.detectTiled(src, cfg.src, read, ignore)
+            else detection.detectAll(src, cfg.src, read = read, ignore = ignore)
         }.filter { it.text.isNotBlank() && it.bbox.area >= 16 }
     }
 

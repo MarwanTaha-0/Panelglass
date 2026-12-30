@@ -93,6 +93,8 @@ class PipelineStages @Inject constructor(
     override fun cleaningDone() = lama.releaseIfIdle()
     override suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind) =
         pipeline.readStudioRegion(bitmap, rect, cfg, kind)
+    // TODO(seam wiring, step 3 of the plan): the boxes a seam unit owns on this page. They come from the chapter's
+    // scan, which binds a unit to its host page; detectStudioPage already takes them and ignores nothing today.
     override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig) = pipeline.detectStudioPage(bitmap, cfg)
     override suspend fun translate(
         bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>, chapterId: Long?,

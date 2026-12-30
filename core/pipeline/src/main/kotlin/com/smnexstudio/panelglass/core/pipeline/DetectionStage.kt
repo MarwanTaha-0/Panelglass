@@ -18,6 +18,7 @@ import com.smnexstudio.panelglass.core.render.RegionRenderer
 import com.smnexstudio.panelglass.core.ocr.TextBox
 import com.smnexstudio.panelglass.core.ocr.TextDetector
 import com.smnexstudio.panelglass.core.ocr.UnreadableCrops
+import com.smnexstudio.panelglass.core.ocr.seam.planSeamExclusion
 import kotlinx.coroutines.ensureActive
 import kotlin.coroutines.coroutineContext
 
@@ -36,7 +37,11 @@ class DetectionStage(private val detector: TextDetector) {
      * lines mapped to page pixels and their overlap copies merged, then built, classified and ordered as one page.
      * A box cut by a tile's inner edge is not read there; the tile that holds it whole reads it.
      */
-    suspend fun detectTiled(src: PageSource, lang: Lang, read: Boolean): List<TextRegion> {
+    suspend fun detectTiled(
+        src: PageSource, lang: Lang, read: Boolean,
+        /** Boxes a seam unit owns on this page: the page gives them up and the unit carries their text. */
+        ignore: List<IntRect> = emptyList(),
+    ): List<TextRegion> {
         val results = ArrayList<TileDetection.TileResult>()
         // Bands whose crops could not be read at all. One of them is one band: the page's own verdict is taken once,
         // below, after every band has had its say.
@@ -77,7 +82,7 @@ class DetectionStage(private val detector: TextDetector) {
             throw UnreadableCrops("no band of this page could be read")
         }
         android.util.Log.d(TAG, "detect tiled: tiles=${results.size} boxes=${boxes.size} lines=${lines.size} reread=${orphans.size}")
-        return buildRegions(src, lang, lines + orphans, boxes)
+        return excludeSeam(buildRegions(src, lang, lines + orphans, boxes), ignore)
     }
 
     /**
@@ -123,6 +128,8 @@ class DetectionStage(private val detector: TextDetector) {
         deferred: MutableList<IntRect>? = null, read: Boolean = true,
         /** A sure free-text box nobody could read becomes a [ReadState.UNREADABLE] region (to be erased). */
         keepUnreadable: Boolean = false,
+        /** Boxes a seam unit owns on this page: the page gives them up and the unit carries their text. */
+        ignore: List<IntRect> = emptyList(),
     ): List<TextRegion> {
         val lines = ArrayList<TextLine>()
         val boxes = ArrayList<TextBox>()
@@ -170,7 +177,29 @@ class DetectionStage(private val detector: TextDetector) {
         }
         if (read && keepUnreadable) lines += unreadableLines(boxes, lines)
         android.util.Log.d(TAG, "detect: boxes=$found kept=${boxes.size} lines=${lines.size} deferred=${deferred?.size ?: 0}")
-        return buildRegions(src, lang, lines, boxes)
+        return excludeSeam(buildRegions(src, lang, lines, boxes), ignore)
+    }
+
+    /**
+     * Takes the seam's own regions out of a page's list.
+     *
+     * The page gives up exactly the box a seam unit owns, at the region source it was found at, so the same text is not
+     * sent twice: once with the page and once with the unit. A region that reaches past the unit's box holds a line that
+     * is not the seam's, so it stays with the page and the seam unit for that boundary is dropped instead - the page is
+     * translated as it is today rather than losing a line. With no boxes to ignore, which is every page today, the list
+     * comes back untouched.
+     */
+    private fun excludeSeam(regions: List<TextRegion>, ignore: List<IntRect>): List<TextRegion> {
+        if (ignore.isEmpty()) return regions
+        val plan = planSeamExclusion(regions.map { it.bbox }, ignore, SEAM_MERGE_SLACK_PX)
+        if (plan.seamTextMerged) {
+            android.util.Log.w(
+                TAG,
+                "seam: ${plan.bailedOut.size} region(s) reach past the seam's box; the page keeps them and the seam unit is dropped",
+            )
+        }
+        android.util.Log.d(TAG, "seam: regions=${regions.size} kept=${plan.kept.size} owned=${plan.owned.size} bailed=${plan.bailedOut.size}")
+        return plan.kept.map { regions[it] }
     }
 
     /** Regions from lines and boxes in page pixels: one per detector box, clustered, classified, in reading order. */
@@ -268,6 +297,12 @@ class DetectionStage(private val detector: TextDetector) {
         private const val UNREADABLE_MIN_CONFIDENCE = 0.5f
         /** A detector box this close to a viewport edge is assumed cut off. */
         private const val EDGE_PX = 2
+
+        /**
+         * How far past the box a seam unit owns a detected region may reach and still count as that unit's text. A few
+         * pixels of slack covers the padding a region adds around its box; past that the region holds another line too.
+         */
+        private const val SEAM_MERGE_SLACK_PX = 4
         /** Padding around a box read again on its own, so the detector sees the lettering's edges. */
         private const val ORPHAN_PAD = 6
         /** Below this, a box read again is not worth a crop and a detection pass. */
