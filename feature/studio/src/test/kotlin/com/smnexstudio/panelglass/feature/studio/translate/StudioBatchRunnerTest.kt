@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.room.Room
+import androidx.lifecycle.SavedStateHandle
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
@@ -19,6 +20,7 @@ import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.KeyBlocks
 import com.smnexstudio.panelglass.core.engine.EngineResolver
 import com.smnexstudio.panelglass.core.engine.TranslationEngine
+import com.smnexstudio.panelglass.core.engine.mt.LanguagePackStore
 import com.smnexstudio.panelglass.core.model.BatchItem
 import com.smnexstudio.panelglass.core.model.BatchProblem
 import com.smnexstudio.panelglass.core.model.BatchQueue
@@ -45,6 +47,7 @@ import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
+import com.smnexstudio.panelglass.feature.studio.ChapterViewModel
 import com.smnexstudio.panelglass.feature.studio.MemoryDataStore
 import com.smnexstudio.panelglass.feature.studio.TestViewModels
 import com.smnexstudio.panelglass.feature.studio.batch.BatchHold
@@ -1666,6 +1669,52 @@ class StudioBatchRunnerTest {
         assertEquals("local/M/Ch 002", problems.single().detail)
         // The batch finishing does not take the record with it: it is what he still has to deal with.
         assertEquals(1, settings.studioProblems().size)
+    }
+
+    /**
+     * A cancel while the chapter screen is open turns its Continue into the batch's, with the screen never reopened.
+     *
+     * A cancel is a request, not a wait: the queue reads inactive while the driver is still finishing, and the record is
+     * only readable once it is gone. A screen that asked on the queue alone kept offering the plain Continue for the
+     * rest of its life, which is exactly the case the batch's button exists for.
+     */
+    @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
+    @Test fun aCancelledBatchTurnsTheChaptersContinueIntoTheBatches() = runBlocking<Unit> {
+        val main = UnconfinedTestDispatcher()
+        Dispatchers.setMain(main)
+        try {
+            val first = chapter(1)
+            val second = chapter(2)
+            val gate = HoldingGate()
+            val translator = translator().also { it.gate = gate }
+            val runner = runnerFor(translator)
+            val vm = ChapterViewModel(
+                repo, translator, LanguagePackStore(), settings, runner,
+                SavedStateHandle(mapOf("id" to first.toString())),
+            )
+            // The screen is open with no batch behind the chapter.
+            withTimeout(10_000) { while (vm.stoppedBatch.value == null) delay(10) }
+            assertTrue(
+                "a chapter with no batch behind it was offered one: ${vm.stoppedBatch.value}",
+                vm.stoppedBatch.value == false,
+            )
+
+            runner.start(listOf(first, second))
+            withTimeout(10_000) { translator.runs.first { it[first]?.paused == PauseReason.USER } }
+            runner.cancel(runner.queue.value!!.startedAt)
+            // The record becomes readable as a waiting batch only once the driver is really gone, and the button follows
+            // without the screen being opened again.
+            withTimeout(20_000) { while (vm.stoppedBatch.value != true) delay(10) }
+            assertTrue("the chapter's Continue never became the batch's", vm.stoppedBatch.value == true)
+        } finally {
+            // A continuation already queued on the test dispatcher has to run before Main is swapped back, or it
+            // dispatches into a dispatcher being replaced and fails with "Dispatchers.Main is used concurrently".
+            repeat(3) {
+                main.scheduler.runCurrent()
+                Thread.sleep(20)
+            }
+            Dispatchers.resetMain()
+        }
     }
 
     /**

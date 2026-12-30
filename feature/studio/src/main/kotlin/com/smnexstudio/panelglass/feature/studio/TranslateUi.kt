@@ -201,7 +201,9 @@ internal fun TranslationCard(
                                 Text(stringResource(UiR.string.studio_translation_done), style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink, modifier = Modifier.padding(top = 6.dp))
                         }
                         Spacer(Modifier.height(10.dp))
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                        // Nothing is offered until the batch answer is in: not the pill, and not the actions beside it
+                        // either - a row that changes under his finger is worse than a row that waits one frame.
+                        if (continueTheBatch != null) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
                             // One bad page he can accept on its own; several, in one action that accepts the rest. Both
                             // are offered only once the run is over: during a run a page that has not been reached yet
                             // is not a page that failed, and accepting it would be accepting nothing.
@@ -224,8 +226,7 @@ internal fun TranslationCard(
                                 // A batch is behind this chapter whenever it has work left, and then this button is the
                                 // batch's: it carries on the whole run from the chapter it stopped on, whether this
                                 // chapter has pages left or is already done. Review is for a chapter with no batch.
-                                else -> if (continueTheBatch == null) Unit
-                                else if (remaining.isNotEmpty() || continueTheBatch == true) {
+                                else -> if (remaining.isNotEmpty() || continueTheBatch == true) {
                                     val fresh = run == null && translated == 0 && pages.none { StudioStage.DETECTED in it.stages || it.failed != null }
                                     PrimaryPill(
                                         stringResource(

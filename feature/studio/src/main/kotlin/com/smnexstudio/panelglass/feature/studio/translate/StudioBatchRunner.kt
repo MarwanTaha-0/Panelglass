@@ -210,6 +210,17 @@ class StudioBatchRunner @Inject constructor(
     private val one = Mutex()
     private var job: Job? = null
 
+    private val _driveEnds = MutableStateFlow(0)
+
+    /**
+     * How many drives have ended.
+     *
+     * A cancel is a request, not a wait: [queue] reads inactive while the driver is still finishing and the record is
+     * still being written, so anything that asks whether a batch is waiting has to hear when the drive is really gone
+     * rather than when it was asked to stop.
+     */
+    val driveEnds: StateFlow<Int> = _driveEnds
+
     /**
      * The driver in the field, so a test can say which batch's drive a press stopped. Nothing in the app reads it, and
      * it is the field itself rather than a copy: a test compares the instance before a handover with the one after.
@@ -525,6 +536,9 @@ class StudioBatchRunner @Inject constructor(
                 // queued batch waiting on a drive that will never run again.
                 startNextWaiting()
             }
+        }.also { ended ->
+            // Said when the driver is really gone: only then can the record be read back as the batch that is waiting.
+            ended.invokeOnCompletion { _driveEnds.update { it + 1 } }
         }
     }
 

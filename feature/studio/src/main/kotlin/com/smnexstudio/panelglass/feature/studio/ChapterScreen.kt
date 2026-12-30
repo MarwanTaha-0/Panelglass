@@ -227,9 +227,22 @@ class ChapterViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            runner.queue.map { it?.active == true }.distinctUntilChanged().collect { going ->
-                batchBehind.value = if (going) false else runner.pendingResumeFor(chapterId) != null
-            }
+            // Two things change the answer: the queue settling, and the drive really ending. A cancel publishes an
+            // inactive queue while the driver is still finishing and the record is still being written, so the queue
+            // alone stuck on "no batch" for the rest of the screen's life - in exactly the case the button exists for.
+            runner.queue.map { it?.active == true }.distinctUntilChanged()
+                .combine(runner.driveEnds) { going, _ -> going }
+                .collect { going ->
+                    if (going) {
+                        batchBehind.value = false
+                    } else {
+                        val waiting = runner.pendingResumeFor(chapterId) != null
+                        batchBehind.value = waiting
+                        // A batch that is waiting again is not "no longer stopped": that line cannot sit under a live
+                        // button that carries the batch.
+                        if (waiting) batchGone.value = false
+                    }
+                }
         }
     }
 
