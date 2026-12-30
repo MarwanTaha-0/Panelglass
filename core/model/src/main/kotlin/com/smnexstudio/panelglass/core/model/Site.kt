@@ -175,7 +175,11 @@ data class GlossaryEntry(
     /** The rendering those builds read, when it is not the one stored: the count only counts the same answer. */
     val targetDissentValue: String? = null,
     /**
-     * The chapters the rendering being counted ([targetDissentValue]) has already been counted in, by chapter id.
+     * The chapters the rendering being counted ([targetDissentValue]) has already been counted in, by chapter key.
+     *
+     * A key is the chapter the reader would name - its printed number, or its title when it has none
+     * ([Chapter.glossaryKey]) - and not the row id: a chapter deleted and imported again gets a new id, and the same
+     * chapter would count a second time.
      *
      * A build that reads that rendering in a chapter that is not here is new evidence. The same chapter read again is
      * not: the pairs a build reads are the newest lines of the series, so a chapter stays in that window for a while, and
@@ -185,7 +189,7 @@ data class GlossaryEntry(
      * before the column existed carries [AutoGlossary.NEVER_RECORDED] instead of a chapter: the first build after the
      * upgrade records the chapters it finds and counts nothing, because the upgrade itself is not a reading.
      */
-    @ColumnInfo(defaultValue = "'-1'") val seenChapters: List<Long> = emptyList(),
+    @ColumnInfo(defaultValue = "'-1'") val seenChapters: List<String> = emptyList(),
     /**
      * True for an automatic term a build did not find, which is kept rather than deleted.
      *

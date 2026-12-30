@@ -14,13 +14,13 @@ class GlossaryChapterColumnTest {
     private val column = StudioConverters()
 
     @Test fun theChaptersSurviveTheColumn() {
-        assertEquals(listOf(12L, 13L), column.textToChapters(column.chaptersToText(listOf(12L, 13L))))
-        assertEquals(listOf(12L), column.textToChapters(column.chaptersToText(listOf(12L))))
+        assertEquals(listOf("12", "13"), column.textToChapters(column.chaptersToText(listOf("12", "13"))))
+        assertEquals(listOf("12"), column.textToChapters(column.chaptersToText(listOf("12"))))
     }
 
     @Test fun nothingCountedYetIsAnEmptyList() {
-        assertEquals(emptyList<Long>(), column.textToChapters(column.chaptersToText(emptyList())))
-        assertEquals(emptyList<Long>(), column.textToChapters(""))
+        assertEquals(emptyList<String>(), column.textToChapters(column.chaptersToText(emptyList())))
+        assertEquals(emptyList<String>(), column.textToChapters(""))
     }
 
     @Test fun theUpgradeMarkIsReadAsTheMark() {

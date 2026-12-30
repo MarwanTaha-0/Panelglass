@@ -297,7 +297,7 @@ object AutoGlossary {
          * Null, or a list that does not line up with the pairs, turns that rule off rather than guessing which chapter a
          * line belongs to - the same way [linesRead] of zero turns the share rule off.
          */
-        chapterOf: List<Long>? = null,
+        chapterOf: List<String>? = null,
         /**
          * The language the series is translated into: a rendering outside its script is not a translation at all.
          *
@@ -523,14 +523,14 @@ object AutoGlossary {
         source: String,
         target: String,
         pairs: List<Pair<String, String>>,
-        chapterOf: List<Long>?,
+        chapterOf: List<String>?,
         candidate: String?,
-    ): Set<Long>? {
+    ): Set<String>? {
         val chapters = chapterOf?.takeIf { it.size == pairs.size } ?: return null
         val wanted = key(target)
-        val back = LinkedHashSet<Long>()
+        val back = LinkedHashSet<String>()
         // Each chapter's own lines, in the order the series wrote them.
-        val byChapter = LinkedHashMap<Long, MutableList<Int>>()
+        val byChapter = LinkedHashMap<String, MutableList<Int>>()
         for (i in pairs.indices) byChapter.getOrPut(chapters[i]) { ArrayList() } += i
         for ((chapter, lines) in byChapter) {
             val said = LinkedHashMap<String, Int>()
@@ -562,9 +562,9 @@ object AutoGlossary {
      * The same both-sides rule as [countIn], counted per chapter: a term said three times in one chapter is that
      * chapter's word, and one said once in each of two is the series'.
      */
-    fun chaptersOf(source: String, target: String, pairs: List<Pair<String, String>>, chapterOf: List<Long>?): Int {
+    fun chaptersOf(source: String, target: String, pairs: List<Pair<String, String>>, chapterOf: List<String>?): Int {
         val chapters = chapterOf?.takeIf { it.size == pairs.size } ?: return Int.MAX_VALUE
-        val said = HashSet<Long>()
+        val said = HashSet<String>()
         for (i in pairs.indices) {
             if (said.contains(chapters[i])) continue
             if (countIn(source, target, listOf(pairs[i])) > 0) said += chapters[i]
@@ -673,11 +673,11 @@ object AutoGlossary {
     /**
      * What a row written before the chapters were recorded carries in [GlossaryEntry.seenChapters].
      *
-     * No chapter has a negative id, so the row can say "never recorded" without a second column. The first build after
-     * the upgrade reads it, records the chapters it found and counts nothing - the upgrade itself is not a reading - and
-     * the mark goes with that write.
+     * No chapter key starts with a minus, so the row can say "never recorded" without a second column. The first build
+     * after the upgrade reads it, records the chapters it found and counts nothing - the upgrade itself is not a reading -
+     * and the mark goes with that write.
      */
-    const val NEVER_RECORDED = -1L
+    const val NEVER_RECORDED = "-1"
 
     /**
      * What a row carries in [GlossaryEntry.seenChapters] when the stored list could not be read.
@@ -686,6 +686,6 @@ object AutoGlossary {
      * failure that could replace a rendering on a bad write. Read as this, the row counts nothing and changes nothing
      * until a build writes a list it can read.
      */
-    const val UNKNOWN = -2L
+    const val UNKNOWN = "-2"
 
 }

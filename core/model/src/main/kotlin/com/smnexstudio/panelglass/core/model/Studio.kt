@@ -72,6 +72,21 @@ data class Chapter(
     /** The printed number (`12`, `12.5`), or null when the chapter has none. */
     val numberLabel: String? get() = number?.let(::formatNumber)
 
+    /**
+     * What a glossary row records this chapter as: the printed number, or the title when it has no number.
+     *
+     * [fallback] is used when it has neither - the one case where a row id still names a chapter. The id is deliberately
+     * not the key otherwise: a chapter deleted and imported again, or a duplicate of it, is the same chapter to the
+     * reader and must be one chapter to the count, while its id is new every time.
+     *
+     * A known limit: a series that numbers its chapters from one inside each volume gives two chapters the same key, and
+     * they count as one. That undercounts, so it can only make a replacement harder and never easier. The fix, if it is
+     * ever needed, is the volume in the key (`v1-12`) - and that changes the keys already stored, so it is a migration
+     * and not a change of this function alone.
+     */
+    fun glossaryKey(fallback: String = "chapter:" + id): String =
+        numberLabel ?: title.trim().ifEmpty { fallback }
+
     companion object {
         /** `12`, `12.5`: never `12.0`. */
         fun formatNumber(n: Float): String =

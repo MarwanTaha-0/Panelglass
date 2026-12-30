@@ -36,16 +36,18 @@ class StudioConverters {
     @TypeConverter fun textToSfx(v: String?): SfxEdit? = v?.let { runCatching { json.decodeFromString<SfxEdit>(retiredSfxModes(it)) }.getOrNull() }
 
     /**
-     * Chapter ids of a glossary row's reading, comma separated: small numbers, and a list nobody sorts by.
+     * The chapters a glossary row has counted, as JSON: a chapter key is a printed number or a title, so it can hold a
+     * comma and a separator that cannot is the only one that reads back.
      *
      * A value that cannot be read comes back as [AutoGlossary.UNKNOWN] rather than as an empty list. Empty means "no
-     * chapter counted yet", and a damaged column read that way would count every chapter of the series again.
+     * chapter counted yet", and a damaged column read that way would count every chapter of the series again. The two
+     * marks the app writes are read as themselves.
      */
-    @TypeConverter fun chaptersToText(v: List<Long>): String = v.joinToString(",")
-    @TypeConverter fun textToChapters(v: String): List<Long> {
-        if (v.isBlank()) return emptyList()
-        val ids = v.split(',').map { it.trim().toLongOrNull() }
-        return if (ids.any { it == null }) listOf(AutoGlossary.UNKNOWN) else ids.filterNotNull()
+    @TypeConverter fun chaptersToText(v: List<String>): String = json.encodeToString(v)
+    @TypeConverter fun textToChapters(v: String): List<String> = when {
+        v.isBlank() -> emptyList()
+        v == AutoGlossary.NEVER_RECORDED || v == AutoGlossary.UNKNOWN -> listOf(v)
+        else -> runCatching { json.decodeFromString<List<String>>(v) }.getOrElse { listOf(AutoGlossary.UNKNOWN) }
     }
 
     @TypeConverter fun stringMapToText(v: Map<String, String>): String = json.encodeToString(v)

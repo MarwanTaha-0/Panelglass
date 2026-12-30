@@ -78,7 +78,7 @@ class AutoGlossaryBuilder @Inject constructor(
         val pairs = filed.map { it.source to it.target }
         // Which chapter each pair came from, so a term said three times in one chapter is not the series' word, and so
         // a rendering is only replaced by chapters that really say it.
-        val chapterOf = chapterOfLines(filed)
+        val chapterOf = chapterOfLines(filed, chapterKeys(repo, filed))
         if (pairs.isEmpty()) return GlossaryBuildResult.Skipped(chapters)
 
         val engineId = settings.current().batchEngineId
@@ -142,11 +142,23 @@ class AutoGlossaryBuilder @Inject constructor(
 }
 
 /**
- * Which chapter each of a build's lines came from, in the lines' own order.
+ * The key of every chapter the build's lines came from: the printed number, or the title when it has none.
+ *
+ * Read from the chapter rows rather than the lines, because a line knows only the chapter's id, and the id is not what
+ * the reader would name: a chapter imported again gets a new one.
+ */
+internal suspend fun chapterKeys(repo: StudioRepository, filed: List<SeriesLine>): Map<Long, String> =
+    filed.map { it.chapterId }.distinct()
+        .mapNotNull { id -> repo.getChapter(id)?.let { id to it.glossaryKey() } }
+        .toMap()
+
+/**
+ * Which chapter each of a build's lines came from, in the lines' own order, by chapter key.
  *
  * One entry per line, and the line's own chapter. A list that does not line up with the pairs is read as no chapter
- * information at all - [AutoGlossary.chaptersOf] answers `Int.MAX_VALUE` - so the chapter rules do not fail, they turn
- * off: a mapping that dropped, doubled or reordered a line would quietly let one chapter's phrasing count as the
- * series' and replace a stored rendering. Keeping the mapping in one place is what lets a test hold it.
+ * information at all - [AutoGlossary.chaptersBacking] answers null and the count does not move - so a mapping that
+ * dropped, doubled or reordered a line would stop every replacement rather than let one chapter's phrasing count as the
+ * series'. Keeping the mapping in one place is what lets a test hold it.
  */
-internal fun chapterOfLines(filed: List<SeriesLine>): List<Long> = filed.map { it.chapterId }
+internal fun chapterOfLines(filed: List<SeriesLine>, keyOf: Map<Long, String>): List<String> =
+    filed.map { keyOf[it.chapterId] ?: "chapter:" + it.chapterId }
