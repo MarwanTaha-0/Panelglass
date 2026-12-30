@@ -18,6 +18,8 @@ import com.smnexstudio.panelglass.core.model.maySwitchKey
  * the selection and never writes it: a page's failure inside a batch goes back to the ladder that owns where the batch
  * moves ([com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator] writes the pointer there), and the end of
  * the run puts his own pick back. So a switch moves a pointer through the order, and nothing here rewrites the order.
+ * In the reader, where no ladder owns the pointer, the key that answered is remembered for the rest of the session so
+ * the pages after it do not ask a dead key first ([readerFailover]); that memory is never stored.
  *
  * One request tries the selected key, and with auto-switch on the rest of the order after it and then the ones before it,
  * each key at most once, always with the same request: a key that dies mid-run costs the page's next key, not the page.
@@ -26,6 +28,16 @@ import com.smnexstudio.panelglass.core.model.maySwitchKey
  * would spend all of them on one bad day. When every key has been tried the failure carries each one's own reason.
  */
 class CustomKeyRing(private val settings: SettingsRepository, private val keys: SecureKeyStore) {
+
+    /**
+     * The key that answered last in the reader, and the selection it answered under: this session only.
+     *
+     * Nothing here writes the selection, so a key that stopped answering would be asked first on every page and cost a
+     * request each time. This remembers which entry answered, so the pages after it go straight there. It is dropped the
+     * moment he picks another key - the recorded selection no longer matches - and it is never stored, so a restart
+     * begins again at the key he selected. A batch's page names its entry, so a batch never reads this.
+     */
+    private var readerFailover: Pair<String?, String>? = null
 
     /**
      * Runs [attempt] with a key, walking his order when auto-switch allows it, and answers what the first success did.
@@ -47,7 +59,13 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
             val key = keys.get(engine) ?: throw EngineException(EngineFailure.MissingKey(engine))
             return attempt(CustomAiEntry(CustomAiEntry.FIRST_ID, s.customBaseUrl, s.modelFor(engine)), key)
         }
-        val selectedId = prefer?.takeIf { wanted -> order.any { it.id == wanted } } ?: s.customKeyInUse()?.id
+        val selection = s.customKeyInUse()?.id
+        // A page that names its entry is answered at that entry and nowhere else; the reader's page starts at the key
+        // that answered last, and at the selection when nothing has or when he has picked another key since.
+        val remembered = readerFailover?.takeIf { it.first == selection }?.second
+        val selectedId = prefer?.takeIf { wanted -> order.any { it.id == wanted } }
+            ?: remembered?.takeIf { id -> order.any { it.id == id } }
+            ?: selection
         val start = order.indexOfFirst { it.id == selectedId }.coerceAtLeast(0)
         // A caller that names an entry is a Studio batch, and inside a batch the ladder owns which model translates: the
         // ring walks nothing there, so a page is asked at the entry the batch is on and a refusal reaches the ladder that
@@ -72,7 +90,10 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
                 // once quietly changed the key every screen named - the selection is his answer, and a refusal is the
                 // engine's. A Studio batch carries the entry it moved to for the rest of its own run (the ladder in
                 // StudioTranslator), and the next run starts at his selection again.
-                return attempt(entry, key)
+                val value = attempt(entry, key)
+                // The reader's next page starts where this one answered. The selection itself is never written.
+                if (prefer == null) readerFailover = if (entry.id == selection) null else selection to entry.id
+                return value
             } catch (e: EngineException) {
                 if (!walks || !e.failure.maySwitchKey) throw e
                 troubles += KeyTrouble(label, e.failure)

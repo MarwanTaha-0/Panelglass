@@ -167,6 +167,75 @@ class CustomKeyRingTest {
         assertEquals(listOf("c1", "c2", "c3"), settings.current().customKeys.map { it.id }, "the walk rewrote his order")
     }
 
+    /**
+     * The reader's next page goes straight to the key that answered the one before it.
+     *
+     * The walk never writes the selection, so without this a key that stopped answering would be asked first on every
+     * page of a long read and cost a request each time. The memory is the reader's own: nothing is stored, and the
+     * selection the app keeps is still his.
+     */
+    @Test
+    fun theReaderGoesStraightToTheKeyThatAnsweredLast() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        settings.setCustomSelectedKey("c1")
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"Rate limit reached for requests"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+
+        engine.translate(req)
+
+        // The second page is asked at the key that answered, not at the one that refused.
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(req)
+
+        assertEquals(3, server.requestCount, "the second page asked the dead key again")
+        assertEquals("Bearer k-one", server.takeRequest().getHeader("Authorization"))
+        assertEquals("Bearer k-two", server.takeRequest().getHeader("Authorization"))
+        assertEquals("Bearer k-two", server.takeRequest().getHeader("Authorization"), "the second page did not go to the key that answered")
+        assertEquals("c1", settings.current().customKeyInUse()?.id, "the walk wrote the selection")
+    }
+
+    /** A key he picks himself replaces the remembered one: his pick is newer than the page that answered. */
+    @Test
+    fun aPickHeMakesDropsTheKeyTheReaderRemembered() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        settings.setCustomSelectedKey("c1")
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"Rate limit reached for requests"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(req)
+
+        settings.setCustomSelectedKey("c3")
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(req)
+
+        assertEquals("Bearer k-one", server.takeRequest().getHeader("Authorization"))
+        assertEquals("Bearer k-two", server.takeRequest().getHeader("Authorization"))
+        assertEquals("Bearer k-three", server.takeRequest().getHeader("Authorization"), "the page did not go to the key he picked")
+    }
+
+    /** Nothing about the reader's memory is stored: a process that starts again begins at the key he selected. */
+    @Test
+    fun aNewProcessStartsWithTheKeyHeSelected() = runBlocking {
+        val first = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        settings.setCustomSelectedKey("c1")
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"Rate limit reached for requests"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+        first.translate(req)
+
+        // A new process builds a new ring over the same settings.
+        val again = threeKeys()
+        server.enqueue(MockResponse().setResponseCode(429).setBody("""{"error":{"message":"Rate limit reached for requests"}}"""))
+        server.enqueue(MockResponse().setBody(ok))
+        again.translate(req)
+
+        assertEquals("Bearer k-one", server.takeRequest().getHeader("Authorization"))
+        assertEquals("Bearer k-two", server.takeRequest().getHeader("Authorization"))
+        assertEquals("Bearer k-one", server.takeRequest().getHeader("Authorization"), "the restarted process remembered a key")
+        assertEquals("Bearer k-two", server.takeRequest().getHeader("Authorization"))
+    }
+
     @BeforeEach fun start() { server = MockWebServer(); server.start() }
     @AfterEach fun stop() { server.shutdown() }
 
