@@ -391,11 +391,11 @@ object AutoGlossary {
                 val candidate = mineOwn.targetDissentValue
                 val backed = chaptersBacking(source, target, pairs, chapterOf, candidate, rivals = listOf(mineOwn.target))
                 val storedBacked = chaptersBacking(source, mineOwn.target, pairs, chapterOf, candidate, rivals = listOf(target))
-                // How many chapters this build read the term in at all: what the stored rendering has to carry most of
-                // before the series counts as standing behind it. The window holds the newest lines, so a chapter that
-                // still says the stored rendering can sit in it for a long time after the series has moved on - and one
-                // old chapter must not wipe a count four new ones built.
-                val readIn = chapterOf?.takeIf { it.size == pairs.size }?.toSet()?.size ?: 0
+                // The chapters that took a side on this term - the ones that said either rendering. Not every chapter
+                // the window holds: a chapter that never mentions the term is not evidence about which rendering the
+                // series uses, and counting it would thin the stored rendering's share until a window that reaches over
+                // many chapters could never show it as the majority it is.
+                val tookASide = (backed?.size ?: 0) + (storedBacked?.size ?: 0)
                 val rendering = when {
                     // The list could not be read, so the count behind it is lost too: nothing is counted, and the build
                     // records the chapters it can see as a fresh baseline. Read as empty it would count every chapter of
@@ -406,8 +406,10 @@ object AutoGlossary {
                     // The build's own answer is the stored rendering: the series has not moved on, and whatever was
                     // counting towards another rendering is forgotten.
                     same -> mineOwn.copy(targetDissent = 0, targetDissentValue = null, seenChapters = emptyList())
-                    // Or most of the chapters it read still say it, which is the same thing said by the window.
-                    storedBacked != null && readIn > 0 && storedBacked.size * 2 >= readIn ->
+                    // Or most of the chapters that took a side still say it. A tie is not most: the window holds the
+                    // newest lines, so an old chapter that still says the stored rendering sits in it for a long time
+                    // after the series has moved on, and it must not wipe a count four new chapters built.
+                    storedBacked != null && tookASide > 0 && storedBacked.size * 2 > tookASide ->
                         mineOwn.copy(targetDissent = 0, targetDissentValue = null, seenChapters = emptyList())
                     // No chapter for a line: no increase and no change. Counting the build as new evidence is what the
                     // old chapter rule did, and it counted the same lines again on every build.
@@ -568,7 +570,9 @@ object AutoGlossary {
                     // The rendering's own occurrences, not the term's: a line that carries two renderings of one term
                     // would otherwise hand each of them the term's whole count, and the chapter's verdict would be a
                     // count of lines rather than of what the chapter says.
-                    val times = GlossaryMatch.count(text, line.second)
+                    // The rendering's own occurrences, but no more of them than the line says the term: a translation
+                    // that repeats a common word for its own reasons must not outvote the lines that really carry it.
+                    val times = minOf(GlossaryMatch.count(source, line.first), GlossaryMatch.count(text, line.second))
                     if (times <= 0) continue
                     said[rendering] = (said[rendering] ?: 0) + times
                     if (rendering !in firstAt) firstAt[rendering] = i

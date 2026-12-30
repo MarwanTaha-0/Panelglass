@@ -1130,15 +1130,18 @@ class AutoGlossaryTest {
             id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true,
             targetDissent = 2, targetDissentValue = "مينه", seenChapters = listOf("5", "6"),
         )
+        // Two chapters still say the stored rendering against one that says the other: most of the chapters that took
+        // a side, which is what the rule asks for.
         val pairs = listOf(
             "ミナ が来た" to "ثم مينه",
             "ミナ が来た" to "ثم مينه",
             "ミナ が来た" to "ثم مينه",
             "ミナ が来た" to "ثم مينة",
+            "ミナ が来た" to "ثم مينة",
         )
 
         val written = AutoGlossary.plan(
-            series, listOf(row), mina, pairs, fresh = true, chapterOf = listOf("5", "5", "5", "6"),
+            series, listOf(row), mina, pairs, fresh = true, chapterOf = listOf("5", "5", "5", "6", "7"),
         ).add.single()
 
         assertEquals(0, written.targetDissent, "a build that still read the stored rendering kept the count")
@@ -1162,7 +1165,60 @@ class AutoGlossaryTest {
         assertEquals(0, written.targetDissent)
     }
 
-    /** A list that could not be read counts nothing and changes nothing: read as empty it would count the series again. */
+    /**
+     * Chapters that never mention the term are not evidence about it, so they do not thin the stored rendering's share.
+     *
+     * The window holds the newest lines of the series, and a chapter that does not say the term at all says nothing about
+     * which rendering the series uses. Counted in the denominator they made a stored rendering that most of the term's
+     * own chapters still say look like a minority.
+     */
+    @Test fun chaptersThatDoNotSayTheTermDoNotThinTheMajority() {
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true,
+            targetDissent = 1, targetDissentValue = "مينه", seenChapters = listOf("4"),
+        )
+        val pairs = listOf(
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينة",
+            "ミナ が来た" to "ثم مينة",
+        ) + List(4) { "ギルド が来た" to "ثم الغرفة" }
+
+        val written = AutoGlossary.plan(
+            series, listOf(row), mina, pairs, fresh = true,
+            chapterOf = listOf("5", "5", "5", "6", "6", "8", "9", "10", "11"),
+        ).add.single()
+
+        assertEquals(0, written.targetDissent, "the chapters that never said the term hid the stored rendering's share")
+        assertEquals("مينة", written.target)
+    }
+
+    /**
+     * A rendering repeated for its own reasons does not outvote the lines that carry it once.
+     *
+     * One line says the term once and the candidate rendering four times: four occurrences of a common word are not four
+     * readings of the term, and the line still counts once against the chapter's other line.
+     */
+    @Test fun aRenderingRepeatedInALineDoesNotOutvoteTheLines() {
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf("4"),
+        )
+        val pairs = listOf(
+            "ミナ が来た" to "ثم مينة",
+            "ミナ が来た" to "ثم مينه مينه مينه مينه",
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينه",
+        )
+
+        val written = AutoGlossary.plan(
+            series, listOf(row), mina, pairs, fresh = true, chapterOf = listOf("5", "5", "6", "6"),
+        ).add.single()
+
+        assertEquals(listOf("6"), written.seenChapters, "a rendering repeated four times took the chapter it tied in")
+        assertEquals(1, written.targetDissent)
+    }
+
     /**
      * A list that could not be read counts nothing, and the build records what it can see instead of leaving the row
      * frozen with the damaged one.
