@@ -268,7 +268,7 @@ class StudioBatchRunnerTest {
         // Once: a pick he makes after the failure is not overwritten by a restore that still held something.
         settings.setCustomSelectedKey("c2")
         settings.restoreCustomSelection()
-        assertEquals("c2", settings.current().customSelectedId, "a second restore wrote his key back again")
+        assertEquals("a second restore wrote his key back again", "c2", settings.current().customSelectedId)
     }
 
     /**

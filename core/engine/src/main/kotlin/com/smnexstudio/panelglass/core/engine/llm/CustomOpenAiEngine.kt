@@ -65,6 +65,15 @@ class CustomOpenAiEngine @Inject constructor(
     /** Text only: the crops and the SFX montage stay on the phone. */
     override val acceptsImages: Boolean get() = false
 
+    /**
+     * The one walk over his keys, kept for the life of the process.
+     *
+     * It is one object and not one per call because it remembers, in memory, which key answered last in the reader: a new
+     * ring on every call would forget that between two pages and ask the dead key first again. Nothing it holds is
+     * stored, so a restart begins at the key he selected.
+     */
+    private val ring = CustomKeyRing(settings, keys)
+
     /** The address of the last call, so the connection warm-up reaches the same host. */
     @Volatile private var lastBase: String = ""
     override val warmUrl: String get() = lastBase.trimEnd('/') + "/"
@@ -229,7 +238,7 @@ class CustomOpenAiEngine @Inject constructor(
     /** One attempt in a given shape: the JSON contract through the key ring, the others by their own calls. */
     private suspend fun translateIn(req: TranslateRequest, contract: TranslationContract, budget: PageBudget): List<TranslatedItem> {
         if (contract != TranslationContract.NORMAL) return translateByContract(req, contract, budget)
-        return CustomKeyRing(settings, keys).withKey(id, req.customEntryId) { entry, key ->
+        return ring.withKey(id, req.customEntryId) { entry, key ->
             // The ceiling counts every request this page makes, the repair call inside the attempt included.
             translateOnce(
                 req,
@@ -473,7 +482,7 @@ class CustomOpenAiEngine @Inject constructor(
      */
     override suspend fun askText(system: String, user: String, maxOutputTokens: Int): String =
         // No request here, and no entry to name: the glossary's own call goes through the selection the app keeps.
-        CustomKeyRing(settings, keys).withKey(id) { entry, key ->
+        ring.withKey(id) { entry, key ->
             complete(
                 Credential(key, entry.baseUrl, modelOf(entry), entry.allowThinking, entry.id, entry.thinkingMode, entry.contract, entry.auth),
                 system,
