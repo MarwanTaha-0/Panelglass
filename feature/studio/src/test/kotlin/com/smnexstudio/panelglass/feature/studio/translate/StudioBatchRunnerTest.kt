@@ -236,6 +236,42 @@ class StudioBatchRunnerTest {
     }
 
     /**
+     * A batch that fails puts his own key back, once, through the same end the other endings use.
+     *
+     * The three endings are one path - the drive's own end - so a failure has to restore exactly as a finish does. Once
+     * is the restore's own doing: it takes the held key out of the store, so nothing is left to write a second time and
+     * a pick he makes afterwards is not overwritten by a stale one.
+     */
+    @Test fun aBatchThatFailsPutsHisOwnKeyBackOnce() = runBlocking<Unit> {
+        val ch = chapter(1)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setCustomSelectedKey("c1")
+        // A page that throws: the chapter fails on its own content, which is how a batch ends other than by finishing.
+        stages.failChapter = ch
+        val gate = HoldingGate()
+        val translator = translator().also { it.gate = gate }
+        val runner = runnerFor(translator)
+        runner.start(listOf(ch))
+        withTimeout(10_000) { translator.runs.first { it[ch]?.paused == PauseReason.USER } }
+        // What the run's own ladder does when it moves off a model.
+        settings.setCustomSelectedKey("c2")
+        gate.open.complete(Unit)
+        withTimeout(20_000) { while (settings.current().customSelectedId != "c1") delay(10) }
+
+        assertEquals("his own key did not come back when the batch failed", "c1", settings.current().customSelectedId)
+
+        // Once: a pick he makes after the failure is not overwritten by a restore that still held something.
+        settings.setCustomSelectedKey("c2")
+        settings.restoreCustomSelection()
+        assertEquals("c2", settings.current().customSelectedId, "a second restore wrote his key back again")
+    }
+
+    /**
      * A cancel that hands the room to a waiting batch leaves the restore to the batch that is still going.
      *
      * The cancelled drive puts his key back on its way out, and the batch behind it keeps its own until its own end. With
