@@ -79,6 +79,12 @@ internal fun TranslationCard(
     batch: BatchQueue? = null,
     onTranslate: () -> Unit,
     onContinue: (Set<Long>) -> Unit,
+    /**
+     * Whether a stopped batch is behind this chapter: Continue then carries the batch on from where it stopped, and
+     * says so, instead of running the pages of the one chapter he opened.
+     */
+    continueTheBatch: Boolean = false,
+    onContinueBatch: () -> Unit = {},
     onTranslateAgain: () -> Unit,
     onCancel: () -> Unit,
     /** The pages he has already accepted as they are, so the card does not offer to accept them twice. */
@@ -216,9 +222,23 @@ internal fun TranslationCard(
                                 else -> if (remaining.isNotEmpty()) {
                                     val fresh = run == null && translated == 0 && pages.none { StudioStage.DETECTED in it.stages || it.failed != null }
                                     PrimaryPill(
-                                        stringResource(if (fresh) UiR.string.studio_translate else UiR.string.studio_translate_continue).uppercase(),
+                                        stringResource(
+                                            when {
+                                                fresh -> UiR.string.studio_translate
+                                                // A batch is behind this chapter: the press is about the batch, and the
+                                                // label says so rather than promising this chapter alone.
+                                                continueTheBatch -> UiR.string.studio_translate_continue_batch
+                                                else -> UiR.string.studio_translate_continue
+                                            },
+                                        ).uppercase(),
                                         letterSpaced = true,
-                                        onClick = { if (fresh) onTranslate() else onContinue(remaining.mapTo(linkedSetOf()) { it.id }) },
+                                        onClick = {
+                                            when {
+                                                fresh -> onTranslate()
+                                                continueTheBatch -> onContinueBatch()
+                                                else -> onContinue(remaining.mapTo(linkedSetOf()) { it.id })
+                                            }
+                                        },
                                     )
                                 } else if (pages.isNotEmpty()) PrimaryPill(stringResource(UiR.string.studio_review).uppercase(), letterSpaced = true, onClick = onReview)
                             }

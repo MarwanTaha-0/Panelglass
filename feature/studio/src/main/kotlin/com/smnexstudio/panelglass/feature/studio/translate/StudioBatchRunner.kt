@@ -568,6 +568,28 @@ class StudioBatchRunner @Inject constructor(
     }
 
     /**
+     * The batch a stop left behind, when [chapterId] is one of its chapters.
+     *
+     * A chapter screen is opened on one chapter, and the work a stop left behind is the whole batch: this is what the
+     * card's own Continue acts on, so a press there carries every chapter the batch had left instead of only the pages
+     * of the one he happened to open. Null when no batch is waiting, or when this chapter is not part of it.
+     */
+    suspend fun pendingResumeFor(chapterId: Long): BatchQueue? =
+        pendingResume()?.takeIf { q -> q.items.any { it.chapterId == chapterId } }
+
+    /**
+     * Carries on the stopped batch [chapterId] belongs to, from the chapter it stopped on.
+     *
+     * False, and nothing started, when this chapter has no batch behind it: the caller then keeps its own resume of the
+     * one chapter rather than pretending a batch is there.
+     */
+    suspend fun resumeStoppedBatch(chapterId: Long): Boolean {
+        if (pendingResumeFor(chapterId) == null) return false
+        resumePending()
+        return true
+    }
+
+    /**
      * Carries on the batch [pendingResume] offered, and only after the user said yes. It starts at the record's first
      * unfinished chapter, whose own run resumes at the first page missing a stage, so no finished page is done twice.
      */

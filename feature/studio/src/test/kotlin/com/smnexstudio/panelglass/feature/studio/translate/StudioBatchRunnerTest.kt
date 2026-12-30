@@ -1668,6 +1668,53 @@ class StudioBatchRunnerTest {
         assertEquals(1, settings.studioProblems().size)
     }
 
+    /**
+     * A chapter opened on its own carries the whole batch it belongs to.
+     *
+     * A stop leaves a batch part-done and he opens one of its chapters: the card's Continue is a press about the work
+     * that was left, so every chapter the batch had not reached runs too, not only the pages of the one he opened. A
+     * chapter no batch was behind keeps its own resume - the label only promises the batch when there is one.
+     */
+    @Test fun aChapterScreenCarriesOnTheWholeBatchItBelongsTo() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(2)
+        val third = chapter(3)
+        val outside = chapter(9)
+        settings.setStudioBatch(
+            BatchQueue(
+                items = listOf(
+                    BatchItem(first, BatchStatus.DONE),
+                    BatchItem(second, BatchStatus.RUNNING),
+                    BatchItem(third, BatchStatus.QUEUED),
+                ),
+                current = 1, pagesBefore = 1, pagesTotal = 3, startedAt = 1_000L,
+            ),
+        )
+        stages.log.clear()
+        val runner = runnerFor(translator())
+
+        // A chapter the batch never held: no batch behind it, and nothing started.
+        assertNull("a chapter outside the batch was offered the batch", runner.pendingResumeFor(outside))
+        assertFalse("a chapter outside the batch started the batch", runner.resumeStoppedBatch(outside))
+        assertTrue("a chapter outside the batch started work", stages.log.isEmpty())
+
+        // The chapter he opened is one the batch had left: the press carries the batch on from there.
+        assertEquals(
+            "the batch was not offered to the chapter it stopped on",
+            second,
+            runner.pendingResumeFor(second)?.items?.first { it.status != BatchStatus.DONE }?.chapterId,
+        )
+        assertTrue("the press did not carry the batch on", runner.resumeStoppedBatch(second))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        assertTrue("the chapter the batch stopped on was not run", translated(second))
+        assertTrue("the chapter after it was not run", translated(third))
+        assertTrue(
+            "the batch left a chapter behind: ${runner.queue.value!!.items.map { it.status }}",
+            runner.queue.value!!.items.none { it.status == BatchStatus.QUEUED },
+        )
+    }
+
     @Test fun aBatchComesBackAtItsChapterAfterTheProcessIsKilled() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(2)

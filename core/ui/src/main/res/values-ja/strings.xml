@@ -377,6 +377,7 @@
     <!-- Studio: translate -->
     <string name="studio_translate">翻訳</string>
     <string name="studio_translate_continue">続ける</string>
+    <string name="studio_translate_continue_batch">一括処理を続ける</string>
     <string name="studio_translate_again">もう一度翻訳</string>
     <string name="studio_translate_again_confirm">未編集の吹き出しだけを再翻訳しますか？編集済みの吹き出しと印はそのままです。確認済みのページもそのままです。</string>
     <string name="studio_reading_progress">ページを読み取り中… %1$d / %2$d</string>

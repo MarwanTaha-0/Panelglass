@@ -377,6 +377,7 @@
     <!-- Studio: translate -->
     <string name="studio_translate">แปล</string>
     <string name="studio_translate_continue">ทำต่อ</string>
+    <string name="studio_translate_continue_batch">ทำชุดงานต่อ</string>
     <string name="studio_translate_again">แปลใหม่</string>
     <string name="studio_translate_again_confirm">แปลใหม่เฉพาะช่องคำพูดที่ไม่ได้แก้ไขใช่ไหม ช่องที่แก้ไขและเครื่องหมายจะคงเดิม หน้าที่ตรวจแล้วจะยังคงสถานะเดิม</string>
     <string name="studio_reading_progress">กำลังอ่านหน้า… %1$d จาก %2$d</string>

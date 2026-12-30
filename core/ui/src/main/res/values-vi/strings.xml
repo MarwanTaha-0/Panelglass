@@ -377,6 +377,7 @@
     <!-- Studio: translate -->
     <string name="studio_translate">Dịch</string>
     <string name="studio_translate_continue">Tiếp tục</string>
+    <string name="studio_translate_continue_batch">Tiếp tục lô</string>
     <string name="studio_translate_again">Dịch lại</string>
     <string name="studio_translate_again_confirm">Chỉ dịch lại những ô thoại bạn chưa sửa? Các ô đã sửa vẫn giữ nguyên nội dung và đánh dấu. Các trang đã duyệt vẫn giữ nguyên trạng thái.</string>
     <string name="studio_reading_progress">Đang đọc trang… %1$d/%2$d</string>

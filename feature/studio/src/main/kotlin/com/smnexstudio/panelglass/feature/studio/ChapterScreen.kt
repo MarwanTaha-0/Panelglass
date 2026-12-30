@@ -210,6 +210,17 @@ class ChapterViewModel @Inject constructor(
      */
     val batch: StateFlow<BatchQueue?> = runner.queue
 
+    /**
+     * The stopped batch this chapter belongs to, when there is one.
+     *
+     * The card's Continue then carries the whole batch on from where it stopped, and says so: a press on a chapter the
+     * batch still had left is a press about the batch, not about this one chapter's pages. Null while a batch is going,
+     * and for a chapter no batch was behind.
+     */
+    val stoppedBatch: StateFlow<BatchQueue?> = runner.queue
+        .map { runner.pendingResumeFor(chapterId) }
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
     val userPaused: StateFlow<Boolean> = translator.ownPaused
     fun translate() = translator.start(chapterId)
     fun translateRemaining(pageIds: Set<Long>) {
@@ -227,6 +238,11 @@ class ChapterViewModel @Inject constructor(
     }
     fun pause() = translator.pause()
     fun resume() = translator.resume()
+
+    /** Carries on the whole batch this chapter belongs to, from the chapter it stopped on. */
+    fun resumeStoppedBatch() {
+        viewModelScope.launch { runner.resumeStoppedBatch(chapterId) }
+    }
     fun translateAgain(choice: LegacyTranslations?) = translator.start(chapterId, redo = true, legacyChoice = choice)
     fun cancel() = translator.cancel(chapterId)
 
@@ -302,6 +318,7 @@ fun ChapterScreen(
     val engine by vm.engine.collectAsStateWithLifecycle()
     val run by vm.run.collectAsStateWithLifecycle()
     val batch by vm.batch.collectAsStateWithLifecycle()
+    val stoppedBatch by vm.stoppedBatch.collectAsStateWithLifecycle()
     val packFailed by vm.packFailed.collectAsStateWithLifecycle()
     val ignoredPages by vm.ignoredPages.collectAsStateWithLifecycle()
     val trashDays by vm.trashDays.collectAsStateWithLifecycle()
@@ -383,6 +400,7 @@ fun ChapterScreen(
                         engine = engine, src = m.srcLang, tgt = c.language ?: m.tgtLang, pages = pages, run = run,
                         batch = batch,
                         onTranslate = translate, onContinue = translateRemaining, onTranslateAgain = { confirmAgain = true }, onCancel = vm::cancel,
+                        continueTheBatch = stoppedBatch != null, onContinueBatch = vm::resumeStoppedBatch,
                         ignoredPages = ignoredPages, onIgnore = vm::ignorePages,
                         userPaused = userPaused, onPause = vm::pause, onResume = vm::resume,
                         onChangeEngine = { onOpenSettings(null) }, onAddKey = { onOpenSettings(it) }, onDownloadPacks = vm::downloadPacks,
