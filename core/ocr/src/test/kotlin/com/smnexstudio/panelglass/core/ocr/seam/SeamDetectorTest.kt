@@ -114,7 +114,7 @@ class SeamDetectorTest {
             it.stroke(w, 0..1, 40, 60)
             it.stroke(w, 0..1, 140, 160)
         }
-        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, twoLines)
+        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, lines = twoLines)
         assertEquals(SeamVerdict.Kind.AMBIGUOUS, verdict.kind, "two lines over one seam: ${verdict.crossings}")
         assertEquals(2, verdict.crossings.size, "both lines are reported: ${verdict.crossings}")
         assertTrue(verdict.isCut)
@@ -142,15 +142,15 @@ class SeamDetectorTest {
         val top = EdgeImage(w, 64, above)
         val bottom = EdgeImage(w, 64, below)
 
-        val one = SeamDetector.compare(top, bottom, config, oneLine)
+        val one = SeamDetector.compare(top, bottom, config, lines = oneLine)
         assertEquals(SeamVerdict.Kind.CUT, one.kind, "one line over three marks: ${one.crossings}")
         assertEquals(1, one.crossings.size)
 
-        val two = SeamDetector.compare(top, bottom, config, twoLines)
+        val two = SeamDetector.compare(top, bottom, config, lines = twoLines)
         assertEquals(SeamVerdict.Kind.AMBIGUOUS, two.kind, "two lines: ${two.crossings}")
         assertEquals(2, two.crossings.size)
 
-        val none = SeamDetector.compare(top, bottom, config, SeamLineMapper.NONE)
+        val none = SeamDetector.compare(top, bottom, config, lines = SeamLineMapper.NONE)
         assertEquals(SeamVerdict.Kind.CUT, none.kind, "art crossing is still a seam: ${none.reason}")
         assertTrue(none.crossings.isEmpty(), "no line is carried for art")
         assertTrue(none.reason.orEmpty().contains("art only"), none.reason)
@@ -205,7 +205,7 @@ class SeamDetectorTest {
             it.stroke(w, 0..1, 40, 60)
             it.stroke(w, 0..1, 140, 160)
         }
-        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, twoLines)
+        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, lines = twoLines)
         assertEquals(SeamVerdict.Kind.AMBIGUOUS, verdict.kind)
         assertTrue(verdict.reason.orEmpty().contains("2 lines cross the seam"), verdict.reason)
     }
@@ -217,7 +217,7 @@ class SeamDetectorTest {
             SeamPage(File("/tmp/378-bottom.jpg"), 200, 1000, "378-bottom"),
             SeamPage(File("/tmp/379-top.jpg"), 200, 1000, "379-top"),
         )
-        val scanner = SeamScanner(config, twoLines) { _, fromBottom, _ ->
+        val scanner = SeamScanner(config, lines = twoLines) { _, fromBottom, _ ->
             val markRows = if (fromBottom) 60..63 else 0..3
             EdgeImage(200, 64, strip(200).also { it.stroke(200, markRows, 90, 120) })
         }
@@ -233,7 +233,7 @@ class SeamDetectorTest {
         val w = 200
         val above = strip(w).also { it.stroke(w, 55..56, 90, 120) }
         val below = strip(w)
-        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, oneLine)
+        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, lines = oneLine)
         assertEquals(SeamVerdict.Kind.CLEAN, verdict.kind)
         assertTrue(verdict.crossings.isEmpty())
     }
@@ -243,7 +243,7 @@ class SeamDetectorTest {
     fun widthsThatCannotBeOnePageAreSkipped() {
         val above = EdgeImage(200, 64, strip(200))
         val below = EdgeImage(198, 64, strip(198))
-        val verdict = SeamDetector.compare(above, below, config, oneLine)
+        val verdict = SeamDetector.compare(above, below, config, lines = oneLine)
         assertEquals(SeamVerdict.Kind.SKIPPED, verdict.kind)
         assertTrue(verdict.reason.orEmpty().contains("widths differ"), verdict.reason)
     }
@@ -252,7 +252,7 @@ class SeamDetectorTest {
     @Test
     fun unsetThresholdsDecideNothing() {
         val (above, below) = crossingPair(200, 90, 120)
-        val verdict = SeamDetector.compare(above, below, SeamConfig.UNSET, oneLine)
+        val verdict = SeamDetector.compare(above, below, SeamConfig.UNSET, lines = oneLine)
         assertEquals(SeamVerdict.Kind.SKIPPED, verdict.kind)
         assertTrue(verdict.reason.orEmpty().contains("thresholds unset"), verdict.reason)
     }
@@ -268,7 +268,7 @@ class SeamDetectorTest {
         val w = 200
         val pages = (1..4).map { SeamPage(File("/tmp/page-$it.jpg"), w, 1000, "p$it") }
         val reads = ArrayList<String>()
-        val scanner = SeamScanner(config, oneLine) { page, fromBottom, rows ->
+        val scanner = SeamScanner(config, lines = oneLine) { page, fromBottom, rows ->
             reads += "${page.label}:${if (fromBottom) "bottom" else "top"}:$rows"
             // A stroke crosses every boundary: each bottom strip carries it at its last rows, each top at its first.
             val markRows = if (fromBottom) 60..63 else 0..3
@@ -324,9 +324,9 @@ class SeamFixtureTest {
     /** Compares one pair and reports what it measured, with the line stub and with no lines at all. */
     private fun compare(above: String, below: String): SeamVerdict {
         val started = System.currentTimeMillis()
-        val verdict = SeamDetector.compare(strip(above), strip(below), config, oneLine)
+        val verdict = SeamDetector.compare(strip(above), strip(below), config, lines = oneLine)
         val elapsed = System.currentTimeMillis() - started
-        val art = SeamDetector.compare(strip(above), strip(below), config, SeamLineMapper.NONE)
+        val art = SeamDetector.compare(strip(above), strip(below), config, lines = SeamLineMapper.NONE)
         println("seam $above -> $below: ${verdict.kind} ${elapsed}ms lines=${verdict.crossings} no-line=${art.kind}")
         // The same pixels, only the lines changed: with no line the crossing ink is art, which is still a seam but
         // carries no text element.
@@ -369,7 +369,7 @@ class SeamFixtureTest {
     /** Two lines over the same seam are the bail-out, not a cut. */
     @Test
     fun twoLinesOverOneSeamBailOut() {
-        val verdict = SeamDetector.compare(strip("035-bottom"), strip("036-top"), config, twoLines)
+        val verdict = SeamDetector.compare(strip("035-bottom"), strip("036-top"), config, lines = twoLines)
         println("seam 035-bottom -> 036-top with two lines: ${verdict.kind} ${verdict.crossings}")
         assertEquals(SeamVerdict.Kind.AMBIGUOUS, verdict.kind, "two lines over one seam: ${verdict.crossings}")
         assertEquals(2, verdict.crossings.size)
