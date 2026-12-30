@@ -40,8 +40,6 @@ import org.robolectric.Shadows.shadowOf
  * a key opens its sheet and leaves the selection alone; saving the key there completes it. The HTTP client fails every
  * request, so nothing here can reach a provider. Robolectric (JUnit 4 via vintage); the main dispatcher is unconfined.
  */
-@OptIn(ExperimentalCoroutinesApi::class)
-@RunWith(RobolectricTestRunner::class)
 /**
  * The Try line names the engine once: a key of his own is already named after it, another engine's name adds something.
  */
@@ -63,6 +61,8 @@ class TryViaLineTest {
     }
 }
 
+@OptIn(ExperimentalCoroutinesApi::class)
+@RunWith(RobolectricTestRunner::class)
 class SettingsViewModelTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
     private lateinit var rig: SettingsRig
