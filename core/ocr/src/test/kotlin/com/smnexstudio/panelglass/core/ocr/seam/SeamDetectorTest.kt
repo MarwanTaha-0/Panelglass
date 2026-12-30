@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.ocr.seam
 
 import android.graphics.BitmapFactory
+import com.smnexstudio.panelglass.core.model.IntRect
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -11,111 +12,158 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
+/** The box that holds every crossing: what a line detector answers for one line of lettering. */
+private fun union(crossings: List<SeamCrossing>): IntRect = IntRect(
+    crossings.minOf { it.rect.left },
+    crossings.minOf { it.rect.top },
+    crossings.maxOf { it.rect.right },
+    crossings.maxOf { it.rect.bottom },
+)
+
+/** One line across all the crossing ink, and nothing when there is none. */
+private val oneLine = SeamLineMapper { crossings ->
+    if (crossings.isEmpty()) emptyList() else listOf(SeamTextLine(union(crossings)))
+}
+
+/** Two lines, split at the middle of the crossing ink: the bail-out case. */
+private val twoLines = SeamLineMapper { crossings ->
+    if (crossings.isEmpty()) {
+        emptyList()
+    } else {
+        val box = union(crossings)
+        val mid = (box.left + box.right) / 2
+        listOf(
+            SeamTextLine(IntRect(box.left, box.top, mid, box.bottom)),
+            SeamTextLine(IntRect(mid, box.top, box.right, box.bottom)),
+        )
+    }
+}
+
 /**
  * The seam detector's three conditions, on strips drawn here so the rules are pinned without any page.
  *
- * Each test is one decision the module has to make: a mark that crosses the boundary is one cut, two marks are the
- * bail-out, a mark that stops short is nothing, widths that cannot be one page are skipped, and an unset config decides
- * nothing at all.
+ * Each test is one decision the module has to make: one line cut by the boundary is one seam, two lines are the bail-out,
+ * a mark that stops short is nothing, art that belongs to no line is left with the page, widths that cannot be one page
+ * are skipped, and an unset config decides nothing at all.
+ *
+ * The marks are two rows thick on purpose: the mask marks a stroke's edge, so a wide solid block is hollow in the middle
+ * and is not what a stroke looks like. A two-row stroke at the boundary is the same shape the detector sees where a seam
+ * cuts a letter's horizontal stroke.
  */
 class SeamDetectorTest {
 
     private val config = SeamConfig.PROVISIONAL
 
-    /** A strip of [width] x [height], light unless [dark] says otherwise. */
     private fun strip(width: Int = 200, height: Int = 64, fill: Int = 250): IntArray = IntArray(width * height) { fill }
 
-    /** A dark vertical bar on [rows] between [from] and [to], in the strip's own rows. */
-    private fun IntArray.bar(width: Int, rows: IntRange, from: Int, to: Int) {
+    /** A dark stroke on [rows] between [from] and [to], in the strip's own rows. */
+    private fun IntArray.stroke(width: Int, rows: IntRange, from: Int, to: Int) {
         for (y in rows) for (x in from until to) this[y * width + x] = 10
     }
 
+    /** A stroke cut by the boundary: two rows above it at [from]..[to], two rows below it in the same columns. */
+    private fun crossingPair(w: Int, from: Int, to: Int): Pair<EdgeImage, EdgeImage> {
+        val above = strip(w).also { it.stroke(w, 62..63, from, to) }
+        val below = strip(w).also { it.stroke(w, 0..1, from, to) }
+        return EdgeImage(w, 64, above) to EdgeImage(w, 64, below)
+    }
+
     @Test
-    fun aMarkAcrossTheBoundaryIsOneCut() {
-        val w = 200
-        val above = strip(w).also { it.bar(w, 40..63, 90, 120) }
-        val below = strip(w).also { it.bar(w, 0..20, 90, 120) }
-        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config)
-        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "one mark crossing the boundary: ${verdict.reason}")
-        assertEquals(1, verdict.crossings.size)
-        val box = verdict.crossings.single()
-        assertEquals(90, box.left)
-        assertEquals(120, box.right)
-        assertTrue(box.top <= 63 && box.bottom >= 64, "the box does not span the boundary: $box")
+    fun oneLineCutByTheBoundaryIsOneCut() {
+        val (above, below) = crossingPair(200, 90, 120)
+        val line = SeamTextLine(IntRect(85, 60, 125, 70))
+        val verdict = SeamDetector.compare(above, below, config) { listOf(line) }
+        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "one line cut by the boundary: ${verdict.reason}")
+        assertEquals(listOf(line.rect), verdict.crossings, "the box carried is the line, not the glyph component")
+        assertTrue(verdict.crossings.single().top <= 63 && verdict.crossings.single().bottom >= 64)
     }
 
     /**
-     * Two separate elements are the bail-out, and both boxes come back.
+     * One line made of several glyph components is still one element.
      *
-     * A seam can cut two things at once; handling the bigger one silently would move half of a picture, so the caller is
-     * told there are two rather than given one.
+     * The detector answers in lines, so three strokes cut by the same seam are one thing to carry, not three.
      */
     @Test
-    fun twoMarksAcrossTheBoundaryAreAmbiguousAndBothAreReturned() {
+    fun oneLineOverSeveralGlyphComponentsIsOneElement() {
         val w = 200
         val above = strip(w).also {
-            it.bar(w, 40..63, 40, 60)
-            it.bar(w, 40..63, 140, 160)
+            it.stroke(w, 62..63, 40, 50)
+            it.stroke(w, 62..63, 60, 70)
+            it.stroke(w, 62..63, 80, 90)
         }
         val below = strip(w).also {
-            it.bar(w, 0..20, 40, 60)
-            it.bar(w, 0..20, 140, 160)
+            it.stroke(w, 0..1, 40, 50)
+            it.stroke(w, 0..1, 60, 70)
+            it.stroke(w, 0..1, 80, 90)
         }
-        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config)
-        assertEquals(SeamVerdict.Kind.AMBIGUOUS, verdict.kind)
-        assertEquals(2, verdict.crossings.size, "both elements are reported: ${verdict.crossings}")
-        assertEquals(listOf(40, 140), verdict.crossings.map { it.left }.sorted())
+        val line = SeamTextLine(IntRect(35, 60, 95, 70))
+        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config) { listOf(line) }
+        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "three glyphs under one line: ${verdict.crossings}")
+        assertEquals(listOf(line.rect), verdict.crossings)
+    }
+
+    /** Two lines cut by the same seam are the bail-out, and both come back. */
+    @Test
+    fun twoLinesCutByTheBoundaryAreAmbiguousAndBothAreReturned() {
+        val w = 200
+        val above = strip(w).also {
+            it.stroke(w, 62..63, 40, 60)
+            it.stroke(w, 62..63, 140, 160)
+        }
+        val below = strip(w).also {
+            it.stroke(w, 0..1, 40, 60)
+            it.stroke(w, 0..1, 140, 160)
+        }
+        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, twoLines)
+        assertEquals(SeamVerdict.Kind.AMBIGUOUS, verdict.kind, "two lines over one seam: ${verdict.crossings}")
+        assertEquals(2, verdict.crossings.size, "both lines are reported: ${verdict.crossings}")
         assertTrue(verdict.isCut)
+    }
+
+    /**
+     * The crossing-line count alone decides the verdict, with the same pixels.
+     *
+     * Three strokes cross the boundary. One line over all of them is a cut, two lines are the bail-out, and no line at
+     * all leaves the seam to the page: art crossing the seam is not a reason to carry anything.
+     */
+    @Test
+    fun theCrossingLineCountDecidesCutOrAmbiguous() {
+        val w = 200
+        val above = strip(w).also {
+            it.stroke(w, 62..63, 40, 60)
+            it.stroke(w, 62..63, 90, 110)
+            it.stroke(w, 62..63, 140, 160)
+        }
+        val below = strip(w).also {
+            it.stroke(w, 0..1, 40, 60)
+            it.stroke(w, 0..1, 90, 110)
+            it.stroke(w, 0..1, 140, 160)
+        }
+        val top = EdgeImage(w, 64, above)
+        val bottom = EdgeImage(w, 64, below)
+
+        val one = SeamDetector.compare(top, bottom, config, oneLine)
+        assertEquals(SeamVerdict.Kind.CUT, one.kind, "one line over three marks: ${one.crossings}")
+        assertEquals(1, one.crossings.size)
+
+        val two = SeamDetector.compare(top, bottom, config, twoLines)
+        assertEquals(SeamVerdict.Kind.AMBIGUOUS, two.kind, "two lines: ${two.crossings}")
+        assertEquals(2, two.crossings.size)
+
+        val none = SeamDetector.compare(top, bottom, config, SeamLineMapper.NONE)
+        assertEquals(SeamVerdict.Kind.CLEAN, none.kind, "no line maps to the ink, so it is art")
+        assertTrue(none.crossings.isEmpty())
     }
 
     /** A mark that stops above the boundary is that page's own: nothing crosses. */
     @Test
     fun aMarkThatStopsShortOfTheBoundaryIsClean() {
         val w = 200
-        val above = strip(w).also { it.bar(w, 30..55, 90, 120) }
+        val above = strip(w).also { it.stroke(w, 55..56, 90, 120) }
         val below = strip(w)
-        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config)
+        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, oneLine)
         assertEquals(SeamVerdict.Kind.CLEAN, verdict.kind)
         assertTrue(verdict.crossings.isEmpty())
-    }
-
-    /**
-     * The text-crossing count alone decides the verdict, with the same pixels.
-     *
-     * Three marks cross the boundary. What the classifier calls text is what the unit would carry, so one text element
-     * is a cut, two are the bail-out, and none leaves the seam to the page. Art crossing the seam is not the bail-out.
-     */
-    @Test
-    fun theTextCrossingCountDecidesCutOrAmbiguous() {
-        val w = 200
-        val above = strip(w).also {
-            it.bar(w, 40..63, 40, 60)
-            it.bar(w, 40..63, 90, 110)
-            it.bar(w, 40..63, 140, 160)
-        }
-        val below = strip(w).also {
-            it.bar(w, 0..20, 40, 60)
-            it.bar(w, 0..20, 90, 110)
-            it.bar(w, 0..20, 140, 160)
-        }
-        val top = EdgeImage(w, 64, above)
-        val bottom = EdgeImage(w, 64, below)
-
-        val all = SeamDetector.compare(top, bottom, config)
-        assertEquals(3, all.crossings.size, "three marks cross: ${all.crossings}")
-        assertEquals(SeamVerdict.Kind.AMBIGUOUS, all.kind, "three text elements is the bail-out")
-
-        val oneText = SeamDetector.compare(top, bottom, config) { it.rect.left < 100 }
-        assertEquals(2, oneText.crossings.size, "only the text element comes back: ${oneText.crossings}")
-        assertEquals(SeamVerdict.Kind.CUT, oneText.kind, "one text element is a cut, the art beside it does not bail out")
-        assertEquals(40, oneText.crossings.single().left)
-
-        val twoText = SeamDetector.compare(top, bottom, config) { it.rect.left != 90 }
-        assertEquals(SeamVerdict.Kind.AMBIGUOUS, twoText.kind, "two text elements bail out")
-
-        val noText = SeamDetector.compare(top, bottom, config) { false }
-        assertEquals(SeamVerdict.Kind.CLEAN, noText.kind, "nothing to carry leaves the seam alone")
-        assertTrue(noText.crossings.isEmpty())
     }
 
     /** Two pages of different widths cannot be two slices of one page. */
@@ -123,7 +171,7 @@ class SeamDetectorTest {
     fun widthsThatCannotBeOnePageAreSkipped() {
         val above = EdgeImage(200, 64, strip(200))
         val below = EdgeImage(198, 64, strip(198))
-        val verdict = SeamDetector.compare(above, below, config)
+        val verdict = SeamDetector.compare(above, below, config, oneLine)
         assertEquals(SeamVerdict.Kind.SKIPPED, verdict.kind)
         assertTrue(verdict.reason.orEmpty().contains("widths differ"), verdict.reason)
     }
@@ -131,10 +179,8 @@ class SeamDetectorTest {
     /** Until the thresholds are real, nothing is decided: the app's behaviour does not change. */
     @Test
     fun unsetThresholdsDecideNothing() {
-        val w = 200
-        val above = strip(w).also { it.bar(w, 40..63, 90, 120) }
-        val below = strip(w).also { it.bar(w, 0..20, 90, 120) }
-        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), SeamConfig.UNSET)
+        val (above, below) = crossingPair(200, 90, 120)
+        val verdict = SeamDetector.compare(above, below, SeamConfig.UNSET, oneLine)
         assertEquals(SeamVerdict.Kind.SKIPPED, verdict.kind)
         assertTrue(verdict.reason.orEmpty().contains("thresholds unset"), verdict.reason)
     }
@@ -150,11 +196,11 @@ class SeamDetectorTest {
         val w = 200
         val pages = (1..4).map { SeamPage(File("/tmp/page-$it.jpg"), w, 1000, "p$it") }
         val reads = ArrayList<String>()
-        val scanner = SeamScanner(config) { page, fromBottom, rows ->
+        val scanner = SeamScanner(config, oneLine) { page, fromBottom, rows ->
             reads += "${page.label}:${if (fromBottom) "bottom" else "top"}:$rows"
-            // A mark crosses every boundary: each bottom strip carries it at its last rows, each top at its first.
-            val rows = if (fromBottom) 60..63 else 0..3
-            EdgeImage(w, 64, strip(w).also { it.bar(w, rows, 90, 120) })
+            // A stroke crosses every boundary: each bottom strip carries it at its last rows, each top at its first.
+            val markRows = if (fromBottom) 60..63 else 0..3
+            EdgeImage(w, 64, strip(w).also { it.stroke(w, markRows, 90, 120) })
         }
         val seams = scanner.scan(pages)
         assertEquals(3, seams.size, "one seam between each pair of four pages")
@@ -184,7 +230,9 @@ class SeamDetectorTest {
  * blank pair that must never be flagged, and a page whose bottom edge is blank.
  *
  * The strips committed beside this test are the rows the detector reads - 64 at each edge of each page - so the fixture
- * is what the module actually looks at and not the whole page. The numbers printed here are the measurement Step B
+ * is what the module actually looks at and not the whole page. The line mapper here is a stub: it answers with one line
+ * over the crossing ink, which is what a line detector says about one line of lettering, and with two lines when the
+ * test splits it. Step C replaces it with the app's text detector. The numbers printed here are the measurement Step B
  * replaces the provisional thresholds with.
  */
 @RunWith(RobolectricTestRunner::class)
@@ -201,29 +249,15 @@ class SeamFixtureTest {
         return toEdge(bitmap!!)
     }
 
-    /**
-     * Compares one pair and reports what it measured.
-     *
-     * The classifier is a stub, as it is in the synthetic tests: every continuing component counts as text, which is the
-     * most crossings the seam can have. Step C wires the app's text detector in its place, and that is what turns the
-     * letter-level components below into the one text element the unit carries.
-     */
+    /** Compares one pair and reports what it measured, with the line stub and with no lines at all. */
     private fun compare(above: String, below: String): SeamVerdict {
         val started = System.currentTimeMillis()
-        val verdict = SeamDetector.compare(strip(above), strip(below), config)
+        val verdict = SeamDetector.compare(strip(above), strip(below), config, oneLine)
         val elapsed = System.currentTimeMillis() - started
-        val art = SeamDetector.compare(strip(above), strip(below), config) { false }
-        println(
-            "seam $above -> $below: ${verdict.kind} ${elapsed}ms text-crossings=${verdict.crossings.size} " +
-                "boxes=${verdict.crossings} no-text=${art.kind}",
-        )
-        // The same pixels, only the classifier changed: the text-crossing count is what decides CUT or AMBIGUOUS.
-        assertEquals(
-            verdict.crossings.size == 1,
-            verdict.kind == SeamVerdict.Kind.CUT,
-            "the text-crossing count decides the kind: $above -> $below",
-        )
-        assertEquals(SeamVerdict.Kind.CLEAN, art.kind, "with no text element the seam is not carried: $above -> $below")
+        val art = SeamDetector.compare(strip(above), strip(below), config, SeamLineMapper.NONE)
+        println("seam $above -> $below: ${verdict.kind} ${elapsed}ms lines=${verdict.crossings} no-line=${art.kind}")
+        // The same pixels, only the lines changed: no line means the crossing ink is art and nothing is carried.
+        assertEquals(SeamVerdict.Kind.CLEAN, art.kind, "with no line the seam is not carried: $above -> $below")
         return verdict
     }
 
@@ -231,29 +265,38 @@ class SeamFixtureTest {
     @Test
     fun aBubbleCutAcrossTheSeamIsFlagged() {
         val verdict = compare("035-bottom", "036-top")
-        assertTrue(verdict.isCut, "035-036 is cut in his pages: $verdict")
-        assertTrue(verdict.crossings.isNotEmpty())
+        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "035-036 is cut in his pages: $verdict")
+        assertEquals(1, verdict.crossings.size)
     }
 
     /** 036 to 037: the same bubble, one line lower. */
     @Test
     fun theNextBubbleLineCutAcrossTheSeamIsFlagged() {
         val verdict = compare("036-bottom", "037-top")
-        assertTrue(verdict.isCut, "036-037 is cut in his pages: $verdict")
+        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "036-037 is cut in his pages: $verdict")
     }
 
     /** 017 to 018: sound-effect lettering cut across the boundary. */
     @Test
     fun aSoundEffectCutAcrossTheSeamIsFlagged() {
         val verdict = compare("017-bottom", "018-top")
-        assertTrue(verdict.isCut, "017-018 is cut in his pages: $verdict")
+        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "017-018 is cut in his pages: $verdict")
     }
 
     /** 018 to 019: the same sound effect, one step lower. */
     @Test
     fun theNextSoundEffectCutAcrossTheSeamIsFlagged() {
         val verdict = compare("018-bottom", "019-top")
-        assertTrue(verdict.isCut, "018-019 is cut in his pages: $verdict")
+        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "018-019 is cut in his pages: $verdict")
+    }
+
+    /** Two lines over the same seam are the bail-out, not a cut. */
+    @Test
+    fun twoLinesOverOneSeamBailOut() {
+        val verdict = SeamDetector.compare(strip("035-bottom"), strip("036-top"), config, twoLines)
+        println("seam 035-bottom -> 036-top with two lines: ${verdict.kind} ${verdict.crossings}")
+        assertEquals(SeamVerdict.Kind.AMBIGUOUS, verdict.kind, "two lines over one seam: ${verdict.crossings}")
+        assertEquals(2, verdict.crossings.size)
     }
 
     /** 019 to 020: the negative case. Both edges are blank, and it must never be flagged. */
