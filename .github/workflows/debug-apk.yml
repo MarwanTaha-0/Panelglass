@@ -578,6 +578,7 @@ jobs:
                 --tests '*FontPickerScreenshotTest*' \
                 --tests '*SeriesFailuresBar*ScreenshotTest*' \
                 --tests '*UnfinishedPagesSheetScreenshotTest*' \
+                --tests '*SeamBatchSwitchScreenshotTest*' \
                 --tests '*GlossaryActions*ScreenshotTest*' \
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
@@ -597,6 +598,7 @@ jobs:
                   --tests '*KeyShapeLockEnglishScreenshotTest*' \
                   --tests '*KeyCopyScreenshotTest*' \
                   --tests '*AutoGlossarySwitchScreenshotTest*' \
+                --tests '*SeamSwitchScreenshotTest*' \
                   --no-configuration-cache --stacktrace \
                   -Dorg.gradle.internal.repository.max.retries=10 \
                   -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1 || drew=0
