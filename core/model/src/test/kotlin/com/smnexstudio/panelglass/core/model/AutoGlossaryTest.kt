@@ -1195,6 +1195,36 @@ class AutoGlossaryTest {
     }
 
     /**
+     * The chapters an older candidate was counted in take a side too, so they belong in the majority's denominator.
+     *
+     * A row can hold a candidate the build is not asking about this time. Its chapters are still chapters that said a
+     * rendering of this term, and leaving them out made a stored rendering that two of eight chapters say look like the
+     * majority of three.
+     */
+    @Test fun theChaptersOfAnOlderCandidateArePartOfTheMajorityToo() {
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true,
+            targetDissent = 1, targetDissentValue = "ميناء", seenChapters = listOf("4", "5", "6", "7", "8"),
+        )
+        val pairs = listOf(
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينة",
+            "ミナ が来た" to "ثم مينة",
+        ) + List(5) { "ミナ が来た" to "ثم ميناء" }
+
+        val written = AutoGlossary.plan(
+            series, listOf(row), mina, pairs, fresh = true,
+            chapterOf = listOf("3", "3", "3", "1", "2", "4", "5", "6", "7", "8"),
+        ).add.single()
+
+        assertEquals(1, written.targetDissent, "the older candidate's chapters were left out of the denominator")
+        assertEquals(listOf("3"), written.seenChapters)
+        assertEquals("مينة", written.target)
+    }
+
+    /**
      * A rendering repeated for its own reasons does not outvote the lines that carry it once.
      *
      * One line says the term once and the candidate rendering four times: four occurrences of a common word are not four

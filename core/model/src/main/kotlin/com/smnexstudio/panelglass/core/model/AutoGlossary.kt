@@ -391,11 +391,15 @@ object AutoGlossary {
                 val candidate = mineOwn.targetDissentValue
                 val backed = chaptersBacking(source, target, pairs, chapterOf, candidate, rivals = listOf(mineOwn.target))
                 val storedBacked = chaptersBacking(source, mineOwn.target, pairs, chapterOf, candidate, rivals = listOf(target))
-                // The chapters that took a side on this term - the ones that said either rendering. Not every chapter
-                // the window holds: a chapter that never mentions the term is not evidence about which rendering the
-                // series uses, and counting it would thin the stored rendering's share until a window that reaches over
-                // many chapters could never show it as the majority it is.
-                val tookASide = (backed?.size ?: 0) + (storedBacked?.size ?: 0)
+                // The chapters that took a side on this term - the ones that said a rendering the row is holding: the
+                // build's answer, the stored rendering, and the candidate being counted when it is a third one. Not
+                // every chapter the window holds: a chapter that never mentions the term is not evidence about which
+                // rendering the series uses, and counting it would thin the stored rendering's share until a window
+                // that reaches over many chapters could never show it as the majority it is.
+                val candidateBacked = candidate
+                    ?.takeIf { key(it) != key(target) && key(it) != key(mineOwn.target) }
+                    ?.let { chaptersBacking(source, it, pairs, chapterOf, it, rivals = listOf(target, mineOwn.target)) }
+                val tookASide = (backed?.size ?: 0) + (storedBacked?.size ?: 0) + (candidateBacked?.size ?: 0)
                 val rendering = when {
                     // The list could not be read, so the count behind it is lost too: nothing is counted, and the build
                     // records the chapters it can see as a fresh baseline. Read as empty it would count every chapter of
