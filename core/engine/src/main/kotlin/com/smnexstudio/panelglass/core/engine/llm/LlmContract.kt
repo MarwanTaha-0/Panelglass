@@ -83,6 +83,10 @@ object LlmContract {
         append("- kind SFX: a short comic onomatopoeia in the ").append(req.tgt.displayName)
         append(" comic style (e.g. SLAM, KRAKOOM, ba-dump, thud), never a literal description. Keep it under 12 characters.\n")
         append("- Never leave an item untranslated and never merge or split items.\n")
+        // A comic font can draw its question mark so close to a P that the on-device OCR reads the letter, and the reader
+        // gets a statement where the page asks a question. This is the one repair the prompt asks for, and it is here
+        // rather than in the reader's notes so it holds for every series and costs none of their characters.
+        append("- OCR may misread punctuation: a word that ends with a stray capital P is usually a misread question mark. If the sentence reads as a question, restore the ? and drop the P.\n")
         // The page's own numbers are read, not translated: a model writing an Arabic target turns 12 into ١٢ on its
         // own, and every number the app draws itself is kept in Western digits for the same reason.
         append("- Keep numbers in Western digits (0-9): never Arabic-Indic (٠١٢) or full-width (０１２) shapes.\n")
