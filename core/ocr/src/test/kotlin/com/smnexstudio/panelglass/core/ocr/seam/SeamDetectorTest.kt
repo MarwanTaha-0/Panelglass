@@ -184,12 +184,12 @@ class SeamDetectorTest {
     fun aLineTallerThanTheComputeGuardLeavesTheBoundaryAlone() {
         val (above, below) = crossingPair(200, 90, 120)
         val tall = SeamTextLine(IntRect(85, -500, 125, 900))
-        val verdict = SeamDetector.compare(above, below, config, { listOf(tall) }, pageHeight = 1600)
+        val verdict = SeamDetector.compare(above, below, config, pageHeight = 1600) { listOf(tall) }
         assertEquals(SeamVerdict.Kind.CLEAN, verdict.kind, "a 1400px box over a 1600px page is not an element")
         assertTrue(verdict.reason.orEmpty().contains("compute guard"), verdict.reason)
 
         val ordinary = SeamTextLine(IntRect(85, 60, 125, 70))
-        val cut = SeamDetector.compare(above, below, config, { listOf(ordinary) }, pageHeight = 1600)
+        val cut = SeamDetector.compare(above, below, config, pageHeight = 1600) { listOf(ordinary) }
         assertEquals(SeamVerdict.Kind.CUT, cut.kind, "an ordinary line is not touched by the guard")
     }
 

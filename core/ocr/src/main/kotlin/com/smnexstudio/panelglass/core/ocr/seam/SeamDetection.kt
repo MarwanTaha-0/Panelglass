@@ -195,8 +195,8 @@ object SeamDetector {
         above: EdgeImage,
         below: EdgeImage,
         config: SeamConfig,
-        lines: SeamLineMapper = SeamLineMapper.NONE,
         pageHeight: Int = 0,
+        lines: SeamLineMapper = SeamLineMapper.NONE,
     ): SeamVerdict {
         if (!config.isSet) return SeamVerdict.skipped("thresholds unset")
         if (kotlin.math.abs(above.width - below.width) > config.widthTolerancePx) {
@@ -597,7 +597,7 @@ class SeamScanner(
             if (abovePage != null && above != null) {
                 val top = read(page, false, config.stripRows)
                 if (top != null) {
-                    val verdict = SeamDetector.compare(above, top, config, lines, page.height)
+                    val verdict = SeamDetector.compare(above, top, config, page.height, lines)
                     if (verdict.isCut) {
                         val named = if (verdict.kind == SeamVerdict.Kind.AMBIGUOUS) {
                             verdict.copy(reason = "${abovePage.label} -> ${page.label}: ${verdict.reason}")
