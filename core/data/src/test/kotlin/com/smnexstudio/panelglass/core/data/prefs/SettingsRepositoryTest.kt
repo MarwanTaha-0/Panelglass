@@ -285,6 +285,45 @@ class SettingsRepositoryTest {
         assertEquals("m-two", repo.current().modelFor(EngineId.CUSTOM))
     }
 
+    /**
+     * A run keeps the key he picked and puts it back when it ends.
+     *
+     * A run may follow the key that is answering, so he can see which one is working; the key he chose is his, so it is
+     * stored before the run starts and restored when the run ends - the stored value survives a killed process, and a
+     * chapter that starts later does not overwrite it.
+     */
+    @Test fun aRunKeepsHisOwnKeyAndPutsItBack() = runBlocking {
+        val one = CustomAiEntry("c1", "https://one.example/v1", "m-one", 1)
+        val two = CustomAiEntry("c2", "https://two.example/v1", "m-two", 2)
+        repo.setCustomKeys(listOf(one, two))
+        repo.setCustomSelectedKey("c1")
+
+        repo.rememberCustomSelectionForTheRun()
+        // What the run's own ladder does when it moves off a model.
+        repo.setCustomSelectedKey("c2")
+        // A later chapter of the same run does not overwrite what it started with.
+        repo.rememberCustomSelectionForTheRun()
+        assertEquals("c2", repo.current().customSelectedId)
+
+        repo.restoreCustomSelection()
+
+        assertEquals("c1", repo.current().customSelectedId, "his own key did not come back")
+        assertEquals("m-one", repo.current().modelFor(EngineId.CUSTOM), "the address an older version reads did not follow")
+    }
+
+    /** A phone he never picked a key on gets no pick back: the head of his order is a real answer. */
+    @Test fun aRunOnAPhoneWithNoPickPutsBackNoPick() = runBlocking {
+        val one = CustomAiEntry("c1", "https://one.example/v1", "m-one", 1)
+        val two = CustomAiEntry("c2", "https://two.example/v1", "m-two", 2)
+        repo.setCustomKeys(listOf(one, two))
+
+        repo.rememberCustomSelectionForTheRun()
+        repo.setCustomSelectedKey("c2")
+        repo.restoreCustomSelection()
+
+        assertEquals(null, repo.current().customSelectedId, "a pick appeared where he had made none")
+    }
+
     /** A key he deletes is forgotten by the selection, so it never points at an entry that has gone. */
     @Test fun deletingTheSelectedKeyClearsThePick() = runBlocking {
         val one = CustomAiEntry("c1", "https://one.example/v1", "m-one", 1)

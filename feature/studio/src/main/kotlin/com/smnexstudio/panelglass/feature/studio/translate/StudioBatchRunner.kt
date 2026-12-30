@@ -24,6 +24,8 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancelAndJoin
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -486,6 +488,9 @@ class StudioBatchRunner @Inject constructor(
                     // The batch's own pause decides, both ways: a fresh batch must not inherit a pause left on the gate by
                     // a chapter he started by hand, or by a batch that was put away while it was paused.
                     if (from.paused) translator.pauseBatch() else translator.resumeBatch()
+                    // His key, kept for the whole batch: the run moves the tick to the key that is answering, and this is
+                    // what the end puts back. Kept once, so a resumed batch still restores the key he picked before it.
+                    settings.rememberCustomSelectionForTheRun()
                     drive(from)
                 }
             } catch (e: CancellationException) {
@@ -499,6 +504,10 @@ class StudioBatchRunner @Inject constructor(
                 Log.w(TAG, "batch stopped by an unexpected error", t)
                 stop(t)
             } finally {
+                // Whatever ended the drive - finished, failed or cancelled - his own key comes back, and before the batch
+                // behind this one starts, which keeps its own starting point. Marwan's rule: the tick follows the key that
+                // is working while a batch exists, and his pick returns when the batch ends.
+                withContext(NonCancellable) { settings.restoreCustomSelection() }
                 // Whatever ended the drive, the batch behind it gets its turn. In a finally so a failure cannot leave a
                 // queued batch waiting on a drive that will never run again.
                 startNextWaiting()

@@ -491,7 +491,9 @@ class StudioTranslatorTest {
             "the run's own log says it moved: ${RunLog.snapshot().takeLast(3)}",
             RunLog.snapshot().any { it.contains("model moved: c1 -> c2") },
         )
-        assertEquals("the selection was not rewritten by the move", "c1", settings.current().customSelectedId)
+        // The tick follows the key the run is on, so he can see which one is answering. His own pick is kept for the
+        // end of the batch, which is where it comes back (aBatchThatEndsPutsHisOwnKeyBack).
+        assertEquals("the tick did not follow the model the batch moved to", "c2", settings.current().customSelectedId)
         assertEquals(
             "the model that spent its quota was asked about one page, and the batch moved off it",
             listOf("p1"),

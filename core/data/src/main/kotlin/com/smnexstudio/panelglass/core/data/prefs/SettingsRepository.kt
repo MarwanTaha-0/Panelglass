@@ -90,6 +90,15 @@ private val CUSTOM_KEYS_MIGRATED = booleanPreferencesKey("customKeysMigrated")
 
 /** The two Custom AI selections of an older version have been merged into the one key this version translates with. */
 private val CUSTOM_SELECTION_MERGED = booleanPreferencesKey("customSelectionMerged")
+
+/** The key he had selected before a run started, so a run that moved it can put his own back when it ends. */
+private val CUSTOM_SELECTION_BEFORE_RUN = stringPreferencesKey("customSelectionBeforeRun")
+
+/**
+ * What a run stores for "he had picked no key": the head of his order is a real answer, and an absent value has to mean
+ * "no run is holding one" instead. Entry ids are `c1`, `c2`, ... so this can never be one of them.
+ */
+private const val NO_CUSTOM_SELECTION = "-"
 private val CUSTOM_MODEL_LISTS = stringPreferencesKey("customModelLists")
 
 /** The capability map is plain JSON too: a map of entry id to model id to a short token. */
@@ -1462,6 +1471,37 @@ class SettingsRepository @Inject constructor(
         }
     }
 
+    /**
+     * Keeps the key he has selected now, because a batch is about to move it.
+     *
+     * Written once, when a batch starts, and never overwritten while one is going: a batch of twelve chapters saves the
+     * key he picked before the first of them, and that is the one it puts back. Stored rather than remembered, so a
+     * process killed mid-batch still knows what his own pick was - the batch stays resumable, and the restore waits for
+     * it to finish or be cancelled.
+     */
+    suspend fun rememberCustomSelectionForTheRun() {
+        dataStore.edit { p ->
+            if (p[CUSTOM_SELECTION_BEFORE_RUN] != null) return@edit
+            p[CUSTOM_SELECTION_BEFORE_RUN] = p[K.customSelectedId] ?: NO_CUSTOM_SELECTION
+        }
+    }
+
+    /**
+     * Puts back the key he had selected before the batch, and forgets it.
+     *
+     * Called where a batch ends - its own drive, when it finishes, fails or is cancelled. Nothing calls it at start-up on
+     * purpose: a batch a killed process left resumable keeps the key it was working with, so carrying on continues on
+     * that key, and his own comes back when the batch does end.
+     */
+    suspend fun restoreCustomSelection() {
+        dataStore.edit { p ->
+            val saved = p[CUSTOM_SELECTION_BEFORE_RUN] ?: return@edit
+            p.remove(CUSTOM_SELECTION_BEFORE_RUN)
+            if (saved == NO_CUSTOM_SELECTION) p.remove(K.customSelectedId) else p[K.customSelectedId] = saved
+            mirrorCustomAddress(p, customKeysOf(p[K.customKeys]), p[K.customSelectedId])
+        }
+    }
+
     /** Which entry the app translates with; null puts it back at the head of his order. */
     suspend fun setCustomSelectedKey(id: String?) {
         dataStore.edit { p ->
@@ -1646,7 +1686,7 @@ class SettingsRepository @Inject constructor(
          * back so the restore screen can say it stayed this phone's.
          */
         private val NOT_FROM_A_FILE: Set<Preferences.Key<*>> = setOf(
-            K.readerEngine, K.batchEngine, K.customBaseUrl, K.customKeys, K.customSelectedId,
+            K.readerEngine, K.batchEngine, K.customBaseUrl, K.customKeys, K.customSelectedId, CUSTOM_SELECTION_BEFORE_RUN,
             K.autoSwitchCustom, K.translateOnOpen, K.autoGlossary, K.adBlock, K.prefetchWifiOnly,
             K.downloadWifiOnly, K.sendImages,
         )

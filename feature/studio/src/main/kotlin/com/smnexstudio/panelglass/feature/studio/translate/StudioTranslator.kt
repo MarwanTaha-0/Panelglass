@@ -618,11 +618,14 @@ class StudioTranslator @Inject constructor(
         // on his order, and if that one fails too the first model he has that has not been tried at all. False when every
         // model has been tried. The direction is his rule, and it is not "down": a step back is what a model that has
         // stopped answering sends the batch to, because the model in front of it is the one that was just refused.
-        fun moveOn(): Boolean {
+        suspend fun moveOn(): Boolean {
             val next = models?.step() ?: return false
             val from = cfg.customEntryId
             models = next
             cfg = cfg.copy(customEntryId = next.current)
+            // The tick on the engines list follows the key the run is actually on, so he can see which one is answering.
+            // His own pick is kept for the end of the run (SettingsRepository.restoreCustomSelection).
+            settings.setCustomSelectedKey(next.current)
             inARow = 0
             // Said in the run's own log: the sheet shows the chapter's state, and this is the one line that says the
             // batch moved off a model by itself, and which model it moved to.

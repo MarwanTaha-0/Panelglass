@@ -24,6 +24,7 @@ import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.Chapter
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
@@ -200,6 +201,36 @@ class StudioBatchRunnerTest {
             open.await()
             paused(null)
         }
+    }
+
+    /**
+     * A batch that ends puts his own key back.
+     *
+     * While a batch exists the tick follows the key that is answering, so he can see which one is working; the key he
+     * picked is his, and it comes back when the batch finishes or is cancelled. A batch a killed process left resumable
+     * keeps the working key instead - the restore waits for the batch, not for the next open.
+     */
+    @Test fun aBatchThatEndsPutsHisOwnKeyBack() = runBlocking<Unit> {
+        val ch = chapter(2)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setCustomSelectedKey("c1")
+        val gate = HoldingGate()
+        val translator = translator().also { it.gate = gate }
+        val runner = runnerFor(translator)
+        runner.start(listOf(ch))
+        withTimeout(10_000) { translator.runs.first { it[ch]?.paused == PauseReason.USER } }
+        // What the run's own ladder does when it moves off a model: the tick follows the key that is answering.
+        settings.setCustomSelectedKey("c2")
+
+        gate.open.complete(Unit)
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        assertEquals("his own key did not come back when the batch ended", "c1", settings.current().customSelectedId)
     }
 
     @Test fun chaptersAreTranslatedInTheOrderTheyWerePicked() = runBlocking<Unit> {
