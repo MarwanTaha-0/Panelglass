@@ -207,6 +207,52 @@ fun composePage(page: IntArray, pageWidth: Int, pageHeight: Int, patch: SeamPatc
     return out
 }
 
+/**
+ * One stored seam unit: its key, the element it carries, the two patches split at the seam row, and the box each page's
+ * detector must ignore.
+ */
+data class SeamUnitRecord(
+    val key: String,
+    val unit: SeamUnit,
+    val band: SeamBandGeometry,
+    /** The band cropped tight to the element plus its margin: what the model reads. */
+    val tight: IntRect,
+    val abovePatch: SeamPatch,
+    val belowPatch: SeamPatch,
+    /** What the upper page ignores, in that page's own rows; null when the element sits entirely below the seam. */
+    val aboveIgnore: IntRect?,
+    /** What the lower page ignores, in that page's own rows. */
+    val belowIgnore: IntRect?,
+)
+
+/**
+ * Builds the record for one seam unit from the joined band.
+ *
+ * The band is dilated before it is split, the crop is tight to the element so a neighbouring line cannot be read into
+ * it, and the ignore boxes are the element's own box split at the seam row: the pages give up exactly what the unit
+ * carries and nothing else.
+ */
+fun buildSeamRecord(
+    key: SeamUnitKey,
+    unit: SeamUnit,
+    band: SeamBandGeometry,
+    joined: IntArray,
+    marginPx: Int,
+    dilateRadiusPx: Int,
+): SeamUnitRecord {
+    val (abovePatch, belowPatch) = splitAtSeam(joined, band, dilateRadiusPx)
+    return SeamUnitRecord(
+        key = key.canonical(),
+        unit = unit,
+        band = band,
+        tight = tightBand(unit.line, band, marginPx),
+        abovePatch = abovePatch,
+        belowPatch = belowPatch,
+        aboveIgnore = ignoreRegion(unit.line, band, above = true),
+        belowIgnore = ignoreRegion(unit.line, band, above = false),
+    )
+}
+
 /** What an export must still be after a seam layer is composed into it. */
 data class SeamExportShape(val width: Int, val height: Int, val comicInfoPageCount: Int)
 

@@ -185,6 +185,27 @@ class SeamUnitTest {
         assertTrue(failed, "a patch that runs past the page is a bug, not a clip")
     }
 
+    /** The record ties the key, the tight crop, the two patches and the two ignore boxes together. */
+    @Test
+    fun aRecordCarriesTheKeyTheCropThePatchesAndTheIgnoreBoxes() {
+        val band = SeamBandGeometry(width = 10, rows = 8, seamRowInBand = 4)
+        val joined = IntArray(80)
+        for (y in 3..5) for (x in 2..6) joined[y * 10 + x] = 0xFF00FF00.toInt()
+        val pages = SeamPage(java.io.File("/tmp/377-072.png"), 10, 800, "072") to
+            SeamPage(java.io.File("/tmp/377-073.png"), 10, 800, "073")
+        val unit = SeamUnit(pages.first, pages.second, IntRect(2, 2, 7, 6), SeamUnitSource.LINE_BOX)
+
+        val record = buildSeamRecord(key(), unit, band, joined, marginPx = 1, dilateRadiusPx = 0)
+
+        assertEquals(key().canonical(), record.key)
+        assertEquals(IntRect(1, 1, 8, 7), record.tight, "the crop is the element plus a one pixel margin")
+        assertEquals(8, record.abovePatch.height + record.belowPatch.height, "the two patches cover the band")
+        assertEquals(4, record.abovePatch.height)
+        assertEquals(4, record.belowPatch.pageRowTop)
+        assertEquals(IntRect(2, 2, 7, 4), record.aboveIgnore, "the upper page ignores the element's own rows above the seam")
+        assertEquals(IntRect(2, 0, 7, 2), record.belowIgnore, "the lower page ignores rows 0..2, which are band rows 4..6")
+    }
+
     @Test
     fun anExportKeepsItsShape() {
         val shape = SeamExportShape(width = 940, height = 1943, comicInfoPageCount = 77)
