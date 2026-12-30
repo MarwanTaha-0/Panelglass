@@ -2,7 +2,7 @@
   "formatVersion": 1,
   "database": {
     "version": 17,
-    "identityHash": "5dae01ba128d729e92b0ee90abe98be4",
+    "identityHash": "7aa6fc5ca7c6c9ddb727f7cc02708632",
     "entities": [
       {
         "tableName": "sites",
@@ -151,7 +151,7 @@
       },
       {
         "tableName": "glossary",
-        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `seriesKey` TEXT NOT NULL, `source` TEXT NOT NULL, `target` TEXT NOT NULL, `pronoun` TEXT, `auto` INTEGER NOT NULL DEFAULT 0, `suggestion` TEXT, `pronounDissent` INTEGER NOT NULL DEFAULT 0, `pronounDissentValue` TEXT, `targetDissent` INTEGER NOT NULL DEFAULT 0, `targetDissentValue` TEXT, `seenChapters` TEXT NOT NULL DEFAULT '', `uncertain` INTEGER NOT NULL DEFAULT 0)",
+        "createSql": "CREATE TABLE IF NOT EXISTS `${TABLE_NAME}` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `seriesKey` TEXT NOT NULL, `source` TEXT NOT NULL, `target` TEXT NOT NULL, `pronoun` TEXT, `auto` INTEGER NOT NULL DEFAULT 0, `suggestion` TEXT, `pronounDissent` INTEGER NOT NULL DEFAULT 0, `pronounDissentValue` TEXT, `targetDissent` INTEGER NOT NULL DEFAULT 0, `targetDissentValue` TEXT, `seenChapters` TEXT NOT NULL DEFAULT '-1', `uncertain` INTEGER NOT NULL DEFAULT 0)",
         "fields": [
           {
             "fieldPath": "id",
@@ -223,7 +223,7 @@
             "columnName": "seenChapters",
             "affinity": "TEXT",
             "notNull": true,
-            "defaultValue": "''"
+            "defaultValue": "'-1'"
           },
           {
             "fieldPath": "uncertain",
@@ -952,7 +952,7 @@
     ],
     "setupQueries": [
       "CREATE TABLE IF NOT EXISTS room_master_table (id INTEGER PRIMARY KEY,identity_hash TEXT)",
-      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '5dae01ba128d729e92b0ee90abe98be4')"
+      "INSERT OR REPLACE INTO room_master_table (id,identity_hash) VALUES(42, '7aa6fc5ca7c6c9ddb727f7cc02708632')"
     ]
   }
 }
