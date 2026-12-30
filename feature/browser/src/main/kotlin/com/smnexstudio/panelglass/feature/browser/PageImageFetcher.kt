@@ -134,20 +134,29 @@ class PageImageFetcher(
 
     internal suspend fun fetchImage(identity: String): FetchedImage? = fetchAttempt(identity)?.image
 
+    /**
+     * The address a fetch is on, moved as it follows redirects.
+     *
+     * A hop that fails has to name the address it was asking rather than the one the fetch began at: after a redirect
+     * those are two different hosts, and a report of the one it left is a report about somebody else's page. Held per
+     * call, never on the fetcher: the prepare-ahead queue fetches other pages beside this one.
+     */
+    private class Asked(var address: String)
+
     internal suspend fun fetchAttempt(identity: String): FetchAttempt? {
         refusal = null
         val url = pageImageUrl(identity) ?: return null
         return withContext(Dispatchers.IO) {
+            val asked = Asked(url)
             // Cancellation is not evidence that a site refused the fetch.
             try {
-                get(url)
+                get(url, asked)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 refusal = e.javaClass.simpleName
                 Log.i(PREFETCH_LOG_TAG, "prefetch image failed=${e.javaClass.simpleName}")
-                // The address it was asking when the connection gave out: still the address this fetch was refused at.
-                FetchAttempt(url, null)
+                FetchAttempt(asked.address, null)
             }
         }
     }
@@ -159,7 +168,7 @@ class PageImageFetcher(
      * follows without it: the bytes are still worth having, and the cookies are not the target's to see. A hop from
      * https down to plain http is not followed at all, because everything after it would be readable on the wire.
      */
-    private fun get(url: String): FetchAttempt? {
+    private fun get(url: String, asked: Asked): FetchAttempt? {
         var target: HttpUrl = url.toHttpUrlOrNull() ?: return null
         var credentialed = true
         // The page this fetch is made for. Its own address is what a browser sends inside the site and cuts to the origin
@@ -216,6 +225,7 @@ class PageImageFetcher(
                         RedirectHop.SAME_ORIGIN -> Unit
                     }
                     target = next
+                    asked.address = target.toString()
                     return@use
                 }
                 if (!response.isSuccessful) {

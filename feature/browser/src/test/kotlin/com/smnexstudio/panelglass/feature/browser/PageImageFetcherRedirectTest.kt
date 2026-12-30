@@ -5,6 +5,7 @@ import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import okhttp3.mockwebserver.SocketPolicy
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -58,6 +59,24 @@ class PageImageFetcherRedirectTest {
 
         assertEquals(site.url("/page.png").toString(), attempt?.from)
         assertNull("a refused fetch produced an image", attempt?.image)
+    }
+
+    /**
+     * A fetch cut after a redirect names the address it had moved to, not the one it began at.
+     *
+     * The failure path answered with the address the fetch was aimed at, so a redirect to another address followed by a
+     * connection that gave out produced a report about the site's own URL rather than the one that refused it.
+     */
+    @Test
+    fun aFetchCutAfterARedirectNamesTheAddressItHadMovedTo() {
+        val site = server()
+        site.enqueue(MockResponse().setResponseCode(302).addHeader("Location", site.url("/moved.png").toString()))
+        site.enqueue(MockResponse().setSocketPolicy(SocketPolicy.DISCONNECT_AT_START))
+
+        val attempt = runBlocking { fetcher().fetchAttempt(site.url("/page.png").toString()) }
+
+        assertEquals(site.url("/moved.png").toString(), attempt?.from)
+        assertNull("a cut fetch produced an image", attempt?.image)
     }
 
     /** Nothing that is not an http(s) page is asked, so there is no address to name. */
