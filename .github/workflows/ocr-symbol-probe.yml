@@ -48,7 +48,5 @@ jobs:
           disable-animations: true
           script: |
             adb logcat -c
-            ./gradlew :core:ocr:connectedDebugAndroidTest \
-              -Pandroid.testInstrumentationRunnerArguments.class=com.smnexstudio.panelglass.core.ocr.SymbolProbeTest \
-              --no-configuration-cache
+            ./gradlew :core:ocr:connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=com.smnexstudio.panelglass.core.ocr.SymbolProbeTest --no-configuration-cache
             adb logcat -d -s SymbolProbe:* | tail -400
