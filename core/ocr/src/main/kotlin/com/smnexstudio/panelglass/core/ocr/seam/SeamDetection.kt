@@ -420,7 +420,7 @@ object SeamDetector {
     }
 
     /** The share of the shorter ink span that the two rows have in common: whether they sit in one band. */
-    private fun spanOverlap(a: Band.InkRow, b: Band.InkRow): Float {
+    private fun spanOverlap(a: InkRow, b: InkRow): Float {
         val lo = maxOf(a.first, b.first)
         val hi = minOf(a.last, b.last)
         val shared = (hi - lo + 1).coerceAtLeast(0)
