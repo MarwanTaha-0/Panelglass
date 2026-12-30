@@ -27,7 +27,7 @@ object CallBudget {
      * per call, not per page, so a page of sixty bubbles still goes as two calls - the second one carrying the unit.
      */
     fun take(
-        items: Int, isImage: (Int) -> Boolean, reserveItems: Int = 0, reserveImages: Int = 0,
+        items: Int, reserveItems: Int = 0, reserveImages: Int = 0, isImage: (Int) -> Boolean,
     ): Int {
         if (items <= 0) return 0
         val itemCap = (MAX_ITEMS - reserveItems).coerceAtLeast(1)

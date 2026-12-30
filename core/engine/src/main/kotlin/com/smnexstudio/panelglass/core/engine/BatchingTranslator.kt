@@ -301,9 +301,10 @@ class BatchingTranslator @Inject constructor(
         // its page instead of costing a call of its own.
         val seamWaiting = lane.items.any { it.optional }
         val take = CallBudget.take(
-            lane.items.size, { lane.items[it].read },
+            lane.items.size,
             reserveItems = if (seamWaiting) 1 else 0,
             reserveImages = if (seamWaiting) 1 else 0,
+            isImage = { lane.items[it].read },
         )
         val members = ArrayList(lane.items.subList(0, take))
         lane.items.subList(0, take).clear()

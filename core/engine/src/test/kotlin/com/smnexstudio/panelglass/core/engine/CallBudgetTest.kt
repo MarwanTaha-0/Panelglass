@@ -32,21 +32,21 @@ class CallBudgetTest {
     @Test fun aSeamWaitingBehindItsPageKeepsOneItemSlot() {
         // Sixty bubbles and the unit that rides last: the call takes 59, so the unit is in the next call with the last
         // bubble instead of a call of its own.
-        assertEquals(59, CallBudget.take(61, { false }, reserveItems = 1))
-        assertEquals(1, CallBudget.take(1, { false }, reserveItems = 1))
+        assertEquals(59, CallBudget.take(61, reserveItems = 1, isImage = { false }))
+        assertEquals(1, CallBudget.take(1, reserveItems = 1, isImage = { false }))
     }
 
     @Test fun aSeamKeepsOnePictureSlotToo() {
         // Eight crops fill a call; one slot is kept for the unit, which is itself a crop.
-        assertEquals(7, CallBudget.take(20, { true }, reserveImages = 1))
+        assertEquals(7, CallBudget.take(20, reserveImages = 1, isImage = { true }))
         // Nothing to reserve means the cap is the cap.
-        assertEquals(8, CallBudget.take(20, { true }))
+        assertEquals(8, CallBudget.take(20) { true })
     }
 
     @Test fun aReservationNeverStallsTheCall() {
         // Even with the whole call reserved, a non-empty lane still makes progress.
-        assertEquals(1, CallBudget.take(5, { false }, reserveItems = CallBudget.MAX_ITEMS))
-        assertEquals(1, CallBudget.take(5, { true }, reserveImages = CallBudget.MAX_IMAGES))
+        assertEquals(1, CallBudget.take(5, reserveItems = CallBudget.MAX_ITEMS, isImage = { false }))
+        assertEquals(1, CallBudget.take(5, reserveImages = CallBudget.MAX_IMAGES, isImage = { true }))
     }
 
     @Test fun everyItemIsPlannedExactlyOnce() {
