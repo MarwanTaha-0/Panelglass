@@ -389,8 +389,8 @@ object AutoGlossary {
                 // starts its own list and its own count, and the stored rendering coming back - in this build's own
                 // answer, or in any chapter it read - takes the candidate away, with the list and the count.
                 val candidate = mineOwn.targetDissentValue
-                val backed = chaptersBacking(source, target, pairs, chapterOf, candidate)
-                val storedBacked = chaptersBacking(source, mineOwn.target, pairs, chapterOf, candidate)
+                val backed = chaptersBacking(source, target, pairs, chapterOf, candidate, rivals = listOf(mineOwn.target))
+                val storedBacked = chaptersBacking(source, mineOwn.target, pairs, chapterOf, candidate, rivals = listOf(target))
                 val rendering = when {
                     // The chapters could not be read: nothing is counted and nothing changes. Read as empty they would
                     // count every chapter of the series over again.
@@ -509,9 +509,9 @@ object AutoGlossary {
     /**
      * The chapters of [pairs] that back [target] as [source]'s rendering, or null when the caller gave no chapters.
      *
-     * A chapter backs one rendering: the one it says most often in its own lines. Two renderings in one chapter are
-     * therefore one chapter's evidence and not two, and a chapter that has both the stored rendering and a candidate
-     * gives itself to one of them. On a tie the rendering already being counted ([candidate]) keeps the chapter - it has
+     * A chapter backs one rendering: the one it says most often in its own lines, out of the renderings in play -
+     * [target], [candidate] and [rivals]. Two renderings in one chapter are therefore one chapter's evidence and not
+     * two, and a chapter that has both the stored rendering and a candidate gives itself to one of them. On a tie the rendering already being counted ([candidate]) keeps the chapter - it has
      * the count behind it - and on a tie again the rendering whose line comes first in the chapter takes it.
      *
      * The answer does not depend on the order the chapters are read in: each chapter is decided from its own lines.
@@ -525,9 +525,15 @@ object AutoGlossary {
         pairs: List<Pair<String, String>>,
         chapterOf: List<String>?,
         candidate: String?,
+        rivals: List<String> = emptyList(),
     ): Set<String>? {
         val chapters = chapterOf?.takeIf { it.size == pairs.size } ?: return null
         val wanted = key(target)
+        // The renderings a chapter may be decided among: the one this build answered, the one being counted, and the
+        // row's own. A line's translation is a whole sentence, so a chapter is matched against these rather than
+        // against whatever text follows the term.
+        val renderings = LinkedHashMap<String, String>()
+        for (r in listOf(target) + listOfNotNull(candidate) + rivals) renderings.getOrPut(key(r)) { r }
         val back = LinkedHashSet<String>()
         // Each chapter's own lines, in the order the series wrote them.
         val byChapter = LinkedHashMap<String, MutableList<Int>>()
@@ -539,9 +545,11 @@ object AutoGlossary {
                 val line = pairs[i]
                 val mentions = GlossaryMatch.count(source, line.first)
                 if (mentions <= 0) continue
-                val rendering = key(line.second)
-                said[rendering] = (said[rendering] ?: 0) + mentions
-                if (rendering !in firstAt) firstAt[rendering] = i
+                for ((rendering, text) in renderings) {
+                    if (GlossaryMatch.count(text, line.second) <= 0) continue
+                    said[rendering] = (said[rendering] ?: 0) + mentions
+                    if (rendering !in firstAt) firstAt[rendering] = i
+                }
             }
             if (said.isEmpty()) continue
             val most = said.values.max()
