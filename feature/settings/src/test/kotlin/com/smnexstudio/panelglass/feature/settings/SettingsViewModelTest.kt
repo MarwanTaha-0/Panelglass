@@ -222,6 +222,12 @@ class SettingsViewModelTest {
         assertTrue("the box never asked a server: ${s.failure}", attempted.isNotEmpty())
         assertEquals("the box asked a key that is not the one he selected", listOf("two.example"), attempted.distinct())
         val via = s.via.orEmpty()
+        // The line names the engine that answered, not the row he pressed: it used to read "Preferred engine for
+        // batches" about a call Custom AI answered.
+        assertTrue(
+            "the line names the setting rather than the engine that answered: $via",
+            via.startsWith(com.smnexstudio.panelglass.core.model.EngineId.CUSTOM.displayName),
+        )
         assertTrue("the line does not name the key that answered: $via", via.contains("Custom AI 2"))
         assertTrue("the line does not name the key's model: $via", via.contains("m-two"))
     }

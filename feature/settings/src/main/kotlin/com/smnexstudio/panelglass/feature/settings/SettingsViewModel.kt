@@ -1599,16 +1599,14 @@ class SettingsViewModel @Inject constructor(
                         _tryState.update { it.copy(running = false, failure = EngineFailure.Network(engine.id, NetworkKind.TIMEOUT)) }
                         return@launch
                     }
-                // What answered, named the way he names it: which choice this box tested, the key of that choice, its
-                // model, and the time it took. The engine's own name alone named neither the key nor the choice, so a
-                // Try could read as one key while another one answered it.
-                val choice = context.getString(
-                    if (target == EngineTarget.BATCHES) UiR.string.set_engine_batches else UiR.string.set_engine_browsing,
-                )
-                val named = entry?.let { CustomAiEntry.label(it.number) } ?: out.engine.uiName(context)
+                // What answered, named as the engine it is: its own name, then the key of it when the answer came from
+                // one of his own, its model, and the time it took. The row he pressed used to be named here instead,
+                // which read "Preferred engine for batches" about a call that Custom AI answered.
+                val named = entry?.let { CustomAiEntry.label(it.number) }
                 val model = entry?.model?.takeIf { it.isNotBlank() }
                     ?: s.modelFor(out.engine).takeIf { out.engine.hasModel }
-                val via = listOfNotNull(choice, named, model, "${out.elapsedMs} ms").joinToString(" · ")
+                val via = listOfNotNull(out.engine.uiName(context), named, model, "${out.elapsedMs} ms")
+                    .joinToString(" · ")
                 _tryState.update { it.copy(running = false, output = out.items.firstOrNull()?.text ?: "", via = via) }
             } catch (e: EngineException) {
                 _tryState.update { it.copy(running = false, failure = e.failure) }

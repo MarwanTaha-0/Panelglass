@@ -56,7 +56,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.Settings
-import androidx.compose.ui.res.stringResource
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.themeBackground
@@ -1270,9 +1269,8 @@ class SettingsStorageScreenshotTest {
             TryState(
                 input = "こんにちは",
                 output = "Hello there",
-                via = listOf(
-                    stringResource(UiR.string.set_engine_batches), "Custom AI 2", "gpt-4.1-mini", "412 ms",
-                ).joinToString(" · "),
+                // The words the box builds: the engine that answered, the key of it, its model, and the time.
+                via = listOf(EngineId.CUSTOM.uiName(), "Custom AI 2", "gpt-4.1-mini", "412 ms").joinToString(" · "),
             ),
             onInput = {}, onRun = {}, onAddKey = {}, onUseOnDevice = {}, onDownloadPacks = {},
         )
