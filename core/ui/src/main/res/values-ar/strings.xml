@@ -910,6 +910,8 @@
     <!-- Settings › Translation: the automatic glossary build only; turning it off deletes nothing. -->
     <string name="set_auto_glossary">بناء القاموس تلقائيًا</string>
     <string name="set_auto_glossary_note">يبني قاموس السلسلة لوحده بعد كل شابتر يخلص. إطفاؤه مايمسحش أي مصطلح متخزّن، والبناء اليدوي من الاستوديو شغال زي ما هو.</string>
+    <string name="set_seams">اقرأ الصفحة المقطوعة كصفحة واحدة</string>
+    <string name="set_seams_note">بيلاقي الحدود اللي اتقطعت فيها صفحة واحدة نصين، وبيشيل السطر المقطوع على الحدّ كعنصر لوحده. إطفاؤه هو السلوك القديم بالحرف: مفيش فحص ومفيش قراءات زيادة. نفس المفتاح موجود في نافذة بدء الباتش.</string>
     <string name="set_page_languages">اللغات والملاحظات والمؤثرات الصوتية</string>
     <string name="set_page_languages_short">اللغات والملاحظات</string>
     <string name="set_page_languages_sub">%1$s ← %2$s · المؤثرات الصوتية: %3$s</string>

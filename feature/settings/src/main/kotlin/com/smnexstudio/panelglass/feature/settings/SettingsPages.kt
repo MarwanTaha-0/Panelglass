@@ -215,6 +215,13 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
                 stringResource(UiR.string.set_auto_glossary), s.autoGlossary,
                 secondary = stringResource(UiR.string.set_auto_glossary_note),
             ) { vm.setAutoGlossary(it) }
+            CardDivider()
+            // Reading a page that was sliced in two as one page. One stored setting, also shown where a batch starts,
+            // so the two places can only agree. Off is exactly the behaviour before the feature.
+            ToggleCardRow(
+                stringResource(UiR.string.set_seams), s.seamsEnabled,
+                secondary = stringResource(UiR.string.set_seams_note),
+            ) { vm.setSeamsEnabled(it) }
         }
 
         // The discs below are the batch choice: a batch is what a list of engines is picked for, and the engine a page

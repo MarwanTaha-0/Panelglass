@@ -207,6 +207,9 @@ class MihonViewModel @Inject constructor(
     val current: StateFlow<Settings> = settings.settings.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), Settings())
 
     fun setSfxMode(v: SfxMode) = viewModelScope.launch { settings.setSfxMode(v) }
+
+    /** The seam feature's one switch. Settings writes the same value, so the two places can only agree. */
+    fun setSeamsEnabled(v: Boolean) = viewModelScope.launch { settings.setSeamsEnabled(v) }
     fun setPatchQuality(v: Int) = viewModelScope.launch { settings.setPatchQuality(v) }
     fun setPagePixelBudget(v: Int) = viewModelScope.launch { settings.setPagePixelBudget(v) }
 

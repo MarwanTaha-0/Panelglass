@@ -87,6 +87,7 @@ class MihonSheetLayoutTest {
                                 fontChoices = FontChoices(emptyList(), null, {}, {}),
                                 onSetFont = { _, _ -> },
                                 onSetSfx = {},
+                                onSetSeams = {},
                                 onSetQuality = {},
                                 onSetBudget = {},
                                 onStart = {},

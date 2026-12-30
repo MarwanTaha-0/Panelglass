@@ -121,6 +121,8 @@ internal fun BatchSheet(
     fontChoices: FontChoices,
     onSetFont: (FontRole, String?) -> Unit,
     onSetSfx: (SfxMode) -> Unit,
+    /** The seam feature's one switch: the same setting Settings shows, written back through the same setter. */
+    onSetSeams: (Boolean) -> Unit,
     onSetQuality: (Int) -> Unit,
     onSetBudget: (Int) -> Unit,
     onStart: (List<Int>) -> Unit,
@@ -342,6 +344,13 @@ internal fun BatchSheetBody(
                 label = stringResource(UiR.string.studio_batch_range_switch),
                 checked = rangeOn,
                 onChecked = onToggleRange,
+            )
+            // Reading a page that was sliced in two as one page. It is the same stored setting Settings shows, so
+            // whichever place he sets it in, the batch he starts from here uses it. Off is exactly the old behaviour.
+            SheetSwitchRow(
+                label = stringResource(UiR.string.set_seams),
+                checked = settings.seamsEnabled,
+                onChecked = onSetSeams,
             )
             // Faded and inert until the switch is on: no tap, no picker, nothing that suggests it works.
             Row(Modifier.fillMaxWidth().alpha(if (rangeOn) 1f else DISABLED_ALPHA), horizontalArrangement = Arrangement.spacedBy(10.dp)) {

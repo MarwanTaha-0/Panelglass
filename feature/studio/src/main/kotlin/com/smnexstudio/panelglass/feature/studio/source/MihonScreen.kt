@@ -398,6 +398,7 @@ fun MihonScreen(
                 fontChoices = FontChoices(fontFavourites, null, vm::toggleFontFavourite, onManage = onOpenFonts),
                 onSetFont = vm::setFontFor,
                 onSetSfx = vm::setSfxMode,
+                onSetSeams = vm::setSeamsEnabled,
                 onSetQuality = vm::setPatchQuality,
                 onSetBudget = vm::setPagePixelBudget,
                 onStart = { chosen ->
