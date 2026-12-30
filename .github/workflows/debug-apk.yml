@@ -72,14 +72,6 @@ jobs:
           done
           exit 1
 
-      # TEMPORARY, removed in the commit after it: the Room schema this build exports, so the file for a new database
-      # version can be committed exactly as the build writes it rather than written by hand.
-      - name: Upload the exported schema
-        uses: actions/upload-artifact@v4
-        with:
-          name: room-schema
-          path: core/data/schemas/**
-
   apk:
     needs: compile
     runs-on: ubuntu-latest
