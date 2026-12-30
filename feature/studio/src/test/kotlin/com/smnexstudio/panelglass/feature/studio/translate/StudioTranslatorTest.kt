@@ -592,8 +592,16 @@ class StudioTranslatorTest {
         )
     }
 
-    /** A chapter he started by hand keeps the rule it had: one model, and three pages in a row stop it. */
-    @Test fun aChapterStartedByHandDoesNotMoveBetweenModels() = runBlocking {
+    /**
+     * A chapter he started by hand follows the same rule as a batch: three pages in a row move it on, and the three are
+     * asked again at the key it moved to.
+     *
+     * His call (Dec 30): a hand-started chapter used to keep one model and stop on the third page, so the same chapter
+     * behaved one way inside a batch and another way on its own. The assertions below are deliberately the batch test's,
+     * one for one, because the two paths are meant to be the same path now. One thing is not shared: a hand run has no
+     * end-of-run restore behind it, so it moves without writing the selection - the key he chose stays his.
+     */
+    @Test fun aChapterStartedByHandMovesAndAsksTheThreeAgainJustLikeABatch() = runBlocking {
         val ch = chapter(4)
         settings.setBatchEngine(EngineId.CUSTOM)
         settings.setCustomKeys(
@@ -604,12 +612,32 @@ class StudioTranslatorTest {
         )
         settings.setCustomSelectedKey("c1")
         stages.failOnEntry += "c1"
+        // A model that has stopped answering without saying so: each page's own failure, three in a row.
+        stages.failOnEntryWith = EngineFailure.Unavailable(EngineId.CUSTOM, "Watchdog: translate 45s")
         val t = translator()
 
         t.run(ch)
 
-        assertEquals(RunPhase.FAILED, t.runs.value.getValue(ch).phase)
-        assertTrue("nothing moved", RunLog.snapshot().none { it.contains("model moved") })
+        val run = t.runs.value.getValue(ch)
+        assertEquals("the chapter finished on the model it moved to", RunPhase.DONE, run.phase)
+        assertTrue(
+            "the run's own log says it moved: ${RunLog.snapshot().takeLast(3)}",
+            RunLog.snapshot().any { it.contains("model moved: c1 -> c2") },
+        )
+        assertEquals(
+            "it moved on the third page that failed in a row, not before it",
+            listOf("p1", "p2", "p3"),
+            stages.askedAt.filter { it.second == "c1" }.map { it.first }.distinct(),
+        )
+        assertEquals(
+            "all three that failed were asked again at the key it moved to, in their order, before the page after them",
+            listOf("p1", "p2", "p3", "p4"),
+            stages.askedAt.filter { it.second == "c2" }.map { it.first },
+        )
+        assertEquals("no page of the chapter is left as a page that failed", 0, run.failedPages)
+        assertEquals("every page of the chapter is translated", 4, run.done)
+        assertTrue("every page is translated in the library too", pages(ch).all { StudioStage.TRANSLATED in it.stages })
+        assertEquals("the key he chose was replaced by the one that answered", "c1", settings.current().customSelectedId)
     }
 
     @Test fun continuingSelectedPagesCannotRedoOrCleanAnyOtherPage() = runBlocking<Unit> {

@@ -509,13 +509,14 @@ class StudioTranslator @Inject constructor(
             // settle - so one chapter deleted mid-batch stopped the whole queue on a row nothing would ever finish.
             null -> { publish(ChapterRun(chapterId, RunPhase.CANCELLED)); return }
         }
-        // The models this chapter may move between, in his order, and where it is on them. A batch that keeps failing
-        // at one of his own Custom entries moves down this ladder instead of stopping the chapter over it: three pages
-        // in a row at one model is the point where the model, not the page, is the trouble. A chapter he started by
-        // hand, and every engine that is not his own list, keeps the rule it had.
+        // The models this chapter may move between, in his order, and where it is on them. A run that keeps failing at
+        // one of his own Custom entries moves down this ladder instead of stopping the chapter over it: three pages in a
+        // row at one model is the point where the model, not the page, is the trouble. A chapter he started by hand
+        // follows the same rule as a batch (his call, Dec 30) - the only runs without a ladder are the engines that are
+        // not his own list.
         val ladder = settings.current().let { s ->
             val order = s.customKeys.map { it.id }
-            if (batch && cfg.engineId == EngineId.CUSTOM && order.isNotEmpty()) {
+            if (cfg.engineId == EngineId.CUSTOM && order.isNotEmpty()) {
                 ModelLadder(order, current = cfg.customEntryId ?: order.first())
             } else {
                 null
@@ -624,8 +625,10 @@ class StudioTranslator @Inject constructor(
             models = next
             cfg = cfg.copy(customEntryId = next.current)
             // The tick on the engines list follows the key the run is actually on, so he can see which one is answering.
-            // His own pick is kept for the end of the run (SettingsRepository.restoreCustomSelection).
-            settings.setCustomSelectedKey(next.current)
+            // His own pick is kept for the end of the run (SettingsRepository.restoreCustomSelection). A chapter he
+            // started by hand has no end-of-run restore behind it, so its ladder moves without writing the selection:
+            // the key he chose stays his instead of being quietly replaced by the one that answered.
+            if (batch) settings.setCustomSelectedKey(next.current)
             inARow = 0
             // Said in the run's own log: the sheet shows the chapter's state, and this is the one line that says the
             // batch moved off a model by itself, and which model it moved to.
