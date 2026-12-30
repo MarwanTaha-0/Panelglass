@@ -1,0 +1,372 @@
+package com.smnexstudio.panelglass.core.ocr.seam
+
+import android.graphics.Bitmap
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Rect
+import com.smnexstudio.panelglass.core.model.IntRect
+import java.io.File
+
+/**
+ * What the seam detector is allowed to decide, in one place.
+ *
+ * Every threshold is unset in [UNSET], which is what the app holds until the labelled validation lands: an unset config
+ * makes the detector answer [SeamVerdict.Kind.SKIPPED] rather than guess, so nothing changes for him until the numbers
+ * are real. [PROVISIONAL] is the set the fixture tests run on - it separates the seven pages he sent, and it is not a
+ * claim about anything else.
+ *
+ * [stripRows] how many rows of each page are read at the seam. [bandRows] how far from the seam a mark may reach and
+ * still be counted: a crossing element is bounded inside the band, art is not. [contrast] is a luminance deviation from
+ * a local box blur of [blurRadius], which marks strokes on a light bubble *and* white strokes on dark art - a darkness
+ * mask scores zero on the second, which is what made the offline experiment miss "LET US LIVE?". [minComponentArea] and
+ * [maxComponentWidthShare] are the cap: a mark smaller than that, or wider than that share of the page, is noise or page
+ * furniture, not lettering. [maxCrossingComponents] is how many crossing elements one unit may describe; a seam that
+ * cuts two answers [SeamVerdict.Kind.AMBIGUOUS] instead of quietly taking the bigger one.
+ */
+data class SeamConfig(
+    val stripRows: Int = 0,
+    val bandRows: Int = 0,
+    val contrast: Float = 0f,
+    val blurRadius: Int = 0,
+    val minComponentArea: Int = 0,
+    val maxComponentWidthShare: Float = 0f,
+    val maxCrossingComponents: Int = 0,
+    /** Two images of one sliced page are the same width; this is the pixel slack the equality check allows. */
+    val widthTolerancePx: Int = 0,
+) {
+    /** Whether every value the detector needs has been set. */
+    val isSet: Boolean
+        get() = stripRows > 0 && bandRows > 0 && contrast > 0f && blurRadius > 0 && minComponentArea > 0 &&
+            maxComponentWidthShare > 0f && maxCrossingComponents > 0
+
+    companion object {
+        /** What the app holds until validation lands: nothing is decided, nothing changes. */
+        val UNSET = SeamConfig()
+
+        /** The set the fixture tests run on. Provisional: the labelled validation replaces it. */
+        val PROVISIONAL = SeamConfig(
+            stripRows = 64,
+            bandRows = 16,
+            contrast = 50f,
+            blurRadius = 2,
+            minComponentArea = 60,
+            maxComponentWidthShare = 0.6f,
+            maxCrossingComponents = 1,
+            widthTolerancePx = 1,
+        )
+    }
+}
+
+/**
+ * One page's edge, luminance only, in the page's own pixel columns.
+ *
+ * [pixels] is row-major from the top of the strip: [height] rows of [width]. Nothing else of the page is held, which is
+ * what keeps a chapter's scan to one strip at a time instead of a chapter of masks.
+ */
+class EdgeImage(val width: Int, val height: Int, val pixels: IntArray) {
+    init {
+        require(width > 0 && height > 0) { "an edge strip has rows" }
+        require(pixels.size == width * height) { "pixels are width*height" }
+    }
+
+    fun luminance(x: Int, y: Int): Int = pixels[y * width + x]
+}
+
+/**
+ * What the detector found at one seam.
+ *
+ * [crossings] are boxes in the joined strip's coordinates: x in the page's columns, y from the top row of the upper
+ * strip with the boundary at that strip's height. A caller holding the pages maps them back with the page's own offset.
+ */
+data class SeamVerdict(
+    val kind: Kind,
+    val crossings: List<IntRect> = emptyList(),
+    val reason: String? = null,
+) {
+    enum class Kind {
+        /** Nothing crosses the seam: the two pages are separate. */
+        CLEAN,
+
+        /** One crossing element, inside the cap. */
+        CUT,
+
+        /** More crossing elements than the config allows: the caller bails out rather than handling one of them. */
+        AMBIGUOUS,
+
+        /** Not decided: thresholds unset, widths that cannot be one page, or an edge that could not be read. */
+        SKIPPED,
+    }
+
+    /** Whether the seam carries something across, whether or not it is a single element. */
+    val isCut: Boolean get() = kind == Kind.CUT || kind == Kind.AMBIGUOUS
+
+    companion object {
+        fun clean() = SeamVerdict(Kind.CLEAN)
+        fun skipped(reason: String) = SeamVerdict(Kind.SKIPPED, reason = reason)
+    }
+}
+
+/**
+ * Finds the seams where one page was sliced into two images.
+ *
+ * The rule is the plan's, and it is deliberately cheap and deliberately dumb: it says *that* something crosses the
+ * boundary. What that something is, and which page owns it, is the app's text detector's decision later - shape cannot
+ * do it (the offline experiment got 11 of 19 text crossings and 6 of 14 sound effects), so this module never tries.
+ *
+ * Three conditions, in order:
+ * - **C1** the two rows that touch the boundary carry contrast on both sides of it;
+ * - **C2** one component has pixels on both sides - the marks line up across the boundary rather than meeting it;
+ * - **C3** that component is inside the cap: big enough to be lettering, not wider than
+ *   [SeamConfig.maxComponentWidthShare] of the page, not taller than the band.
+ *
+ * Every component that satisfies C2 and C3 is returned, not only the largest: a seam that cuts two elements answers
+ * [SeamVerdict.Kind.AMBIGUOUS], because handling the bigger one silently would move half of a picture.
+ */
+object SeamDetector {
+
+    fun compare(above: EdgeImage, below: EdgeImage, config: SeamConfig): SeamVerdict {
+        if (!config.isSet) return SeamVerdict.skipped("thresholds unset")
+        if (kotlin.math.abs(above.width - below.width) > config.widthTolerancePx) {
+            return SeamVerdict.skipped("widths differ: ${above.width} and ${below.width}")
+        }
+        val width = above.width
+        val seam = above.height
+        val rows = above.height + below.height
+        val top = (seam - config.bandRows).coerceAtLeast(0)
+        val bottom = (seam + config.bandRows).coerceAtMost(rows)
+        if (bottom - top < 2) return SeamVerdict.skipped("band holds no rows")
+
+        val band = Band(mask(above, below, top, bottom, config), width, top, bottom - top)
+        // C1: the boundary carries contrast on both of its sides.
+        if (!band.hasInk(seam - 1) || !band.hasInk(seam)) return SeamVerdict.clean()
+
+        // C2 and C3: the components that cross the boundary, inside the cap.
+        val capWidth = (width * config.maxComponentWidthShare).toInt()
+        val maxHeight = config.bandRows * 2
+        val crossings = ArrayList<IntRect>()
+        for (c in band.components()) {
+            if (!c.crosses(seam)) continue
+            if (c.area < config.minComponentArea) continue
+            if (c.rect.width > capWidth || c.rect.height > maxHeight) continue
+            crossings += c.rect
+        }
+        return when {
+            crossings.isEmpty() -> SeamVerdict.clean()
+            crossings.size > config.maxCrossingComponents ->
+                SeamVerdict(SeamVerdict.Kind.AMBIGUOUS, crossings.sortedBy { it.left })
+            else -> SeamVerdict(SeamVerdict.Kind.CUT, crossings)
+        }
+    }
+
+    /**
+     * The contrast mask over the band: a pixel is marked when its luminance is far from the average of its
+     * neighbourhood. White lettering on a black bubble and black lettering on a white one are the same case here, which
+     * a darkness threshold cannot do, and flat art stays unmarked because its neighbourhood is the same colour.
+     */
+    private fun mask(above: EdgeImage, below: EdgeImage, top: Int, bottom: Int, config: SeamConfig): BooleanArray {
+        val width = above.width
+        val rows = bottom - top
+        val out = BooleanArray(width * rows)
+        val r = config.blurRadius
+        for (y in top until bottom) {
+            for (x in 0 until width) {
+                var sum = 0
+                var n = 0
+                for (dy in -r..r) {
+                    val yy = y + dy
+                    if (yy < 0 || yy >= above.height + below.height) continue
+                    for (dx in -r..r) {
+                        val xx = x + dx
+                        if (xx < 0 || xx >= width) continue
+                        sum += luminanceAt(above, below, xx, yy)
+                        n++
+                    }
+                }
+                val local = sum.toFloat() / n
+                if (kotlin.math.abs(luminanceAt(above, below, x, y) - local) > config.contrast) {
+                    out[(y - top) * width + x] = true
+                }
+            }
+        }
+        return out
+    }
+
+    private fun luminanceAt(above: EdgeImage, below: EdgeImage, x: Int, y: Int): Int =
+        if (y < above.height) above.luminance(x, y) else below.luminance(x, y - above.height)
+
+    /** The band's own rows, so nothing outside it is ever looked at or kept. */
+    private class Band(val mask: BooleanArray, val width: Int, val top: Int, val rows: Int) {
+
+        /** Whether the joined strip's [pageRow] carries any contrast inside the band. */
+        fun hasInk(pageRow: Int): Boolean {
+            val y = pageRow - top
+            if (y < 0 || y >= rows) return false
+            val base = y * width
+            for (x in 0 until width) if (mask[base + x]) return true
+            return false
+        }
+
+        /** Eight-connected marks in the band, each with its box, area and the rows it reaches. */
+        fun components(): List<Comp> {
+            val seen = BooleanArray(mask.size)
+            val out = ArrayList<Comp>()
+            val stack = ArrayDeque<Int>()
+            for (start in mask.indices) {
+                if (!mask[start] || seen[start]) continue
+                stack.clear()
+                stack.addLast(start)
+                seen[start] = true
+                var left = Int.MAX_VALUE
+                var right = Int.MIN_VALUE
+                var firstRow = Int.MAX_VALUE
+                var lastRow = Int.MIN_VALUE
+                var area = 0
+                while (stack.isNotEmpty()) {
+                    val i = stack.removeLast()
+                    val x = i % width
+                    val y = i / width
+                    area++
+                    if (x < left) left = x
+                    if (x > right) right = x
+                    if (y < firstRow) firstRow = y
+                    if (y > lastRow) lastRow = y
+                    for (dy in -1..1) {
+                        val ny = y + dy
+                        if (ny < 0 || ny >= rows) continue
+                        for (dx in -1..1) {
+                            val nx = x + dx
+                            if (nx < 0 || nx >= width) continue
+                            val ni = ny * width + nx
+                            if (mask[ni] && !seen[ni]) {
+                                seen[ni] = true
+                                stack.addLast(ni)
+                            }
+                        }
+                    }
+                }
+                out += Comp(
+                    IntRect(left, top + firstRow, right + 1, top + lastRow + 1),
+                    area,
+                    (top + firstRow)..(top + lastRow),
+                )
+            }
+            return out
+        }
+    }
+
+    /** One connected mark in the band: its box in the joined strip, its area, and the rows it reaches. */
+    class Comp(val rect: IntRect, val area: Int, val rows: IntRange) {
+        fun crosses(seam: Int): Boolean = rows.first <= seam - 1 && rows.last >= seam
+    }
+}
+
+/** One page of a chapter, as the scan needs it: where it is and how wide it is. */
+data class SeamPage(val file: File, val width: Int, val height: Int, val label: String = file.name)
+
+/** A seam the detector flagged, with the boxes that cross it. */
+data class SeamCandidate(val above: SeamPage, val below: SeamPage, val verdict: SeamVerdict)
+
+/**
+ * Walks a chapter's pages in their natural order and reports the seams that carry something across.
+ *
+ * One strip per page is held at a time: the bottom strip of the page just read, until the next page's top strip is read
+ * and compared, and then only the new one. Two full pages are never decoded at once and no chapter-wide mask exists.
+ *
+ * The read is two-stage on purpose. The cheap pre-check reads a few rows at each edge and asks C1's question of them; a
+ * pair that fails it costs two slivers and no component work, which is what makes 88 seams affordable on a phone.
+ */
+class SeamScanner(
+    private val config: SeamConfig,
+    private val read: (SeamPage, Boolean, Int) -> EdgeImage? = { page, fromBottom, rows ->
+        readEdge(page.file, fromBottom, rows)
+    },
+) {
+    /** Rows the pre-check reads: enough to see contrast on the boundary row itself. */
+    private val preCheckRows = 4
+
+    fun scan(pages: List<SeamPage>): List<SeamCandidate> {
+        if (!config.isSet) return emptyList()
+        val out = ArrayList<SeamCandidate>()
+        var previous: SeamPage? = null
+        var previousBottom: EdgeImage? = null
+        for (page in pages) {
+            val abovePage = previous
+            val above = previousBottom
+            if (abovePage != null && above != null) {
+                val top = read(page, false, config.stripRows)
+                if (top != null) {
+                    val verdict = SeamDetector.compare(above, top, config)
+                    if (verdict.isCut) out += SeamCandidate(abovePage, page, verdict)
+                }
+            }
+            // The page just read replaces the strip held for the one before it: never two, never a whole chapter.
+            previous = page
+            previousBottom = if (preCheck(page)) read(page, true, config.stripRows) else null
+        }
+        return out
+    }
+
+    /** C1's cheap half: does this page's bottom edge carry contrast at all? A sliver, no components. */
+    private fun preCheck(page: SeamPage): Boolean {
+        val sliver = read(page, true, preCheckRows) ?: return false
+        for (y in 0 until sliver.height) {
+            for (x in 0 until sliver.width) {
+                val here = sliver.luminance(x, y)
+                val right = if (x + 1 < sliver.width) sliver.luminance(x + 1, y) else here
+                val down = if (y + 1 < sliver.height) sliver.luminance(x, y + 1) else here
+                if (kotlin.math.abs(here - right) > config.contrast || kotlin.math.abs(here - down) > config.contrast) {
+                    return true
+                }
+            }
+        }
+        return false
+    }
+}
+
+/**
+ * Reads [rows] rows of one page's edge with [BitmapRegionDecoder], so the rest of the page is never decoded.
+ *
+ * [fromBottom] reads the last [rows] rows, the side that faces the page after it; otherwise the first [rows]. Null when
+ * the file cannot be opened or is shorter than asked: a page that cannot be read is a seam nothing is decided about,
+ * not a failure of the chapter.
+ */
+fun readEdge(file: File, fromBottom: Boolean, rows: Int): EdgeImage? {
+    if (rows <= 0 || !file.isFile) return null
+    val decoder = try {
+        @Suppress("DEPRECATION")
+        BitmapRegionDecoder.newInstance(file.absolutePath, false)
+    } catch (e: Exception) {
+        return null
+    }
+    try {
+        val w = decoder.width
+        val h = decoder.height
+        if (w <= 0 || h <= 0) return null
+        val take = rows.coerceAtMost(h)
+        val top = if (fromBottom) h - take else 0
+        val bitmap = decoder.decodeRegion(Rect(0, top, w, top + take), null) ?: return null
+        try {
+            return toEdge(bitmap)
+        } finally {
+            bitmap.recycle()
+        }
+    } finally {
+        decoder.recycle()
+    }
+}
+
+/** Luminance rows of a bitmap, as the detector wants them. */
+fun toEdge(bitmap: Bitmap): EdgeImage {
+    val w = bitmap.width
+    val h = bitmap.height
+    val pixels = IntArray(w * h)
+    bitmap.getPixels(pixels, 0, w, 0, 0, w, h)
+    val lum = IntArray(w * h)
+    for (i in pixels.indices) {
+        val p = pixels[i]
+        val r = (p shr 16) and 0xFF
+        val g = (p shr 8) and 0xFF
+        val b = p and 0xFF
+        lum[i] = (r * 299 + g * 587 + b * 114) / 1000
+    }
+    return EdgeImage(w, h, lum)
+}
