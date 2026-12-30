@@ -491,7 +491,17 @@ class StudioBatchRunner @Inject constructor(
                     // His key, kept for the whole batch: the run moves the tick to the key that is answering, and this is
                     // what the end puts back. Kept once, so a resumed batch still restores the key he picked before it.
                     settings.rememberCustomSelectionForTheRun()
-                    drive(from)
+                    try {
+                        drive(from)
+                    } finally {
+                        // Whatever ended this drive - finished, failed or cancelled - his own key comes back here, under
+                        // the same lock a start takes. Outside it, the restore could land after the next batch had
+                        // already remembered its own starting point: the old drive would put his key back in the middle
+                        // of the new run, and the new run's own end would find nothing left to restore. Inside, a batch
+                        // can only remember after this restore is written, so the room is handed over with his key
+                        // already his again and the next run keeps its own until its own end.
+                        withContext(NonCancellable) { settings.restoreCustomSelection() }
+                    }
                 }
             } catch (e: CancellationException) {
                 // A cancel is the user's, and it has already written the queue it wants: it goes on, not through [stop].
@@ -504,10 +514,6 @@ class StudioBatchRunner @Inject constructor(
                 Log.w(TAG, "batch stopped by an unexpected error", t)
                 stop(t)
             } finally {
-                // Whatever ended the drive - finished, failed or cancelled - his own key comes back, and before the batch
-                // behind this one starts, which keeps its own starting point. Marwan's rule: the tick follows the key that
-                // is working while a batch exists, and his pick returns when the batch ends.
-                withContext(NonCancellable) { settings.restoreCustomSelection() }
                 // Whatever ended the drive, the batch behind it gets its turn. In a finally so a failure cannot leave a
                 // queued batch waiting on a drive that will never run again.
                 startNextWaiting()

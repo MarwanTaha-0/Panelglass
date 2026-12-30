@@ -233,6 +233,47 @@ class StudioBatchRunnerTest {
         assertEquals("his own key did not come back when the batch ended", "c1", settings.current().customSelectedId)
     }
 
+    /**
+     * A cancel that hands the room to a waiting batch leaves the restore to the batch that is still going.
+     *
+     * The cancelled drive puts his key back on its way out, and the batch behind it keeps its own until its own end. With
+     * that restore outside the lock a start takes, the two could cross: the new run remembered its starting point, then
+     * the old drive wrote his key back in the middle of it, and the new run's end found nothing left to restore - so the
+     * key the second batch had moved to stayed as though it were his.
+     */
+    @Test fun aCancelThatHandsTheRoomOnLeavesTheRestoreToTheRunStillGoing() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setCustomSelectedKey("c1")
+        val gate = HoldingGate()
+        val translator = translator().also { it.gate = gate }
+        val runner = runnerFor(translator)
+        runner.start(listOf(first))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+        runner.start(listOf(second))
+        runner.cancelNow()
+        // The batch behind it is the one on screen and its own run has begun, which is after it has remembered his key
+        // for itself - the step the old drive's restore has to come before.
+        withTimeout(20_000) { translator.runs.first { it[second]?.paused == PauseReason.USER } }
+        // What that run's own ladder does when it moves off a model.
+        settings.setCustomSelectedKey("c2")
+        gate.open.complete(Unit)
+        withTimeout(20_000) { translated(second) }
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        assertEquals(
+            "his own key did not come back when the last batch ended",
+            "c1",
+            settings.current().customSelectedId,
+        )
+    }
+
     @Test fun chaptersAreTranslatedInTheOrderTheyWerePicked() = runBlocking<Unit> {
         val first = chapter(2)
         val second = chapter(2)
