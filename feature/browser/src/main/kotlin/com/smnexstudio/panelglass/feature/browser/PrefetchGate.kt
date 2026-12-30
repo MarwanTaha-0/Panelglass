@@ -137,12 +137,13 @@ internal fun imageAtCentre(
     if (covering.isNotEmpty()) {
         // Two images can cover the middle of the screen where one ends and the next begins, and both hold the middle
         // point itself: weighing each by how far the middle is inside it gave every covering image nothing, so the first
-        // one in the map won. What separates them is how much of the screen each one fills, so the one holding the
-        // larger part of the visible page wins, and two of the same size go to the one whose own middle is nearer.
+        // one in the map won. What separates them is how much of the visible page each one spans, so the larger one
+        // wins, and two of the same size go to the one whose own middle is nearer.
         val top = scrollY / scale
         val bottom = (scrollY + viewportHeight) / scale
-        // How much of the screen it holds: its visible height times its width. Height alone called a narrow strip and the
-        // page it sits on equal where they crossed the middle together, and the strip is not what he is reading.
+        // Its visible height times its own width. The width is the image's, not a clipped part of the screen - where the
+        // screen sits across the page is not known here - and it is what separates a page from a narrow strip crossing
+        // the middle beside it, which height alone weighed the same.
         fun held(r: IntRect): Float =
             (minOf(r.bottom.toFloat(), bottom) - maxOf(r.top.toFloat(), top)) * r.width
         return covering.entries
