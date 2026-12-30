@@ -738,45 +738,135 @@ class AutoGlossaryTest {
         assertEquals("مينه", changed.target, "four builds with a chapter behind them did not replace the stored rendering")
     }
 
-    /**
-     * A rendering said in one chapter never replaces the row, however many builds read it.
-     *
-     * The window is the newest pairs, so a series that finished four chapters without saying the term still hands the
-     * same old lines to every build: four builds over one chapter's phrasing is one chapter's phrasing read four times.
-     */
-    @Test fun aRenderingSaidInOneChapterNeverReplacesTheStoredOne() {
-        var row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
-        val pairs = List(3) { "ミナ が来た" to "ثم مينه" }
-        val oneChapter = List(3) { 7L }
-        val found = listOf(AutoGlossary.Term("ミナ", "مينه", 3))
+    /** The lines of one build: the term in [termChapters], and one line of another term for each of [otherChapters]. */
+    private fun buildLines(termChapters: List<Long>, otherChapters: List<Long> = emptyList()): List<Pair<String, String>> =
+        termChapters.map { "ミナ が来た" to "ثم مينه" } + otherChapters.map { "ギルド が来た" to "ثم الغرفة" }
 
-        repeat(AutoGlossary.TARGET_CORROBORATION * 2) {
-            val plan = AutoGlossary.plan(
-                series, listOf(row), found, pairs, tgt = Lang.AR, fresh = true, chapterOf = oneChapter,
-            )
-            assertTrue(plan.add.isEmpty(), "one chapter's rendering replaced the row: " + plan.add.map { it.target })
-            assertEquals(listOf("ミナ"), plan.keep)
+    private fun buildChapters(termChapters: List<Long>, otherChapters: List<Long> = emptyList()): List<Long> =
+        termChapters + otherChapters
+
+    private val mina = listOf(AutoGlossary.Term("ミナ", "مينه", 3))
+
+    /**
+     * A build that reads the term in chapters the row was already counted in moves nothing.
+     *
+     * The pairs a build reads are the newest lines of the series, so a chapter stays in that window while it is the
+     * newest thing there: four builds over it are one chapter's phrasing read four times, and four chapters that
+     * finished without saying the term have said nothing about it.
+     */
+    @Test fun fourChaptersWithoutTheTermMoveNothing() {
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf(1L, 2L),
+        )
+        val pairs = buildLines(termChapters = listOf(1L, 1L, 2L), otherChapters = listOf(3L, 4L, 5L, 6L))
+        val chapterOf = buildChapters(termChapters = listOf(1L, 1L, 2L), otherChapters = listOf(3L, 4L, 5L, 6L))
+
+        repeat(AutoGlossary.TARGET_CORROBORATION) {
+            val plan = AutoGlossary.plan(series, listOf(row), mina, pairs, fresh = true, chapterOf = chapterOf)
+            assertTrue(plan.add.isEmpty(), "chapters already counted moved the count: " + plan.add.map { it.targetDissent })
         }
     }
 
-    /** Two chapters saying it is the series speaking, and that is what the four builds are allowed to count. */
-    @Test fun aRenderingSaidInTwoChaptersCountsTowardsTheReplacement() {
-        var row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
-        val pairs = List(3) { "ミナ が来た" to "ثم مينه" }
-        val twoChapters = listOf(7L, 7L, 8L)
-        val found = listOf(AutoGlossary.Term("ミナ", "مينه", 3))
+    /**
+     * The gap Muse found: the two old chapters still in the window say the term, four chapters finished since do not.
+     *
+     * The series' own answer has not changed - the same old lines are read again - so the count stands where it was: it
+     * is neither raised by the new chapters nor cleared by them.
+     */
+    @Test fun newChaptersThatDoNotSayTheTermLeaveTheCountStanding() {
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true,
+            targetDissent = 2, targetDissentValue = "مينه", seenChapters = listOf(1L, 2L),
+        )
+        val pairs = buildLines(termChapters = listOf(1L, 1L, 2L), otherChapters = listOf(3L, 4L, 5L, 6L))
+        val chapterOf = buildChapters(termChapters = listOf(1L, 1L, 2L), otherChapters = listOf(3L, 4L, 5L, 6L))
 
-        repeat(AutoGlossary.TARGET_CORROBORATION - 1) {
-            row = AutoGlossary.plan(
-                series, listOf(row), found, pairs, tgt = Lang.AR, fresh = true, chapterOf = twoChapters,
-            ).add.single()
+        val plan = AutoGlossary.plan(series, listOf(row), mina, pairs, fresh = true, chapterOf = chapterOf)
+
+        assertTrue(plan.add.isEmpty(), "the count moved on a build that read nothing new about the term")
+    }
+
+    /** Four chapters that really say it: one count each, and the fourth replaces the stored rendering. */
+    @Test fun fourChaptersSayingItReplaceTheStoredRendering() {
+        var row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf(1L),
+        )
+
+        for (chapter in 2L..4L) {
+            val plan = AutoGlossary.plan(
+                series, listOf(row), mina, buildLines(listOf(chapter, chapter, chapter)),
+                fresh = true, chapterOf = buildChapters(listOf(chapter, chapter, chapter)),
+            )
+            row = plan.add.single()
+            assertEquals((chapter - 1).toInt(), row.targetDissent, "the count after chapter " + chapter)
             assertEquals("مينة", row.target)
         }
-        val changed = AutoGlossary.plan(
-            series, listOf(row), found, pairs, tgt = Lang.AR, fresh = true, chapterOf = twoChapters,
+
+        val last = AutoGlossary.plan(
+            series, listOf(row), mina, buildLines(listOf(5L, 5L, 5L)),
+            fresh = true, chapterOf = buildChapters(listOf(5L, 5L, 5L)),
         ).add.single()
 
-        assertEquals("مينه", changed.target, "four builds over two chapters did not replace the rendering")
+        assertEquals("مينه", last.target, "four chapters saying it did not replace the stored rendering")
+        assertEquals(0, last.targetDissent)
+    }
+
+    /** The same chapter read by four builds is one chapter, so it counts once. */
+    @Test fun theSameChapterCountsOnceHoweverManyBuildsReadIt() {
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf(1L),
+        )
+        val pairs = buildLines(listOf(5L, 5L, 5L))
+        val chapterOf = buildChapters(listOf(5L, 5L, 5L))
+
+        val first = AutoGlossary.plan(series, listOf(row), mina, pairs, fresh = true, chapterOf = chapterOf).add.single()
+        assertEquals(1, first.targetDissent)
+        assertEquals(listOf(1L, 5L), first.seenChapters)
+
+        repeat(3) {
+            val again = AutoGlossary.plan(series, listOf(first), mina, pairs, fresh = true, chapterOf = chapterOf)
+            assertTrue(again.add.isEmpty(), "a chapter already counted was counted again")
+        }
+    }
+
+    /** Re-translating a chapter does not count a second time, and a new one still does. */
+    @Test fun aChapterCountedOnceIsNotCountedAgainWhenItIsTranslatedAgain() {
+        var row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf(1L),
+        )
+
+        row = AutoGlossary.plan(
+            series, listOf(row), mina, buildLines(listOf(5L, 5L, 5L)), fresh = true, chapterOf = buildChapters(listOf(5L, 5L, 5L)),
+        ).add.single()
+        assertEquals(1, row.targetDissent)
+
+        row = AutoGlossary.plan(
+            series, listOf(row), mina, buildLines(listOf(5L, 5L, 6L)), fresh = true, chapterOf = buildChapters(listOf(5L, 5L, 6L)),
+        ).add.single()
+        assertEquals(2, row.targetDissent, "a new chapter did not count")
+
+        val again = AutoGlossary.plan(
+            series, listOf(row), mina, buildLines(listOf(6L, 6L, 6L)), fresh = true, chapterOf = buildChapters(listOf(6L, 6L, 6L)),
+        )
+        assertTrue(again.add.isEmpty(), "a chapter already counted was counted again")
+    }
+
+    /**
+     * A row written before the chapters were recorded starts empty, and its first build records rather than counts.
+     *
+     * The upgrade is not a reading: counting the first build after it would make a new install's first look at an old
+     * row evidence the series never gave.
+     */
+    @Test fun aRowFromBeforeTheUpgradeRecordsItsChaptersWithoutCountingThem() {
+        val row = GlossaryEntry(id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true)
+        val pairs = buildLines(listOf(3L, 4L, 4L))
+        val chapterOf = buildChapters(listOf(3L, 4L, 4L))
+
+        val recorded = AutoGlossary.plan(series, listOf(row), mina, pairs, fresh = true, chapterOf = chapterOf).add.single()
+
+        assertEquals("مينة", recorded.target, "the first build after the upgrade replaced the row")
+        assertEquals(0, recorded.targetDissent)
+        assertEquals(listOf(3L, 4L), recorded.seenChapters)
     }
 
     /** A build that reads the stored rendering again forgets what was counting towards another one. */

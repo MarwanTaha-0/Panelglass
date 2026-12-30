@@ -27,7 +27,7 @@ import com.smnexstudio.panelglass.core.model.UserFont
  */
 object DbSchema {
     /** Bump this with the annotation; everything that needs the number reads it here. */
-    const val VERSION = 16
+    const val VERSION = 17
 }
 
 @Database(
@@ -70,6 +70,7 @@ abstract class PanelglassDb : RoomDatabase() {
             arrayOf(
                 MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
                 MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
+                MIGRATION_16_17,
             )
     }
 }
@@ -108,6 +109,19 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
     override fun migrate(db: SupportSQLiteDatabase) {
         db.execSQL("ALTER TABLE `glossary` ADD COLUMN `targetDissent` INTEGER NOT NULL DEFAULT 0")
         db.execSQL("ALTER TABLE `glossary` ADD COLUMN `targetDissentValue` TEXT")
+    }
+}
+
+/**
+ * 16 -> 17: the chapters a row's reading was already counted in.
+ *
+ * Additive and defaulted to the empty list. A row written before this has no record of the chapters it was counted in,
+ * and guessing them would make the upgrade itself evidence: the first build after it records what it finds and counts
+ * nothing. No table is rebuilt and no row is touched.
+ */
+val MIGRATION_16_17 = object : Migration(16, 17) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `glossary` ADD COLUMN `seenChapters` TEXT NOT NULL DEFAULT ''")
     }
 }
 

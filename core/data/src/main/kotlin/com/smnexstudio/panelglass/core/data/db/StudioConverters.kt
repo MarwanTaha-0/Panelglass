@@ -34,6 +34,10 @@ class StudioConverters {
     @TypeConverter fun sfxToText(v: SfxEdit?): String? = v?.let { json.encodeToString(it) }
     @TypeConverter fun textToSfx(v: String?): SfxEdit? = v?.let { runCatching { json.decodeFromString<SfxEdit>(retiredSfxModes(it)) }.getOrNull() }
 
+    /** Chapter ids of a glossary row's reading, comma separated: small numbers, and a list nobody sorts by. */
+    @TypeConverter fun chaptersToText(v: List<Long>): String = v.joinToString(",")
+    @TypeConverter fun textToChapters(v: String): List<Long> = v.split(',').mapNotNull { it.trim().toLongOrNull() }
+
     @TypeConverter fun stringMapToText(v: Map<String, String>): String = json.encodeToString(v)
     @TypeConverter fun textToStringMap(v: String): Map<String, String> =
         runCatching { json.decodeFromString<Map<String, String>>(v) }.getOrDefault(emptyMap())

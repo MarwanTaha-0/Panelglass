@@ -175,6 +175,16 @@ data class GlossaryEntry(
     /** The rendering those builds read, when it is not the one stored: the count only counts the same answer. */
     val targetDissentValue: String? = null,
     /**
+     * The chapters this row's reading has already been counted in, by chapter id.
+     *
+     * A build that reads the term in a chapter that is not here is new evidence. The same chapter read again is not: the
+     * pairs a build reads are the newest lines of the series, so a chapter stays in that window for a while, and four
+     * builds over it are one chapter's phrasing read four times. The list grows as builds read the term, and a row
+     * written before the column existed starts empty - the first build after the upgrade records the chapters it finds
+     * without counting them, because the upgrade itself is not a reading.
+     */
+    @ColumnInfo(defaultValue = "''") val seenChapters: List<Long> = emptyList(),
+    /**
      * True for an automatic term a build did not find, which is kept rather than deleted.
      *
      * A term leaves the glossary when the series has stopped saying it, and that takes more than one reply missing it:
