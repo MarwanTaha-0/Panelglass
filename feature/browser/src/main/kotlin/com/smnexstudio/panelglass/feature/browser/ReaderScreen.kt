@@ -151,10 +151,10 @@ internal fun prefetchWhyText(why: PrefetchWhy): Int = when (why) {
     PrefetchWhy.START_TRANSLATION -> UiR.string.prefetch_live_start
     PrefetchWhy.CHECK_PENDING -> UiR.string.prefetch_live_check
     PrefetchWhy.READING_CHAPTER -> UiR.string.prefetch_live_read
+    PrefetchWhy.SCANNING -> UiR.string.prefetch_live_scanning
     PrefetchWhy.NO_CHAPTER_IMAGES -> UiR.string.prefetch_live_no_images
     PrefetchWhy.NO_CURRENT_IMAGE -> UiR.string.prefetch_live_no_current
     PrefetchWhy.NO_PAGES_LEFT -> UiR.string.prefetch_live_end
-    PrefetchWhy.WAITING_FOR_SCROLL -> UiR.string.prefetch_live_wait
     PrefetchWhy.HIDDEN_FAILED -> UiR.string.prefetch_live_hidden_failed
     PrefetchWhy.PAGE_FAILED -> UiR.string.prefetch_live_failed
     PrefetchWhy.READY -> UiR.string.prefetch_live_ready
@@ -858,8 +858,8 @@ private fun ReaderBottomBar(
     // A stored answer about this site - its image could not be fetched, two translations disagreed, the hidden window
     // failed - is the one thing on this bar the reader can do something about, so it gets the action that asks again.
     val prefetchWhy by vm.prefetchWhy.collectAsStateWithLifecycle()
-    val canCheckAgain = prefetchWhy == PrefetchWhy.REJECTED || prefetchWhy == PrefetchWhy.CANNOT_FETCH ||
-        prefetchWhy == PrefetchWhy.HIDDEN_FAILED
+    // Every stop state where the answer can be asked for again, not only the three that were listed here.
+    val canCheckAgain = offersCheckAgain(prefetchWhy)
     // The state the bar draws from, written once per change under the tag prepare-ahead already logs to. A reader that
     // says nothing has to be answerable from a phone: this is the line that answers "why is it empty" without the code.
     LaunchedEffect(prefetchWhy, ui.url, ui.config?.engineId, privateWindow, screen.active) {

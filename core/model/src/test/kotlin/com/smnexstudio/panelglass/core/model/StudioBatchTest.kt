@@ -93,4 +93,22 @@ class StudioBatchTest {
         assertEquals(1, q.resumeIndex())
         assertEquals(2, q.items.count { it.status != BatchStatus.DONE })
     }
+
+    /**
+     * A chapter a press wrote is done in the batch that was waiting on it, and that batch carries on past it.
+     *
+     * The press stood the batch aside and ran the chapter the batch was holding as its current item. Left as work to do,
+     * the drive found no chapter in the Studio - the press had written it and released its copy - and copied it in from
+     * the source tree again, translating it a second time from page one.
+     */
+    @Test fun aChapterAnotherPressWroteIsDoneInTheWaitingBatch() {
+        val q = BatchQueue.of(listOf(11L, 22L, 33L), now = 0).withStatus(0, BatchStatus.RUNNING)
+
+        val settled = q.settledChapter(11L)
+
+        assertEquals(BatchStatus.DONE, settled.items[0].status)
+        assertEquals(1, settled.resumeIndex(), "the batch starts at the chapter behind it")
+        // A chapter this batch does not hold is left exactly as it was.
+        assertEquals(q.items, q.settledChapter(99L).items)
+    }
 }

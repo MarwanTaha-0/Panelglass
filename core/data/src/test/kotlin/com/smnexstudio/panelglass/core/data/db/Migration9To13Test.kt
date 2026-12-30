@@ -4,6 +4,7 @@ import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import androidx.room.Room
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.model.AutoGlossary
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.LegacyTranslations
 import com.smnexstudio.panelglass.core.model.Pronoun
@@ -292,6 +293,34 @@ class Migration9To13Test {
                 "ALTER TABLE `glossary` ADD COLUMN `pronounDissentValue` TEXT",
                 "ALTER TABLE `glossary` ADD COLUMN `uncertain` INTEGER NOT NULL DEFAULT 0",
             ),
+            listOf(
+                "ALTER TABLE `glossary` ADD COLUMN `targetDissent` INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE `glossary` ADD COLUMN `targetDissentValue` TEXT",
+            ),
         )
+    }
+
+    /**
+     * A count the series-wide rule wrote does not survive the upgrade.
+     *
+     * The previous version counted builds and not chapters, so a row carrying three of those could replace its rendering
+     * on the first chapter the next build read. The upgrade clears the count and leaves the rendering; the chapters were
+     * never recorded for it, which is what the build after the upgrade reads.
+     */
+    @Test fun version16ClearsACountThatWasNotMeasuredByChapter() = runBlocking<Unit> {
+        writeFile(16)
+        SQLiteDatabase.openDatabase(context.getDatabasePath(name).path, null, SQLiteDatabase.OPEN_READWRITE).use { raw ->
+            raw.execSQL("UPDATE glossary SET targetDissent = 3, targetDissentValue = 'بوم جديد'")
+        }
+        val db = open()
+        try {
+            val term = db.glossary().forSeries("studio/7").single()
+            assertEquals("بوم", term.target)
+            assertEquals(0, term.targetDissent)
+            assertNull(term.targetDissentValue)
+            assertEquals(listOf(AutoGlossary.NEVER_RECORDED), term.seenChapters)
+        } finally {
+            db.close()
+        }
     }
 }

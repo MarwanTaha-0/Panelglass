@@ -517,6 +517,16 @@ class ReaderViewModel @Inject constructor(
      * silent or stuck reader can be read back rather than inferred. Nothing else is written.
      */
     /** Publish a prepare-ahead state only when it changes. Scroll itself does not publish a work state. */
+    /**
+     * This capture's busy gate, from the reader's own two facts: the scan, and whether the page is in front of him.
+     *
+     * Read here rather than at the call site so the reader's own answer about the screen is what the gate is given, and
+     * so a test can ask the reader itself rather than a copy of its inputs.
+     */
+    @VisibleForTesting
+    internal fun busyGateNow(scanRunning: Boolean): BusyGate =
+        busyGate(scanRunning, pageText.hidden.value, _screen.value.active)
+
     private fun setGate(next: PrefetchWhy) {
         prefetchWork.value = next
     }
@@ -606,6 +616,8 @@ class ReaderViewModel @Inject constructor(
      * because the check that reports it runs after the image is gone and cannot tell the three apart by itself.
      */
     private var lastWholeCause: String? = null
+    /** Whether [lastWholeCause] is a fault of this second rather than something the page said about itself. */
+    private var lastWholeCauseIsFault = false
 
     /**
      * What the last whole-page run was handed and what came back: the decoded size, the regions, the characters.
@@ -698,8 +710,8 @@ class ReaderViewModel @Inject constructor(
      * below it in reading order, and the ones above last.
      */
     private var centreVisibleFrom: Float = 0f
-    private var fetchPreparedImage: suspend (String) -> PageImage? = { id ->
-        pageImages.fetchImage(id)?.let { PageImage(it.bitmap, drawnHidden = false, fetched = it) }
+    private var fetchPreparedImage: suspend (String) -> PageImageFetcher.FetchAttempt? = { id ->
+        pageImages.fetchAttempt(id)
     }
     private var renderPrepared: suspend (String, Int, Int) -> OffscreenRender? = { url, w, h ->
         // The same ad rules the page he is looking at runs under: a render that fetched what the visible page blocked
@@ -722,7 +734,11 @@ class ReaderViewModel @Inject constructor(
 
     @VisibleForTesting
     internal fun setPreparedBitmapFetcherForTest(fetch: suspend (String) -> Bitmap?) {
-        fetchPreparedImage = { id -> fetch(id)?.let { PageImage(it, drawnHidden = false) } }
+        fetchPreparedImage = { id ->
+            fetch(id)?.let {
+                PageImageFetcher.FetchAttempt(from = null, image = PageImageFetcher.FetchedImage(it, ByteArray(0), ""))
+            }
+        }
     }
 
     /** Set while a first-page check runs, so one page cannot start two of them. */
@@ -742,7 +758,14 @@ class ReaderViewModel @Inject constructor(
      * prepared ahead is the whole page image while the viewport path asks for the screen snapshot's key, so the two
      * never meet; kept here, the work already paid for is drawn instead of being paid for again.
      */
-    private val preparedPatches = PreparedPages()
+    private val preparedPatches = PreparedPages(
+        // A page the budget took is not prepared any more: the mark that keeps it from being paid for again goes with
+        // its patches, and so does the record of the windows it had finished.
+        onEvicted = { identity ->
+            preparedPages -= identity
+            tilesDone.remove(identity)
+        },
+    )
 
     /**
      * How many pages the run in progress has finished, and how many it set out to prepare at the position he is at.
@@ -874,15 +897,27 @@ class ReaderViewModel @Inject constructor(
         centreRect: IntRect? = null,
         centreRegions: Int = -1,
     ) {
-        // The two gates that leave the line as it was, said out loud: a reader that prepares nothing and explains
-        // nothing has to be answerable from a phone log, and these are the only two ways in that say nothing.
-        if (scanRunning || pageText.hidden.value) {
-            noteGate("gate SKIPPED scan=$scanRunning pageText=${pageText.hidden.value}")
+        // The reader is reading the chapter for its text, or its page is off screen: prepare-ahead waits, and the bar is
+        // told so rather than left with the last thing it said. The line is only said while the page is on screen: it
+        // reads "reading the chapter now", which is not true of a page he has left.
+        val busy = busyGateNow(scanRunning)
+        if (busy.waits) {
+            noteGate("gate SKIPPED scan=$scanRunning pageText=${pageText.hidden.value} onScreen=${_screen.value.active}")
+            busy.why?.let { setGate(it) }
             return
         }
         refreshPrefetchNetwork()
         if (settings.value.readerPrefetch <= 0 || !prefetchNetworkAllowed.value) {
+            // The bar is told which of the two it is, in the same words the plan's own early stop uses: a reader with
+            // prepare-ahead off and one on a metered connection looked the same - a line that never changed - and the
+            // two states that name them were only ever written by a plan that had already started.
             noteGate("gate SKIPPED pages=${settings.value.readerPrefetch} network=$prefetchNetworkAllowed")
+            setGate(
+                prefetchWhyAfterPlan(
+                    prepareAheadOn = settings.value.readerPrefetch > 0,
+                    networkAllowed = prefetchNetworkAllowed.value,
+                ),
+            )
             return
         }
         val view = web ?: return
@@ -939,53 +974,104 @@ class ReaderViewModel @Inject constructor(
             if (hiddenRequested) hiddenWindowTesting.value = key
             prefetchProof = viewModelScope.launch {
                 var fetchedForProof: PageImage? = null
+                // This check's own address, taken from the fetch's own result: the shared trace is written by every fetch,
+                // and a page fetched beside this one would put its address in the report.
+                var fetchedAddress: String? = null
                 try {
                     awaitViewportQuiet()
                     if (!stillHere()) return@launch
                     val proofTick = scrollTicks.value
                     val proof = withPrefetchUnit { moved -> PrefetchCheck(
                         fetch = { id ->
-                            if (hiddenRequested) true else fetchPreparedImage(id).also { fetchedForProof = it } != null
+                            // The address is taken from the attempt, not from the image: a fetch that was refused
+                            // produced no image, and the address it was refused at is exactly what the report needs.
+                            if (hiddenRequested) {
+                                true
+                            } else {
+                                fetchPreparedImage(id).also {
+                                    fetchedForProof = it?.image?.let { image ->
+                                        PageImage(image.bitmap, drawnHidden = false, fetched = image)
+                                    }
+                                    fetchedAddress = it?.from
+                                }?.image != null
+                            }
                         },
                         translateWhole = { id ->
                             val image = if (hiddenRequested) hiddenPageImage(id) else fetchedForProof.also { fetchedForProof = null }
-                            image?.let { translatePageImage(id, cfg, it, proofOnly = true, shouldYield = moved) }
-                                ?.takeIf { it.translated }?.sources.orEmpty()
+                            if (image == null) {
+                                // No page image at all: a render that never finished or a fetch that failed. The check's
+                                // own "no text" carries the cause, which is where that fact belongs.
+                                emptyList()
+                            } else {
+                                val whole = translatePageImage(id, cfg, image, proofOnly = true, shouldYield = moved)
+                                when {
+                                    // The engine could not translate the page image: a spent key, a rate limit. The
+                                    // check names it as a fault and files nothing, instead of reading it as no text.
+                                    whole.engineFailed -> null
+                                    // The strip read stopped early, so what came back is part of the page and not a
+                                    // comparison of it: the cause line already says where it stopped.
+                                    !whole.translated -> emptyList()
+                                    else -> whole.sources
+                                }
+                            }
                         },
                         // The comparison's own numbers, through the one logger that writes nothing in a private window.
                         log = { line -> noteGate(line) },
                         // Why the hidden side read nothing, so the report names the fact instead of one sentence for three.
                         noTextCause = { lastWholeCause },
-                    ).run(host, current, viewportText, rect = centreRect, regions = centreRegions) }
+                    ).run(
+                        host, current, viewportText, rect = centreRect, regions = centreRegions,
+                        // The address the bytes came from, which a redirect can make another host's: asked after the check's
+                        // own fetch, so it names this page and not whatever was fetched before it. A hidden render
+                        // fetches nothing, so it has no address to name.
+                        fetchedUrl = { fetchedAddress },
+                    ) }
                     if (scrollTicks.value != proofTick) return@launch
                     lastProof = proof
                     CompareDump.numbers(
-                        "\ncontainment visible=${proof.visibleWords} matched=${proof.matchedWords} " +
+                        "\nidentity=${proof.identity}\nfetchedUrl=${proof.fetchedUrl ?: "none"}" +
+                            "\ncontainment visible=${proof.visibleWords} matched=${proof.matchedWords} " +
                             "hidden=${proof.hiddenWords} ratio=${"%.3f".format(proof.agreement)} " +
                             "reason=${proof.reason} agrees=${proof.agrees}\n" +
                             "hiddenSaid=${proof.hiddenSample}\n",
                     )
                     CompareDump.close()
                     if (!stillHere()) return@launch
-                    if (hiddenRequested) {
-                        // A renderer fault is not the site's answer: nothing is filed against the host for it.
-                        if (prefetchDetail.value != "render-failed") {
+                    // Nothing about the site was measured when the answer came from a fault of this second: a fetch that
+                    // failed while the page's images were still arriving, an engine that could not translate the page
+                    // image, or a "no text" a broken render or a cache-only read produced. A verdict is a fact about a
+                    // site that outlives the page, so none of those may write one.
+                    val unmeasured = unmeasuredReason(proof.reason, pending, lastWholeCauseIsFault)
+                    // One answer, filed once: the check's own answer about the site, or nothing because the answer was
+                    // this second's. The rule lives in prefetchFiling so a spent key cannot file a refusal on either
+                    // path - the ordinary one or the hidden window's.
+                    when (
+                        prefetchFiling(
+                            proof.reason, pending, lastWholeCauseIsFault, hiddenRequested,
+                            renderFailed = hiddenRequested && prefetchDetail.value == "render-failed",
+                        )
+                    ) {
+                        PrefetchFiling.OFFSCREEN -> {
                             prefetchRecord.recordOffscreen(host, engine, scale, proof.agrees)
                             // This window's own answer, drawn as the refusal and dropped when he asks again.
                             if (!proof.agrees) hiddenWindowRefused.update { it + key }
                         }
-                        _hiddenWindowAsked.update { it - key }
-                    } else if (proof.reason == "centre-empty") {
-                        // The middle of the screen was not on the page image's text, so nothing about the site was
-                        // measured: a verdict here would condemn a site for where he happened to be scrolled.
-                    } else if ((proof.reason == "no-image" || proof.reason == "fetch-failed") && pending == 0) {
-                        // Only a page whose images had finished says anything about the site. A fetch that failed while
-                        // its image was still arriving is a fact about this second, and written down it would stand for
-                        // the site for good.
-                        prefetchRecord.recordNoFetch(host, engine, scale)
-                    } else {
-                        prefetchRecord.record(host, engine, scale, proof.agrees)
+                        PrefetchFiling.NOTHING -> if (!hiddenRequested && unmeasured != null) {
+                            // Nothing about the site was measured: what happened is this second's fault and not the
+                            // site's, so nothing is filed against it. The check runs again on the next page, and the
+                            // line under the bar says what happened instead of telling him the site cannot prepare
+                            // ahead.
+                            noteGate("gate unmeasured host=$host reason=${proof.reason} why=$unmeasured")
+                            prefetchDetail.value = when (unmeasured) {
+                                "image-still-arriving" -> "the page's image was still arriving"
+                                "engine-could-not-translate" -> "the engine could not translate the page image"
+                                else -> lastWholeCause ?: "the page image read nothing this time"
+                            }
+                        }
+                        PrefetchFiling.NO_FETCH -> prefetchRecord.recordNoFetch(host, engine, scale)
+                        PrefetchFiling.AGREEMENT -> prefetchRecord.record(host, engine, scale, proof.agrees)
                     }
+                    if (hiddenRequested) _hiddenWindowAsked.update { it - key }
                     logPrefetchVerdict(host, engine, scale, proof.agrees, proof.agreement, 1)
                     if (!stillHere()) return@launch
                     if (proof.agrees) {
@@ -1013,12 +1099,7 @@ class ReaderViewModel @Inject constructor(
                                     "ratio=${"%.3f".format(proof.agreement)} bar=${proof.bar} -> refused",
                             )
                         }
-                        prefetchWork.value = when {
-                            hiddenRequested -> PrefetchWhy.HIDDEN_FAILED
-                            proof.reason == "no-image" || proof.reason == "fetch-failed" -> PrefetchWhy.CANNOT_FETCH
-                            proof.reason == "centre-empty" -> PrefetchWhy.UNCHECKED
-                            else -> PrefetchWhy.REJECTED
-                        }
+                        prefetchWork.value = prefetchWhyAfterCheck(proof.reason, hiddenRequested, unmeasured)
                     }
                 } finally {
                     fetchedForProof?.bitmap?.recycle()
@@ -1043,21 +1124,38 @@ class ReaderViewModel @Inject constructor(
 
     private fun planAhead(view: WebView, chapter: String, cfg: TranslateConfig, current: String, hiddenOnly: Boolean) {
         prefetchPlan?.cancel()
+        // Remembered so a scroll too small to capture can re-aim the window from the page image the app last knew.
+        lastPlannedIdentity = current
         val scrollAt = lastScrollAt
         prefetchPlan = viewModelScope.launch {
+            // Reading the chapter's page list is work the reader can see: without a line here the bar kept whatever the
+            // last scroll said while this was happening, and READING_CHAPTER was a state nothing ever set.
+            setGate(PrefetchWhy.READING_CHAPTER)
             val pages = chapterPageKeysFor(view, current)
             if (web !== view || _ui.value.url != chapter || _ui.value.config != cfg || lastScrollAt != scrollAt ||
-                !_screen.value.active || pageText.hidden.value) return@launch
+                !_screen.value.active || pageText.hidden.value) {
+                // The plan stopped where it started, and the line it wrote must not stay "reading the chapter" for the
+                // rest of the chapter: nothing is pending, and the reader's next scroll says its own line.
+                setGate(PrefetchWhy.IDLE)
+                return@launch
+            }
             refreshPrefetchNetwork()
             val limit = settings.value.readerPrefetch
-            if (limit <= 0 || !prefetchNetworkAllowed.value) return@launch
+            if (limit <= 0 || !prefetchNetworkAllowed.value) {
+                // What stopped it, in its own words: the setting, or the connection.
+                setGate(prefetchWhyAfterPlan(prepareAheadOn = limit > 0, networkAllowed = prefetchNetworkAllowed.value))
+                return@launch
+            }
             val at = pages.indexOf(current)
             // Nothing found is the one answer that needs the extractor's own account: what it saw, and what it could
             // not look into. Without it the gate says "no images" and the cause is left to guesswork.
             if (pages.isEmpty()) extractorNotes = chapterPagesVerbose(view).orEmpty()
             val below = if (at >= 0) pages.drop(at + 1).take(PrepareAheadQueue.MAX_PAGES).toSet() else emptySet()
             for (identity in below) insertPrepared(identity)
-            if (web !== view || _ui.value.url != chapter || lastScrollAt != scrollAt) return@launch
+            if (web !== view || _ui.value.url != chapter || lastScrollAt != scrollAt) {
+                setGate(PrefetchWhy.IDLE)
+                return@launch
+            }
             readyBelow.value = below
             // Cached work does not restart the queue. It is not evidence that the bubbles were placed, either, so
             // leave an existing ready line alone or show no work status.
@@ -1272,6 +1370,13 @@ class ReaderViewModel @Inject constructor(
         /** False when the engine failed: nothing was prepared, and the screen must translate that page itself. */
         val translated: Boolean,
         /**
+         * True when the engine itself could not translate at all - a spent key, a rate limit, a timeout.
+         *
+         * Its own fact because an empty [sources] is what a page with no text looks like: the check files the first as a
+         * fault of this second and files nothing, and reads the second as the page's own answer.
+         */
+        val engineFailed: Boolean = false,
+        /**
          * False when only part of a long page was read - the windows from where he was looking downward, with the ones
          * above him left for a scroll up. The page is not marked prepared, so a later pass can finish it from wherever he
          * is looking then.
@@ -1411,16 +1516,29 @@ class ReaderViewModel @Inject constructor(
         lastWholeCache = "tileHits=$hits tileMisses=${read - hits}"
         lastWholeRead = "strip tiles=${strip.count} width=${strip.width} height=${strip.height} lines=${lines.size} chars=${sources.sumOf { it.length }}"
         lastWholePath = "direct-fetch-tiled"
+        val moved = shouldYield()
+        val blank = sources.none { it.isNotBlank() }
+        // A window the cache replayed kept no text, so a blank read that had one is a page the check only half read: not
+        // a measurement of the site, whether every window came from the cache or only some of them.
+        val cached = readFromCache(hits, read)
+        val cacheOnly = blank && readOnlyFromCache(hits, read)
         lastWholeCause = when {
-            shouldYield() -> "the reader moved; paused after $read full-width windows"
+            moved -> "the reader moved; paused after $read full-width windows"
             !translated -> "the full-width strip read stopped at window ${firstVisible + read + 1}"
-            sources.none { it.isNotBlank() } && strip.width < PageImageFetcher.MIN_SHORT_SIDE ->
+            blank && strip.width < PageImageFetcher.MIN_SHORT_SIDE ->
                 "the full-width strip is too small to read (${strip.width}px wide)"
-            sources.none { it.isNotBlank() } && read > 0 && hits == read ->
+            cacheOnly ->
                 "all $read full-width windows came from the patch cache; the engine was not asked and the cache keeps no text"
-            sources.none { it.isNotBlank() } -> "the engine read no lines from $read full-width windows"
+            blank && cached ->
+                "$hits of $read full-width windows came from the patch cache, which keeps no text"
+            blank -> "the engine read no lines from $read full-width windows"
             else -> null
         }
+        // Which of those is this second's fault and which is the page's own answer: a strip whose lettering is gone at
+        // its own width, and a page the engine found no lines on, are answers about the site. Counted as faults along
+        // with the rest, they meant a check of a page with no text filed nothing every time, so the site was never
+        // judged at all.
+        lastWholeCauseIsFault = stripReadIsFault(moved, translated, blank, cached)
         lastWholeStages = "tiles=${strip.count} read=$read total=$timing"
         return WholePage(lines, sources, false, kept, translated, complete = windowsDone.size == strip.count,
             screens = strip.height.toFloat() / lastViewport.second.coerceAtLeast(1))
@@ -1472,10 +1590,12 @@ class ReaderViewModel @Inject constructor(
         lastTileRead = when { image.drawnHidden -> "hidden-render"; cfg.engineId.needsKey -> "single-request-engine"; else -> "not-a-readable-strip" }
         lastWholeCache = "lookup"
         lastWholeCause = null
+        lastWholeCauseIsFault = false
         lastWholeRead = "image " + bitmap.width + "x" + bitmap.height + (if (image.drawnHidden) " hidden" else " fetched")
         lastWholePath = if (image.drawnHidden) "hidden-window" else "direct-fetch"
         if (minOf(bitmap.width, bitmap.height) < PageImageFetcher.MIN_SHORT_SIDE) {
             // Its own cause, not "no text": at this width the lettering is gone before any recogniser sees it.
+            // Not a fault: at this width the lettering is gone, and that is the page's own answer about itself.
             lastWholeCause = "the " + (if (image.drawnHidden) "hidden" else "fetched") + " image is too small to read (" +
                 bitmap.width + "x" + bitmap.height + "; short side under " + PageImageFetcher.MIN_SHORT_SIDE + "px)"
         }
@@ -1506,6 +1626,7 @@ class ReaderViewModel @Inject constructor(
                     // can no longer tell them apart by the time it reports: it is named here, where the answer is.
                     if (result.contextPairs.none { it.source.isNotBlank() } && lastWholeCause == null) {
                         lastWholeCause = "the engine answered with no lines from " + lastWholeRead
+                        lastWholeCauseIsFault = true
                     }
                     WholePage(
                         result.contextPairs.map { it.translation },
@@ -1516,7 +1637,14 @@ class ReaderViewModel @Inject constructor(
                 onFailure = {
                     lastWholeStages = stageMs.entries.joinToString(" ") { it.key + "=" + it.value } + " total=failed"
                     lastWholeRead = lastWholeRead + " engine=failed"
-                    WholePage(emptyList(), emptyList(), image.drawnHidden, emptyList(), translated = false)
+                    // A spent key or a rate limit is this second's fault, not the page's. Named as a fault so the bar and
+                    // the report say what happened, and carried out as its own answer rather than as an empty
+                    // translation, which the check could only read as a page with no text.
+                    lastWholeCause = "the engine could not translate the page image"
+                    lastWholeCauseIsFault = true
+                    WholePage(
+                        emptyList(), emptyList(), image.drawnHidden, emptyList(), translated = false, engineFailed = true,
+                    )
                 },
             )
         } finally {
@@ -1545,6 +1673,7 @@ class ReaderViewModel @Inject constructor(
             // The window never drew anything: a fault here, not a fact about the site, and it is named as one.
             prefetchDetail.value = "render-failed"
             lastWholeCause = "the hidden render did not finish"
+            lastWholeCauseIsFault = true
             return null
         }
         lastHiddenRead = "pixels=${render.bitmap.width}x${render.bitmap.height} ms=${now() - renderAt} " +
@@ -1553,16 +1682,18 @@ class ReaderViewModel @Inject constructor(
         // What the render actually reported, so a blank render is never read as a page with no text.
         lastWholeCause = "the hidden render drew no text (visibility=" + render.visibility +
             " text=" + render.text.length + " chars)"
+        lastWholeCauseIsFault = true
         render.bitmap.recycle()
         return null
     }
 
     private suspend fun pageImage(identity: String): PageImage? {
         if (offscreenProvenHere()) hiddenPageImage(identity)?.let { return it }
-        val image = fetchPreparedImage(identity)
+        val image = fetchPreparedImage(identity)?.image?.let { PageImage(it.bitmap, drawnHidden = false, fetched = it) }
         if (image == null) {
             prefetchDetail.value = pageImages.refusal ?: "fetch-failed"
             lastWholeCause = "the image could not be decoded (" + (pageImages.refusal ?: "fetch-failed") + ")"
+            lastWholeCauseIsFault = true
         }
         return image
     }
@@ -1754,6 +1885,9 @@ class ReaderViewModel @Inject constructor(
     /** When the page last scrolled: prepare-ahead stays off it for a few seconds afterwards. */
     private var lastScrollAt = 0L
 
+    /** The page image the pages ahead were last planned from: a small scroll re-aims the plan from it. */
+    private var lastPlannedIdentity: String? = null
+
     /**
      * Takes one viewport snapshot, with the areas the screen has already patched.
      *
@@ -1899,7 +2033,32 @@ class ReaderViewModel @Inject constructor(
                 try { unit.await() } finally { viewportWantsPriority = false }
             }
             if (web === view && _ui.value.url == chapter && scrollTicks.value == tick && _screen.value.active) translateViewport()
-        } else reanchor()
+        } else {
+            reanchor()
+            // A scroll too small to capture still moves the window the pages ahead are counted from, and the line under
+            // the bar went on describing the window he had already left.
+            replanAfterScroll()
+        }
+    }
+
+    /**
+     * Re-aims the pages ahead from where he is now, without a capture.
+     *
+     * A scroll below the capture threshold leaves the sample dropped by design (it was measured at another offset), so
+     * the window is re-aimed from the page image the last plan was made from: a small scroll almost always still has
+     * that image on screen, and a plan that turns out to be about the page he left is replaced by the next capture's.
+     */
+    private fun replanAfterScroll() {
+        val view = web ?: return
+        val chapter = _ui.value.url
+        val cfg = _ui.value.config ?: return
+        // From where he is now: the image under the middle of the screen, read off the page's own geometry and the scroll
+        // offset. Re-aimed from the identity the last plan was made for, the window never moved at all.
+        val current = imageAtCentre(imagePageRects, _scroll.value.second, lastViewport.second, _zoom.value)
+            ?: lastPlannedIdentity ?: return
+        if (scanRunning || pageText.hidden.value) return
+        if (settings.value.readerPrefetch <= 0 || !prefetchMayRunNow()) return
+        planAhead(view, chapter, cfg, current, hiddenOnly = false)
     }
 
     /** From the WebViewClient: the zoom changed (a pinch need not scroll, and scroll steps can lag the scale). */
@@ -2363,6 +2522,11 @@ class ReaderViewModel @Inject constructor(
             withContext(NonCancellable) {
                 withContext(Dispatchers.Main) { web?.keepScreenOn = false }
                 _screen.update { it.copy(scan = null, working = false, wait = null) }
+                // The scan is over: the pages ahead are planned again from the page he is on now, which the scan left
+                // the bar describing as it was before it started.
+                prefetchSample?.let { sample ->
+                    web?.let { view -> planAhead(view, _ui.value.url, sample.cfg, sample.identity, hiddenOnly = false) }
+                }
                 // The page goes back to where the scan started: on a normal end, and on a cancel by the button.
                 // A cancel by a touch keeps the place the user took over at (this run's restore is false then).
                 if (run.restore) scrollPageTo(run.startY)

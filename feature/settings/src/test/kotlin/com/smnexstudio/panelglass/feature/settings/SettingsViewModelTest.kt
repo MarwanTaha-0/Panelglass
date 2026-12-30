@@ -159,6 +159,28 @@ class SettingsViewModelTest {
         assertNull("the key the reader translates with was not moved", settings.current().customSelectedId)
     }
 
+    /**
+     * Auto-switch does not lock the batch's own pick.
+     *
+     * The lock existed because a pick used to move the reader's key and the switch owned that pointer. The pick writes
+     * the batch's entry now, and inside a batch the ring walks nothing - the ladder decides - so the one choice that
+     * still meant something with the switch on was the one the list refused.
+     */
+    @Test fun autoSwitchDoesNotLockTheBatchsOwnPick() = runBlocking<Unit> {
+        val vm = vm()
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setAutoSwitchCustomKeys(true)
+        vm.selectCustomEntry("c2")
+        withTimeout(5_000) { while (settings.current().batchCustomSelectedId != "c2") delay(10) }
+        assertEquals("c2", settings.current().batchCustomKeyInUse()?.id)
+        assertNull("the reader's key was moved by a batch pick", settings.current().customSelectedId)
+    }
+
     /** Try answers about the choice he picked last: the batch engine can be checked without changing what the reader uses. */
     @Test fun theTryBoxTestsTheChoiceLastPicked() = runBlocking<Unit> {
         val vm = vm()

@@ -153,6 +153,9 @@ class TranslateRequest(
         return TranslateRequest(
             subset, src, tgt, glossary, priorContext, null, emptyList(), readImages.filterKeys { it in ids }, notes,
             contextLines = contextLines,
+            // A subset is the same page's work: the entry it belongs to travels with it, or a retry inside a batch goes
+            // back to the selection the app keeps for reading.
+            customEntryId = customEntryId,
         )
     }
 }

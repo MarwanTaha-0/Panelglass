@@ -985,7 +985,6 @@
     <string name="set_custom_move_down">نقل %1$s لأسفل</string>
     <string name="set_custom_in_use">قيد الاستخدام</string>
     <string name="set_custom_would_use">مفتاح Custom AI</string>
-    <string name="set_custom_selection_locked">التبديل التلقائي مفعّل، فالمفتاح المستخدم يمشي مع ترتيبك. أوقف التبديل التلقائي عشان تختار مفتاح بنفسك.</string>
     <string name="error_all_custom_keys">فشلت كل مفاتيح Custom AI</string>
     <string name="error_model_not_found_short">%1$s لا يوفّر هذا الطراز</string>
     <string name="error_limited_short">%1$s محدود المعدل</string>
@@ -1149,10 +1148,11 @@
     <string name="prefetch_live_start">ابدأ الترجمة لتحضير الصفحات التالية.</string>
     <string name="prefetch_live_check">جارٍ التحقق من التحضير المسبق لهذا الموقع…</string>
     <string name="prefetch_live_read">جارٍ البحث عن صفحات هذا الفصل…</string>
+
+    <string name="prefetch_live_scanning">جارٍ قراءة الفصل كله الآن…</string>
     <string name="prefetch_live_no_images">لم يُعثر على صور لهذا الفصل لتحضيرها.</string>
     <string name="prefetch_live_no_current">تعذّر تحديد صورة الصفحة الحالية.</string>
     <string name="prefetch_live_end">لا توجد صفحات أخرى بعد هذه الصفحة في الفصل.</string>
-    <string name="prefetch_live_wait">بانتظار انتهاء التمرير والترجمة…</string>
     <string name="prefetch_live_hidden_failed">تعذّر على النافذة المخفية تحضير الصور في هذا الموقع.</string>
     <string name="prefetch_live_failed">تعذّر تحضير الصفحة بشكل يمكن استخدامه.</string>
     <string name="prefetch_live_idle">لا يجري تحضير صفحات مسبقًا الآن.</string>

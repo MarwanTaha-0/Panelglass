@@ -887,7 +887,6 @@
     <string name="set_custom_move_down">Đưa %1$s xuống</string>
     <string name="set_custom_in_use">Đang dùng</string>
     <string name="set_custom_would_use">Khóa của Custom AI</string>
-    <string name="set_custom_selection_locked">Tự động chuyển đang bật nên khóa đang dùng đi theo thứ tự của bạn. Tắt tự động chuyển để tự chọn khóa.</string>
     <string name="error_all_custom_keys">Mọi khóa Custom AI đều thất bại</string>
     <string name="error_model_not_found_short">%1$s không cung cấp mô hình này</string>
     <string name="error_limited_short">%1$s bị giới hạn tần suất</string>
@@ -1043,10 +1042,11 @@
     <string name="prefetch_live_start">Bắt đầu dịch để chuẩn bị các trang tiếp theo.</string>
     <string name="prefetch_live_check">Đang kiểm tra khả năng chuẩn bị trước trên trang web này…</string>
     <string name="prefetch_live_read">Đang tìm các trang của chương này…</string>
+
+    <string name="prefetch_live_scanning">Đang đọc toàn bộ chương…</string>
     <string name="prefetch_live_no_images">Không tìm thấy ảnh của chương để chuẩn bị.</string>
     <string name="prefetch_live_no_current">Không nhận diện được ảnh của trang hiện tại.</string>
     <string name="prefetch_live_end">Chương này không còn trang nào phía sau.</string>
-    <string name="prefetch_live_wait">Đang chờ cuộn và dịch xong…</string>
     <string name="prefetch_live_hidden_failed">Cửa sổ ẩn không thể chuẩn bị ảnh trên trang web này.</string>
     <string name="prefetch_live_failed">Không thể chuẩn bị trang để sử dụng.</string>
     <string name="prefetch_live_idle">Hiện không có trang nào đang được chuẩn bị trước.</string>

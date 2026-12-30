@@ -10,6 +10,7 @@ import com.smnexstudio.panelglass.core.model.AutoGlossary
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.RunLog
+import com.smnexstudio.panelglass.core.model.SeriesLine
 import com.smnexstudio.panelglass.core.model.TranslationContract
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -30,8 +31,8 @@ sealed interface GlossaryBuildResult {
  * The series' automatic glossary: the names and terms its own finished translations keep repeating, found by asking the
  * engine once over the pairs the app itself produced.
  *
- * It runs when he asks for it, and by itself once a series has three translated chapters and has gained one since the
- * last build - the record of that build ([GlossaryRepository.lastBuild]) is what keeps a series from being asked again
+ * It runs when he asks for it, and by itself once a series has [AutoGlossary.MIN_CHAPTERS] translated chapters and has
+ * gained one since the last build - the record of that build ([GlossaryRepository.lastBuild]) is what keeps a series from being asked again
  * for the same chapters, so a library left alone costs nothing.
  *
  * What it may write is [AutoGlossary.plan]'s decision, not this class's: a term he wrote keeps his rendering, the other
@@ -45,12 +46,13 @@ class AutoGlossaryBuilder @Inject constructor(
     private val settings: SettingsRepository,
 ) {
     /**
-     * Whether a build would have anything new to read: the series has [MIN_CHAPTERS] translated chapters and more of
-     * them than the last build saw. The automatic run asks this first, so it never spends a call on a quiet library.
+     * Whether a build would have anything new to read: the series has [AutoGlossary.MIN_CHAPTERS] translated chapters and
+     * more of them than the last build saw. The automatic run asks this first, so it never spends a call on a quiet
+     * library.
      */
     suspend fun worthBuilding(mangaId: Long): Boolean {
         val chapters = repo.glossaryLineChapters(mangaId)
-        if (chapters < MIN_CHAPTERS) return false
+        if (!AutoGlossary.enoughChapters(chapters)) return false
         val last = glossary.lastBuild(GlossaryEntry.studioKey(mangaId)) ?: return true
         return chapters > last.chapters
     }
@@ -61,8 +63,10 @@ class AutoGlossaryBuilder @Inject constructor(
         // The chapters that filed their lines, not the ones still holding pages: a saved chapter's working copy is
         // deleted, and its lines are what the series has left to read.
         val chapters = repo.glossaryLineChapters(mangaId)
-        if (chapters < MIN_CHAPTERS) {
-            if (!automatic) RunLog.add("glossary: skipped, $chapters chapter(s) translated of $MIN_CHAPTERS")
+        if (!AutoGlossary.enoughChapters(chapters)) {
+            if (!automatic) {
+                RunLog.add("glossary: skipped, $chapters chapter(s) translated of ${AutoGlossary.MIN_CHAPTERS}")
+            }
             return GlossaryBuildResult.Skipped(chapters)
         }
         val seriesKey = GlossaryEntry.studioKey(mangaId)
@@ -70,8 +74,12 @@ class AutoGlossaryBuilder @Inject constructor(
         if (automatic && last != null && chapters <= last.chapters) {
             return GlossaryBuildResult.Skipped(chapters)
         }
-        val pairs = repo.glossaryLines(mangaId, AutoGlossary.MAX_PAIRS).map { it.source to it.target }
+        val filed = repo.glossaryLines(mangaId, AutoGlossary.MAX_PAIRS)
+        val pairs = filed.map { it.source to it.target }
+        // Which chapter each pair came from, so a term said three times in one chapter is not the series' word, and so
+        // a rendering is only replaced by chapters that really say it.
         if (pairs.isEmpty()) return GlossaryBuildResult.Skipped(chapters)
+        val chapterOf = chapterOfLines(filed, chapterKeys(repo, mangaId, filed))
 
         val engineId = settings.current().batchEngineId
         // A PLaMo Translate entry is a translation engine behind a chat endpoint: it refuses a system message, so it is
@@ -110,6 +118,9 @@ class AutoGlossaryBuilder @Inject constructor(
             linesRead = pairs.size,
             fresh = last == null || chapters > last.chapters,
             genders = genders,
+            chapterOf = chapterOf,
+            // The series' own target: a rendering outside its script is not a translation of this series at all.
+            tgt = manga.tgtLang,
         )
         if (!plan.isEmpty) glossary.applyPlan(seriesKey, plan)
         // The record is written even when the build found nothing: what it read is what the next run compares against.
@@ -122,14 +133,6 @@ class AutoGlossaryBuilder @Inject constructor(
     }
 
     companion object {
-        /**
-         * How many translated chapters a series needs before its own wording is worth reading back.
-         *
-         * One: Marwan's call. The first finished chapter is enough for a first glossary, and the build still asks
-         * [worthBuilding] first, so a series is read once per new chapter and never twice for the same ones.
-         */
-        const val MIN_CHAPTERS = 1
-
         /** The screen's word for a build that had nothing to ask: no chat model behind the Studio's engine. */
         const val NOT_A_CHAT_MODEL = "needs-a-chat-model"
 
@@ -137,3 +140,28 @@ class AutoGlossaryBuilder @Inject constructor(
         const val GONE = "series-gone"
     }
 }
+
+/**
+ * The key of every chapter the build's lines came from: the printed number, or the title when it has none.
+ *
+ * Read from the chapter rows rather than the lines, because a line knows only the chapter's id, and the id is not what
+ * the reader would name: a chapter imported again gets a new one.
+ */
+internal suspend fun chapterKeys(repo: StudioRepository, mangaId: Long, filed: List<SeriesLine>): Map<Long, String> {
+    val wanted = filed.mapTo(HashSet()) { it.chapterId }
+    if (wanted.isEmpty()) return emptyMap()
+    // One query for the series, not one per line: a build reads up to [AutoGlossary.MAX_PAIRS] lines, and a batch's
+    // speed is watched - a chapter read per line would be hundreds of queries for one build.
+    return repo.chaptersIn(mangaId).filter { it.id in wanted }.associate { it.id to it.glossaryKey() }
+}
+
+/**
+ * Which chapter each of a build's lines came from, in the lines' own order, by chapter key.
+ *
+ * One entry per line, and the line's own chapter. A list that does not line up with the pairs is read as no chapter
+ * information at all - [AutoGlossary.chaptersBacking] answers null and the count does not move - so a mapping that
+ * dropped, doubled or reordered a line would stop every replacement rather than let one chapter's phrasing count as the
+ * series'. Keeping the mapping in one place is what lets a test hold it.
+ */
+internal fun chapterOfLines(filed: List<SeriesLine>, keyOf: Map<Long, String>): List<String> =
+    filed.map { keyOf[it.chapterId] ?: "chapter:" + it.chapterId }

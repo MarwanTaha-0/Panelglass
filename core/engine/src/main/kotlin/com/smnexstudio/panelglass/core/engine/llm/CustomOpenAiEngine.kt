@@ -108,7 +108,7 @@ class CustomOpenAiEngine @Inject constructor(
         return try {
             translateLadder(req, budget)
         } catch (e: EngineException) {
-            val fallback = baseModelAfterRefusal(e) ?: throw e
+            val fallback = baseModelAfterRefusal(e, req.customEntryId) ?: throw e
             kotlinx.coroutines.withContext(ModelOverride(fallback)) { translateLadder(req, budget) }
         }
     }
@@ -121,11 +121,13 @@ class CustomOpenAiEngine @Inject constructor(
      * the route lists it as a model of its own: there the two forms are two models, and swapping one for the other
      * would be a change he never asked for, made on a failing path.
      */
-    private suspend fun baseModelAfterRefusal(e: EngineException): String? {
+    private suspend fun baseModelAfterRefusal(e: EngineException, entryId: String?): String? {
         val refused = e.failure as? EngineFailure.Unavailable ?: return null
         if (!refused.reason.startsWith("HTTP 400")) return null
         val s = settings.current()
-        val entry = s.customKeyInUse() ?: return null
+        // The entry the page is on, not the one the reader is on: a refused id on a batch page belongs to the batch's
+        // entry, and asking the reader's would apply another model's route prefix to this page.
+        val entry = entryNamed(entryId) ?: return null
         val prefix = s.customRoutePrefixes[entry.baseUrl] ?: return null
         if (entry.model.length <= prefix.length || !entry.model.startsWith(prefix)) return null
         val base = entry.model.removePrefix(prefix)

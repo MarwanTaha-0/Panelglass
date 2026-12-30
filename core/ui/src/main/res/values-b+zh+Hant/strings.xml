@@ -887,7 +887,6 @@
     <string name="set_custom_move_down">下移 %1$s</string>
     <string name="set_custom_in_use">使用中</string>
     <string name="set_custom_would_use">Custom AI 的金鑰</string>
-    <string name="set_custom_selection_locked">自動切換已開啟，正在使用的金鑰會依你的順序走。要自己選金鑰，請關閉自動切換。</string>
     <string name="error_all_custom_keys">所有 Custom AI 金鑰都失敗了</string>
     <string name="error_model_not_found_short">%1$s 不提供此模型</string>
     <string name="error_limited_short">%1$s 已被限流</string>
@@ -1043,10 +1042,11 @@
     <string name="prefetch_live_start">開始翻譯後即可提前準備頁面。</string>
     <string name="prefetch_live_check">正在檢查此網站能否提前準備…</string>
     <string name="prefetch_live_read">正在尋找本章頁面…</string>
+
+    <string name="prefetch_live_scanning">正在讀取整章…</string>
     <string name="prefetch_live_no_images">找不到可準備的章節圖片。</string>
     <string name="prefetch_live_no_current">無法辨識目前頁面的圖片。</string>
     <string name="prefetch_live_end">本章沒有更多後續頁面。</string>
-    <string name="prefetch_live_wait">正在等待捲動和翻譯結束…</string>
     <string name="prefetch_live_hidden_failed">隱藏視窗無法準備此網站的圖片。</string>
     <string name="prefetch_live_failed">未能準備可用的頁面。</string>
     <string name="prefetch_live_idle">目前未在預先處理後續頁面。</string>

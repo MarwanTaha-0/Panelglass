@@ -903,7 +903,6 @@
     <string name="set_custom_move_down">%1$s nach unten</string>
     <string name="set_custom_in_use">In Gebrauch</string>
     <string name="set_custom_would_use">Custom AIs Schlüssel</string>
-    <string name="set_custom_selection_locked">Die automatische Umschaltung ist an, der benutzte Schlüssel folgt deiner Reihenfolge. Schalte sie aus, um selbst einen Schlüssel zu wählen.</string>
     <string name="error_all_custom_keys">Alle Custom AI-Schlüssel sind fehlgeschlagen</string>
     <string name="error_model_not_found_short">%1$s bietet dieses Modell nicht an</string>
     <string name="error_limited_short">%1$s ist limitiert</string>
@@ -1059,10 +1058,11 @@
     <string name="prefetch_live_start">Starte die Übersetzung, um weitere Seiten vorzubereiten.</string>
     <string name="prefetch_live_check">Vorbereitung für diese Website wird geprüft…</string>
     <string name="prefetch_live_read">Kapitelseiten werden gesucht…</string>
+
+    <string name="prefetch_live_scanning">Das ganze Kapitel wird jetzt gelesen…</string>
     <string name="prefetch_live_no_images">Keine Kapitelbilder zum Vorbereiten gefunden.</string>
     <string name="prefetch_live_no_current">Das aktuelle Seitenbild konnte nicht erkannt werden.</string>
     <string name="prefetch_live_end">In diesem Kapitel folgen keine weiteren Seiten.</string>
-    <string name="prefetch_live_wait">Warte, bis Scrollen und Übersetzung beendet sind…</string>
     <string name="prefetch_live_hidden_failed">Das versteckte Fenster konnte hier keine Bilder vorbereiten.</string>
     <string name="prefetch_live_failed">Die Seite konnte nicht vorbereitet werden.</string>
     <string name="prefetch_live_idle">Gerade werden keine Seiten im Voraus vorbereitet.</string>

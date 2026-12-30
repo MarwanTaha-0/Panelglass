@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.data.db
 
 import androidx.room.TypeConverter
+import com.smnexstudio.panelglass.core.model.AutoGlossary
 import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.SfxEdit
@@ -34,6 +35,24 @@ class StudioConverters {
     @TypeConverter fun sfxToText(v: SfxEdit?): String? = v?.let { json.encodeToString(it) }
     @TypeConverter fun textToSfx(v: String?): SfxEdit? = v?.let { runCatching { json.decodeFromString<SfxEdit>(retiredSfxModes(it)) }.getOrNull() }
 
+    /**
+     * The chapters a glossary row has counted, as JSON: a chapter key is a printed number or a title, so it can hold a
+     * comma and a separator that cannot is the only one that reads back.
+     *
+     * The only `List<String>` column in the database, so it is the only converter Room can pair with one - an unused
+     * generic pair that used to sit beside it had to go, because two converters for the same pair of types stop KSP.
+     *
+     * A value that cannot be read comes back as [AutoGlossary.UNKNOWN] rather than as an empty list. Empty means "no
+     * chapter counted yet", and a damaged column read that way would count every chapter of the series again. The two
+     * marks the app writes are read as themselves.
+     */
+    @TypeConverter fun chaptersToText(v: List<String>): String = json.encodeToString(v)
+    @TypeConverter fun textToChapters(v: String): List<String> = when {
+        v.isBlank() -> emptyList()
+        v == AutoGlossary.NEVER_RECORDED || v == AutoGlossary.UNKNOWN -> listOf(v)
+        else -> runCatching { json.decodeFromString<List<String>>(v) }.getOrElse { listOf(AutoGlossary.UNKNOWN) }
+    }
+
     @TypeConverter fun stringMapToText(v: Map<String, String>): String = json.encodeToString(v)
     @TypeConverter fun textToStringMap(v: String): Map<String, String> =
         runCatching { json.decodeFromString<Map<String, String>>(v) }.getOrDefault(emptyMap())
@@ -41,10 +60,6 @@ class StudioConverters {
     @TypeConverter fun stringSetToText(v: Set<String>): String = json.encodeToString(v)
     @TypeConverter fun textToStringSet(v: String): Set<String> =
         runCatching { json.decodeFromString<Set<String>>(v) }.getOrDefault(emptySet())
-
-    @TypeConverter fun stringListToText(v: List<String>): String = json.encodeToString(v)
-    @TypeConverter fun textToStringList(v: String): List<String> =
-        runCatching { json.decodeFromString<List<String>>(v) }.getOrDefault(emptyList())
 
     internal companion object {
         /**

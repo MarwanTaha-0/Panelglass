@@ -16,7 +16,16 @@ import kotlin.math.roundToInt
  * dialogue costs several times a page of art. The oldest page goes first, so the pages he is closest to are the ones
  * kept.
  */
-internal class PreparedPages(private val budgetBytes: Long = BUDGET_BYTES) {
+internal class PreparedPages(
+    private val budgetBytes: Long = BUDGET_BYTES,
+    /**
+     * Told which page went when the budget takes one, so the mark that says it is prepared can go with its patches.
+     *
+     * It runs inside this class's own lock, so it must not call back into it: the reader's view model keeps the mark in
+     * its own sets, and that is all this is for.
+     */
+    private val onEvicted: (String) -> Unit = {},
+) {
     private val pages = LinkedHashMap<String, List<Patch>>()
 
     /** Pages that may not be evicted: the one being prepared, while its windows are still arriving. */
@@ -64,11 +73,17 @@ internal class PreparedPages(private val budgetBytes: Long = BUDGET_BYTES) {
     @Synchronized
     fun identities(): List<String> = pages.keys.toList()
 
-    /** Drops the oldest pages until the patches fit the budget; the last one is always kept. */
+    /**
+     * Drops the oldest pages until the patches fit the budget; the last one is always kept.
+     *
+     * A page dropped here is gone: its patches are what the screen draws, and the mark that says "this page is prepared,
+     * do not pay for it again" has to go with them, or the reader waits for bubbles that were thrown away.
+     */
     private fun trim() {
         while (pages.size > 1 && bytes() > budgetBytes) {
             val oldest = pages.keys.firstOrNull { it !in protected } ?: return
             pages.remove(oldest)
+            onEvicted(oldest)
         }
     }
 

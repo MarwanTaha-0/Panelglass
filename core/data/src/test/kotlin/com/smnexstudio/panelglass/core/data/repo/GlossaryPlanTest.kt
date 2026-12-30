@@ -53,14 +53,33 @@ class GlossaryPlanTest {
         repo.upsert(entry("ミナ", "Meena"))
         repo.upsert(entry("王都", "the capital", auto = true))
         repo.upsert(entry("ギルド", "the old guild", auto = true))
-        val plan = AutoGlossary.plan(
-            series,
-            repo.entries(series),
-            listOf(AutoGlossary.Term("王都", "the royal capital", 6), AutoGlossary.Term("ギルド", "the guild", 4)),
-            lines("王都" to "the royal capital", "ギルド" to "the guild"),
-        )
+        val found = listOf(AutoGlossary.Term("王都", "the royal capital", 6), AutoGlossary.Term("ギルド", "the guild", 4))
+        val said = lines("王都" to "the royal capital", "ギルド" to "the guild")
 
-        repo.applyPlan(series, plan)
+        // A row the app wrote follows another rendering only after [AutoGlossary.TARGET_CORROBORATION] builds have read
+        // it, so this build is run that many times. His row is read by every one of them and must never move.
+        // One chapter per build: the count is of chapters, so four builds over one chapter would be one.
+        // One build records the baseline and counts nothing, so the four that count come after it.
+        repeat(AutoGlossary.TARGET_CORROBORATION) { build ->
+            repo.applyPlan(
+                series,
+                AutoGlossary.plan(
+                    series, repo.entries(series), found, said, fresh = true,
+                    chapterOf = List(said.size) { "ch" + (build + 1) },
+                ),
+            )
+        }
+
+        val before = repo.entries(series).associateBy { it.source }
+        assertEquals("the app's own term followed one build's rendering", "the capital", before["王都"]?.target)
+        assertEquals("the old guild", before["ギルド"]?.target)
+
+        repo.applyPlan(
+            series,
+            AutoGlossary.plan(
+                series, repo.entries(series), found, said, fresh = true, chapterOf = List(said.size) { "ch5" },
+            ),
+        )
 
         val terms = repo.entries(series).associateBy { it.source }
         assertEquals("a term he wrote was changed by the build", "Meena", terms["ミナ"]?.target)

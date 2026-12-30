@@ -89,6 +89,14 @@ class PageImageFetcher(
         val naturalWidth: Int = 0,
         val naturalHeight: Int = 0,
         val sample: Int = 0,
+        /**
+         * The address that answered, which a redirect can make another host's.
+         *
+         * [url] is what the page asked for and what the fetch was aimed at; this is where the bytes actually came from.
+         * They differ whenever a CDN moves a page's image, and a report that named the first for bytes the second sent
+         * would be about the wrong page.
+         */
+        val finalUrl: String = url,
     )
 
     @Volatile
@@ -105,24 +113,50 @@ class PageImageFetcher(
     var lastHeaders: List<String> = emptyList()
         private set
 
-    /** The bounded decode and encoded bytes from one response, owned by the caller. */
-    internal class FetchedImage(val bitmap: Bitmap, val encoded: ByteArray)
+    /**
+     * The bounded decode and encoded bytes from one response, owned by the caller, and the address that answered it.
+     *
+     * [from] is carried here rather than read off [lastTrace]: that trace is the fetcher's last fetch of any page, and the
+     * prepare-ahead queue fetches other pages beside this one, so a trace read afterwards can name another page's address.
+     */
+    internal class FetchedImage(val bitmap: Bitmap, val encoded: ByteArray, val from: String)
+
+    /**
+     * What one fetch ended at: the image when it produced one, and the address it last asked either way.
+     *
+     * [from] is null only when the identity is not an http(s) page at all, so nothing was asked. A fetch that was refused
+     * - a status, a decode that failed, a hop to plain http - still has an address, and that address is the fact a report
+     * of a refused fetch needs: a page that read no text is still a page whose bytes were asked for somewhere.
+     */
+    internal class FetchAttempt(val from: String?, val image: FetchedImage?)
 
     suspend fun fetch(identity: String): Bitmap? = fetchImage(identity)?.bitmap
 
-    internal suspend fun fetchImage(identity: String): FetchedImage? {
+    internal suspend fun fetchImage(identity: String): FetchedImage? = fetchAttempt(identity)?.image
+
+    /**
+     * The address a fetch is on, moved as it follows redirects.
+     *
+     * A hop that fails has to name the address it was asking rather than the one the fetch began at: after a redirect
+     * those are two different hosts, and a report of the one it left is a report about somebody else's page. Held per
+     * call, never on the fetcher: the prepare-ahead queue fetches other pages beside this one.
+     */
+    private class Asked(var address: String)
+
+    internal suspend fun fetchAttempt(identity: String): FetchAttempt? {
         refusal = null
         val url = pageImageUrl(identity) ?: return null
         return withContext(Dispatchers.IO) {
+            val asked = Asked(url)
             // Cancellation is not evidence that a site refused the fetch.
             try {
-                get(url)
+                get(url, asked)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {
                 refusal = e.javaClass.simpleName
                 Log.i(PREFETCH_LOG_TAG, "prefetch image failed=${e.javaClass.simpleName}")
-                null
+                FetchAttempt(asked.address, null)
             }
         }
     }
@@ -134,48 +168,55 @@ class PageImageFetcher(
      * follows without it: the bytes are still worth having, and the cookies are not the target's to see. A hop from
      * https down to plain http is not followed at all, because everything after it would be readable on the wire.
      */
-    private fun get(url: String): FetchedImage? {
+    private fun get(url: String, asked: Asked): FetchAttempt? {
         var target: HttpUrl = url.toHttpUrlOrNull() ?: return null
         var credentialed = true
+        // The page this fetch is made for. Its own address is what a browser sends inside the site and cuts to the origin
+        // for everyone else, and its host is what decides whether a hop is this site's.
+        val page = refererFor()?.takeIf { it.isNotBlank() }?.toHttpUrlOrNull()
         repeat(MAX_REDIRECTS + 1) {
             val request = Request.Builder().url(target).apply {
+                val sent = ArrayList<String>()
+                // What a browser sends on an image request, on every hop. Only the cookie belongs to an origin; the rest
+                // describe the request, and a CDN on another origin that hotlink-protects its art still checks them -
+                // dropped there, the hop is refused as somebody else's request and the page image is lost.
+                if (page != null) {
+                    // Strict-origin-when-cross-origin, which is what a browser sends: the whole address inside the
+                    // site, the origin alone across origins. The full address went to whatever host a redirect landed
+                    // on, which put the chapter he was reading in a third party's log.
+                    header("Referer", if (redirectHop(page, target) == RedirectHop.SAME_ORIGIN) page.toString() else originOf(page))
+                    sent += "referer"
+                }
+                userAgent()?.takeIf { it.isNotBlank() }?.let {
+                    header("User-Agent", it)
+                    sent += "user-agent"
+                }
+                header("Accept", IMAGE_ACCEPT)
+                sent += "accept"
+                header("Accept-Language", "en-US,en;q=0.9")
+                sent += "accept-language"
+                header("Sec-Fetch-Dest", "image")
+                header("Sec-Fetch-Mode", "no-cors")
+                header("Sec-Fetch-Site", secFetchSite(page, target))
+                sent += "sec-fetch"
+                // The one header that is this site's, and it goes only to the origin it was read for.
                 if (credentialed) {
-                    val sent = ArrayList<String>()
                     cookiesFor(target.toString())?.takeIf { it.isNotBlank() }?.let {
                         header("Cookie", it)
                         sent += "cookie(redacted)"
                     }
-                    // What the page's own browser sends, and what a hotlink-protected image host checks before it serves
-                    // a page of art. Without them the request reads as somebody else's, and the answer is a refusal.
-                    refererFor()?.takeIf { it.isNotBlank() }?.let {
-                        header("Referer", it)
-                        sent += "referer"
-                    }
-                    userAgent()?.takeIf { it.isNotBlank() }?.let {
-                        header("User-Agent", it)
-                        sent += "user-agent"
-                    }
-                    // The rest of what a browser puts on an image request. A CDN that picks a variant by what the client
-                    // says it takes is asked the same question the WebView asks it, instead of a plainer one.
-                    header("Accept", IMAGE_ACCEPT)
-                    sent += "accept"
-                    header("Accept-Language", "en-US,en;q=0.9")
-                    sent += "accept-language"
-                    header("Sec-Fetch-Dest", "image")
-                    header("Sec-Fetch-Mode", "no-cors")
-                    header("Sec-Fetch-Site", "same-site")
-                    sent += "sec-fetch"
-                    lastHeaders = sent
                 }
+                lastHeaders = sent
             }.build()
             client.newCall(request).execute().use { response ->
                 if (response.isRedirect) {
-                    val next = response.header("Location")?.let { target.resolve(it) } ?: return null
+                    val next = response.header("Location")?.let { target.resolve(it) }
+                        ?: return FetchAttempt(target.toString(), null)
                     when (redirectHop(target, next)) {
                         RedirectHop.DOWNGRADE -> {
                             refusal = "redirect-to-http"
                             Log.i(PREFETCH_LOG_TAG, "prefetch image refused=redirect-to-http")
-                            return null
+                            return FetchAttempt(target.toString(), null)
                         }
                         RedirectHop.OTHER_ORIGIN -> {
                             credentialed = false
@@ -184,12 +225,14 @@ class PageImageFetcher(
                         RedirectHop.SAME_ORIGIN -> Unit
                     }
                     target = next
+                    asked.address = target.toString()
                     return@use
                 }
                 if (!response.isSuccessful) {
                     refusal = "HTTP ${response.code}"
                     lastTrace = FetchTrace(
                         url, response.code, response.body?.contentType()?.toString().orEmpty(), 0, 0, 0, 0, 0, refusal,
+                        finalUrl = target.toString(),
                     )
                     Log.i(PREFETCH_LOG_TAG, "prefetch image status=${response.code}")
                     // What a refusal actually was: the status, the type and whatever body came with it, kept so a site
@@ -200,10 +243,10 @@ class PageImageFetcher(
                         "url=$url\nstatus=${response.code}\ncontentType=${response.body?.contentType()}\n" +
                             "bytes=${body?.size ?: 0}",
                     )
-                    return null
+                    return FetchAttempt(target.toString(), null)
                 }
                 val transferStart = System.currentTimeMillis()
-                val bytes = bytesWithin(response) ?: return null
+                val bytes = bytesWithin(response) ?: return FetchAttempt(target.toString(), null)
                 val fetchMs = System.currentTimeMillis() - transferStart
                 val type = response.body?.contentType()?.toString().orEmpty()
                 CompareDump.fetched(
@@ -222,13 +265,15 @@ class PageImageFetcher(
                 lastTrace = FetchTrace(
                     url, response.code, type, bytes.size, fetchMs, decodeMs,
                     decoded?.width ?: 0, decoded?.height ?: 0, refusal, naturalWidth, naturalHeight, sample,
+                    finalUrl = target.toString(),
                 )
-                return decoded?.let { FetchedImage(it, bytes) }
+                return decoded?.let { FetchAttempt(target.toString(), FetchedImage(it, bytes, target.toString())) }
+                    ?: FetchAttempt(target.toString(), null)
             }
         }
         refusal = "too-many-redirects"
         Log.i(PREFETCH_LOG_TAG, "prefetch image too-many-redirects")
-        return null
+        return FetchAttempt(target.toString(), null)
     }
 
     /**
@@ -395,6 +440,36 @@ internal enum class RedirectHop {
 
     /** https to plain http: refused, because everything after it would be readable on the wire. */
     DOWNGRADE,
+}
+
+/** The origin of [url] the way a browser writes it: scheme, host and port, with the path cut to a bare slash. */
+internal fun originOf(url: HttpUrl): String =
+    url.newBuilder().encodedPath("/").query(null).fragment(null).build().toString()
+
+/**
+ * What a browser puts in `Sec-Fetch-Site` for a request to [to] made from the page [from].
+ *
+ * It used to be the constant "same-site" on every hop, which told a host that was nothing to do with the site that the
+ * request had come from its own. `none` when there is no page to speak of, `same-origin` for the site's own address,
+ * `same-site` for a sibling host under the same registrable domain, and `cross-site` for anyone else.
+ */
+internal fun secFetchSite(from: HttpUrl?, to: HttpUrl): String = when {
+    from == null -> "none"
+    from.scheme == to.scheme && from.host == to.host && from.port == to.port -> "same-origin"
+    registrableOf(from.host) == registrableOf(to.host) -> "same-site"
+    else -> "cross-site"
+}
+
+/**
+ * The last two labels of a host: what two addresses have to share to count as the same site.
+ *
+ * Deliberately simple, and it errs towards calling two hosts the same site rather than different ones. The header it
+ * feeds says nothing about the page's address - that is cut to the origin first - and a CDN under a two-label suffix is
+ * the ordinary case a hotlink-protected page image needs to pass.
+ */
+internal fun registrableOf(host: String): String {
+    val labels = host.lowercase().split('.').filter { it.isNotEmpty() }
+    return if (labels.size <= 2) labels.joinToString(".") else labels.takeLast(2).joinToString(".")
 }
 
 /** Which of the three a hop from [from] to [to] is. */

@@ -887,7 +887,6 @@
     <string name="set_custom_move_down">%1$s 아래로</string>
     <string name="set_custom_in_use">사용 중</string>
     <string name="set_custom_would_use">Custom AI 키</string>
-    <string name="set_custom_selection_locked">자동 전환이 켜져 있어 사용 중인 키가 순서를 따라갑니다. 직접 키를 고르려면 자동 전환을 끄세요.</string>
     <string name="error_all_custom_keys">Custom AI 키가 모두 실패했습니다</string>
     <string name="error_model_not_found_short">%1$s은 이 모델을 제공하지 않습니다</string>
     <string name="error_limited_short">%1$s의 요청이 제한되었습니다</string>
@@ -1043,10 +1042,11 @@
     <string name="prefetch_live_start">다음 페이지를 준비하려면 번역을 시작하세요.</string>
     <string name="prefetch_live_check">이 사이트에서 미리 준비할 수 있는지 확인 중…</string>
     <string name="prefetch_live_read">이 챕터의 페이지를 찾는 중…</string>
+
+    <string name="prefetch_live_scanning">챕터 전체를 읽는 중…</string>
     <string name="prefetch_live_no_images">준비할 챕터 이미지가 없습니다.</string>
     <string name="prefetch_live_no_current">현재 페이지 이미지를 찾을 수 없습니다.</string>
     <string name="prefetch_live_end">이 챕터에 남은 페이지가 없습니다.</string>
-    <string name="prefetch_live_wait">스크롤과 번역이 끝나기를 기다리는 중…</string>
     <string name="prefetch_live_hidden_failed">숨은 창에서 이 사이트의 이미지를 준비하지 못했습니다.</string>
     <string name="prefetch_live_failed">사용할 수 있는 페이지를 준비하지 못했습니다.</string>
     <string name="prefetch_live_idle">현재 미리 준비 중인 페이지가 없습니다.</string>

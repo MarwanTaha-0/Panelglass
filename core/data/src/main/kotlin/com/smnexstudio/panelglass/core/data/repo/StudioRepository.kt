@@ -178,6 +178,9 @@ class StudioRepository @Inject constructor(
     suspend fun forgetLines(mangaId: Long) = db.seriesLines().deleteSeries(GlossaryEntry.studioKey(mangaId))
     suspend fun getChapter(id: Long): Chapter? = dao.chapter(id)
 
+    /** Every chapter of a series in one read: the glossary build needs all of their keys at once. */
+    suspend fun chaptersIn(mangaId: Long): List<Chapter> = dao.chapters(mangaId)
+
     suspend fun createManga(manga: Manga): Long =
         dao.insertManga(manga.copy(createdAt = manga.createdAt.takeIf { it > 0 } ?: System.currentTimeMillis()))
 

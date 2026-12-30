@@ -301,4 +301,25 @@ class SeriesFailuresTest {
             override suspend fun resolve(id: EngineId): EngineResolution = error("not run")
         }
     }
+
+    /**
+     * Accepting the pages of a chapter whose run is still going starts no run of its own.
+     *
+     * That run reads the accepted pages again before it decides how the chapter ended, so the pages stop being failed
+     * pages and the chapter finishes and is written by the run that was already going. A run started here stopped the
+     * running batch at its next page boundary and ran the whole chapter again - and the batch that stood aside ran it a
+     * second time, from page one, after the first had already written it.
+     */
+    @Test fun anIgnoreWhileTheChapterIsRunningStartsNoRun() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 2, pages = 2)
+        actions.chapterRunning = { it == chapters[0] }
+        val failures = actions.failures(mangaId).first()
+
+        actions.ignore(failures, selected = failures.of(chapters[0]))
+
+        assertTrue("a run was started for a chapter that is already running", asked.isEmpty())
+        // The chapter behind it is not running, so it still gets the one run that writes it.
+        actions.ignore(failures, selected = failures.of(chapters[1]))
+        assertEquals(listOf(listOf(chapters[1])), asked.map { it.first })
+    }
 }

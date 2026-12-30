@@ -161,6 +161,64 @@ class StudioTranslatorTest {
         assertFalse("a page outside the set was translated", after[2].stages.contains(StudioStage.TRANSLATED))
     }
 
+    /**
+     * An ignore that lands while the chapter is going is honoured by that same run, and no page is written twice.
+     *
+     * He accepts a page that failed while the chapter is still translating and cleaning. Read once at the start of the
+     * run, the ignore belonged to the next run: the chapter ended FAILED, and the app ran the whole chapter again to
+     * write it - the chapter starting over that he reported. Read again before the pass that writes pages and before the
+     * ending is decided, the run finishes DONE, leaves the page he accepted exactly as it is, and cleans nothing twice.
+     */
+    @Test fun anIgnoreThatLandsDuringTheRunFinishesTheChapterAndCleansNoPageTwice() = runBlocking {
+        val ch = chapter(3)
+        val ps = pages(ch)
+        // The page's own failure, not the run's: the chapter carries on to the next page, which is where he answers it.
+        stages.failOn["p1"] = EngineFailure.Unavailable(EngineId.CUSTOM, PAGE_REQUEST_CAP)
+        var accepted = false
+        stages.beforeReply = {
+            // The first reply that comes back is the page after the one that failed.
+            if (!accepted) {
+                accepted = true
+                settings.ignoreStudioPages(ch, setOf(ps[0].id))
+            }
+        }
+
+        val t = translator()
+        t.run(ch)
+
+        assertEquals("a chapter whose only bad page he accepted is finished", RunPhase.DONE, t.runs.value.getValue(ch).phase)
+        assertEquals("the page he accepted was cleaned", 0, stages.cleaned.count { it.first == "p1" })
+        assertEquals("a page was cleaned twice", 1, stages.cleaned.count { it.first == "p2" })
+        assertEquals("a page was cleaned twice", 1, stages.cleaned.count { it.first == "p3" })
+        assertFalse(
+            "the page he accepted was written into",
+            pages(ch)[0].stages.contains(StudioStage.CLEANED),
+        )
+    }
+
+    /**
+     * An ignore that lands after the chapter's run has ended is one more run, and it cleans nothing a second time.
+     *
+     * That run is what writes a finished chapter, and the pages it does not have to touch are the ones the failed run
+     * already translated and cleaned.
+     */
+    @Test fun anIgnoreAfterTheRunHasEndedIsOneMoreRunThatCleansNothingAgain() = runBlocking {
+        val ch = chapter(2)
+        val ps = pages(ch)
+        stages.failOn["p1"] = EngineFailure.Unavailable(EngineId.CUSTOM, PAGE_REQUEST_CAP)
+        val failed = translator()
+        failed.run(ch)
+        assertEquals(RunPhase.FAILED, failed.runs.value.getValue(ch).phase)
+        val cleaned = stages.cleaned.size
+
+        settings.ignoreStudioPages(ch, setOf(ps[0].id))
+        val t = translator()
+        t.run(ch)
+
+        assertEquals("the chapter he answered for was not written", RunPhase.DONE, t.runs.value.getValue(ch).phase)
+        assertEquals("a page already cleaned was cleaned again", cleaned, stages.cleaned.size)
+    }
+
     /** A redo with a page set is still refused: a redo clears the chapter, so the set could not be honoured. */
     @Test fun aRedoWithAPageSetIsStillRefused() = runBlocking {
         val ch = chapter(1)

@@ -3,6 +3,7 @@ package com.smnexstudio.panelglass.feature.studio
 import com.smnexstudio.panelglass.core.data.db.FailedPageRow
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.StudioIgnoredPages
 import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
@@ -34,6 +35,16 @@ data class UnfinishedPage(
     /** The chapter as the sheet names it: its number when it has one, its title otherwise. */
     val chapterLabel: String get() = chapterNumber?.let { com.smnexstudio.panelglass.core.model.Chapter.formatNumber(it) } ?: chapterTitle
 }
+
+/**
+ * Whether accepting pages needs a run of its own.
+ *
+ * A chapter whose run is still going needs none: the run reads the accepted pages again before it decides how the chapter
+ * ended, so the page he accepted stops being a failed page and the chapter finishes and is written. A chapter whose run
+ * has ended needs one - that run is what writes a finished chapter - and it is one run, because its pages already carry
+ * their stages.
+ */
+internal fun needsRunAfterIgnore(runActive: Boolean): Boolean = !runActive
 
 /**
  * The ticked pages that are still unfinished.
@@ -113,6 +124,18 @@ class SeriesFailureActions @Inject constructor(
      * The batch's own entry point, behind a field so a test can see what a press asked for without running a batch.
      * [pageTargets] is empty for "the whole chapters", and names the pages per chapter for a selection.
      */
+    /**
+     * Whether a chapter's run is still going, behind a field so a test can answer it without starting one.
+     *
+     * The batch that is driving a chapter is the one whose run is going: a chapter started by hand is answered by the
+     * chapter screen's own [needsRunAfterIgnore].
+     */
+    internal var chapterRunning: (Long) -> Boolean = { chapterId ->
+        runner.queue.value?.let { q ->
+            q.items.getOrNull(q.current)?.takeIf { it.status == BatchStatus.RUNNING }?.chapterId
+        } == chapterId
+    }
+
     internal var startBatch: (List<Long>, Map<Long, Set<Long>>) -> Unit = { chapters, pageTargets ->
         // now = true: a press on a page runs as soon as the running batch reaches its next page boundary, instead of
         // waiting its turn behind a batch of sixty chapters.
@@ -158,7 +181,13 @@ class SeriesFailureActions @Inject constructor(
         RunLog.add("series ignore: $pages page(s) in ${chapters.size} chapter(s)")
         // A chapter whose pages are now all accepted (or were already translated) finishes and is written; one with
         // pages still unfinished is left unsaved by the run itself, which is the truth about it.
-        startBatch(chapters.toList(), emptyMap())
+        //
+        // A chapter whose run is still going needs no run of its own: that run reads the accepted pages again before it
+        // decides how the chapter ended, so the pages stop being failed pages and the chapter finishes and is written by
+        // the run that was already going. Starting one here stopped the running batch at its next page boundary and ran
+        // the whole chapter again.
+        val toRun = chapters.filter { needsRunAfterIgnore(chapterRunning(it)) }
+        if (toRun.isNotEmpty()) startBatch(toRun, emptyMap())
         return pages
     }
 

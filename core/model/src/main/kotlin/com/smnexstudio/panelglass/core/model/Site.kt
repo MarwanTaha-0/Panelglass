@@ -164,6 +164,36 @@ data class GlossaryEntry(
      */
     val pronounDissentValue: Pronoun? = null,
     /**
+     * How many builds in a row have read a different rendering for this row's [target], and which one they read.
+     *
+     * The app wrote the translation the row has, and the first build that reads another one is not the series changing
+     * its word: a rendering has to come back [AutoGlossary.TARGET_CORROBORATION] times before it replaces what is stored.
+     * The count is kept with the row so it adds up across builds, and a build that reads the stored rendering again
+     * forgets it. Only the app's own rows are ever counted here.
+     */
+    @ColumnInfo(defaultValue = "0") val targetDissent: Int = 0,
+    /** The rendering those builds read, when it is not the one stored: the count only counts the same answer. */
+    val targetDissentValue: String? = null,
+    /**
+     * The chapters the rendering being counted ([targetDissentValue]) has already been counted in, by chapter key.
+     *
+     * A key is the chapter the reader would name - its printed number, or its title when it has none
+     * ([Chapter.glossaryKey]) - and not the row id: a chapter deleted and imported again gets a new id, and the same
+     * chapter would count a second time.
+     *
+     * A build that reads that rendering in a chapter that is not here is new evidence. The same chapter read again is
+     * not: the pairs a build reads are the newest lines of the series, so a chapter stays in that window for a while, and
+     * four builds over it are one chapter's phrasing read four times. The list belongs to the candidate rendering and not
+     * to the row - a chapter that counted towards one rendering is not spent for the next one - so a different rendering
+     * starts its own list, and the stored rendering coming back takes the candidate and its list away.
+     *
+     * An empty list is a row that has recorded nothing yet, and the build that reads it next is the baseline: it records
+     * the chapters it finds and counts nothing. That is a row the app has just written - the term came back after he
+     * deleted the one before it, and nothing of that row survives the delete - and a row from before the column existed,
+     * which carries [AutoGlossary.NEVER_RECORDED] and records the same way.
+     */
+    @ColumnInfo(defaultValue = "'-1'") val seenChapters: List<String> = emptyList(),
+    /**
      * True for an automatic term a build did not find, which is kept rather than deleted.
      *
      * A term leaves the glossary when the series has stopped saying it, and that takes more than one reply missing it:
@@ -173,6 +203,21 @@ data class GlossaryEntry(
      */
     @ColumnInfo(defaultValue = "0") val uncertain: Boolean = false,
 ) {
+    /**
+     * This entry as his own, with [rendering] as the translation he chose.
+     *
+     * A row he edited is his: nothing is counting towards replacing it, and no chapter is recorded against a candidate
+     * that is gone. An old candidate left standing would come back over his decision the moment its count filled.
+     */
+    fun asHisOwn(rendering: String = target): GlossaryEntry = copy(
+        target = rendering,
+        auto = false,
+        suggestion = null,
+        targetDissent = 0,
+        targetDissentValue = null,
+        seenChapters = emptyList(),
+    )
+
     /** This entry with both sides trimmed and cut to [MAX_CHARS]. */
     fun capped(): GlossaryEntry = copy(
         source = source.trim().take(MAX_CHARS),

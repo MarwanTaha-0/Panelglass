@@ -903,7 +903,6 @@
     <string name="set_custom_move_down">Descer %1$s</string>
     <string name="set_custom_in_use">Em uso</string>
     <string name="set_custom_would_use">Chave do Custom AI</string>
-    <string name="set_custom_selection_locked">A troca automática está ligada, então a chave em uso segue a sua ordem. Desligue-a para escolher uma chave você mesmo.</string>
     <string name="error_all_custom_keys">Todas as chaves do Custom AI falharam</string>
     <string name="error_model_not_found_short">%1$s não oferece este modelo</string>
     <string name="error_limited_short">%1$s está limitado</string>
@@ -1059,10 +1058,11 @@
     <string name="prefetch_live_start">Inicia a tradução para preparar as próximas páginas.</string>
     <string name="prefetch_live_check">A verificar a preparação neste site…</string>
     <string name="prefetch_live_read">A procurar as páginas deste capítulo…</string>
+
+    <string name="prefetch_live_scanning">A ler o capítulo inteiro agora…</string>
     <string name="prefetch_live_no_images">Não foram encontradas imagens do capítulo para preparar.</string>
     <string name="prefetch_live_no_current">Não foi possível identificar a imagem da página atual.</string>
     <string name="prefetch_live_end">Não há mais páginas neste capítulo.</string>
-    <string name="prefetch_live_wait">À espera de que a deslocação e a tradução terminem…</string>
     <string name="prefetch_live_hidden_failed">A janela oculta não conseguiu preparar imagens deste site.</string>
     <string name="prefetch_live_failed">Não foi possível preparar a página para utilização.</string>
     <string name="prefetch_live_idle">Nenhuma página está sendo preparada com antecedência.</string>

@@ -887,7 +887,6 @@
     <string name="set_custom_move_down">Turunkan %1$s</string>
     <string name="set_custom_in_use">Dipakai</string>
     <string name="set_custom_would_use">Kunci Custom AI</string>
-    <string name="set_custom_selection_locked">Alih otomatis menyala, jadi kunci yang dipakai mengikuti urutanmu. Matikan alih otomatis untuk memilih kunci sendiri.</string>
     <string name="error_all_custom_keys">Semua kunci Custom AI gagal</string>
     <string name="error_model_not_found_short">%1$s tidak menyediakan model ini</string>
     <string name="error_limited_short">%1$s dibatasi</string>
@@ -1043,10 +1042,11 @@
     <string name="prefetch_live_start">Mulai terjemahan untuk menyiapkan halaman berikutnya.</string>
     <string name="prefetch_live_check">Memeriksa persiapan halaman di situs ini…</string>
     <string name="prefetch_live_read">Mencari halaman bab ini…</string>
+
+    <string name="prefetch_live_scanning">Membaca seluruh bab sekarang…</string>
     <string name="prefetch_live_no_images">Tidak ada gambar bab yang dapat disiapkan.</string>
     <string name="prefetch_live_no_current">Gambar halaman saat ini tidak dapat dikenali.</string>
     <string name="prefetch_live_end">Tidak ada halaman lagi dalam bab ini.</string>
-    <string name="prefetch_live_wait">Menunggu guliran dan terjemahan selesai…</string>
     <string name="prefetch_live_hidden_failed">Jendela tersembunyi tidak dapat menyiapkan gambar di situs ini.</string>
     <string name="prefetch_live_failed">Halaman tidak dapat disiapkan untuk digunakan.</string>
     <string name="prefetch_live_idle">Tidak ada halaman yang sedang disiapkan sebelumnya.</string>

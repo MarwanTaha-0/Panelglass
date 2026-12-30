@@ -228,7 +228,7 @@ class MangaViewModel @Inject constructor(
      * Writes a term as his: an automatic term he edits becomes his own, so the app's next build leaves it alone.
      */
     fun saveTerm(entry: GlossaryEntry) = viewModelScope.launch {
-        glossary.upsert(entry.copy(seriesKey = GlossaryEntry.studioKey(mangaId), auto = false))
+        glossary.upsert(entry.asHisOwn().copy(seriesKey = GlossaryEntry.studioKey(mangaId)))
     }
 
     fun deleteTerm(entry: GlossaryEntry) = viewModelScope.launch { glossary.delete(entry) }
