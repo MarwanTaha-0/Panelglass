@@ -201,6 +201,46 @@ class TranslateCardBatchScreenshotTest {
         compose.runOnIdle { assertTrue("the press did not carry the batch", carriedTheBatch) }
     }
 
+    /**
+     * While the screen is still finding out whether a batch is behind the chapter, the card draws no button at all.
+     *
+     * The record is read when the screen opens, and until it is in the card used to offer Continue - and then swap to
+     * the batch's own button a frame later. A button that changes under his finger is worse than a card that waits, so
+     * none of the three is drawn: not Continue, not the batch's, not Review.
+     */
+    @Test
+    fun anUnknownBatchStateDrawsNoButtonAtAll() {
+        val pages = List(3) { index ->
+            StudioPage(
+                id = index + 10L, chapterId = 1L, index = index, file = "page-$index.png", width = 800, height = 1200,
+                stages = if (index == 2) setOf(StudioStage.DETECTED, StudioStage.READ, StudioStage.CLEANED) else StudioStage.entries.toSet(),
+            )
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    Column(Modifier.fillMaxWidth()) {
+                        TranslationCard(
+                            engine = EngineId.QWEN15_LOCAL, src = Lang.EN, tgt = Lang.AR, pages = pages,
+                            run = ChapterRun(1L, RunPhase.FAILED, failedPages = 1),
+                            continueTheBatch = null,
+                            onTranslate = { error("nothing may be started before the batch state is known") },
+                            onContinue = { error("nothing may be started before the batch state is known") },
+                            onContinueBatch = { error("nothing may be started before the batch state is known") },
+                            onTranslateAgain = { error("nothing may be started before the batch state is known") },
+                            onCancel = {}, onChangeEngine = {}, onAddKey = {}, onDownloadPacks = {},
+                            onReview = { error("nothing may be started before the batch state is known") },
+                        )
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_translate_continue).uppercase()).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_translate_continue_batch).uppercase()).assertDoesNotExist()
+        compose.onNodeWithText(compose.activity.getString(UiR.string.studio_review).uppercase()).assertDoesNotExist()
+    }
+
     @Test
     fun continueCapturesOnlyTheRemainingPageWithoutOfferingAChapterRedo() {
         val pages = List(3) { index ->

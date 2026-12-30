@@ -684,6 +684,8 @@ class StudioBatchRunner @Inject constructor(
         )
         if (ready.resumeIndex() == null) return
         _queue.value = ready
+        // resume = false: a cancelled batch put back is a new run, so the keys it refused in the run that stopped are
+        // asked again rather than staying blocked for a run that is over.
         launchDrive(ready, resume = false)
     }
 

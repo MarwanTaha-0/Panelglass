@@ -378,6 +378,7 @@
     <string name="studio_translate">번역</string>
     <string name="studio_translate_continue">계속</string>
     <string name="studio_translate_continue_batch">일괄 작업 계속</string>
+    <string name="studio_batch_no_longer_stopped">이 일괄 작업은 더 이상 멈춰 있지 않아 아무것도 시작하지 않았어요.</string>
     <string name="studio_translate_again">다시 번역</string>
     <string name="studio_translate_again_confirm">편집하지 않은 말풍선만 다시 번역할까요? 편집한 말풍선과 편집 표시는 그대로 유지됩니다. 검토를 마친 페이지도 그대로 유지됩니다.</string>
     <string name="studio_reading_progress">페이지 읽는 중… %1$d/%2$d</string>

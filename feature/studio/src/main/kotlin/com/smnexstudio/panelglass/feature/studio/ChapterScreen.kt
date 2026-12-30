@@ -99,6 +99,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOn
@@ -211,15 +212,26 @@ class ChapterViewModel @Inject constructor(
     val batch: StateFlow<BatchQueue?> = runner.queue
 
     /**
-     * The stopped batch this chapter belongs to, when there is one.
+     * Whether a stopped batch is behind this chapter, and null until that is known.
      *
-     * The card's Continue then carries the whole batch on from where it stopped, and says so: a press on a chapter the
-     * batch still had left is a press about the batch, not about this one chapter's pages. Null while a batch is going,
-     * and for a chapter no batch was behind.
+     * The record is a store read and a parse, so it is not read on every emission of a batch that is going: it is read
+     * once when the screen opens, and again only when the queue settles into a batch that is not running. Until the
+     * answer is in, the card draws no button at all rather than the wrong one - it used to offer Continue and swap to
+     * the batch a frame later.
      */
-    val stoppedBatch: StateFlow<BatchQueue?> = runner.queue
-        .map { runner.pendingResumeFor(chapterId) }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+    private val batchBehind = MutableStateFlow<Boolean?>(null)
+    val stoppedBatch: StateFlow<Boolean?> = batchBehind
+
+    /** A press on the batch's button that found nothing stopped any more: said on the screen, never swallowed. */
+    val batchGone = MutableStateFlow(false)
+
+    init {
+        viewModelScope.launch {
+            runner.queue.map { it?.active == true }.distinctUntilChanged().collect { going ->
+                batchBehind.value = if (going) false else runner.pendingResumeFor(chapterId) != null
+            }
+        }
+    }
 
     val userPaused: StateFlow<Boolean> = translator.ownPaused
     fun translate() = translator.start(chapterId)
@@ -239,9 +251,22 @@ class ChapterViewModel @Inject constructor(
     fun pause() = translator.pause()
     fun resume() = translator.resume()
 
-    /** Carries on the whole batch this chapter belongs to, from the chapter it stopped on. */
+    /**
+     * Carries on the whole batch this chapter belongs to, from the chapter it stopped on.
+     *
+     * Re-checked at the press rather than trusted from the screen: the record can change while the screen is open, and a
+     * press that quietly does nothing is worse than one that says what it found. Carried on, or said plainly that
+     * nothing is stopped any more.
+     */
     fun resumeStoppedBatch() {
-        viewModelScope.launch { runner.resumeStoppedBatch(chapterId) }
+        viewModelScope.launch {
+            if (runner.resumeStoppedBatch(chapterId)) {
+                batchGone.value = false
+            } else {
+                batchBehind.value = false
+                batchGone.value = true
+            }
+        }
     }
     fun translateAgain(choice: LegacyTranslations?) = translator.start(chapterId, redo = true, legacyChoice = choice)
     fun cancel() = translator.cancel(chapterId)
@@ -319,6 +344,7 @@ fun ChapterScreen(
     val run by vm.run.collectAsStateWithLifecycle()
     val batch by vm.batch.collectAsStateWithLifecycle()
     val stoppedBatch by vm.stoppedBatch.collectAsStateWithLifecycle()
+    val batchGone by vm.batchGone.collectAsStateWithLifecycle()
     val packFailed by vm.packFailed.collectAsStateWithLifecycle()
     val ignoredPages by vm.ignoredPages.collectAsStateWithLifecycle()
     val trashDays by vm.trashDays.collectAsStateWithLifecycle()
@@ -400,7 +426,7 @@ fun ChapterScreen(
                         engine = engine, src = m.srcLang, tgt = c.language ?: m.tgtLang, pages = pages, run = run,
                         batch = batch,
                         onTranslate = translate, onContinue = translateRemaining, onTranslateAgain = { confirmAgain = true }, onCancel = vm::cancel,
-                        continueTheBatch = stoppedBatch != null, onContinueBatch = vm::resumeStoppedBatch,
+                        continueTheBatch = stoppedBatch, onContinueBatch = vm::resumeStoppedBatch,
                         ignoredPages = ignoredPages, onIgnore = vm::ignorePages,
                         userPaused = userPaused, onPause = vm::pause, onResume = vm::resume,
                         onChangeEngine = { onOpenSettings(null) }, onAddKey = { onOpenSettings(it) }, onDownloadPacks = vm::downloadPacks,
@@ -409,6 +435,12 @@ fun ChapterScreen(
                     // A pack download that failed: without this the card looks exactly as it did before the tap.
                     if (packFailed) Text(
                         stringResource(UiR.string.pack_failed), fontSize = 13.sp, color = Tokens.ErrorText,
+                        modifier = Modifier.padding(horizontal = 16.dp),
+                    )
+                    // A press on the batch's button that found the batch no longer stopped: the same rule as the line
+                    // above, a press that changes nothing on the screen reads as a broken button.
+                    if (batchGone) Text(
+                        stringResource(UiR.string.studio_batch_no_longer_stopped), fontSize = 13.sp, color = Tokens.InkSoft,
                         modifier = Modifier.padding(horizontal = 16.dp),
                     )
                 }

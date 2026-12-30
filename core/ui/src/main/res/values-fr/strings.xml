@@ -385,6 +385,7 @@
     <string name="studio_translate">Traduire</string>
     <string name="studio_translate_continue">Continuer</string>
     <string name="studio_translate_continue_batch">Reprendre le lot</string>
+    <string name="studio_batch_no_longer_stopped">Ce lot n’est plus arrêté, rien n’a été lancé.</string>
     <string name="studio_translate_again">Traduire à nouveau</string>
     <string name="studio_translate_again_confirm">Retraduire uniquement les bulles non modifiées ? Les bulles modifiées et leur marque restent intactes. Les pages relues restent marquées comme relues.</string>
     <string name="studio_reading_progress">Lecture des pages… %1$d sur %2$d</string>

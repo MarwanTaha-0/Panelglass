@@ -81,9 +81,11 @@ internal fun TranslationCard(
     onContinue: (Set<Long>) -> Unit,
     /**
      * Whether a stopped batch is behind this chapter: Continue then carries the batch on from where it stopped, and
-     * says so, instead of running the pages of the one chapter he opened.
+     * says so, instead of running the pages of the one chapter he opened. Null while that is still being read, and the
+     * card then draws no action at all: a button that says Review and swaps to the batch a frame later is worse than a
+     * card that waits.
      */
-    continueTheBatch: Boolean = false,
+    continueTheBatch: Boolean? = false,
     onContinueBatch: () -> Unit = {},
     onTranslateAgain: () -> Unit,
     onCancel: () -> Unit,
@@ -222,12 +224,13 @@ internal fun TranslationCard(
                                 // A batch is behind this chapter whenever it has work left, and then this button is the
                                 // batch's: it carries on the whole run from the chapter it stopped on, whether this
                                 // chapter has pages left or is already done. Review is for a chapter with no batch.
-                                else -> if (remaining.isNotEmpty() || continueTheBatch) {
+                                else -> if (continueTheBatch == null) Unit
+                                else if (remaining.isNotEmpty() || continueTheBatch == true) {
                                     val fresh = run == null && translated == 0 && pages.none { StudioStage.DETECTED in it.stages || it.failed != null }
                                     PrimaryPill(
                                         stringResource(
                                             when {
-                                                continueTheBatch -> UiR.string.studio_translate_continue_batch
+                                                continueTheBatch == true -> UiR.string.studio_translate_continue_batch
                                                 fresh -> UiR.string.studio_translate
                                                 else -> UiR.string.studio_translate_continue
                                             },
@@ -235,7 +238,7 @@ internal fun TranslationCard(
                                         letterSpaced = true,
                                         onClick = {
                                             when {
-                                                continueTheBatch -> onContinueBatch()
+                                                continueTheBatch == true -> onContinueBatch()
                                                 fresh -> onTranslate()
                                                 else -> onContinue(remaining.mapTo(linkedSetOf()) { it.id })
                                             }

@@ -378,6 +378,7 @@
     <string name="studio_translate">Terjemahkan</string>
     <string name="studio_translate_continue">Lanjutkan</string>
     <string name="studio_translate_continue_batch">Lanjutkan pemrosesan</string>
+    <string name="studio_batch_no_longer_stopped">Pemrosesan ini tidak lagi berhenti, jadi tidak ada yang dimulai.</string>
     <string name="studio_translate_again">Terjemahkan ulang</string>
     <string name="studio_translate_again_confirm">Terjemahkan ulang hanya balon yang belum Anda edit? Balon yang diedit tetap sama dan tetap ditandai. Halaman yang sudah ditinjau tetap ditandai.</string>
     <string name="studio_reading_progress">Membaca halaman… %1$d dari %2$d</string>
