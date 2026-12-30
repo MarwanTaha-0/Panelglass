@@ -378,34 +378,45 @@ object AutoGlossary {
                 // that reads another is a chapter's phrasing, not the series changing its word. The count lives on the
                 // row, so it adds up across builds, and only the same rendering counts towards it.
                 //
-                // The evidence is the term's own, and it is a chapter: a build that reads it in a chapter the row has
-                // not been counted in yet is new evidence, and the same chapter read again is not - the pairs are the
-                // newest lines of the series, so a chapter stays in that window for a while, and four builds over it are
-                // one chapter's phrasing read four times. A build over the same chapters as the last one is not evidence
-                // against the count either: it neither adds to it nor clears it, which is what the pronoun count does in
-                // the same place. And a row written before the chapters were recorded has none: the first build after
-                // the upgrade records what it finds and counts nothing, because the upgrade itself is not a reading.
+                // The evidence is the term's own, and it is a chapter: a build that reads the rendering in a chapter it
+                // has not been counted in yet is new evidence, and the same chapter read again is not - the pairs are
+                // the newest lines of the series, so a chapter stays in that window for a while, and four builds over it
+                // are one chapter's phrasing read four times. A build over the same chapters as the last one is not
+                // evidence against the count either: it neither adds to it nor clears it, which is what the pronoun count
+                // does in the same place.
+                //
+                // The chapters belong to the rendering being counted ([GlossaryEntry.targetDissentValue]), not to the
+                // row: a chapter that counted towards one rendering is not spent for the next one, or a second rendering
+                // would be read in chapters already burned and never reach its count. A different rendering therefore
+                // starts its own list, and the count starts again at one. The stored rendering coming back takes the
+                // candidate away, and with it the list.
                 val saidIn = chaptersSaying(source, target, pairs, chapterOf)
-                val unseen = saidIn?.filter { it !in mineOwn.seenChapters }?.toSet()
+                val counting = mineOwn.targetDissentValue?.let { key(it) == key(target) } == true
                 val rendering = when {
-                    // The stored rendering again: whatever was counting towards another one is forgotten.
-                    same -> mineOwn.copy(targetDissent = 0, targetDissentValue = null)
+                    // The stored rendering again: nothing is being counted, and nothing is recorded against a candidate.
+                    same -> mineOwn.copy(targetDissent = 0, targetDissentValue = null, seenChapters = emptyList())
                     // Nothing new was read: the row stands exactly as it is.
                     !fresh -> mineOwn
-                    // No chapters recorded yet: this build is the baseline, not a reading.
-                    saidIn != null && mineOwn.seenChapters.isEmpty() -> mineOwn.copy(seenChapters = saidIn.sorted())
-                    // Said again only in the chapters already counted: no evidence, and nothing to record.
-                    unseen != null && unseen.isEmpty() -> mineOwn
+                    // A row from before the chapters were recorded: this build is the baseline, and the upgrade is not
+                    // a reading. [NEVER_RECORDED] is how such a row says so, because an empty list is also what a row
+                    // that has counted nothing yet carries.
+                    NEVER_RECORDED in mineOwn.seenChapters -> mineOwn.copy(seenChapters = saidIn?.sorted() ?: emptyList())
+                    // The same rendering, said again only in the chapters it has already been counted in.
+                    counting && saidIn != null && saidIn.all { it in mineOwn.seenChapters } -> mineOwn
                     else -> {
-                        val recorded = if (unseen == null) mineOwn.seenChapters else (mineOwn.seenChapters + unseen).sorted()
-                        val seen = mineOwn.targetDissentValue?.let { key(it) == key(target) } == true
-                        val dissent = if (seen) mineOwn.targetDissent + 1 else 1
+                        val dissent = if (counting) mineOwn.targetDissent + 1 else 1
+                        // A rendering that is starting its count starts its list: the chapters it was read in now.
+                        val chapters = if (counting) {
+                            if (saidIn == null) mineOwn.seenChapters else (mineOwn.seenChapters + saidIn).sorted()
+                        } else {
+                            saidIn?.sorted() ?: emptyList()
+                        }
                         if (dissent >= TARGET_CORROBORATION) {
                             mineOwn.copy(
-                                target = target, targetDissent = 0, targetDissentValue = null, seenChapters = recorded,
+                                target = target, targetDissent = 0, targetDissentValue = null, seenChapters = chapters,
                             )
                         } else {
-                            mineOwn.copy(targetDissent = dissent, targetDissentValue = target, seenChapters = recorded)
+                            mineOwn.copy(targetDissent = dissent, targetDissentValue = target, seenChapters = chapters)
                         }
                     }
                 }
@@ -616,5 +627,14 @@ object AutoGlossary {
      * finished since the last one, because a rebuild over the same chapters answers the same way.
      */
     const val TARGET_CORROBORATION = 4
+
+    /**
+     * What a row written before the chapters were recorded carries in [GlossaryEntry.seenChapters].
+     *
+     * No chapter has a negative id, so the row can say "never recorded" without a second column. The first build after
+     * the upgrade reads it, records the chapters it found and counts nothing - the upgrade itself is not a reading - and
+     * the mark goes with that write.
+     */
+    const val NEVER_RECORDED = -1L
 
 }

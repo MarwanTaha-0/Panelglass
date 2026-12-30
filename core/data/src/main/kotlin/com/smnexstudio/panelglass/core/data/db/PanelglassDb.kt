@@ -115,13 +115,15 @@ val MIGRATION_15_16 = object : Migration(15, 16) {
 /**
  * 16 -> 17: the chapters a row's reading was already counted in.
  *
- * Additive and defaulted to the empty list. A row written before this has no record of the chapters it was counted in,
- * and guessing them would make the upgrade itself evidence: the first build after it records what it finds and counts
- * nothing. No table is rebuilt and no row is touched.
+ * Additive and defaulted to `-1`, which is no chapter at all: a row written before this has no record of the chapters it
+ * was counted in, and guessing them would make the upgrade itself evidence. The first build after it records what it
+ * finds and counts nothing. No table is rebuilt and no row is touched.
  */
 val MIGRATION_16_17 = object : Migration(16, 17) {
     override fun migrate(db: SupportSQLiteDatabase) {
-        db.execSQL("ALTER TABLE `glossary` ADD COLUMN `seenChapters` TEXT NOT NULL DEFAULT ''")
+        // `-1` is no chapter: it is how a row written before this says its chapters were never recorded, and the first
+        // build after the upgrade turns it into the chapters it really read.
+        db.execSQL("ALTER TABLE `glossary` ADD COLUMN `seenChapters` TEXT NOT NULL DEFAULT '-1'")
     }
 }
 
