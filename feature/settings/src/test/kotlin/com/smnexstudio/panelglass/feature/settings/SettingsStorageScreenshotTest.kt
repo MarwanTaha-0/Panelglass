@@ -622,10 +622,12 @@ class SettingsStorageScreenshotTest {
     }
 
     /**
-     * The section as the engine page draws it, at 360 dp, with an optional card drawn over it.
+     * The engine page at 360 dp, or one card of it in a frame of its own.
      *
-     * The card is drawn inside the screen because a dialog is a window of its own and a capture reaches only the
-     * activity's window: a frame of the dialog itself came out blank.
+     * A card is never drawn over the page: pasted at a fixed position it cut the row behind it mid-line and read as a
+     * broken layout, so each state gets its own full frame holding that one card, full width and scrollable, with
+     * nothing above or below it to clip. A dialog is a window of its own and a capture reaches only the activity's
+     * window, so the card is composed here rather than opened.
      */
     private fun customKeys(
         name: String,
@@ -646,15 +648,28 @@ class SettingsStorageScreenshotTest {
             CompositionLocalProvider(LocalLayoutDirection provides if (arabic) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 PanelglassTheme(AppTheme.DEFAULT) {
                     val st by vm.settings.collectAsStateWithLifecycle()
-                    Box(Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT)) {
-                        SettingsScreen(vm = vm)
-                        card?.let { over -> Box(Modifier.align(Alignment.Center).padding(16.dp)) { over(vm, sheets, st) } }
+                    if (card == null) {
+                        Box(Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT)) { SettingsScreen(vm = vm) }
+                    } else {
+                        // The card's own frame: the state is the card, and the page behind it is not part of the picture.
+                        Box(
+                            Modifier.fillMaxSize().themeBackground(AppTheme.DEFAULT).padding(12.dp),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().verticalScroll(ScrollState(0)),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                            ) { card(vm, sheets, st) }
+                        }
                     }
                 }
             }
         }
-        compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_engine)).performSemanticsAction(SemanticsActions.OnClick)
-        compose.waitForIdle()
+        // The page is only composed when the frame is the page itself; a card's frame holds no page to open.
+        if (card == null) {
+            compose.onNodeWithText(compose.activity.getString(UiR.string.set_page_engine)).performSemanticsAction(SemanticsActions.OnClick)
+            compose.waitForIdle()
+        }
         if (scrollToEnd) runBlocking { scroll.scrollTo(scroll.maxValue) }
         compose.waitForIdle()
         // The state the picture is meant to show is on the screen, not only in the store: a capture of the wrong state
