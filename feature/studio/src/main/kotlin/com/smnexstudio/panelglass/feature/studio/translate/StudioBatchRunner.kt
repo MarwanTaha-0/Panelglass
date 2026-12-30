@@ -11,6 +11,7 @@ import com.smnexstudio.panelglass.core.model.PageFailure
 import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
 import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.engine.KeyBlocks
 import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.model.BatchStatus
@@ -71,6 +72,8 @@ class StudioBatchRunner @Inject constructor(
      * test that only drives chapters), and never in the way of the batch itself.
      */
     private val glossaryBuild: AutoGlossaryBuilder? = null,
+    /** Which of his keys may not be tried. A new run gives every key its chance again. */
+    private val blocks: KeyBlocks = KeyBlocks(),
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
 
@@ -488,6 +491,9 @@ class StudioBatchRunner @Inject constructor(
                     // The batch's own pause decides, both ways: a fresh batch must not inherit a pause left on the gate by
                     // a chapter he started by hand, or by a batch that was put away while it was paused.
                     if (from.paused) translator.pauseBatch() else translator.resumeBatch()
+                    // A new run starts with every key given its chance again: a key that refused in an earlier run is
+                    // not banned until the app restarts.
+                    blocks.clear()
                     // His key, kept for the whole batch: the run moves the tick to the key that is answering, and this is
                     // what the end puts back. Kept once, so a resumed batch still restores the key he picked before it.
                     settings.rememberCustomSelectionForTheRun()

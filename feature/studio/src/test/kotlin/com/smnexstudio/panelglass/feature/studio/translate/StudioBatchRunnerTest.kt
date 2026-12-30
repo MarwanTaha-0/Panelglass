@@ -16,6 +16,7 @@ import com.smnexstudio.panelglass.core.data.studio.OnlineCovers
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.data.studio.TrashKind
 import com.smnexstudio.panelglass.core.engine.EngineResolution
+import com.smnexstudio.panelglass.core.engine.KeyBlocks
 import com.smnexstudio.panelglass.core.engine.EngineResolver
 import com.smnexstudio.panelglass.core.engine.TranslationEngine
 import com.smnexstudio.panelglass.core.model.BatchItem
@@ -145,7 +146,8 @@ class StudioBatchRunnerTest {
         translator: StudioTranslator,
         saver: ChapterWriter = ChapterWriter.None,
         copier: ChapterCopier = ChapterCopier.None,
-    ) = StudioBatchRunner(translator, repo, settings, saver, copier).also { runners += it }
+        blocks: KeyBlocks = KeyBlocks(),
+    ) = StudioBatchRunner(translator, repo, settings, saver, copier, blocks = blocks).also { runners += it }
 
     /**
      * The cancel a row or a sheet gives: the batch that was on screen when the press was made, by its stamp.
@@ -233,6 +235,28 @@ class StudioBatchRunnerTest {
         withTimeout(20_000) { while (settings.current().customSelectedId != "c1") delay(10) }
 
         assertEquals("his own key did not come back when the batch ended", "c1", settings.current().customSelectedId)
+    }
+
+    /**
+     * A new run gives every key its chance again.
+     *
+     * A key that refused is blocked for the run it refused in, and that must not outlive the run: the next batch asks
+     * it again rather than leaving it banned until the app restarts.
+     */
+    @Test fun aNewRunGivesEveryKeyItsChanceAgain() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val blocks = KeyBlocks()
+        blocks.refusedForRun("c2")
+        assertTrue("the key was not blocked to begin with", blocks.isBlocked("c2"))
+        val gate = HoldingGate()
+        val runner = runnerFor(translator().also { it.gate = gate }, blocks = blocks)
+        runner.start(listOf(ch))
+        withTimeout(10_000) { runner.queue.first { it?.items?.getOrNull(0)?.status == BatchStatus.RUNNING } }
+
+        assertFalse("the run kept the key blocked from the run before it", blocks.isBlocked("c2"))
+
+        gate.open.complete(Unit)
+        withTimeout(20_000) { translated(ch) }
     }
 
     /**
