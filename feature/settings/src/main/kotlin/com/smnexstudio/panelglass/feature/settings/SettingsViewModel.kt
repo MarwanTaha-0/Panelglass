@@ -1576,19 +1576,35 @@ class SettingsViewModel @Inject constructor(
         tryJob = viewModelScope.launch {
             _tryState.update { it.copy(running = true, output = null, via = null, failure = null) }
             val s = settings.value
-            val id = engineFor(tryTarget, s)
+            // The choice this box tests, and the key of that choice: the request names the selected entry, so the key
+            // ring cannot answer with another one and the line under the box cannot describe a key nobody called.
+            val target = tryTarget
+            val id = engineFor(target, s)
+            val entry = if (id == EngineId.CUSTOM) s.customKeyInUse() else null
             val engine = when (val r = registry.resolve(id)) {
                 is EngineResolution.Failed -> { _tryState.update { it.copy(running = false, failure = r.failure) }; return@launch }
                 is EngineResolution.Ready -> r.engine
             }
-            val req = TranslateRequest(listOf(RegionItem(0, "try", RegionKind.ENCLOSED, text)), s.defaultSourceLang, s.defaultTargetLang)
+            val req = TranslateRequest(
+                listOf(RegionItem(0, "try", RegionKind.ENCLOSED, text)), s.defaultSourceLang, s.defaultTargetLang,
+                customEntryId = entry?.id,
+            )
             try {
                 val out = (if (engine.id.isLocalLlm) registry.translate(req, id) else kotlinx.coroutines.withTimeoutOrNull(tryTimeoutMs) { registry.translate(req, id) })
                     ?: run {
                         _tryState.update { it.copy(running = false, failure = EngineFailure.Network(engine.id, NetworkKind.TIMEOUT)) }
                         return@launch
                     }
-                val via = listOfNotNull(out.engine.uiName(context), s.modelFor(out.engine).takeIf { out.engine.hasModel }, "${out.elapsedMs} ms").joinToString(" · ")
+                // What answered, named the way he names it: which choice this box tested, the key of that choice, its
+                // model, and the time it took. The engine's own name alone named neither the key nor the choice, so a
+                // Try could read as one key while another one answered it.
+                val choice = context.getString(
+                    if (target == EngineTarget.BATCHES) UiR.string.set_engine_batches else UiR.string.set_engine_browsing,
+                )
+                val named = entry?.let { CustomAiEntry.label(it.number) } ?: out.engine.uiName(context)
+                val model = entry?.model?.takeIf { it.isNotBlank() }
+                    ?: s.modelFor(out.engine).takeIf { out.engine.hasModel }
+                val via = listOfNotNull(choice, named, model, "${out.elapsedMs} ms").joinToString(" · ")
                 _tryState.update { it.copy(running = false, output = out.items.firstOrNull()?.text ?: "", via = via) }
             } catch (e: EngineException) {
                 _tryState.update { it.copy(running = false, failure = e.failure) }

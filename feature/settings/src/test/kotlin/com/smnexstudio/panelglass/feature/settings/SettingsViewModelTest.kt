@@ -184,6 +184,40 @@ class SettingsViewModelTest {
         assertEquals("c2", settings.current().customKeyInUse()?.id)
     }
 
+    /**
+     * The Try box asks the key he selected, and says which key answered.
+     *
+     * It sent no entry at all, so the key ring fell back to whatever selection it found and the line under the box named
+     * the engine's mirrored model: the box answered about one key while the list above it ticked another.
+     */
+    @Test fun theTryBoxAsksTheSelectedKey() = runBlocking<Unit> {
+        val vm = vm()
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        registry.setCustomKey("c1", "invented-key")
+        registry.setCustomKey("c2", "invented-key")
+        settings.setCustomSelectedKey("c2")
+        settings.setBatchEngine(EngineId.CUSTOM)
+        vm.selectEngine(EngineTarget.BATCHES, EngineId.CUSTOM).join()
+        vm.setTryInput("invented line")
+        // One answer for the page, so the box also reports what answered rather than only that it failed.
+        rig.replies += 200 to """{"choices":[{"message":{"content":"{\"0\":\"ترجمة\"}"}}]}"""
+        attempted.clear()
+
+        vm.tryTranslate()
+
+        val s = withTimeout(5_000) { vm.tryState.first { !it.running && (it.output != null || it.failure != null) } }
+        assertTrue("the box never asked a server: ${s.failure}", attempted.isNotEmpty())
+        assertEquals("the box asked a key that is not the one he selected", listOf("two.example"), attempted.distinct())
+        val via = s.via.orEmpty()
+        assertTrue("the line does not name the key that answered: $via", via.contains("Custom AI 2"))
+        assertTrue("the line does not name the key's model: $via", via.contains("m-two"))
+    }
+
     /** Try answers about the choice he picked last: the batch engine can be checked without changing what the reader uses. */
     @Test fun theTryBoxTestsTheChoiceLastPicked() = runBlocking<Unit> {
         val vm = vm()
