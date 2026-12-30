@@ -101,4 +101,23 @@ class CustomKeysTest {
         val numbered = CustomAiEntry.numbered(rest)
         assertEquals("Custom AI 2", CustomAiEntry.label(numbered.first { it.id == "c3" }.number))
     }
+
+    /**
+     * The reading path carries no Custom AI key.
+     *
+     * A page he is reading is translated by the engine he chose for browsing, and that config names no entry: with
+     * Google Translate it is ML Kit on the phone, and no key is consulted or contacted. The selection belongs to the
+     * Custom AI engine, so a page read with another engine must not carry it - and a page read with Custom AI lets the
+     * engine read the selection itself rather than naming one of its own.
+     */
+    @Test
+    fun theReadersOwnConfigNamesNoCustomAiKey() {
+        val s = Settings(customKeys = three, customSelectedId = "c2", readerEngineId = EngineId.GOOGLE)
+        assertNull(s.resolve(null).customEntryId, "the reading path carried a Custom AI key")
+        assertNull(
+            s.copy(readerEngineId = EngineId.CUSTOM).resolve(null).customEntryId,
+            "the reading path named an entry of its own instead of letting the engine read the selection",
+        )
+    }
+
 }
