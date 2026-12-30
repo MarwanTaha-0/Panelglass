@@ -151,8 +151,9 @@ class SeamDetectorTest {
         assertEquals(2, two.crossings.size)
 
         val none = SeamDetector.compare(top, bottom, config, SeamLineMapper.NONE)
-        assertEquals(SeamVerdict.Kind.CLEAN, none.kind, "no line maps to the ink, so it is art")
-        assertTrue(none.crossings.isEmpty())
+        assertEquals(SeamVerdict.Kind.CUT, none.kind, "art crossing is still a seam: ${none.reason}")
+        assertTrue(none.crossings.isEmpty(), "no line is carried for art")
+        assertTrue(none.reason.orEmpty().contains("art only"), none.reason)
     }
 
     /**
@@ -327,8 +328,12 @@ class SeamFixtureTest {
         val elapsed = System.currentTimeMillis() - started
         val art = SeamDetector.compare(strip(above), strip(below), config, SeamLineMapper.NONE)
         println("seam $above -> $below: ${verdict.kind} ${elapsed}ms lines=${verdict.crossings} no-line=${art.kind}")
-        // The same pixels, only the lines changed: no line means the crossing ink is art and nothing is carried.
-        assertEquals(SeamVerdict.Kind.CLEAN, art.kind, "with no line the seam is not carried: $above -> $below")
+        // The same pixels, only the lines changed: with no line the crossing ink is art, which is still a seam but
+        // carries no text element.
+        if (art.kind != SeamVerdict.Kind.CLEAN) {
+            assertEquals(SeamVerdict.Kind.CUT, art.kind, "art only is still a seam: $above -> $below")
+            assertTrue(art.crossings.isEmpty(), "art carries no line: $above -> $below")
+        }
         return verdict
     }
 

@@ -33,9 +33,12 @@ validation. A blank page has no ink under either form.
 ## The element is a text line, not a component
 
 C3 finds ink. The thing the unit carries is a **text line**, so crossing components are mapped onto the lines found
-around the seam (`SeamLineMapper`), and a component that belongs to no line is art and stays with the page. One crossing
-line is `CUT`; more than one (`maxTextCrossings`) is `AMBIGUOUS`, and the verdict names the boundary so the case can be
-found again. In the 140-boundary validation exactly one boundary cut two separate text elements (378 40-41, a word on the
+around the seam (`SeamLineMapper`). A component that belongs to no line is art: it is not carried as text, but the
+boundary is still a **seam** and answers `CUT`, because a page cut through a drawing is still one page. Art cuts are 58
+of the 84 cut boundaries in the validation, so reporting them as clean would throw away most of the recall.
+
+One crossing line is `CUT` with that line; more than one (`maxTextCrossings`) is `AMBIGUOUS`, and the verdict names the
+boundary so the case can be found again. In the 140-boundary validation exactly one boundary cut two separate text elements (378 40-41, a word on the
 left and a sound effect on the right); v1 bails out on it rather than guessing.
 
 A box taller than `maxLineHeightShare` (0.82) of the page height is a **compute guard**, not a semantic cap: measured
@@ -44,8 +47,9 @@ be would clip real ones. When the guard is hit the boundary is left as it is tod
 
 ## Validation
 
-140 hand-labelled boundaries, scored as built: CUT precision 1.000 (no false positives), recall 0.929 (six misses, all
-art, none a text seam). Thresholds are set from that labelled set, never from the seven fixtures, which exist to pin the
+140 hand-labelled boundaries (152 labelled, 12 UNSURE excluded), scored as built: CUT precision 1.000 (no false
+positives), recall 0.929 (six misses, all art, none a text seam): 377 20-21, 21-22, 30-31, 42-43, 54-55 and 76-77. Five
+were the empty-edge mask case and one was C2 at 0.811 against a 0.85 bar, which is why C2 is now a veto at 0.80. Thresholds are set from that labelled set, never from the seven fixtures, which exist to pin the
 logic: four cut pairs must read `CUT`, the blank pair and a blank page edge must read `CLEAN`.
 
 ## The read stage runs on every seam

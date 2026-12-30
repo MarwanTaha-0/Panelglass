@@ -186,9 +186,10 @@ object SeamDetector {
      * What survives those three is ink, not text. **The element the unit carries is a text line, not a component**: the
      * detector the app already runs returns lines with boxes, and a line cut by the seam is one element however many
      * glyph components it is made of. [lines] maps the crossings to the lines found around the seam; a crossing that
-     * maps to no line is art and is left with the page, which is the common case of a drawing cut in two. One crossing
-     * line is CUT. More than [SeamConfig.maxTextCrossings] crossing lines is AMBIGUOUS, because there is no single
-     * line to carry and quietly taking the biggest one would move half a panel.
+     * maps to no line is art: it is not carried as text, but the boundary is still a seam and answers CUT, because a
+     * page cut through a drawing is still one page. One crossing line is CUT with that line. More than
+     * [SeamConfig.maxTextCrossings] crossing lines is AMBIGUOUS, because there is no single line to carry and quietly
+     * taking the biggest one would move half a panel.
      */
     fun compare(
         above: EdgeImage,
@@ -249,7 +250,15 @@ object SeamDetector {
             .map { it.rect }
             .distinct()
             .sortedBy { it.left }
-        if (crossingLines.isEmpty()) return SeamVerdict.clean()
+        // Ink crosses but no line does: the boundary is still a seam, and the unit carries the drawing with the page.
+        // Reporting it as clean would drop every art cut, and art cuts are 58 of the 84 cut boundaries in the
+        // 140-boundary validation.
+        if (crossingLines.isEmpty()) {
+            return SeamVerdict(
+                SeamVerdict.Kind.CUT,
+                reason = "art only: ${crossings.size} components cross the seam, no text line does",
+            )
+        }
 
         // The compute guard, not a semantic cap: a box this tall is not an element the unit can carry.
         if (pageHeight > 0) {
