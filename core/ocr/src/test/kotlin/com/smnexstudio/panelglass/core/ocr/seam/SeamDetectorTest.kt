@@ -79,6 +79,45 @@ class SeamDetectorTest {
         assertTrue(verdict.crossings.isEmpty())
     }
 
+    /**
+     * The text-crossing count alone decides the verdict, with the same pixels.
+     *
+     * Three marks cross the boundary. What the classifier calls text is what the unit would carry, so one text element
+     * is a cut, two are the bail-out, and none leaves the seam to the page. Art crossing the seam is not the bail-out.
+     */
+    @Test
+    fun theTextCrossingCountDecidesCutOrAmbiguous() {
+        val w = 200
+        val above = strip(w).also {
+            it.bar(w, 40..63, 40, 60)
+            it.bar(w, 40..63, 90, 110)
+            it.bar(w, 40..63, 140, 160)
+        }
+        val below = strip(w).also {
+            it.bar(w, 0..20, 40, 60)
+            it.bar(w, 0..20, 90, 110)
+            it.bar(w, 0..20, 140, 160)
+        }
+        val top = EdgeImage(w, 64, above)
+        val bottom = EdgeImage(w, 64, below)
+
+        val all = SeamDetector.compare(top, bottom, config)
+        assertEquals(3, all.crossings.size, "three marks cross: ${all.crossings}")
+        assertEquals(SeamVerdict.Kind.AMBIGUOUS, all.kind, "three text elements is the bail-out")
+
+        val oneText = SeamDetector.compare(top, bottom, config) { it.rect.left < 100 }
+        assertEquals(2, oneText.crossings.size, "only the text element comes back: ${oneText.crossings}")
+        assertEquals(SeamVerdict.Kind.CUT, oneText.kind, "one text element is a cut, the art beside it does not bail out")
+        assertEquals(40, oneText.crossings.single().left)
+
+        val twoText = SeamDetector.compare(top, bottom, config) { it.rect.left != 90 }
+        assertEquals(SeamVerdict.Kind.AMBIGUOUS, twoText.kind, "two text elements bail out")
+
+        val noText = SeamDetector.compare(top, bottom, config) { false }
+        assertEquals(SeamVerdict.Kind.CLEAN, noText.kind, "nothing to carry leaves the seam alone")
+        assertTrue(noText.crossings.isEmpty())
+    }
+
     /** Two pages of different widths cannot be two slices of one page. */
     @Test
     fun widthsThatCannotBeOnePageAreSkipped() {
@@ -162,10 +201,29 @@ class SeamFixtureTest {
         return toEdge(bitmap!!)
     }
 
+    /**
+     * Compares one pair and reports what it measured.
+     *
+     * The classifier is a stub, as it is in the synthetic tests: every continuing component counts as text, which is the
+     * most crossings the seam can have. Step C wires the app's text detector in its place, and that is what turns the
+     * letter-level components below into the one text element the unit carries.
+     */
     private fun compare(above: String, below: String): SeamVerdict {
         val started = System.currentTimeMillis()
         val verdict = SeamDetector.compare(strip(above), strip(below), config)
-        println("seam $above -> $below: ${verdict.kind} ${System.currentTimeMillis() - started}ms crossings=${verdict.crossings}")
+        val elapsed = System.currentTimeMillis() - started
+        val art = SeamDetector.compare(strip(above), strip(below), config) { false }
+        println(
+            "seam $above -> $below: ${verdict.kind} ${elapsed}ms text-crossings=${verdict.crossings.size} " +
+                "boxes=${verdict.crossings} no-text=${art.kind}",
+        )
+        // The same pixels, only the classifier changed: the text-crossing count is what decides CUT or AMBIGUOUS.
+        assertEquals(
+            verdict.crossings.size == 1,
+            verdict.kind == SeamVerdict.Kind.CUT,
+            "the text-crossing count decides the kind: $above -> $below",
+        )
+        assertEquals(SeamVerdict.Kind.CLEAN, art.kind, "with no text element the seam is not carried: $above -> $below")
         return verdict
     }
 

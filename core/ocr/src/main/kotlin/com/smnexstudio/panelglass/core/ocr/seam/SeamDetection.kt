@@ -15,28 +15,42 @@ import java.io.File
  * claim about anything else.
  *
  * [stripRows] how many rows of each page are read at the seam. [bandRows] how far from the seam a mark may reach and
- * still be counted: a crossing element is bounded inside the band, art is not. [contrast] is a luminance deviation from
- * a local box blur of [blurRadius], which marks strokes on a light bubble *and* white strokes on dark art - a darkness
- * mask scores zero on the second, which is what made the offline experiment miss "LET US LIVE?". [minComponentArea] and
- * [maxComponentWidthShare] are the cap: a mark smaller than that, or wider than that share of the page, is noise or page
- * furniture, not lettering. [maxCrossingComponents] is how many crossing elements one unit may describe; a seam that
- * cuts two answers [SeamVerdict.Kind.AMBIGUOUS] instead of quietly taking the bigger one.
+ * still be counted. [contrast] is a luminance deviation from a local box blur of [blurRadius], which marks strokes on a
+ * light bubble *and* white strokes on dark art - a darkness mask scores zero on the second, which is what made the
+ * offline experiment miss "LET US LIVE?".
+ *
+ * The rest belong to the three conditions: [minInkPx] and [spanTolerancePx] to C1, [minRowCorrelation] to C2,
+ * [minContinuationPx], [continuationRows], [footprintTolerancePx] and [minFootprintOverlap] to C3, and
+ * [maxTextCrossings] to how many text elements one seam unit may carry before it answers
+ * [SeamVerdict.Kind.AMBIGUOUS] instead of quietly taking the biggest one.
  */
 data class SeamConfig(
     val stripRows: Int = 0,
     val bandRows: Int = 0,
     val contrast: Float = 0f,
     val blurRadius: Int = 0,
-    val minComponentArea: Int = 0,
-    val maxComponentWidthShare: Float = 0f,
-    val maxCrossingComponents: Int = 0,
+    /** C1: ink pixels each boundary row needs. */
+    val minInkPx: Int = 0,
+    /** C1: how far the two rows' ink spans may differ at either end and still lie in one band. */
+    val spanTolerancePx: Int = 0,
+    /** C2: how alike the two boundary rows' luminance profiles must be. */
+    val minRowCorrelation: Float = 0f,
+    /** C3: ink pixels the crossing component needs within [continuationRows] rows on each side of the seam. */
+    val minContinuationPx: Int = 0,
+    val continuationRows: Int = 0,
+    /** C3: how far the two footprints may be shifted to line up, and the share that must then overlap. */
+    val footprintTolerancePx: Int = 0,
+    val minFootprintOverlap: Float = 0f,
+    /** How many text crossings one seam unit may describe. More than this is the bail-out. */
+    val maxTextCrossings: Int = 0,
     /** Two images of one sliced page are the same width; this is the pixel slack the equality check allows. */
     val widthTolerancePx: Int = 0,
 ) {
     /** Whether every value the detector needs has been set. */
     val isSet: Boolean
-        get() = stripRows > 0 && bandRows > 0 && contrast > 0f && blurRadius > 0 && minComponentArea > 0 &&
-            maxComponentWidthShare > 0f && maxCrossingComponents > 0
+        get() = stripRows > 0 && bandRows > 0 && contrast > 0f && blurRadius > 0 && minInkPx > 0 &&
+            spanTolerancePx > 0 && minRowCorrelation > 0f && minContinuationPx > 0 && continuationRows > 0 &&
+            footprintTolerancePx > 0 && minFootprintOverlap > 0f && maxTextCrossings > 0
 
     companion object {
         /** What the app holds until validation lands: nothing is decided, nothing changes. */
@@ -46,11 +60,16 @@ data class SeamConfig(
         val PROVISIONAL = SeamConfig(
             stripRows = 64,
             bandRows = 16,
-            contrast = 50f,
+            contrast = 30f,
             blurRadius = 2,
-            minComponentArea = 60,
-            maxComponentWidthShare = 0.6f,
-            maxCrossingComponents = 1,
+            minInkPx = 8,
+            spanTolerancePx = 8,
+            minRowCorrelation = 0.85f,
+            minContinuationPx = 10,
+            continuationRows = 2,
+            footprintTolerancePx = 20,
+            minFootprintOverlap = 0.8f,
+            maxTextCrossings = 1,
             widthTolerancePx = 1,
         )
     }
@@ -123,7 +142,32 @@ data class SeamVerdict(
  */
 object SeamDetector {
 
-    fun compare(above: EdgeImage, below: EdgeImage, config: SeamConfig): SeamVerdict {
+    /**
+     * Compares the bottom edge of [above] with the top edge of [below].
+     *
+     * The three conditions the slice leaves behind, in the order they are asked:
+     *
+     * - **C1**: the two boundary rows both carry ink, at least [SeamConfig.minInkPx] on each side, and their ink spans
+     *   line up within [SeamConfig.spanTolerancePx] at both ends: the two sides sit in one shared horizontal band.
+     * - **C2**: the two boundary rows agree column-wise: their luminance profiles correlate at least
+     *   [SeamConfig.minRowCorrelation]. One page cut in two leaves two rows that were neighbours in the original, so
+     *   they agree almost everywhere; two pages that merely touch do not, and a flat row has no profile to agree with.
+     * - **C3**: a crossing component continues: at least [SeamConfig.minContinuationPx] of its ink sits within
+     *   [SeamConfig.continuationRows] rows above and the same below the seam, and the two column footprints overlap at
+     *   [SeamConfig.minFootprintOverlap] within [SeamConfig.footprintTolerancePx].
+     *
+     * C1 and C2 are cheap and throw most pairs out before any component is built. What survives them is classified by
+     * [classify]: the unit can carry one text element across, and the verdict is CUT. More than
+     * [SeamConfig.maxTextCrossings] text elements crossing the same seam is AMBIGUOUS, because there is no single
+     * lettering block to carry. Art crossing the seam does not count against that cap: pages cut through a drawing are
+     * common, and the unit carries the drawing with the page rather than translating it.
+     */
+    fun compare(
+        above: EdgeImage,
+        below: EdgeImage,
+        config: SeamConfig,
+        classify: SeamComponentClassifier = SeamComponentClassifier.EVERYTHING,
+    ): SeamVerdict {
         if (!config.isSet) return SeamVerdict.skipped("thresholds unset")
         if (kotlin.math.abs(above.width - below.width) > config.widthTolerancePx) {
             return SeamVerdict.skipped("widths differ: ${above.width} and ${below.width}")
@@ -136,24 +180,42 @@ object SeamDetector {
         if (bottom - top < 2) return SeamVerdict.skipped("band holds no rows")
 
         val band = Band(mask(above, below, top, bottom, config), width, top, bottom - top)
-        // C1: the boundary carries contrast on both of its sides.
-        if (!band.hasInk(seam - 1) || !band.hasInk(seam)) return SeamVerdict.clean()
 
-        // C2 and C3: the components that cross the boundary, inside the cap.
-        val capWidth = (width * config.maxComponentWidthShare).toInt()
-        val maxHeight = config.bandRows * 2
-        val crossings = ArrayList<IntRect>()
-        for (c in band.components()) {
-            if (!c.crosses(seam)) continue
-            if (c.area < config.minComponentArea) continue
-            if (c.rect.width > capWidth || c.rect.height > maxHeight) continue
-            crossings += c.rect
+        // C1: ink on both boundary rows, and the two rows' ink in one band.
+        val spanAbove = band.span(seam - 1) ?: return SeamVerdict.clean()
+        val spanBelow = band.span(seam) ?: return SeamVerdict.clean()
+        if (spanAbove.count() < config.minInkPx || spanBelow.count() < config.minInkPx) return SeamVerdict.clean()
+        if (kotlin.math.abs(spanAbove.first - spanBelow.first) > config.spanTolerancePx) return SeamVerdict.clean()
+        if (kotlin.math.abs(spanAbove.last - spanBelow.last) > config.spanTolerancePx) return SeamVerdict.clean()
+
+        // C2: the two rows agree column-wise. A flat row has no profile, so the pair is not a seam.
+        val corr = correlation(
+            luminanceRow(above, below, seam - 1),
+            luminanceRow(above, below, seam),
+        ) ?: return SeamVerdict.clean()
+        if (corr < config.minRowCorrelation) return SeamVerdict.clean()
+
+        // C3: the components that continue across the seam.
+        val (components, labels) = band.components()
+        val crossings = ArrayList<SeamCrossing>()
+        for (index in components.indices) {
+            val comp = components[index]
+            val up = columns(labels, comp, seam - config.continuationRows until seam)
+            val down = columns(labels, comp, seam until seam + config.continuationRows)
+            if (up.size < config.minContinuationPx || down.size < config.minContinuationPx) continue
+            val overlap = minOf(
+                overlapShare(up, down, config.footprintTolerancePx),
+                overlapShare(down, up, config.footprintTolerancePx),
+            )
+            if (overlap < config.minFootprintOverlap) continue
+            crossings += SeamCrossing(comp.rect, comp.area, up.size, down.size, overlap)
         }
+
+        val text = crossings.filter { classify.isText(it) }.sortedBy { it.rect.left }
         return when {
-            crossings.isEmpty() -> SeamVerdict.clean()
-            crossings.size > config.maxCrossingComponents ->
-                SeamVerdict(SeamVerdict.Kind.AMBIGUOUS, crossings.sortedBy { it.left })
-            else -> SeamVerdict(SeamVerdict.Kind.CUT, crossings)
+            text.isEmpty() -> SeamVerdict.clean()
+            text.size > config.maxTextCrossings -> SeamVerdict(SeamVerdict.Kind.AMBIGUOUS, text.map { it.rect })
+            else -> SeamVerdict(SeamVerdict.Kind.CUT, text.map { it.rect })
         }
     }
 
@@ -193,25 +255,93 @@ object SeamDetector {
     private fun luminanceAt(above: EdgeImage, below: EdgeImage, x: Int, y: Int): Int =
         if (y < above.height) above.luminance(x, y) else below.luminance(x, y - above.height)
 
+    /** One row of the joined strip, as it actually looks. */
+    private fun luminanceRow(above: EdgeImage, below: EdgeImage, pageRow: Int): IntArray {
+        val row = IntArray(above.width) { x -> luminanceAt(above, below, x, pageRow) }
+        return row
+    }
+
+    /** Pearson correlation of two rows, or null when either is flat and has no profile to correlate. */
+    private fun correlation(a: IntArray, b: IntArray): Float? {
+        if (a.size != b.size || a.isEmpty()) return null
+        var ma = 0.0
+        var mb = 0.0
+        for (i in a.indices) {
+            ma += a[i]
+            mb += b[i]
+        }
+        ma /= a.size
+        mb /= b.size
+        var num = 0.0
+        var da = 0.0
+        var db = 0.0
+        for (i in a.indices) {
+            val x = a[i] - ma
+            val y = b[i] - mb
+            num += x * y
+            da += x * x
+            db += y * y
+        }
+        if (da <= 1e-9 || db <= 1e-9) return null
+        return (num / kotlin.math.sqrt(da * db)).toFloat()
+    }
+
+    /** The columns one component owns inside [rows]. */
+    private fun columns(labels: IntArray, comp: Comp, rows: IntRange): IntArray {
+        val width = comp.widthOfBand
+        val cols = sortedSetOf<Int>()
+        for (y in rows) {
+            val local = y - comp.topOfBand
+            if (local < 0 || local >= comp.rowsOfBand) continue
+            val base = local * width
+            for (x in 0 until width) if (labels[base + x] == comp.index) cols += x
+        }
+        return cols.toIntArray()
+    }
+
+    /** Share of [from]'s columns that land within [tolerance] of a column of [to]. */
+    private fun overlapShare(from: IntArray, to: IntArray, tolerance: Int): Float {
+        if (from.isEmpty() || to.isEmpty()) return 0f
+        val width = maxOf(from.max(), to.max()) + tolerance + 2
+        val reach = BooleanArray(width)
+        for (x in to) {
+            val lo = (x - tolerance).coerceAtLeast(0)
+            val hi = (x + tolerance).coerceAtMost(width - 1)
+            for (i in lo..hi) reach[i] = true
+        }
+        var hit = 0
+        for (x in from) if (reach[x]) hit++
+        return hit.toFloat() / from.size
+    }
+
     /** The band's own rows, so nothing outside it is ever looked at or kept. */
     private class Band(val mask: BooleanArray, val width: Int, val top: Int, val rows: Int) {
 
-        /** Whether the joined strip's [pageRow] carries any contrast inside the band. */
-        fun hasInk(pageRow: Int): Boolean {
+        /** The columns carrying contrast on [pageRow], or null when the row has none. */
+        fun span(pageRow: Int): IntRange? {
             val y = pageRow - top
-            if (y < 0 || y >= rows) return false
+            if (y < 0 || y >= rows) return null
             val base = y * width
-            for (x in 0 until width) if (mask[base + x]) return true
-            return false
+            var first = -1
+            var last = -1
+            for (x in 0 until width) {
+                if (mask[base + x]) {
+                    if (first < 0) first = x
+                    last = x
+                }
+            }
+            return if (first < 0) null else first..last
         }
 
-        /** Eight-connected marks in the band, each with its box, area and the rows it reaches. */
-        fun components(): List<Comp> {
+        /** Eight-connected marks in the band, each with its box, area and the rows it reaches, plus their labels. */
+        fun components(): Pair<List<Comp>, IntArray> {
             val seen = BooleanArray(mask.size)
+            val labels = IntArray(mask.size) { -1 }
             val out = ArrayList<Comp>()
             val stack = ArrayDeque<Int>()
             for (start in mask.indices) {
                 if (!mask[start] || seen[start]) continue
+                val index = out.size
                 stack.clear()
                 stack.addLast(start)
                 seen[start] = true
@@ -224,6 +354,7 @@ object SeamDetector {
                     val i = stack.removeLast()
                     val x = i % width
                     val y = i / width
+                    labels[i] = index
                     area++
                     if (x < left) left = x
                     if (x > right) right = x
@@ -244,20 +375,53 @@ object SeamDetector {
                     }
                 }
                 out += Comp(
-                    IntRect(left, top + firstRow, right + 1, top + lastRow + 1),
-                    area,
-                    (top + firstRow)..(top + lastRow),
+                    index = index,
+                    rect = IntRect(left, top + firstRow, right + 1, top + lastRow + 1),
+                    area = area,
+                    topOfBand = top + firstRow,
+                    rowsOfBand = lastRow - firstRow + 1,
+                    widthOfBand = width,
                 )
             }
-            return out
+            return out to labels
         }
     }
 
-    /** One connected mark in the band: its box in the joined strip, its area, and the rows it reaches. */
-    class Comp(val rect: IntRect, val area: Int, val rows: IntRange) {
-        fun crosses(seam: Int): Boolean = rows.first <= seam - 1 && rows.last >= seam
+    /** One connected mark in the band: its box in the joined strip, its area, and where it sits in the band. */
+    class Comp(
+        val index: Int,
+        val rect: IntRect,
+        val area: Int,
+        val topOfBand: Int,
+        val rowsOfBand: Int,
+        val widthOfBand: Int,
+    )
+}
+
+/**
+ * Decides whether one component crossing the seam is a text element, the thing the unit would carry, or art, which it
+ * leaves with the page.
+ *
+ * Step C wires this to the text detector the app already runs. Until then it is a parameter, so the seam logic can be
+ * tested on his pages without asking an OCR model what a letter is.
+ */
+fun interface SeamComponentClassifier {
+    fun isText(crossing: SeamCrossing): Boolean
+
+    companion object {
+        /** Everything crossing the seam counts as text: the shape of the logic with no classifier at all. */
+        val EVERYTHING = SeamComponentClassifier { true }
     }
 }
+
+/** One component that continues across the seam, with what C3 measured about it. */
+data class SeamCrossing(
+    val rect: IntRect,
+    val area: Int,
+    val inkAbove: Int,
+    val inkBelow: Int,
+    val footprintOverlap: Float,
+)
 
 /** One page of a chapter, as the scan needs it: where it is and how wide it is. */
 data class SeamPage(val file: File, val width: Int, val height: Int, val label: String = file.name)
@@ -276,6 +440,7 @@ data class SeamCandidate(val above: SeamPage, val below: SeamPage, val verdict: 
  */
 class SeamScanner(
     private val config: SeamConfig,
+    private val classify: SeamComponentClassifier = SeamComponentClassifier.EVERYTHING,
     private val read: (SeamPage, Boolean, Int) -> EdgeImage? = { page, fromBottom, rows ->
         readEdge(page.file, fromBottom, rows)
     },
@@ -294,7 +459,7 @@ class SeamScanner(
             if (abovePage != null && above != null) {
                 val top = read(page, false, config.stripRows)
                 if (top != null) {
-                    val verdict = SeamDetector.compare(above, top, config)
+                    val verdict = SeamDetector.compare(above, top, config, classify)
                     if (verdict.isCut) out += SeamCandidate(abovePage, page, verdict)
                 }
             }
