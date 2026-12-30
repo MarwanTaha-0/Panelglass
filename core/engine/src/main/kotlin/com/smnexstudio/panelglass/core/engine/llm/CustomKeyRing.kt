@@ -6,7 +6,7 @@ import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
-import com.smnexstudio.panelglass.core.model.KeyBlocks
+import com.smnexstudio.panelglass.core.engine.KeyBlocks
 import com.smnexstudio.panelglass.core.model.KeyTrouble
 import com.smnexstudio.panelglass.core.model.KeyWalk
 import com.smnexstudio.panelglass.core.model.maySwitchKey
@@ -23,13 +23,20 @@ import com.smnexstudio.panelglass.core.model.maySwitchKey
  * In the reader, where no ladder owns the pointer, the key that answered is remembered for the rest of the session so
  * the pages after it do not ask a dead key first ([readerFailover]); that memory is never stored.
  *
- * One request tries the selected key, and with auto-switch on the rest of the order after it and then the ones before it,
- * each key at most once, always with the same request: a key that dies mid-run costs the page's next key, not the page.
+ * One request tries the key it starts on, and with auto-switch on the rest of the order by his rule ([KeyWalk]): one
+ * step forward from where it started, then a step back to the key the run already worked with, and two forward past the
+ * ones that may not be tried. Each key is asked at most once per call, whatever the clock does to a limit window, and
+ * always with the same request: a key that dies mid-run costs the page's next key, not the page.
  * A failure that is not about the key stops the walk where it is ([maySwitchKey]) - a busy provider, a dropped
  * connection or a request of ours the provider would not take would fail the same way on every key, and walking his keys
  * would spend all of them on one bad day. When every key has been tried the failure carries each one's own reason.
  */
-class CustomKeyRing(private val settings: SettingsRepository, private val keys: SecureKeyStore) {
+class CustomKeyRing(
+    private val settings: SettingsRepository,
+    private val keys: SecureKeyStore,
+    /** Which of his keys may not be tried, and until when. One for the process, so a page and the pass beside it agree. */
+    private val blocks: KeyBlocks = KeyBlocks(),
+) {
 
     /**
      * The key that answered last in the reader, and the selection it answered under: this session only.
@@ -39,7 +46,16 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
      * moment he picks another key - the recorded selection no longer matches - and it is never stored, so a restart
      * begins again at the key he selected. A batch's page names its entry, so a batch never reads this.
      */
-    private var readerFailover: Pair<String?, String>? = null
+    @Volatile private var readerFailover: Pair<String?, String>? = null
+
+    /**
+     * The last pick he made on the screen, as the store counts them, so his own choice is never skipped past.
+     *
+     * A key he chooses is his newest word: a pick of his own clears the blocks, so a key that refused earlier in the
+     * session is asked when he asks for it. A run's own moves do not count as a pick, so they leave the blocks alone.
+     * @Volatile because more than one call reads it at a time.
+     */
+    @Volatile private var pickSeen: Int? = null
 
     /**
      * Which of his keys may not be tried, and until when: this session only.
@@ -49,9 +65,6 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
      * restart gives every key its chance again.
      */
     private val blocks = KeyBlocks()
-
-    /** A new run begins with every key given its chance again. */
-    fun forgetBlocks() = blocks.clear()
 
     /**
      * Runs [attempt] with a key, walking his order when auto-switch allows it, and answers what the first success did.
@@ -86,13 +99,22 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
         // decides where to move. Walking here would spend the other keys under the page and hide from the ladder which
         // model answered, and every page would start again at the entry the batch had already left.
         val walks = s.autoSwitchCustomKeys && prefer == null
+        // A pick of his own starts the session's blocks over: the key he asks for is asked.
+        val pick = s.customPickStamp
+        if (pickSeen != null && pick != pickSeen) blocks.clear()
+        pickSeen = pick
         val blocked: (Int) -> Boolean = { i -> blocks.isBlocked(order[i].id) }
         // A page does not pay for a key that is already out: it begins at the first key after the one he selected that
         // may be tried. With the walk off his own key is asked whatever was said about it - that is what no switching is.
-        var at = if (walks && blocked(start)) KeyWalk.first(order.size, start, blocked) ?: start else start
+        val movedOn = walks && blocked(start)
+        var at = if (movedOn) KeyWalk.first(order.size, start, blocked) ?: start else start
         // His rule: the first move from the starting key is one step forward, and every move after it steps back one
-        // first. See [KeyWalk].
-        var firstMove = true
+        // first. A page that had to begin past a blocked key is already one move in, so its first failure steps back.
+        var firstMove = !movedOn
+        // Every key this call has asked, so a window that expires mid-walk cannot send it round the same keys again: the
+        // page is finished with its keys when it has asked each of them once, whatever the clock says.
+        val visited = mutableSetOf(at)
+        val mayNotTry: (Int) -> Boolean = { i -> i in visited || blocked(i) }
 
         val troubles = mutableListOf<KeyTrouble>()
         while (true) {
@@ -127,9 +149,10 @@ class CustomKeyRing(private val settings: SettingsRepository, private val keys: 
                     blocks.refusedForRun(entry.id)
                 }
             }
-            val next = if (firstMove) KeyWalk.first(order.size, at, blocked) else KeyWalk.after(order.size, at, blocked)
+            val next = if (firstMove) KeyWalk.first(order.size, at, mayNotTry) else KeyWalk.after(order.size, at, mayNotTry)
             if (next == null) break
             at = next
+            visited += next
             firstMove = false
         }
         throw EngineException(EngineFailure.CustomKeysExhausted(engine, troubles))

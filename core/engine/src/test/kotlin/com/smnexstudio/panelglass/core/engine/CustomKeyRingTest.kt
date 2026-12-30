@@ -236,6 +236,72 @@ class CustomKeyRingTest {
         assertEquals("Bearer k-two", server.takeRequest().getHeader("Authorization"))
     }
 
+    /**
+     * A limit window that passes mid-walk does not send the walk round the same keys again.
+     *
+     * The window is the provider's own and can be short - two seconds when it names none - so a walk that only asked
+     * "is it blocked now?" would come back to the key it started on and spend the page's whole budget on the same keys.
+     * Each call asks each of his keys once, whatever the clock does.
+     */
+    @Test
+    fun aLimitThatExpiresMidWalkDoesNotSendTheWalkRoundAgain() = runBlocking {
+        val base = server.url("/v1").toString()
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", base, "m-one", 1),
+                CustomAiEntry("c2", base, "m-two", 2),
+                CustomAiEntry("c3", base, "m-three", 3),
+            ),
+        )
+        keys.setCustom("c1", "k-one")
+        keys.setCustom("c2", "k-two")
+        keys.setCustom("c3", "k-three")
+        settings.setAutoSwitchCustomKeys(true)
+        var clock = 0L
+        val ring = CustomKeyRing(settings, keys, KeyBlocks(now = { clock }))
+        var asked = 0
+
+        val e = assertThrows(EngineException::class.java) {
+            runBlocking {
+                ring.withKey(EngineId.CUSTOM) { _, _ ->
+                    asked++
+                    // The attempt outlives the window it is given, so every block made here has expired by the next move.
+                    clock += 5_000
+                    throw EngineException(EngineFailure.RateLimited(EngineId.CUSTOM, 1_000))
+                }
+            }
+        }
+
+        assertTrue(e.failure is EngineFailure.CustomKeysExhausted, "the walk did not end on his keys: ${e.failure}")
+        assertEquals(3, asked, "the walk asked the same key more than once")
+    }
+
+    /**
+     * A key he picks himself is asked, whatever an earlier page said about it.
+     *
+     * A pick of his own is his newest word: it starts the blocks over, so a key that refused earlier in the session is
+     * not skipped past while an alternative exists.
+     */
+    @Test
+    fun aKeyHePicksHimselfIsAskedEvenIfItRefusedBefore() = runBlocking {
+        val engine = threeKeys()
+        settings.setAutoSwitchCustomKeys(true)
+        settings.setCustomSelectedKey("c1")
+        // c1 refuses, so the walk bans it and c2 answers the page.
+        server.enqueue(refused())
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(req)
+
+        // He picks the key that refused, himself.
+        settings.setCustomSelectedKey("c1", hisOwn = true)
+        server.enqueue(MockResponse().setBody(ok))
+        engine.translate(req)
+
+        assertEquals("Bearer k-one", server.takeRequest().getHeader("Authorization"))
+        assertEquals("Bearer k-two", server.takeRequest().getHeader("Authorization"))
+        assertEquals("Bearer k-one", server.takeRequest().getHeader("Authorization"), "his own pick was skipped past")
+    }
+
     @BeforeEach fun start() { server = MockWebServer(); server.start() }
     @AfterEach fun stop() { server.shutdown() }
 

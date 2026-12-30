@@ -244,6 +244,13 @@ data class Settings(
      * an entry that has since gone, means the head of his order.
      */
     val customSelectedId: String? = null,
+    /**
+     * How many times he has picked a key himself, as the store counts them.
+     *
+     * A pick of his own is his newest word: the walk reads this to give every key its chance again, so a key that
+     * refused earlier is asked when he asks for it. A run's own moves do not count.
+     */
+    val customPickStamp: Int = 0,
     /** Whether a key that fails hands over to the next one in his order. Off: he picks the key and a failure changes nothing. */
     val autoSwitchCustomKeys: Boolean = false,
     /**

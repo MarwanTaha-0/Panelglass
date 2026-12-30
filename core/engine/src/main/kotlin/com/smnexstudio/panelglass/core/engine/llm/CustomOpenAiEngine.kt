@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.engine.llm
 
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
+import com.smnexstudio.panelglass.core.engine.KeyBlocks
 import com.smnexstudio.panelglass.core.engine.PromptParts
 import com.smnexstudio.panelglass.core.engine.http.HttpEngineSupport
 import com.smnexstudio.panelglass.core.model.ModelChoice
@@ -60,6 +61,8 @@ class CustomOpenAiEngine @Inject constructor(
     support: HttpEngineSupport,
     keys: SecureKeyStore,
     private val settings: SettingsRepository,
+    /** Which of his keys may not be tried: one for the process, shared with the walk that reads it. */
+    private val keyBlocks: KeyBlocks = KeyBlocks(),
 ) : LlmEngine(support, keys) {
     override val id = EngineId.CUSTOM
     /** Text only: the crops and the SFX montage stay on the phone. */
@@ -72,7 +75,7 @@ class CustomOpenAiEngine @Inject constructor(
      * ring on every call would forget that between two pages and ask the dead key first again. Nothing it holds is
      * stored, so a restart begins at the key he selected.
      */
-    private val ring = CustomKeyRing(settings, keys)
+    private val ring = CustomKeyRing(settings, keys, keyBlocks)
 
     /** The address of the last call, so the connection warm-up reaches the same host. */
     @Volatile private var lastBase: String = ""

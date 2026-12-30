@@ -259,6 +259,8 @@ class SettingsRepository @Inject constructor(
         val customSelectionMerged = reg(booleanPreferencesKey("customSelectionMerged"))
         /** The single Custom AI of an older version was written as the first entry of the list, once per install. */
         val customKeysMigrated = reg(booleanPreferencesKey("customKeysMigrated"))
+        /** How many times he has picked a Custom AI key himself; a pick of his own is what frees a key that refused. */
+        val customPickStamp = reg(intPreferencesKey("customPickStamp"))
         /** Whether a key that fails hands over to the next one in his order. */
         val autoSwitchCustom = reg(booleanPreferencesKey("autoSwitchCustomKeys"))
         /** The language pairs last set in Settings, newest first (`JA>EN KO>EN`). */
@@ -336,6 +338,7 @@ class SettingsRepository @Inject constructor(
             downloadWifiOnly = p[K.downloadWifiOnly] ?: d.downloadWifiOnly,
             customBaseUrl = p[K.customBaseUrl] ?: d.customBaseUrl,
             customKeys = customKeysOf(p[K.customKeys]),
+            customPickStamp = p[K.customPickStamp] ?: 0,
             customModels = customModelsOf(p[K.customModelLists]),
             customThinkingCaps = customThinkingCapsOf(p[K.customThinkingCaps]),
             customRoutePrefixes = customRoutePrefixesOf(p[K.customRoutePrefixes]),
@@ -1526,8 +1529,12 @@ class SettingsRepository @Inject constructor(
             } else {
                 p[K.customSelectedId] = id
             }
-            if (hisOwn && p[K.customSelectionBeforeRun] != null) {
-                p[K.customSelectionBeforeRun] = id?.takeIf { it.isNotBlank() } ?: NO_CUSTOM_SELECTION
+            if (hisOwn) {
+                // Counted, so the walk can tell his own pick from a run's own move and give every key its chance again.
+                p[K.customPickStamp] = (p[K.customPickStamp] ?: 0) + 1
+                if (p[K.customSelectionBeforeRun] != null) {
+                    p[K.customSelectionBeforeRun] = id?.takeIf { it.isNotBlank() } ?: NO_CUSTOM_SELECTION
+                }
             }
             mirrorCustomAddress(p, customKeysOf(p[K.customKeys]), p[K.customSelectedId])
         }
@@ -1752,6 +1759,7 @@ class SettingsRepository @Inject constructor(
             "engineId" to "the one engine the app had before it was split in two; read only while the reader's and the batch's choice are unset, then migrated into them",
             "bubbleFont" to "the font name from before the Studio's fonts; read only while the reader's font is unset, and it names a font this phone has",
             "prefetchChecks" to "what this phone's pages answered when they were checked for prepare-ahead: evidence, not a preference",
+            "customPickStamp" to "how many times he has picked a key himself: a counter the walk reads to give a refused key its chance again, not a preference a file should carry",
             "customSelectionBeforeRun" to "the key he had before a run started, held so the run's end can put his own back: a fact about a run on this phone, never a preference a file should carry",
             "customSelectionMerged" to "a one-time flag for merging the two Custom AI selections an older version kept",
             "customKeysMigrated" to "a one-time flag for writing an older version's single Custom AI as the first entry of his list",
