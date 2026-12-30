@@ -9,7 +9,7 @@ import com.smnexstudio.panelglass.core.model.IntRect
  * its regions in reading order without rebuilding anything.
  */
 class SeamRegionPlan(
-    /** The page's own regions: everything the page still sends. */
+    /** The page's own regions: everything the page still sends, including any region that bailed a unit out. */
     val kept: List<Int>,
     /** The seam unit's text: the page gives it up, by box, and the unit carries it instead. */
     val owned: List<Int>,
@@ -53,7 +53,12 @@ fun planSeamExclusion(regions: List<IntRect>, ignore: List<IntRect>, mergeSlackP
         }
         when (role) {
             SeamRegionRole.OWNED -> owned += index
-            SeamRegionRole.MERGED_BAIL_OUT -> bailedOut += index
+            // The page keeps a merged region - dropping it is how a line that is not the seam's would be lost - and the
+            // bail-out is reported so the caller drops the unit for this boundary instead.
+            SeamRegionRole.MERGED_BAIL_OUT -> {
+                kept += index
+                bailedOut += index
+            }
             SeamRegionRole.KEPT -> kept += index
         }
     }
