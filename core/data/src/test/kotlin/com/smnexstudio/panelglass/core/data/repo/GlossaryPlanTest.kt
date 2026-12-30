@@ -64,7 +64,7 @@ class GlossaryPlanTest {
                 series,
                 AutoGlossary.plan(
                     series, repo.entries(series), found, said, fresh = true,
-                    chapterOf = List(said.size) { build.toLong() + 1 },
+                    chapterOf = List(said.size) { "ch" + (build + 1) },
                 ),
             )
         }
@@ -76,7 +76,7 @@ class GlossaryPlanTest {
         repo.applyPlan(
             series,
             AutoGlossary.plan(
-                series, repo.entries(series), found, said, fresh = true, chapterOf = List(said.size) { 4L },
+                series, repo.entries(series), found, said, fresh = true, chapterOf = List(said.size) { "ch4" },
             ),
         )
 
