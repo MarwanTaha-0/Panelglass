@@ -30,6 +30,14 @@ class QuestionMarkInkTest {
         return rows.map { String(it) }.toMutableList()
     }
 
+    /** The glyph with [pad] blank rows and columns around it, the way the recogniser's own box pads it. */
+    private fun padded(rows: List<String>, pad: Int = 4): List<String> {
+        val width = rows.first().length + 2 * pad
+        val blank = ".".repeat(width)
+        val side = ".".repeat(pad)
+        return List(pad) { blank } + rows.map { side + it + side } + List(pad) { blank }
+    }
+
     /** A P: a stem down the left edge, unbroken to the bottom, and a bowl at the top. */
     private fun letterP(width: Int = 21, height: Int = 28): List<String> {
         val rows = MutableList(height) { CharArray(width) { '.' } }
@@ -56,6 +64,18 @@ class QuestionMarkInkTest {
         val rows = questionMark()
         for (y in 23 until 28) rows[y] = "#".padEnd(21, '.')
         assertFalse(looksLikeQuestionMark(rows), "a mark at the left edge of the box was read as a question mark's dot")
+    }
+
+    /** ML Kit's box is padded around the ink, so the rule has to judge the glyph and not the padding. */
+    @Test fun aGlyphInsideAPaddedBoxIsJudgedOnTheGlyph() {
+        assertTrue(
+            looksLikeQuestionMark(padded(questionMark())),
+            "a question mark in a box with blank rows above and below it was not recognised",
+        )
+        assertFalse(
+            looksLikeQuestionMark(padded(letterP())),
+            "a P in a box with blank rows above and below it was read as a question mark",
+        )
     }
 
     @Test fun aBoxWithNoInkIsNotAQuestionMark() {
