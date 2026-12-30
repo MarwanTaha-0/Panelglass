@@ -1,0 +1,215 @@
+package com.smnexstudio.panelglass.core.ocr.seam
+
+import com.smnexstudio.panelglass.core.model.IntRect
+
+/**
+ * The cache key of one seam unit.
+ *
+ * The two page hashes alone are not enough: the same two pages translated by a different engine, into a different
+ * language, with different notes or a different font, are a different result, and reusing the old layer would draw stale
+ * Arabic over the seam. Every input that can change the rendered layer is in the key.
+ */
+data class SeamUnitKey(
+    val abovePageHash: String,
+    val belowPageHash: String,
+    /** The engine and the model that answered, as the server's own answers named them. */
+    val engineId: String,
+    val sourceLanguage: String,
+    val targetLanguage: String,
+    /** Whether sound-effect lettering is carried. */
+    val sfxMode: String,
+    /** Digest of the notes and the glossary that went into the request. */
+    val notesDigest: String,
+    val fontKey: String,
+    val renderKey: String,
+    /** Which rows of each page the band covers, and how tight the crop is. */
+    val bandGeometry: String,
+    val pipelineVersion: Int,
+) {
+    /** One stable string for a store key: fields in a fixed order, never locale dependent. */
+    fun canonical(): String = listOf(
+        abovePageHash,
+        belowPageHash,
+        engineId,
+        sourceLanguage,
+        targetLanguage,
+        sfxMode,
+        notesDigest,
+        fontKey,
+        renderKey,
+        bandGeometry,
+        pipelineVersion.toString(),
+    ).joinToString("|")
+}
+
+/**
+ * Where one seam's band sits.
+ *
+ * [seamRowInBand] is the row of the joined band that is the first row of the lower page, so the band is
+ * `0 until seamRowInBand` of the page above and `seamRowInBand until rows` of the page below.
+ */
+data class SeamBandGeometry(
+    val width: Int,
+    val rows: Int,
+    val seamRowInBand: Int,
+) {
+    init {
+        require(width > 0) { "a band needs a width" }
+        require(seamRowInBand in 1 until rows) { "the seam row must leave rows on both sides: $seamRowInBand of $rows" }
+    }
+
+    /** The key's form of the geometry: it must change when the band does. */
+    fun key(): String = "w${width}r${rows}s$seamRowInBand"
+}
+
+/**
+ * Crops a band tight to the crossing element plus [marginPx], clamped to the band.
+ *
+ * Tight on purpose: a band that carries its neighbours lets the model read their text into the item, and then the item's
+ * translation belongs to a line that is not the one crossing the seam.
+ */
+fun tightBand(element: IntRect, band: SeamBandGeometry, marginPx: Int): IntRect {
+    val left = (element.left - marginPx).coerceAtLeast(0)
+    val right = (element.right + marginPx).coerceAtMost(band.width)
+    val top = (element.top - marginPx).coerceAtLeast(0)
+    val bottom = (element.bottom + marginPx).coerceAtMost(band.rows)
+    return IntRect(left, top, right.coerceAtLeast(left + 1), bottom.coerceAtLeast(top + 1))
+}
+
+/** What a detected region is, relative to the box the seam unit owns. */
+enum class SeamRegionRole {
+    /** Nothing to do with the seam: the page keeps it. */
+    KEPT,
+
+    /** The seam unit's own text: the page excludes it, by box, at every region source. */
+    OWNED,
+
+    /** The detector merged the seam text with a neighbouring line: a bail-out, never a silent loss. */
+    MERGED_BAIL_OUT,
+}
+
+/**
+ * Decides what one detected region is against the box the seam unit owns.
+ *
+ * A region is [SeamRegionRole.OWNED] when it overlaps the owned box and does not reach more than [mergeSlackPx] beyond
+ * it; a region that does reach further is [SeamRegionRole.MERGED_BAIL_OUT], because the detector's single box is the
+ * seam's text and somebody else's, and excluding it would lose that other line from the page.
+ *
+ * The exclusion is a box the detector is told to ignore, never blanked pixels: blanking would erase ink the page still
+ * owns and would show as a hole if the seam unit failed.
+ */
+fun classifyRegion(region: IntRect, owned: IntRect, mergeSlackPx: Int): SeamRegionRole {
+    val overlapLeft = maxOf(region.left, owned.left)
+    val overlapRight = minOf(region.right, owned.right)
+    val overlapTop = maxOf(region.top, owned.top)
+    val overlapBottom = minOf(region.bottom, owned.bottom)
+    val overlaps = overlapLeft < overlapRight && overlapTop < overlapBottom
+    if (!overlaps) return SeamRegionRole.KEPT
+    val reachesBeyond =
+        region.left < owned.left - mergeSlackPx ||
+            region.right > owned.right + mergeSlackPx ||
+            region.top < owned.top - mergeSlackPx ||
+            region.bottom > owned.bottom + mergeSlackPx
+    return if (reachesBeyond) SeamRegionRole.MERGED_BAIL_OUT else SeamRegionRole.OWNED
+}
+
+/** One half of a seam's layer: the rows it covers on its own page, and its pixels. */
+data class SeamPatch(
+    /** First row of the patch in its own page's coordinates. */
+    val pageRowTop: Int,
+    val width: Int,
+    val height: Int,
+    val pixels: IntArray,
+) {
+    val pageRowBottom: Int get() = pageRowTop + height
+}
+
+/**
+ * Splits the joined band into the two page patches at the seam row, after dilating on the joined band.
+ *
+ * The order matters. Dilation runs on the joined band so that a stroke which crosses the seam grows across the seam as
+ * one shape; splitting first and dilating each half would grow the two halves away from each other and leave a hairline
+ * at the seam. The split then clips each half to its own page, for drawing only.
+ */
+fun splitAtSeam(joined: IntArray, band: SeamBandGeometry, dilateRadiusPx: Int): Pair<SeamPatch, SeamPatch> {
+    require(joined.size == band.width * band.rows) { "the band is ${band.width}x${band.rows}, the pixels are ${joined.size}" }
+    val dilated = if (dilateRadiusPx <= 0) joined else dilate(joined, band.width, band.rows, dilateRadiusPx)
+    val topRows = band.seamRowInBand
+    val bottomRows = band.rows - band.seamRowInBand
+    val top = IntArray(band.width * topRows) { i -> dilated[i] }
+    val bottom = IntArray(band.width * bottomRows) { i -> dilated[topRows * band.width + i] }
+    return SeamPatch(0, band.width, topRows, top) to SeamPatch(topRows, band.width, bottomRows, bottom)
+}
+
+/**
+ * Grows every non-transparent pixel of a band by [radius] in both directions.
+ *
+ * A square window rather than a round one: the layer is a text mask, and a square window keeps thin strokes connected
+ * after the split without a per-pixel distance.
+ */
+internal fun dilate(pixels: IntArray, width: Int, height: Int, radius: Int): IntArray {
+    val opaque = BooleanArray(pixels.size) { (pixels[it] ushr 24) != 0 }
+    val out = BooleanArray(pixels.size)
+    for (y in 0 until height) {
+        for (x in 0 until width) {
+            if (!opaque[y * width + x]) continue
+            for (dy in -radius..radius) {
+                val ny = y + dy
+                if (ny < 0 || ny >= height) continue
+                for (dx in -radius..radius) {
+                    val nx = x + dx
+                    if (nx < 0 || nx >= width) continue
+                    out[ny * width + nx] = true
+                }
+            }
+        }
+    }
+    return IntArray(pixels.size) { if (out[it]) pixels[it] else 0 }
+}
+
+/** What an export must still be after a seam layer is composed into it. */
+data class SeamExportShape(val width: Int, val height: Int, val comicInfoPageCount: Int)
+
+/**
+ * Checks that composing a seam layer left the export exactly the shape it was.
+ *
+ * A seam unit is a layer over two existing pages: it may change pixels, never the page's size or the number of pages.
+ * A mismatch here is a bug in composition, and it is cheaper to say so than to ship a chapter that no reader will open.
+ */
+fun checkExportShape(source: SeamExportShape, exported: SeamExportShape): List<String> {
+    val problems = ArrayList<String>()
+    if (source.width != exported.width) problems += "width ${source.width} -> ${exported.width}"
+    if (source.height != exported.height) problems += "height ${source.height} -> ${exported.height}"
+    if (source.comicInfoPageCount != exported.comicInfoPageCount) {
+        problems += "ComicInfo pages ${source.comicInfoPageCount} -> ${exported.comicInfoPageCount}"
+    }
+    return problems
+}
+
+/** What to do about one seam when a run is retried. */
+enum class SeamRetry {
+    /** The seam already has its layer: leave it alone. */
+    SKIP_DONE,
+
+    /** The seam never ran: run it. */
+    RUN,
+
+    /** The page is a cache hit but the seam layer is missing: call the seam only. */
+    RUN_SEAM_ONLY,
+
+    /** The seam failed and is not to be retried again: both pages stay incomplete and export their own work. */
+    LEAVE_INCOMPLETE,
+}
+
+/**
+ * Plans the retry of one seam.
+ *
+ * A page retry excludes a seam that already finished, a page cache hit with a missing seam layer triggers a seam-only
+ * call, and a seam that failed is retried once, guarded by its own key so a second failure is not retried forever.
+ */
+fun planSeamRetry(seamDone: Boolean, seamFailedOnce: Boolean, pageCacheHit: Boolean): SeamRetry = when {
+    seamDone -> SeamRetry.SKIP_DONE
+    seamFailedOnce -> SeamRetry.LEAVE_INCOMPLETE
+    pageCacheHit -> SeamRetry.RUN_SEAM_ONLY
+    else -> SeamRetry.RUN
+}

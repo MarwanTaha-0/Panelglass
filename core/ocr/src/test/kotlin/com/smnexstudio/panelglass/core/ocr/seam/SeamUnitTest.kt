@@ -1,0 +1,165 @@
+package com.smnexstudio.panelglass.core.ocr.seam
+
+import com.smnexstudio.panelglass.core.model.IntRect
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
+
+/**
+ * The seam unit's parts that do not need a text detector: the cache key, the tight crop, the owned region, the split
+ * at the seam row, the export shape and the retry plan.
+ */
+class SeamUnitTest {
+
+    private fun key(
+        engine: String = "engine=gemini;model=answer-1",
+        source: String = "ja",
+        target: String = "ar",
+        sfx: String = "off",
+        notes: String = "notes-1",
+        font: String = "cat:tajawal",
+        render: String = "r1",
+        geometry: String = "w940r128s64",
+        pipeline: Int = 3,
+    ) = SeamUnitKey(
+        abovePageHash = "hash-above",
+        belowPageHash = "hash-below",
+        engineId = engine,
+        sourceLanguage = source,
+        targetLanguage = target,
+        sfxMode = sfx,
+        notesDigest = notes,
+        fontKey = font,
+        renderKey = render,
+        bandGeometry = geometry,
+        pipelineVersion = pipeline,
+    )
+
+    @Test
+    fun theSameInputsGiveTheSameKey() {
+        assertEquals(key().canonical(), key().canonical())
+    }
+
+    /**
+     * Every input that can change the layer changes the key.
+     *
+     * A key built only from the two page hashes would hand a changed engine, language, note set or font the previous
+     * layer, which is stale Arabic drawn over the seam.
+     */
+    @Test
+    fun everyInputThatCanChangeTheLayerChangesTheKey() {
+        val base = key().canonical()
+        val variants = mapOf(
+            "engine" to key(engine = "engine=other;model=answer-2"),
+            "source language" to key(source = "ko"),
+            "target language" to key(target = "en"),
+            "sfx mode" to key(sfx = "on"),
+            "notes digest" to key(notes = "notes-2"),
+            "font" to key(font = "cat:another"),
+            "render key" to key(render = "r2"),
+            "band geometry" to key(geometry = "w940r160s80"),
+            "pipeline version" to key(pipeline = 4),
+        )
+        for ((name, variant) in variants) {
+            assertNotEquals(base, variant.canonical(), "$name must change the seam key")
+        }
+        assertEquals(11, base.split("|").size, "eleven fields, fixed order: $base")
+    }
+
+    @Test
+    fun theBandIsCroppedToTheElementAndItsMargin() {
+        val band = SeamBandGeometry(width = 200, rows = 128, seamRowInBand = 64)
+        assertEquals(IntRect(80, 50, 130, 80), tightBand(IntRect(85, 55, 125, 75), band, marginPx = 5))
+    }
+
+    @Test
+    fun theCropIsClampedToTheBand() {
+        val band = SeamBandGeometry(width = 200, rows = 128, seamRowInBand = 64)
+        assertEquals(IntRect(0, 0, 200, 128), tightBand(IntRect(-20, -20, 400, 400), band, marginPx = 40))
+    }
+
+    @Test
+    fun aRegionAwayFromTheOwnedBoxIsKept() {
+        val owned = IntRect(80, 50, 130, 80)
+        assertEquals(SeamRegionRole.KEPT, classifyRegion(IntRect(10, 10, 40, 40), owned, mergeSlackPx = 4))
+    }
+
+    @Test
+    fun theSeamTextIsOwnedByTheUnit() {
+        val owned = IntRect(80, 50, 130, 80)
+        assertEquals(SeamRegionRole.OWNED, classifyRegion(IntRect(85, 55, 125, 75), owned, mergeSlackPx = 4))
+        assertEquals(SeamRegionRole.OWNED, classifyRegion(IntRect(80, 50, 130, 80), owned, mergeSlackPx = 4))
+    }
+
+    /** A box that reaches past the owned region is the detector's merge of two elements: a bail-out, not a loss. */
+    @Test
+    fun aMergedRegionIsABailOut() {
+        val owned = IntRect(80, 50, 130, 80)
+        assertEquals(SeamRegionRole.MERGED_BAIL_OUT, classifyRegion(IntRect(80, 50, 190, 80), owned, mergeSlackPx = 4))
+        assertEquals(SeamRegionRole.MERGED_BAIL_OUT, classifyRegion(IntRect(60, 40, 130, 80), owned, mergeSlackPx = 4))
+    }
+
+    /**
+     * Dilation runs on the joined band, so a stroke that crosses the seam is one shape on both halves.
+     *
+     * A one-pixel line at the seam grows to both sides of it; splitting first and dilating each half would grow them
+     * apart and leave a hairline at the row.
+     */
+    @Test
+    fun dilationHappensBeforeTheSplitSoTheSeamHasNoHairline() {
+        val band = SeamBandGeometry(width = 10, rows = 8, seamRowInBand = 4)
+        val joined = IntArray(10 * 8)
+        for (y in 0 until 8) joined[y * 10 + 5] = 0xFFFFFFFF.toInt()
+        val (top, bottom) = splitAtSeam(joined, band, dilateRadiusPx = 1)
+
+        assertEquals(4, top.height, "the top patch is the rows above the seam row")
+        assertEquals(4, bottom.height, "the bottom patch is the rows at and below it")
+        assertEquals(0, top.pageRowTop)
+        assertEquals(4, bottom.pageRowTop, "the lower page draws from its own row 4")
+
+        val topLastRow = (0 until 10).count { (top.pixels[3 * 10 + it] ushr 24) != 0 }
+        val bottomFirstRow = (0 until 10).count { (bottom.pixels[0 * 10 + it] ushr 24) != 0 }
+        assertEquals(3, topLastRow, "the line is dilated on the top side of the seam")
+        assertEquals(3, bottomFirstRow, "and on the bottom side of the same row, not split away from it")
+    }
+
+    @Test
+    fun withoutDilationTheSplitIsExact() {
+        val band = SeamBandGeometry(width = 4, rows = 4, seamRowInBand = 2)
+        val joined = IntArray(16)
+        joined[1 * 4 + 1] = 0xFF00FF00.toInt()
+        joined[2 * 4 + 2] = 0xFFFF0000.toInt()
+        val (top, bottom) = splitAtSeam(joined, band, dilateRadiusPx = 0)
+        assertEquals(0xFF00FF00.toInt(), top.pixels[1 * 4 + 1])
+        assertEquals(0, top.pixels[1 * 4 + 2], "nothing below the seam row reaches the upper page")
+        assertEquals(0xFFFF0000.toInt(), bottom.pixels[0 * 4 + 2])
+    }
+
+    @Test
+    fun anExportKeepsItsShape() {
+        val shape = SeamExportShape(width = 940, height = 1943, comicInfoPageCount = 77)
+        assertTrue(checkExportShape(shape, shape).isEmpty())
+        val problems = checkExportShape(shape, shape.copy(height = 1950, comicInfoPageCount = 76))
+        assertEquals(2, problems.size, problems.toString())
+        assertTrue(problems.any { it.contains("height") }, problems.toString())
+        assertTrue(problems.any { it.contains("ComicInfo") }, problems.toString())
+    }
+
+    @Test
+    fun aRetryDoesNotRedoAFinishedSeam() {
+        assertEquals(SeamRetry.SKIP_DONE, planSeamRetry(seamDone = true, seamFailedOnce = false, pageCacheHit = false))
+        assertEquals(SeamRetry.SKIP_DONE, planSeamRetry(seamDone = true, seamFailedOnce = true, pageCacheHit = true))
+    }
+
+    @Test
+    fun aPageCacheHitWithNoSeamLayerCallsTheSeamOnly() {
+        assertEquals(SeamRetry.RUN_SEAM_ONLY, planSeamRetry(seamDone = false, seamFailedOnce = false, pageCacheHit = true))
+    }
+
+    @Test
+    fun aSeamIsRetriedOnceAndThenLeftIncomplete() {
+        assertEquals(SeamRetry.RUN, planSeamRetry(seamDone = false, seamFailedOnce = false, pageCacheHit = false))
+        assertEquals(SeamRetry.LEAVE_INCOMPLETE, planSeamRetry(seamDone = false, seamFailedOnce = true, pageCacheHit = false))
+    }
+}
