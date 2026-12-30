@@ -85,15 +85,6 @@ private val DEAD_KEYS_PURGED = booleanPreferencesKey("deadKeysPurged")
 /** Set once the one engine setting was split into the browsing and batch choices. */
 private val ENGINE_SPLIT_DONE = booleanPreferencesKey("engineSplitDone")
 
-/** The single Custom AI of an older version has been written as the first entry of the list, once per install. */
-private val CUSTOM_KEYS_MIGRATED = booleanPreferencesKey("customKeysMigrated")
-
-/** The two Custom AI selections of an older version have been merged into the one key this version translates with. */
-private val CUSTOM_SELECTION_MERGED = booleanPreferencesKey("customSelectionMerged")
-
-/** The key he had selected before a run started, so a run that moved it can put his own back when it ends. */
-private val CUSTOM_SELECTION_BEFORE_RUN = stringPreferencesKey("customSelectionBeforeRun")
-
 /**
  * What a run stores for "he had picked no key": the head of his order is a real answer, and an absent value has to mean
  * "no run is holding one" instead. Entry ids are `c1`, `c2`, ... so this can never be one of them.
@@ -257,6 +248,17 @@ class SettingsRepository @Inject constructor(
         val customThinkingCapsAt = reg(stringPreferencesKey("customThinkingCapsAt"))
         /** Which entry the app translates with, in the reader and in a batch alike; absent means the head of the order. */
         val customSelectedId = reg(stringPreferencesKey("customSelectedId"))
+        /**
+         * The key he had selected before a run started, so a run that moved it can put his own back when it ends.
+         *
+         * A key of this object like every other, not a name written beside it: the backup's coverage test reads this
+         * registry, so a key made outside it is a setting no test could see and no exclusion list had to answer for.
+         */
+        val customSelectionBeforeRun = reg(stringPreferencesKey("customSelectionBeforeRun"))
+        /** The two Custom AI selections of an older version have been merged into the one key this version uses. */
+        val customSelectionMerged = reg(booleanPreferencesKey("customSelectionMerged"))
+        /** The single Custom AI of an older version was written as the first entry of the list, once per install. */
+        val customKeysMigrated = reg(booleanPreferencesKey("customKeysMigrated"))
         /** Whether a key that fails hands over to the next one in his order. */
         val autoSwitchCustom = reg(booleanPreferencesKey("autoSwitchCustomKeys"))
         /** The language pairs last set in Settings, newest first (`JA>EN KO>EN`). */
@@ -1452,19 +1454,20 @@ class SettingsRepository @Inject constructor(
     /**
      * The two Custom AI selections an older version kept become the one key this version translates with.
      *
-     * The batch's pick wins, because it is the key the work was done with; an install that never picked one for batches
-     * keeps the key it read with, and an id whose entry has gone is not written at all - the head of his order answers
-     * then, which is what a missing selection has always meant. Safe to run twice: the flag goes in the same edit.
+     * The batch's pick wins, because it is the key the work was done with, and an install that never picked one for
+     * batches keeps the key it read with. An id whose entry has gone is not written at all: the selection the reader
+     * already had is left as it stands, and only when there was none does the head of his order answer. Safe to run
+     * twice: the flag goes in the same edit.
      */
     suspend fun migrateCustomSelectionOnce() {
         dataStore.edit { p ->
-            if (p[CUSTOM_SELECTION_MERGED] == true) return@edit
+            if (p[K.customSelectionMerged] == true) return@edit
             val entries = customKeysOf(p[K.customKeys])
             val kept = entries.mapTo(HashSet()) { it.id }
             val batchPick = p[LEGACY_BATCH_SELECTED]?.takeIf { it.isNotBlank() && it in kept }
             if (batchPick != null) p[K.customSelectedId] = batchPick
             p.remove(LEGACY_BATCH_SELECTED)
-            p[CUSTOM_SELECTION_MERGED] = true
+            p[K.customSelectionMerged] = true
             // The single address an older version reads describes the selection this version uses, as it does on every
             // other write of the selection.
             mirrorCustomAddress(p, entries, p[K.customSelectedId])
@@ -1481,8 +1484,8 @@ class SettingsRepository @Inject constructor(
      */
     suspend fun rememberCustomSelectionForTheRun() {
         dataStore.edit { p ->
-            if (p[CUSTOM_SELECTION_BEFORE_RUN] != null) return@edit
-            p[CUSTOM_SELECTION_BEFORE_RUN] = p[K.customSelectedId] ?: NO_CUSTOM_SELECTION
+            if (p[K.customSelectionBeforeRun] != null) return@edit
+            p[K.customSelectionBeforeRun] = p[K.customSelectedId] ?: NO_CUSTOM_SELECTION
         }
     }
 
@@ -1495,20 +1498,36 @@ class SettingsRepository @Inject constructor(
      */
     suspend fun restoreCustomSelection() {
         dataStore.edit { p ->
-            val saved = p[CUSTOM_SELECTION_BEFORE_RUN] ?: return@edit
-            p.remove(CUSTOM_SELECTION_BEFORE_RUN)
-            if (saved == NO_CUSTOM_SELECTION) p.remove(K.customSelectedId) else p[K.customSelectedId] = saved
-            mirrorCustomAddress(p, customKeysOf(p[K.customKeys]), p[K.customSelectedId])
+            val saved = p[K.customSelectionBeforeRun] ?: return@edit
+            p.remove(K.customSelectionBeforeRun)
+            val entries = customKeysOf(p[K.customKeys])
+            val kept = entries.mapTo(HashSet()) { it.id }
+            when {
+                saved == NO_CUSTOM_SELECTION -> p.remove(K.customSelectedId)
+                // An entry that has gone puts nothing back: the key the run was on stays, which is a name a row still
+                // carries, rather than a selection no row could show.
+                saved in kept -> p[K.customSelectedId] = saved
+            }
+            mirrorCustomAddress(p, entries, p[K.customSelectedId])
         }
     }
 
-    /** Which entry the app translates with; null puts it back at the head of his order. */
-    suspend fun setCustomSelectedKey(id: String?) {
+    /**
+     * Which entry the app translates with; null puts it back at the head of his order.
+     *
+     * [hisOwn] marks a pick he made on the screen, and his pick is the newest word on the subject: while a run holds a
+     * key to put back, his own pick replaces what is held, so the run's end restores the key he last chose and not the
+     * one it started from. A run's own moves pass nothing and leave the held key alone.
+     */
+    suspend fun setCustomSelectedKey(id: String?, hisOwn: Boolean = false) {
         dataStore.edit { p ->
             if (id.isNullOrBlank()) {
                 p.remove(K.customSelectedId)
             } else {
                 p[K.customSelectedId] = id
+            }
+            if (hisOwn && p[K.customSelectionBeforeRun] != null) {
+                p[K.customSelectionBeforeRun] = id?.takeIf { it.isNotBlank() } ?: NO_CUSTOM_SELECTION
             }
             mirrorCustomAddress(p, customKeysOf(p[K.customKeys]), p[K.customSelectedId])
         }
@@ -1548,7 +1567,7 @@ class SettingsRepository @Inject constructor(
      */
     suspend fun migrateCustomKeysOnce() {
         dataStore.edit { p ->
-            if (p[CUSTOM_KEYS_MIGRATED] == true) return@edit
+            if (p[K.customKeysMigrated] == true) return@edit
             if (p[K.customKeys] == null) {
                 val base = p[K.customBaseUrl]?.trim().orEmpty()
                 if (base.isNotEmpty()) {
@@ -1558,12 +1577,12 @@ class SettingsRepository @Inject constructor(
                     p[K.customSelectedId] = entry.id
                 }
             }
-            p[CUSTOM_KEYS_MIGRATED] = true
+            p[K.customKeysMigrated] = true
         }
     }
 
     /** Whether the entries an older version's single Custom AI becomes have not been written yet. */
-    suspend fun needsCustomKeyMigration(): Boolean = dataStore.data.first()[CUSTOM_KEYS_MIGRATED] != true
+    suspend fun needsCustomKeyMigration(): Boolean = dataStore.data.first()[K.customKeysMigrated] != true
 
     /**
      * The settings a backup carries: every setting a user would name, as the value the app stores, so a file from
@@ -1686,7 +1705,7 @@ class SettingsRepository @Inject constructor(
          * back so the restore screen can say it stayed this phone's.
          */
         private val NOT_FROM_A_FILE: Set<Preferences.Key<*>> = setOf(
-            K.readerEngine, K.batchEngine, K.customBaseUrl, K.customKeys, K.customSelectedId, CUSTOM_SELECTION_BEFORE_RUN,
+            K.readerEngine, K.batchEngine, K.customBaseUrl, K.customKeys, K.customSelectedId, K.customSelectionBeforeRun,
             K.autoSwitchCustom, K.translateOnOpen, K.autoGlossary, K.adBlock, K.prefetchWifiOnly,
             K.downloadWifiOnly, K.sendImages,
         )
@@ -1733,7 +1752,9 @@ class SettingsRepository @Inject constructor(
             "engineId" to "the one engine the app had before it was split in two; read only while the reader's and the batch's choice are unset, then migrated into them",
             "bubbleFont" to "the font name from before the Studio's fonts; read only while the reader's font is unset, and it names a font this phone has",
             "prefetchChecks" to "what this phone's pages answered when they were checked for prepare-ahead: evidence, not a preference",
-            "customSelectedId" to "which of his own Custom AI entries the app translates with: an answer about this phone's keys, left out and refused on the way in",
+            "customSelectionBeforeRun" to "the key he had before a run started, held so the run's end can put his own back: a fact about a run on this phone, never a preference a file should carry",
+            "customSelectionMerged" to "a one-time flag for merging the two Custom AI selections an older version kept",
+            "customKeysMigrated" to "a one-time flag for writing an older version's single Custom AI as the first entry of his list",
             "customRoutePrefixes" to "the addressing segment each server puts in front of its model ids: learned from that server's own list and cheap to learn again, so a file from another phone must not carry one",
             "customModelLists" to "the last model list each of his own Custom AI servers answered with: a cache the sheet opens on, fetched again on demand and never a source of truth",
             "customThinkingCaps" to "what those model lists said about turning thinking off, per model: read from the same reply as the list, expired after a week, and never a source of truth",

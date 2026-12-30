@@ -13,9 +13,11 @@ import com.smnexstudio.panelglass.core.model.maySwitchKey
  * The walk over the user's own Custom AI keys.
  *
  * Two things are separate and this is where they meet. His **order** is the list he arranged, and nothing here ever
- * reorders it. What the app translates with is the **selection**, which is one entry's id: he sets it himself, or - with
- * auto-switch on - it moves along his order when a key is the reason a call failed. So a switch moves a pointer through
- * the order; it never rewrites the order.
+ * reorders it. What the app translates with is the **selection**, which is one entry's id: he sets it himself, and with
+ * auto-switch on this walk moves on to the next key in his order when a key is the reason a call failed. The walk reads
+ * the selection and never writes it: a page's failure inside a batch goes back to the ladder that owns where the batch
+ * moves ([com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator] writes the pointer there), and the end of
+ * the run puts his own pick back. So a switch moves a pointer through the order, and nothing here rewrites the order.
  *
  * One request tries the selected key, and with auto-switch on the rest of the order after it and then the ones before it,
  * each key at most once, always with the same request: a key that dies mid-run costs the page's next key, not the page.

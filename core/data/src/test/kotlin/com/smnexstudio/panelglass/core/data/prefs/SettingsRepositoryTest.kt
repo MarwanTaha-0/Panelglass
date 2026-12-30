@@ -324,6 +324,48 @@ class SettingsRepositoryTest {
         assertEquals(null, repo.current().customSelectedId, "a pick appeared where he had made none")
     }
 
+    /**
+     * A key he picks while a run is going is the one that comes back.
+     *
+     * The run holds the key he had before it started, but he is still the one who decides: a pick he makes on the screen
+     * during a batch replaces what the run is holding, so the end of the run puts back the key he last chose and not the
+     * one it started from. The run's own moves never do that - it would be holding its own answer.
+     */
+    @Test fun aPickHeMakesDuringARunIsTheOneThatComesBack() = runBlocking {
+        val one = CustomAiEntry("c1", "https://one.example/v1", "m-one", 1)
+        val two = CustomAiEntry("c2", "https://two.example/v1", "m-two", 2)
+        val three = CustomAiEntry("c3", "https://three.example/v1", "m-three", 3)
+        repo.setCustomKeys(listOf(one, two, three))
+        repo.setCustomSelectedKey("c1")
+
+        repo.rememberCustomSelectionForTheRun()
+        // The run's ladder moves off a model, then he picks a key himself, then the run moves again.
+        repo.setCustomSelectedKey("c2")
+        repo.setCustomSelectedKey("c3", hisOwn = true)
+        repo.setCustomSelectedKey("c2")
+
+        repo.restoreCustomSelection()
+
+        assertEquals("c3", repo.current().customSelectedId, "the run put back a key he had already replaced")
+    }
+
+    /** A restore that names an entry that has gone writes nothing: a selection no row carries is not an answer. */
+    @Test fun aRestoreOfAKeyThatIsGoneLeavesTheRunKeyInPlace() = runBlocking {
+        val one = CustomAiEntry("c1", "https://one.example/v1", "m-one", 1)
+        val two = CustomAiEntry("c2", "https://two.example/v1", "m-two", 2)
+        repo.setCustomKeys(listOf(one, two))
+        repo.setCustomSelectedKey("c1")
+
+        repo.rememberCustomSelectionForTheRun()
+        repo.setCustomSelectedKey("c2")
+        // He deletes the key the run was holding while the run is still going.
+        repo.setCustomKeys(listOf(two))
+
+        repo.restoreCustomSelection()
+
+        assertEquals("c2", repo.current().customKeyInUse()?.id, "the run's key was replaced by one that has gone")
+    }
+
     /** A key he deletes is forgotten by the selection, so it never points at an entry that has gone. */
     @Test fun deletingTheSelectedKeyClearsThePick() = runBlocking {
         val one = CustomAiEntry("c1", "https://one.example/v1", "m-one", 1)
