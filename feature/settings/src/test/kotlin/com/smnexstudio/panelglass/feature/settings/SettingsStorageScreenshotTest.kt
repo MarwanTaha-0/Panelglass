@@ -56,6 +56,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.Settings
+import androidx.compose.ui.res.stringResource
 import com.smnexstudio.panelglass.core.ui.TokenCard
 import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.themeBackground
@@ -1221,6 +1222,60 @@ class SettingsStorageScreenshotTest {
         rig.settings.setAutoSwitchCustomKeys(false)
         rig.settings.setCustomSelectedKey("c2")
         rig.registry.setCustomKey("c1", "sk-test-1")
+    }
+
+    /**
+     * The key rows as the engines page draws them, in a frame of their own.
+     *
+     * On the page they sit under the fold, so a capture of the window showed the engine rows and none of the keys. This
+     * draws the same section alone: one row per entry, in his order, with the number that travels with the key and the
+     * model each one runs.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theKeyRowsAreDrawnInArabic() = customKeys("custom-keys-section-ar", card = { vm, sheets, st ->
+        TokenCard { CustomKeyRows(vm, sheets, st) }
+    }) { rig -> arrangedEntries(rig) }
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theKeyRowsAreDrawnInEnglish() = customKeys("custom-keys-section-en", card = { vm, sheets, st ->
+        TokenCard { CustomKeyRows(vm, sheets, st) }
+    }) { rig -> arrangedEntries(rig) }
+
+    /**
+     * The Try box's line naming what answered, in a frame of its own.
+     *
+     * The line is the last thing under the box, below the fold of the page it lives on, so it had no capture at all: the
+     * words here are the four the box builds - the choice, the key's name, its model, and the time it took.
+     */
+    @Test
+    @Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w360dp-h680dp-xhdpi")
+    fun theTryBoxNamesTheKeyThatAnsweredInArabic() = customKeys("custom-try-line-ar", card = { _, _, _ ->
+        TokenCard { TryLineFrame() }
+    }) { rig -> arrangedEntries(rig) }
+
+    /** The same in English. */
+    @Test
+    @Config(sdk = [34], qualifiers = "en-rUS-ldltr-w360dp-h680dp-xhdpi")
+    fun theTryBoxNamesTheKeyThatAnsweredInEnglish() = customKeys("custom-try-line-en", card = { _, _, _ ->
+        TokenCard { TryLineFrame() }
+    }) { rig -> arrangedEntries(rig) }
+
+    /** The box as it stands after a try that answered: the same four words the view model joins, in this language. */
+    @Composable
+    private fun TryLineFrame() {
+        TryBox(
+            TryState(
+                input = "こんにちは",
+                output = "Hello there",
+                via = listOf(
+                    stringResource(UiR.string.set_engine_batches), "Custom AI 2", "gpt-4.1-mini", "412 ms",
+                ).joinToString(" · "),
+            ),
+            onInput = {}, onRun = {}, onAddKey = {}, onUseOnDevice = {}, onDownloadPacks = {},
+        )
     }
 
     // ---- Does the order sheet scroll, and does the page behind it? ----
