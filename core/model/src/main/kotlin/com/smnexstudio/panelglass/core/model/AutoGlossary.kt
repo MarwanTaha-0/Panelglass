@@ -391,13 +391,22 @@ object AutoGlossary {
                 val candidate = mineOwn.targetDissentValue
                 val backed = chaptersBacking(source, target, pairs, chapterOf, candidate, rivals = listOf(mineOwn.target))
                 val storedBacked = chaptersBacking(source, mineOwn.target, pairs, chapterOf, candidate, rivals = listOf(target))
+                // How many chapters this build read the term in at all: what the stored rendering has to carry most of
+                // before the series counts as standing behind it. The window holds the newest lines, so a chapter that
+                // still says the stored rendering can sit in it for a long time after the series has moved on - and one
+                // old chapter must not wipe a count four new ones built.
+                val readIn = chapterOf?.takeIf { it.size == pairs.size }?.toSet()?.size ?: 0
                 val rendering = when {
-                    // The chapters could not be read: nothing is counted and nothing changes. Read as empty they would
-                    // count every chapter of the series over again.
-                    UNKNOWN in mineOwn.seenChapters -> mineOwn
-                    // The series has not moved on: this build's own answer is the stored rendering, or a chapter it read
-                    // still says it. Whatever was counting towards another rendering is forgotten.
-                    same || storedBacked?.isNotEmpty() == true ->
+                    // The list could not be read. Nothing is counted - read as empty it would count every chapter of the
+                    // series again - but the build records the chapters it can see, so the row is not frozen with a
+                    // damaged list for ever.
+                    UNKNOWN in mineOwn.seenChapters ->
+                        if (backed == null) mineOwn else mineOwn.copy(seenChapters = backed.sorted())
+                    // The build's own answer is the stored rendering: the series has not moved on, and whatever was
+                    // counting towards another rendering is forgotten.
+                    same -> mineOwn.copy(targetDissent = 0, targetDissentValue = null, seenChapters = emptyList())
+                    // Or most of the chapters it read still say it, which is the same thing said by the window.
+                    storedBacked != null && readIn > 0 && storedBacked.size * 2 >= readIn ->
                         mineOwn.copy(targetDissent = 0, targetDissentValue = null, seenChapters = emptyList())
                     // No chapter for a line: no increase and no change. Counting the build as new evidence is what the
                     // old chapter rule did, and it counted the same lines again on every build.
@@ -553,11 +562,14 @@ object AutoGlossary {
             val firstAt = LinkedHashMap<String, Int>()
             for (i in lines) {
                 val line = pairs[i]
-                val mentions = GlossaryMatch.count(source, line.first)
-                if (mentions <= 0) continue
+                if (GlossaryMatch.count(source, line.first) <= 0) continue
                 for ((rendering, text) in renderings) {
-                    if (GlossaryMatch.count(text, line.second) <= 0) continue
-                    said[rendering] = (said[rendering] ?: 0) + mentions
+                    // The rendering's own occurrences, not the term's: a line that carries two renderings of one term
+                    // would otherwise hand each of them the term's whole count, and the chapter's verdict would be a
+                    // count of lines rather than of what the chapter says.
+                    val times = GlossaryMatch.count(text, line.second)
+                    if (times <= 0) continue
+                    said[rendering] = (said[rendering] ?: 0) + times
                     if (rendering !in firstAt) firstAt[rendering] = i
                 }
             }

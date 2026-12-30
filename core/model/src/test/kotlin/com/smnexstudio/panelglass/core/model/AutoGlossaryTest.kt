@@ -1044,6 +1044,77 @@ class AutoGlossaryTest {
         assertEquals(listOf("5"), written.seenChapters)
     }
 
+    /**
+     * An old chapter that still says the stored rendering does not wipe a count the new rendering built.
+     *
+     * The window holds the newest lines of the series, so a chapter from before the change sits in it for a long time
+     * after the series has moved on. One such chapter beside four that say the new rendering is not the series standing
+     * behind the old word, and reading it that way kept the row from ever following.
+     */
+    @Test fun anOldChapterSayingTheStoredRenderingDoesNotWipeTheCount() {
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true,
+            targetDissent = 3, targetDissentValue = "مينه", seenChapters = listOf("1", "2", "3"),
+        )
+        val pairs = listOf(
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينة",
+        )
+
+        val written = AutoGlossary.plan(
+            series, listOf(row), mina, pairs, fresh = true, chapterOf = listOf("4", "5", "6", "7", "8"),
+        ).add.single()
+
+        assertEquals("مينه", written.target, "one old chapter in the window kept the stored rendering")
+        assertEquals(0, written.targetDissent)
+    }
+
+    /** A damaged list is recorded again from the chapters the build can see, rather than freezing the row for ever. */
+    @Test fun aDamagedChapterListIsRecordedAgainInsteadOfFreezingTheRow() {
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true,
+            seenChapters = listOf(AutoGlossary.UNKNOWN),
+        )
+
+        val written = AutoGlossary.plan(
+            series, listOf(row), mina, buildLines(listOf(5L, 5L, 5L)), fresh = true,
+            chapterOf = buildChapters(listOf(5L, 5L, 5L)),
+        ).add.single()
+
+        assertEquals(0, written.targetDissent, "a damaged list counted")
+        assertEquals(listOf("5"), written.seenChapters, "a damaged list was left in place, and the row is frozen")
+        assertEquals("مينة", written.target)
+    }
+
+    /**
+     * A chapter that carries both renderings gives each its own words, not the term's.
+     *
+     * The chapter's verdict is which rendering it says more often. Counting the term's occurrences once per rendering
+     * made it a count of lines, and a line that said the term four times and the stored rendering once beat two lines
+     * that said the other one.
+     */
+    @Test fun aChapterThatCarriesBothRenderingsCountsEachOnesOwnWords() {
+        val row = GlossaryEntry(
+            id = 21, seriesKey = series, source = "ミナ", target = "مينة", auto = true, seenChapters = listOf("4"),
+        )
+        val pairs = listOf(
+            "ミナ ミナ ミナ ミナ が来た" to "ثم مينة",
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينه",
+            "ミナ が来た" to "ثم مينه",
+        )
+
+        val written = AutoGlossary.plan(
+            series, listOf(row), mina, pairs, fresh = true, chapterOf = List(4) { "5" },
+        ).add.single()
+
+        assertEquals("مينه", written.targetDissentValue, "the chapter backed the rendering it said less often")
+        assertEquals(1, written.targetDissent)
+    }
+
     /** The chapter's own answer does not depend on the order the chapters are read in. */
     @Test fun theChaptersBackedDoNotDependOnTheOrderTheyAreReadIn() {
         val five = listOf("ミナ が来た" to "ثم مينه", "ミナ が来た" to "ثم مينه", "ミナ が来た" to "ثم مينه")
