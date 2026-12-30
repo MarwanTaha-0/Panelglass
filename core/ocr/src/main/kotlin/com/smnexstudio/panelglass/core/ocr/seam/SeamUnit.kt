@@ -148,23 +148,25 @@ fun splitAtSeam(joined: IntArray, band: SeamBandGeometry, dilateRadiusPx: Int): 
  * after the split without a per-pixel distance.
  */
 internal fun dilate(pixels: IntArray, width: Int, height: Int, radius: Int): IntArray {
-    val opaque = BooleanArray(pixels.size) { (pixels[it] ushr 24) != 0 }
-    val out = BooleanArray(pixels.size)
+    val out = pixels.copyOf()
     for (y in 0 until height) {
         for (x in 0 until width) {
-            if (!opaque[y * width + x]) continue
+            val pixel = pixels[y * width + x]
+            if ((pixel ushr 24) == 0) continue
             for (dy in -radius..radius) {
                 val ny = y + dy
                 if (ny < 0 || ny >= height) continue
                 for (dx in -radius..radius) {
                     val nx = x + dx
                     if (nx < 0 || nx >= width) continue
-                    out[ny * width + nx] = true
+                    val target = ny * width + nx
+                    // The grown pixels take the stroke's own colour: a mask that grew as transparency would not draw.
+                    if ((out[target] ushr 24) == 0) out[target] = pixel
                 }
             }
         }
     }
-    return IntArray(pixels.size) { if (out[it]) pixels[it] else 0 }
+    return out
 }
 
 /**

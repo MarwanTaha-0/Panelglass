@@ -419,8 +419,9 @@ object SeamDetector {
         val width = comp.widthOfBand
         val cols = sortedSetOf<Int>()
         for (y in rows) {
-            val local = y - comp.topOfBand
-            if (local < 0 || local >= comp.rowsOfBand) continue
+            // The labels are band-local, so the row is shifted by the band's own top, not by the component's.
+            val local = y - comp.bandTop
+            if (local < comp.firstBandRow || local > comp.lastBandRow) continue
             val base = local * width
             for (x in 0 until width) if (labels[base + x] == comp.index) cols += x
         }
@@ -543,8 +544,9 @@ object SeamDetector {
                     index = index,
                     rect = IntRect(left, top + firstRow, right + 1, top + lastRow + 1),
                     area = area,
-                    topOfBand = top + firstRow,
-                    rowsOfBand = lastRow - firstRow + 1,
+                    bandTop = top,
+                    firstBandRow = firstRow,
+                    lastBandRow = lastRow,
                     widthOfBand = width,
                 )
             }
@@ -560,8 +562,10 @@ object SeamDetector {
         val index: Int,
         val rect: IntRect,
         val area: Int,
-        val topOfBand: Int,
-        val rowsOfBand: Int,
+        /** The page row of the band's own row 0: the label array is indexed from here. */
+        val bandTop: Int,
+        val firstBandRow: Int,
+        val lastBandRow: Int,
         val widthOfBand: Int,
     )
 }

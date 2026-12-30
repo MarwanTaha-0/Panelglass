@@ -171,7 +171,7 @@ class SeamDetectorTest {
         assertTrue(inkAbove!!.count >= config.minInkPx, "ink above: $inkAbove")
         assertTrue(inkBelow!!.count >= config.minInkPx, "ink below: $inkBelow")
         assertEquals(2, inkAbove.first, "the span ignores the two outermost ink columns")
-        assertEquals(w - 1, inkAbove.last)
+        assertEquals(w - 3, inkAbove.last, "the span ignores the two outermost ink columns")
     }
 
     /** A box taller than the compute guard leaves the boundary alone, and says so. */
