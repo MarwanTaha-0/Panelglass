@@ -397,11 +397,12 @@ object AutoGlossary {
                 // old chapter must not wipe a count four new ones built.
                 val readIn = chapterOf?.takeIf { it.size == pairs.size }?.toSet()?.size ?: 0
                 val rendering = when {
-                    // The list could not be read. Nothing is counted - read as empty it would count every chapter of the
-                    // series again - but the build records the chapters it can see, so the row is not frozen with a
-                    // damaged list for ever.
+                    // The list could not be read, so the count behind it is lost too: nothing is counted, and the build
+                    // records the chapters it can see as a fresh baseline. Read as empty it would count every chapter of
+                    // the series again, and left in place the row would stay frozen with a list that can never be read.
                     UNKNOWN in mineOwn.seenChapters ->
-                        if (backed == null) mineOwn else mineOwn.copy(seenChapters = backed.sorted())
+                        if (backed == null) mineOwn
+                        else mineOwn.copy(targetDissent = 0, targetDissentValue = null, seenChapters = backed.sorted())
                     // The build's own answer is the stored rendering: the series has not moved on, and whatever was
                     // counting towards another rendering is forgotten.
                     same -> mineOwn.copy(targetDissent = 0, targetDissentValue = null, seenChapters = emptyList())
