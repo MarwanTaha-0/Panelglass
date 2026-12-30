@@ -67,6 +67,12 @@ data class Settings(
      * stops only the automatic run - the Studio's own build still works - and touches nothing already stored.
      */
     val autoGlossary: Boolean = true,
+    /**
+     * Whether a chapter's pages are read as slices of one page: the seam pass, the seam-owned region the pages give up,
+     * and the seam unit that carries a line cut across the join. Off is exactly the behaviour before the feature, with
+     * no scan and no extra reads. One setting, reachable from Settings and from the window a batch starts in.
+     */
+    val seamsEnabled: Boolean = false,
     val adBlockDefault: Boolean = true,
     /** Hide the boxes a page draws itself; its own switch, and [Site.hideAdBoxes] overrides it site by site. */
     val hideAdBoxesDefault: Boolean = true,

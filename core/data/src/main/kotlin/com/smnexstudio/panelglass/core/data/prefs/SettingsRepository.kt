@@ -179,6 +179,8 @@ class SettingsRepository @Inject constructor(
         /** Send a vision engine the page's pictures instead of its text; off unless he turns it on. */
         val sendImages = reg(booleanPreferencesKey("sendImagesToEngine"))
         val autoGlossary = reg(booleanPreferencesKey("autoGlossary"))
+        /** The seam feature: one setting, written from Settings and from the batch window alike. */
+        val seams = reg(booleanPreferencesKey("seamsEnabled"))
         val blockListUpdatedAt = reg(longPreferencesKey("blockListUpdatedAt"))
         val contextMode = reg(stringPreferencesKey("contextMode"))
         /** How many lines before a page a prompt carries; [Settings.CONTEXT_LINES]. */
@@ -314,6 +316,7 @@ class SettingsRepository @Inject constructor(
             translateOnOpen = p[K.translateOnOpen] ?: d.translateOnOpen,
             sendImagesToEngine = p[K.sendImages] ?: d.sendImagesToEngine,
             autoGlossary = p[K.autoGlossary] ?: d.autoGlossary,
+            seamsEnabled = p[K.seams] ?: d.seamsEnabled,
             blockListUpdatedAt = p[K.blockListUpdatedAt] ?: d.blockListUpdatedAt,
             appTheme = p[K.theme]?.let { AppTheme.fromId(it) } ?: d.appTheme,
             privateWindowTint = p[K.privateTint]?.let { PrivateWindowTint.fromId(it) } ?: d.privateWindowTint,
@@ -601,6 +604,9 @@ class SettingsRepository @Inject constructor(
      * own build is a press he makes and is never gated by this.
      */
     suspend fun setAutoGlossary(v: Boolean) { dataStore.edit { it[K.autoGlossary] = v } }
+
+    /** The seam feature's one switch: the same value whichever of the two places it is set from. */
+    suspend fun setSeamsEnabled(v: Boolean) { dataStore.edit { it[K.seams] = v } }
 
     /**
      * Records what the prepare-ahead check found for [host] on [engineId] at [scale], replacing any earlier record for
@@ -1722,7 +1728,7 @@ class SettingsRepository @Inject constructor(
         private val BACKUP_BOOLS: List<Preferences.Key<Boolean>> = listOf(
             K.adBlock, K.hideAdBoxes, K.themeChosen, K.prefetchWifiOnly, K.translateOnOpen, K.sendImages, K.autoUpdateCheck,
             K.downloadWifiOnly, K.studioOnlyWhileCharging, K.studioAutoPause, K.rateLimitPerMinuteOn, K.autoSwitchCustom,
-            K.autoGlossary,
+            K.autoGlossary, K.seams,
         )
         /** The ones with a range of their own: written back through the same clamp each setting's own setter applies. */
         internal val BACKUP_CLAMPED: List<Preferences.Key<Int>> =
