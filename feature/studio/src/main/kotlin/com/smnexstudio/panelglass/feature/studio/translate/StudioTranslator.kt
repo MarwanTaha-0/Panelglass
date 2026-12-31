@@ -1861,22 +1861,6 @@ class StudioTranslator @Inject constructor(
     }
 
     /**
-     * The unit sent on its own, once, for a page whose call brought no reading for it.
-     *
-     * The unit rides as the page's last item, but a page the cache answered sends no item at all, and an engine may drop
-     * an optional one. Either way the line at the join would be a hole in the chapter, so the crop goes alone: no
-     * region, nothing else to read, the same id so a second answer replaces the same layer rather than adding one.
-     */
-    private suspend fun readUnitAlone(
-        page: StudioPage, loaded: LoadedPage, cfg: TranslateConfig, prior: List<ContextPair>, id: String, crop: Bitmap,
-    ): Reading? {
-        val alone = SeamJob(id, crop)
-        runCatching { stages.translateWithSeam(loaded.bitmap, emptyList(), cfg, prior, page.chapterId, alone) }
-            .onFailure { RunLog.add("seam: the unit on page ${page.index} was sent alone and failed (${it.javaClass.simpleName})") }
-        return withTimeoutOrNull(SEAM_WAIT_MS) { alone.result.await() }
-    }
-
-    /**
      * The engine to name when the failure is not one an engine reported: the one the batch choice names. The Studio
      * translates with that choice and never with the reader's, so a message about a run names the engine the run used.
      */
