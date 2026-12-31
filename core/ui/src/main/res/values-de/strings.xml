@@ -840,6 +840,8 @@
     <string name="studio_seam_source">Original</string>
     <string name="studio_seam_target">Übersetzung</string>
     <string name="studio_seam_state">Status</string>
+    <string name="studio_seam_before">Vorher</string>
+    <string name="studio_seam_after">Nachher</string>
     <string name="set_page_languages">Sprachen, Hinweise &amp; Soundeffekte</string>
     <string name="set_page_languages_short">Sprachen &amp; Hinweise</string>
     <string name="set_page_languages_sub">%1$s → %2$s · Soundeffekte: %3$s</string>

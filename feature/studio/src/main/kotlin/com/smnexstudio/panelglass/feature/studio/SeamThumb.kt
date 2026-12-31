@@ -66,7 +66,7 @@ internal object SeamThumbs {
         "${unit.id}:${unit.unitId}:${unit.boxLeft},${unit.boxTop},${unit.boxRight},${unit.boxBottom}:" +
             "${above.path}@${above.lastModified()}:${below.path}@${below.lastModified()}"
 
-    private fun decode(unit: SeamRow, above: File, below: File, targetPx: Int): Bitmap? {
+    internal fun decode(unit: SeamRow, above: File, below: File, targetPx: Int): Bitmap? {
         if (!above.isFile || !below.isFile) return null
         val left = (unit.boxLeft - MARGIN_PX).coerceAtLeast(0)
         val top = (unit.boxTop - MARGIN_PX).coerceAtLeast(0)

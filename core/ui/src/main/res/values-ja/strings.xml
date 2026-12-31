@@ -824,6 +824,8 @@
     <string name="studio_seam_source">原文</string>
     <string name="studio_seam_target">翻訳</string>
     <string name="studio_seam_state">状態</string>
+    <string name="studio_seam_before">変更前</string>
+    <string name="studio_seam_after">変更後</string>
     <string name="set_page_languages">言語・メモ・効果音</string>
     <string name="set_page_languages_short">言語とメモ</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 効果音：%3$s</string>

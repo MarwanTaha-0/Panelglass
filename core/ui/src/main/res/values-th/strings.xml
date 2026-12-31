@@ -824,6 +824,8 @@
     <string name="studio_seam_source">ต้นฉบับ</string>
     <string name="studio_seam_target">คำแปล</string>
     <string name="studio_seam_state">สถานะ</string>
+    <string name="studio_seam_before">ก่อน</string>
+    <string name="studio_seam_after">หลัง</string>
     <string name="set_page_languages">ภาษา บันทึก และเสียงประกอบ</string>
     <string name="set_page_languages_short">ภาษาและบันทึก</string>
     <string name="set_page_languages_sub">%1$s → %2$s · เสียงประกอบ: %3$s</string>

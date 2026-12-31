@@ -824,6 +824,8 @@
     <string name="studio_seam_source">원문</string>
     <string name="studio_seam_target">번역</string>
     <string name="studio_seam_state">상태</string>
+    <string name="studio_seam_before">이전</string>
+    <string name="studio_seam_after">이후</string>
     <string name="set_page_languages">언어, 메모 및 효과음</string>
     <string name="set_page_languages_short">언어 및 메모</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 효과음: %3$s</string>

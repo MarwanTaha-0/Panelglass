@@ -824,6 +824,8 @@
     <string name="studio_seam_source">原文</string>
     <string name="studio_seam_target">译文</string>
     <string name="studio_seam_state">状态</string>
+    <string name="studio_seam_before">之前</string>
+    <string name="studio_seam_after">之后</string>
     <string name="set_page_languages">语言、备注与音效</string>
     <string name="set_page_languages_short">语言与备注</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 音效：%3$s</string>

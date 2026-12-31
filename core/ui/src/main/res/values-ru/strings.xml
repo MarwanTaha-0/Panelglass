@@ -872,6 +872,8 @@
     <string name="studio_seam_source">Оригинал</string>
     <string name="studio_seam_target">Перевод</string>
     <string name="studio_seam_state">Состояние</string>
+    <string name="studio_seam_before">До</string>
+    <string name="studio_seam_after">После</string>
     <string name="set_page_languages">Языки, заметки и звуковые эффекты</string>
     <string name="set_page_languages_short">Языки и заметки</string>
     <string name="set_page_languages_sub">%1$s → %2$s · эффекты: %3$s</string>

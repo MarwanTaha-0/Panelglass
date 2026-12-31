@@ -911,6 +911,8 @@
     <string name="studio_seam_source">Original</string>
     <string name="studio_seam_target">Translation</string>
     <string name="studio_seam_state">State</string>
+    <string name="studio_seam_before">Before</string>
+    <string name="studio_seam_after">After</string>
     <string name="set_page_languages">Languages, notes &amp; sound effects</string>
     <string name="set_page_languages_short">Languages &amp; notes</string>
     <string name="set_page_languages_sub">%1$s → %2$s · sound effects: %3$s</string>

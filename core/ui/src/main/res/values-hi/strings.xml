@@ -840,6 +840,8 @@
     <string name="studio_seam_source">मूल</string>
     <string name="studio_seam_target">अनुवाद</string>
     <string name="studio_seam_state">स्थिति</string>
+    <string name="studio_seam_before">पहले</string>
+    <string name="studio_seam_after">बाद</string>
     <string name="set_page_languages">भाषाएँ, नोट्स और साउंड इफ़ेक्ट</string>
     <string name="set_page_languages_short">भाषाएँ और नोट्स</string>
     <string name="set_page_languages_sub">%1$s → %2$s · साउंड इफ़ेक्ट: %3$s</string>

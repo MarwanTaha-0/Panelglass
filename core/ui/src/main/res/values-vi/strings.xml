@@ -824,6 +824,8 @@
     <string name="studio_seam_source">Gốc</string>
     <string name="studio_seam_target">Bản dịch</string>
     <string name="studio_seam_state">Trạng thái</string>
+    <string name="studio_seam_before">Trước</string>
+    <string name="studio_seam_after">Sau</string>
     <string name="set_page_languages">Ngôn ngữ, ghi chú &amp; hiệu ứng âm thanh</string>
     <string name="set_page_languages_short">Ngôn ngữ &amp; ghi chú</string>
     <string name="set_page_languages_sub">%1$s → %2$s · hiệu ứng: %3$s</string>
