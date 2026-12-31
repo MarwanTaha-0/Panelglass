@@ -17,8 +17,6 @@ import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
 import com.smnexstudio.panelglass.core.engine.Reading
 import com.smnexstudio.panelglass.core.engine.SeamJob
-import com.smnexstudio.panelglass.core.engine.TranslatedItem
-import com.smnexstudio.panelglass.core.engine.TranslateRequest
 import com.smnexstudio.panelglass.core.engine.TranslationEngine
 import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Bubble
@@ -34,6 +32,8 @@ import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.model.TranslateConfig
+import com.smnexstudio.panelglass.core.model.TranslateRequest
+import com.smnexstudio.panelglass.core.model.TranslatedItem
 import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
 import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
