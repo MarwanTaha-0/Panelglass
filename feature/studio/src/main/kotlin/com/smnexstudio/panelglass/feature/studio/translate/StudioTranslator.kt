@@ -1692,7 +1692,14 @@ class StudioTranslator @Inject constructor(
         // The same floor the host page would have applied, answered where its own balloons were: a short line no balloon
         // holds is not a unit, and a carried unit is not a way around that.
         val carriedLines = carry.mapNotNull { c ->
-            val line = readUnitText(c.crop, c.work, cfg) ?: return@mapNotNull null
+            val line = readUnitText(c.crop, c.work, cfg)
+            if (line == null) {
+                // A crop with nothing legible in it has no line to carry, and it will not have one on the next page
+                // either: left in the book it would be read again on every page of the chapter and never answered.
+                RunLog.add("seam: carried unit ${c.unitId} has no legible text: it leaves the book")
+                carriedRefused += c.hostPlace
+                return@mapNotNull null
+            }
             val letters = line.count { it.isLetterOrDigit() }
             if (!c.held && letters < SEAM_MIN_LETTERS_OUTSIDE_BALLOON) {
                 RunLog.add("seam: carried unit ${c.unitId} outside a balloon reads $letters letter(s): left on its page")
