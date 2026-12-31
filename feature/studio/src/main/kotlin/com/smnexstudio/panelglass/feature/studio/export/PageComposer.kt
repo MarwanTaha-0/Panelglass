@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Canvas
+import android.graphics.Color
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
@@ -11,6 +12,7 @@ import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.data.studio.SeamLayerRole
 import com.smnexstudio.panelglass.core.data.studio.SeamLayers
+import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.Lang
@@ -144,45 +146,56 @@ class RenderedPageComposer @Inject constructor(
         val units = repo.seamRows(page.id).filter { !it.accepted }.mapTo(HashSet()) { it.unitId }
         if (units.isEmpty()) return emptyList()
         val out = ArrayList<SeamStrip>()
-        for (layer in layers) {
-            if (layer.id !in units) continue
-            // A line drawn for another language is not this export's line: the page goes out as it is rather than with
-            // a translation the reader did not ask for drawn over it.
-            if (layer.tgt.isNotEmpty() && layer.tgt != tgt.code) continue
-            val rows = layer.rows.coerceAtLeast(0)
-            if (rows <= 0) continue
-            // The band is cut out of the two pages, so it cannot be taller than both of them together: a file that says
-            // otherwise is not a band, and the bitmap it asked for was allocated at whatever size it named.
-            val tallest = maxOf(layer.abovePageHeight, pageH).coerceAtLeast(1) * 2
-            val bandRows = layer.bandRows.coerceIn(1, tallest)
-            // The box is read before anything is allocated: a box that is not four numbers is not a unit to draw, and a
-            // bitmap made first would be left behind by the `continue`.
-            val left = layer.box.getOrNull(0)?.coerceIn(0, pageW)?.toFloat() ?: continue
-            val right = (layer.box.getOrNull(2) ?: continue).coerceIn(left.toInt() + 1, pageW).toFloat()
-            val top = (layer.box.getOrNull(1) ?: continue).toFloat()
-            val bottom = (layer.box.getOrNull(3) ?: continue).toFloat()
-            val band = Bitmap.createBitmap(pageW, bandRows, Bitmap.Config.ARGB_8888)
-            try {
-                // One region, drawn by the same renderer a bubble uses: the unit's line is lettered, fitted and coloured
-                // the way every other line of the page is - over the whole box, so the cut falls through the glyphs
-                // rather than between two layouts.
-                val bubble = Bubble(
-                    pageId = page.id,
-                    order = 0,
-                    kind = RegionKind.FREE,
-                    polygon = listOf(Pt(left, top), Pt(right, top), Pt(right, bottom), Pt(left, bottom)),
-                    sourceText = layer.source,
-                    translatedText = layer.target,
-                    // The page gave the unit's box up, so the source lettering is still in the art under this strip: the
-                    // fill covers it before the line is drawn, the way the cleaner covers a balloon.
-                    style = BubbleStyle(fillColor = layer.fillColor),
-                )
-                renderer.draw(Canvas(band), listOf(bubble), tgt, 1f, art = null)
-                out += SeamStrip(layer.role == SeamLayerRole.ABOVE, rows.coerceAtMost(bandRows), band)
-            } catch (e: Exception) {
-                band.recycle()
-                throw e
+        try {
+            for (layer in layers) {
+                if (layer.id !in units) continue
+                // A line drawn for another language is not this export's line: the page goes out as it is rather than with
+                // a translation the reader did not ask for drawn over it.
+                if (layer.tgt.isNotEmpty() && layer.tgt != tgt.code) continue
+                val rows = layer.rows.coerceAtLeast(0)
+                if (rows <= 0) continue
+                // A band is cut out of the pages it joins, so it cannot be taller than twice the page it is drawn on: the
+                // stored figure is a file's, and a file that says otherwise asked for a bitmap of whatever size it named.
+                val bandRows = layer.bandRows.coerceIn(1, pageH.coerceAtLeast(1) * 2)
+                // The box is read before anything is allocated - a box that is not four numbers is not a unit to draw, and a
+                // bitmap made first would be left behind by the `continue` - and it is clipped to the band, so a box that
+                // reaches past it cannot letter outside the picture the rows come from.
+                val left = layer.box.getOrNull(0)?.coerceIn(0, pageW)?.toFloat() ?: continue
+                val right = (layer.box.getOrNull(2) ?: continue).coerceIn(left.toInt() + 1, pageW).toFloat()
+                val top = (layer.box.getOrNull(1) ?: continue).coerceIn(0, bandRows - 1).toFloat()
+                val bottom = (layer.box.getOrNull(3) ?: continue).coerceIn(top.toInt() + 1, bandRows).toFloat()
+                // A fill written by a build that stored a luminance here is a colour with no alpha: the export would draw
+                // nothing under the line and the source lettering would stay visible through it. Packed where it is read, the
+                // layers written before the packing still draw their fill.
+                val fill = layer.fillColor.let { if (Color.alpha(it) == 0 && it != 0) luminanceToArgb(intArrayOf(it))[0] else it }
+                val band = Bitmap.createBitmap(pageW, bandRows, Bitmap.Config.ARGB_8888)
+                try {
+                    // One region, drawn by the same renderer a bubble uses: the unit's line is lettered, fitted and coloured
+                    // the way every other line of the page is - over the whole box, so the cut falls through the glyphs
+                    // rather than between two layouts.
+                    val bubble = Bubble(
+                        pageId = page.id,
+                        order = 0,
+                        kind = RegionKind.FREE,
+                        polygon = listOf(Pt(left, top), Pt(right, top), Pt(right, bottom), Pt(left, bottom)),
+                        sourceText = layer.source,
+                        translatedText = layer.target,
+                        // The page gave the unit's box up, so the source lettering is still in the art under this strip: the
+                        // fill covers it before the line is drawn, the way the cleaner covers a balloon.
+                        style = BubbleStyle(fillColor = fill),
+                    )
+                    renderer.draw(Canvas(band), listOf(bubble), tgt, 1f, art = null)
+                    out += SeamStrip(layer.role == SeamLayerRole.ABOVE, rows.coerceAtMost(bandRows), band)
+                } catch (e: Exception) {
+                    band.recycle()
+                    throw e
+                }
             }
+        } catch (e: Exception) {
+            // Whatever was lettered before the failure goes with it: a page that cannot be written is not a page that
+            // keeps a few band-sized bitmaps alive.
+            out.forEach { it.bitmap.recycle() }
+            throw e
         }
         return out
     }
