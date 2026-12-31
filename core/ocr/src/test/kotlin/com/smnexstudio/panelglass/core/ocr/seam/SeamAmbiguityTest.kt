@@ -183,6 +183,42 @@ class SeamAmbiguityTest {
         assertEquals(SeamAmbiguity.Why.CONTAINER, decision.why, "the ink is still in a balloon")
     }
 
+    /**
+     * A balloon's answer survives a boundary's other crossings, whichever order they are asked in.
+     *
+     * A boundary can have several crossings, and the answer the pass acts on is a single word. A balloon whose own region
+     * held no letters answers [SeamAmbiguity.Why.CONTAINER] with a cut of false - the ink is in a balloon and there is
+     * nothing in it to carry - and the pass reads that word to choose the floor: one letter inside a balloon, four on the
+     * art. Read as "not long enough" instead, a letterless balloon would be held to the art's floor, and the record would
+     * say the ink was on the art when it was in a balloon.
+     */
+    @Test
+    fun aBalloonsAnswerOutlastsTheBoundarysOtherCrossings() {
+        val balloonInk = ink(IntRect(50, 8, 90, 14))
+        val artInk = ink(IntRect(150, 18, 200, 24))
+        val letterlessBalloon = balloon(40, 186, 110, 200, letters = 0)
+        val shortArt = box(140, 0, 210, 10, letters = 3)
+
+        val balloonFirst = SeamAmbiguity.decide(
+            work(balloonInk, artInk), listOf(letterlessBalloon), listOf(shortArt), sfxTranslated = false,
+        )
+        assertEquals("the balloon's answer is the one kept", SeamAmbiguity.Why.CONTAINER, balloonFirst.why)
+        assertFalse("and it still builds nothing", balloonFirst.cut)
+
+        val artFirst = SeamAmbiguity.decide(
+            work(artInk, balloonInk), listOf(letterlessBalloon), listOf(shortArt), sfxTranslated = false,
+        )
+        assertEquals("and the order they are asked in does not change it", SeamAmbiguity.Why.CONTAINER, artFirst.why)
+        assertFalse("and it still builds nothing", artFirst.cut)
+
+        // The same boundary with no balloon at all: the short line on the art is what the answer is then.
+        val noBalloon = SeamAmbiguity.decide(
+            work(artInk, balloonInk), listOf(box(40, 186, 110, 200, letters = 0)), listOf(shortArt), sfxTranslated = false,
+        )
+        assertEquals("with no balloon the answer is the floor", SeamAmbiguity.Why.LENGTH_SKIP, noBalloon.why)
+        assertFalse("and it builds nothing either", noBalloon.cut)
+    }
+
     @Test
     fun aSoundEffectCountsOnlyWhenTheRunReplacesIt() {
         val work = work(ink(IntRect(50, 8, 90, 14)))

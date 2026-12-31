@@ -153,6 +153,13 @@ class StudioTranslator @Inject constructor(
 
     /** Where a run waits between pages, and who keeps it alive; bound by Hilt, open and nobody in tests. */
     internal var gate: RunGate = RunGate.OPEN
+
+    /**
+     * What became of every unit this run met, one count per kind.
+     *
+     * Measurement only: nothing that decides anything reads it. A test turns it off and runs the same page to pin that.
+     */
+    internal val exposure = SeamExposure()
     private var host: RunHost = RunHost.NONE
 
     /**
@@ -725,6 +732,8 @@ class StudioTranslator @Inject constructor(
         // carries it, and one call carries it alone when that fails - and a unit still without a line is the page's
         // unfinished item. This counts them for the chapter's own line, and nothing stops the next unit from trying.
         var seamDropped = 0
+        // The denominator is the chapter's: a run starts it empty and writes it out once the translating pass is over.
+        exposure.reset()
         // Where the run goes when the model it is on has stopped working: the model **before** the one that failed first
         // on his order, and if that one fails too the first model he has that has not been tried at all. False when every
         // model has been tried. The direction is his rule, and it is not "down": a step back is what a model that has
@@ -975,6 +984,7 @@ class StudioTranslator @Inject constructor(
             seamDropped++
         }
         carried.clear()
+        RunLog.add(exposure.summary())
         // ---- clean: every read page in scope whose clean layer is missing or out of date -----------------------
         // For a page retry, use its just-saved row: a translated sound effect may have invalidated its old layer.
         // Read again before the pass that writes pages: an ignore that landed while the chapter was translating is his
@@ -1605,12 +1615,14 @@ class StudioTranslator @Inject constructor(
         // today and the run says so in its log.
         val crossingsAreArt = work != null && work.ambiguous && seams?.plan?.judgedCut(place) == false
         val unit = work?.takeIf { crop != null && place !in (seams?.dropped ?: emptySet<Int>()) && !crossingsAreArt }
+        if (work != null && unit == null) exposure.record(SeamExposure.Kind.ART_REMOVED, page.index)
         val unitId = unit?.let { seamUnitId(page, it.tight) }
         // A unit this page already carries, in the language being read, is not read again: a retry of a page is a retry
         // of the page's own work, and a line already at the join is a line already answered.
         val stored = unitId?.let { id ->
             SeamLayers(repo.files).read(page.file).firstOrNull { it.id == id && it.tgt == cfg.tgt.code }
         }
+        if (stored != null) exposure.record(SeamExposure.Kind.STORED, page.index)
         var seamJob: SeamJob? = null
         var seamBitmap: Bitmap? = null
         // The paper colour the unit's line is lettered on, sampled from the crop's own border here, where the crop is
@@ -1657,6 +1669,7 @@ class StudioTranslator @Inject constructor(
                     "result=${if (refused) "refused" else "kept"} over ink at $ink, " +
                     "text \"${read.orEmpty().take(SEAM_EXPOSURE_TEXT_MAX)}\"",
             )
+            exposure.record(SeamExposure.Kind.NOT_STORED, page.index, if (refused) "result=refused" else "result=kept")
             if (refused) {
                 RunLog.add("seam: page ${page.index} unit outside a balloon reads $letters letter(s): left on its page")
                 refusedShort = true
@@ -1698,6 +1711,7 @@ class StudioTranslator @Inject constructor(
         // holds is not a unit, a line of no letters is not one in a balloon either, and a carried unit is not a way
         // around either rule.
         val carriedLines = carry.mapNotNull { c ->
+            exposure.record(SeamExposure.Kind.CARRIED, page.index, "unit=${c.unitId}")
             val line = readUnitText(c.crop, c.work, cfg)
             if (line == null) {
                 // A crop with nothing legible in it has no line to carry, and it will not have one on the next page
@@ -2016,6 +2030,7 @@ class StudioTranslator @Inject constructor(
         // A chapter whose engine cannot be resolved has nothing to ask with, and that is not a crash on his press.
         val cfg = (runCatching { setup(host.chapterId) }.getOrNull() as? Setup.Ready)?.cfg ?: return@withLock false
         val band = bandBitmap(host, below, row) ?: return@withLock false
+        exposure.record(SeamExposure.Kind.RETRY, host.index, "unit=$unitId")
         try {
             val box = IntRect(row.boxLeft, row.boxTop, row.boxRight, row.boxBottom).clamp(band.width, band.height)
             if (box.width <= 0 || box.height <= 0) return@withLock false

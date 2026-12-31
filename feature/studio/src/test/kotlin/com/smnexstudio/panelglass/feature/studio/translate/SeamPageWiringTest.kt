@@ -626,6 +626,67 @@ class SeamPageWiringTest {
     }
 
     /**
+     * The exposure counts each kind of unit separately and says the total, on a known input.
+     *
+     * One page run twice: the first pass builds the unit and sends it, the second finds it already stored. The summary is
+     * the chapter's denominator in one line, so the total can be read against its parts instead of standing alone.
+     */
+    @Test fun theExposureCountsEveryKindAndSaysTheTotal() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val counting = translator(SeamStages())
+        val plan = seams(first, second, tight)
+
+        counting.translatePage(first, textConfig(), emptyList(), plan, 0, second)
+        counting.translatePage(first, textConfig(), emptyList(), plan, 0, second)
+
+        assertEquals("the first pass built and sent the unit", 1, counting.exposure.count(SeamExposure.Kind.NOT_STORED))
+        assertEquals("the second found it stored", 1, counting.exposure.count(SeamExposure.Kind.STORED))
+        assertEquals("nothing was removed", 0, counting.exposure.count(SeamExposure.Kind.ART_REMOVED))
+        assertEquals("nothing was carried", 0, counting.exposure.count(SeamExposure.Kind.CARRIED))
+        assertEquals("nothing was retried", 0, counting.exposure.count(SeamExposure.Kind.RETRY))
+        assertEquals("two units met", 2, counting.exposure.total)
+        assertEquals(
+            "and the line names every part of it",
+            "seam: exposure units not-stored=1 art-removed=0 stored=1 carried=0 retry=0 total=2",
+            counting.exposure.summary(),
+        )
+    }
+
+    /**
+     * The counter cannot change what the pass does: the same page with it on and with it off comes out the same.
+     *
+     * It is measurement only - nothing that decides a refusal, a carry, a retry or a stored line reads it - and this is
+     * what says so. Two chapters built the same way, one translator counting and one not: the same page result, and the
+     * same layers down to every field but the one the unit's own id carries the page in.
+     */
+    @Test fun theCounterChangesNothingAboutThePage() = runBlocking<Unit> {
+        val (countingFirst, countingSecond) = chapter()
+        val (quietFirst, quietSecond) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+
+        val counted = translator(SeamStages())
+            .translatePage(
+                countingFirst, textConfig(), emptyList(),
+                seams(countingFirst, countingSecond, tight), 0, countingSecond,
+            )
+        val quiet = translator(SeamStages()).also { it.exposure.off() }
+            .translatePage(quietFirst, textConfig(), emptyList(), seams(quietFirst, quietSecond, tight), 0, quietSecond)
+
+        assertEquals("the same page is unfinished for the same reason", counted.unitMissing, quiet.unitMissing)
+        assertEquals("and empty for the same reason", counted.unitEmpty, quiet.unitEmpty)
+        assertEquals("and the same carried answers", counted.carriedAnswered, quiet.carriedAnswered)
+        assertEquals("and the same refusals", counted.carriedRefused, quiet.carriedRefused)
+        assertEquals("and the same misses", counted.carriedMissed, quiet.carriedMissed)
+        assertEquals("and the same continuity", counted.context, quiet.context)
+        assertEquals(
+            "and the same layers, down to every other field",
+            SeamLayers(repo.files).read(countingFirst.file).map { it.copy(id = "") },
+            SeamLayers(repo.files).read(quietFirst.file).map { it.copy(id = "") },
+        )
+    }
+
+    /**
      * A carried unit the page refuses leaves the book, and the page it came from stops being unfinished for it.
      *
      * The host recorded a unit with no line and the chapter was held open for it. The crop gives nothing legible on the
