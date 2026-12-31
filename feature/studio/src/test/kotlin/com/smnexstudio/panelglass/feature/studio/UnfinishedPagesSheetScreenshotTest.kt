@@ -54,6 +54,14 @@ class UnfinishedPagesSheetScreenshotTest {
             UnfinishedPage(12L, 201L, 13f, "", 0, "pages/d/original.png", attempts = 2),
             UnfinishedPage(12L, 202L, 13f, "", 2, "pages/e/original.png"),
         ),
+        // One unit with no line, between the first two pages: it is listed under its chapter with the two answers a
+        // unit has, and it counts towards the number the sheet says.
+        units = listOf(
+            UnfinishedSeam(
+                chapterId = 11L, hostPageId = 101L, unitId = "seam:101:20,14,200,26", chapterNumber = 12f,
+                aboveIndex = 0, belowIndex = 1, file = "pages/a/original.png",
+            ),
+        ),
     )
 
     /**
@@ -130,7 +138,7 @@ class UnfinishedPagesSheetScreenshotTest {
 
         save("series-failed-sheet-ar", compose.activity.window.decorView)
         compose.onNodeWithText(text(UiR.string.studio_unfinished_title)).assertExists()
-        compose.onNodeWithText(countLine(5)).assertExists()
+        compose.onNodeWithText(countLine(6)).assertExists()
         // Each chapter is named once, and each page once under it.
         compose.onNodeWithText(text(UiR.string.studio_chapter_short, "12")).assertExists()
         compose.onNodeWithText(text(UiR.string.studio_chapter_short, "13")).assertExists()

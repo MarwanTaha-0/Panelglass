@@ -11,6 +11,7 @@ import com.smnexstudio.panelglass.core.data.db.FailedPageRow
 import com.smnexstudio.panelglass.core.data.db.GlossaryPair
 import com.smnexstudio.panelglass.core.data.db.ChapterSummary
 import com.smnexstudio.panelglass.core.data.db.MangaSummary
+import com.smnexstudio.panelglass.core.data.db.UnfinishedSeamRow
 import com.smnexstudio.panelglass.core.data.db.DatabaseGate
 import com.smnexstudio.panelglass.core.data.db.DatabaseHealth
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
@@ -140,6 +141,9 @@ class StudioRepository @Inject constructor(
 
     /** How many of a chapter's units have no line and are not accepted: what keeps it from being finished. */
     suspend fun unfinishedSeams(chapterId: Long): Int = seamDao.unfinished(chapterId)
+
+    /** A series' unfinished units as they change, for the list that says what is left to do in it. */
+    fun unfinishedSeamsOf(mangaId: Long): Flow<List<UnfinishedSeamRow>> = seamDao.observeUnfinished(mangaId)
 
     /**
      * Keeps one unit: its layer first, its row second.

@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.feature.studio
 
 import com.smnexstudio.panelglass.core.data.db.FailedPageRow
+import com.smnexstudio.panelglass.core.data.db.UnfinishedSeamRow
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.model.BatchStatus
@@ -37,6 +38,29 @@ data class UnfinishedPage(
 }
 
 /**
+ * One seam unit a run left without a line, with the chapter and the two pages it joins.
+ *
+ * A unit is not a page: it has no place of its own in the chapter, so the list names it by the pair it sits between, and
+ * its thumbnail is the host page's image because that is where the element was cut.
+ */
+data class UnfinishedSeam(
+    val chapterId: Long,
+    val hostPageId: Long,
+    val unitId: String,
+    val chapterNumber: Float? = null,
+    val chapterTitle: String = "",
+    /** 0-based places of the two pages; the list draws them 1-based, as the chapter screen does. */
+    val aboveIndex: Int = 0,
+    val belowIndex: Int = 0,
+    val file: String = "",
+    /** How many runs have left this unit without a line: two or more is a unit that failed again after a retry. */
+    val attempts: Int = 0,
+) {
+    /** The chapter as the list names it: its number when it has one, its title otherwise. */
+    val chapterLabel: String get() = chapterNumber?.let { com.smnexstudio.panelglass.core.model.Chapter.formatNumber(it) } ?: chapterTitle
+}
+
+/**
  * Whether accepting pages needs a run of its own.
  *
  * A chapter whose run is still going needs none: the run reads the accepted pages again before it decides how the chapter
@@ -65,9 +89,14 @@ fun pickedStillUnfinished(picked: Set<Long>, pages: List<UnfinishedPage>): Set<L
  * A page he has accepted as it is is not in here: accepting a page is his answer about it, so it is not a page that did
  * not finish and not a page to try again. [chapters] is what a batch is started with, which is why the order matters.
  */
-data class SeriesFailures(val pages: List<UnfinishedPage> = emptyList()) {
-    /** How many unfinished pages the series has, across every chapter. */
-    val count: Int get() = pages.size
+data class SeriesFailures(
+    val pages: List<UnfinishedPage> = emptyList(),
+    /** The units that have no line, which are unfinished items of their own: a unit is not a page and is not retried
+     * with one, so the list shows them and the count includes them, but a batch is still built from [pages]. */
+    val units: List<UnfinishedSeam> = emptyList(),
+) {
+    /** How many unfinished items the series has, across every chapter: pages and units together. */
+    val count: Int get() = pages.size + units.size
 
     /** The chapters that still hold an unfinished page, in the series' order. */
     val chapters: List<Long> get() = pages.map { it.chapterId }.distinct()
@@ -75,7 +104,10 @@ data class SeriesFailures(val pages: List<UnfinishedPage> = emptyList()) {
     /** The pages grouped by chapter, in the order they arrive: what the sheet lists under each chapter's name. */
     val byChapter: List<Pair<Long, List<UnfinishedPage>>> get() = pages.groupBy { it.chapterId }.toList()
 
-    val isEmpty: Boolean get() = pages.isEmpty()
+    val isEmpty: Boolean get() = pages.isEmpty() && units.isEmpty()
+
+    /** The units grouped by chapter, in the order they arrive: what the list shows under each chapter's name. */
+    val unitsByChapter: List<Pair<Long, List<UnfinishedSeam>>> get() = units.groupBy { it.chapterId }.toList()
 
     /** The pages of [chapterId], which is what a batch about that chapter is given when only some are wanted. */
     fun of(chapterId: Long): Set<Long> = pages.filter { it.chapterId == chapterId }.mapTo(linkedSetOf()) { it.pageId }
@@ -94,7 +126,11 @@ data class SeriesFailures(val pages: List<UnfinishedPage> = emptyList()) {
  * What the series' unfinished pages are: every page a run left unfinished, minus the ones he accepted, chapter by
  * chapter in the series' order (the query sorts by chapter then by page, and this keeps that order).
  */
-fun seriesFailures(rows: List<FailedPageRow>, ignored: StudioIgnoredPages): SeriesFailures {
+fun seriesFailures(
+    rows: List<FailedPageRow>,
+    seams: List<UnfinishedSeamRow> = emptyList(),
+    ignored: StudioIgnoredPages,
+): SeriesFailures {
     val pages = rows.mapNotNull { row ->
         if (row.pageId in ignored.of(row.chapterId)) return@mapNotNull null
         UnfinishedPage(
@@ -102,7 +138,17 @@ fun seriesFailures(rows: List<FailedPageRow>, ignored: StudioIgnoredPages): Seri
             chapterTitle = row.chapterTitle, index = row.pageIndex, file = row.file, attempts = row.attempts,
         )
     }
-    return SeriesFailures(pages)
+    // A unit on a page he accepted is answered with the page: the page will not be read again, so the unit can never get
+    // its line, and the export would carry the join with nothing in this list saying so.
+    val units = seams.mapNotNull { row ->
+        if (row.hostPageId in ignored.of(row.chapterId)) return@mapNotNull null
+        UnfinishedSeam(
+            chapterId = row.chapterId, hostPageId = row.hostPageId, unitId = row.unitId, chapterNumber = row.chapterNumber,
+            chapterTitle = row.chapterTitle, aboveIndex = row.hostIndex, belowIndex = row.belowIndex,
+            file = row.hostFile, attempts = row.attempts,
+        )
+    }
+    return SeriesFailures(pages, units)
 }
 
 /**
@@ -119,6 +165,8 @@ class SeriesFailureActions @Inject constructor(
     private val repo: StudioRepository,
     private val settings: SettingsRepository,
     private val runner: StudioBatchRunner,
+    /** A unit's retry is the translator's own solo call, not a batch: the batch runs pages. */
+    private val translator: StudioTranslator,
 ) {
     /**
      * The batch's own entry point, behind a field so a test can see what a press asked for without running a batch.
@@ -142,11 +190,34 @@ class SeriesFailureActions @Inject constructor(
         if (pageTargets.isEmpty()) runner.retry(chapters, now = true) else runner.retryPages(pageTargets, now = true)
     }
 
-    /** The series' unfinished pages as they change: a page that translates, or one he accepts, leaves this list. */
+    /**
+     * The series' unfinished pages and units as they change: a page that translates, or one he accepts, leaves this list,
+     * and so does a unit that gets its line.
+     */
     fun failures(mangaId: Long): Flow<SeriesFailures> =
-        combine(repo.failedPages(mangaId), settings.studioIgnoredPagesFlow()) { rows, ignored ->
-            seriesFailures(rows, ignored)
+        combine(
+            repo.failedPages(mangaId), repo.unfinishedSeamsOf(mangaId), settings.studioIgnoredPagesFlow(),
+        ) { rows, seams, ignored ->
+            seriesFailures(rows, seams, ignored)
         }
+
+    /**
+     * One unit's own retry: a solo call for that unit, never a batch.
+     *
+     * A unit is not a page, and the batch runs pages: queuing the chapter for it would pay for every page again to ask
+     * about one line. This is the same call the unit's row on the chapter screen makes.
+     */
+    suspend fun retryUnit(seam: UnfinishedSeam): Boolean {
+        RunLog.add("series retry unit: ${seam.unitId}")
+        return translator.retryUnit(seam.hostPageId, seam.unitId)
+    }
+
+    /** He accepts one unit as it is: it leaves the list and the export draws nothing across that join. */
+    suspend fun acceptUnit(seam: UnfinishedSeam) {
+        val row = repo.seamRow(seam.hostPageId, seam.unitId) ?: return
+        repo.acceptSeam(row.id)
+        RunLog.add("series ignore unit: ${seam.unitId}")
+    }
 
     /**
      * Tries [failures] again - all of them, or only the pages in [selected] - and nothing else.

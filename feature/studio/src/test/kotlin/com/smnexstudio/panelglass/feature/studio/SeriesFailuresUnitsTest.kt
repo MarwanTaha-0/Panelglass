@@ -1,0 +1,42 @@
+package com.smnexstudio.panelglass.feature.studio
+
+import com.smnexstudio.panelglass.core.data.db.FailedPageRow
+import com.smnexstudio.panelglass.core.data.db.UnfinishedSeamRow
+import com.smnexstudio.panelglass.core.model.StudioIgnoredPages
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+/**
+ * The series' unfinished items: a unit that has no line is one of them, and it leaves with the page it sits on.
+ *
+ * A unit is not a page and is not retried with one, so the two lists stay apart - but the count the sheet and the bar say
+ * is about everything left to do, and a unit on a page he accepted is answered by that acceptance.
+ */
+class SeriesFailuresUnitsTest {
+    private fun page(id: Long, chapter: Long, index: Int) =
+        FailedPageRow(chapterId = chapter, pageId = id, chapterNumber = 12f, pageIndex = index, file = "p/$id.png")
+
+    private fun unit(host: Long, chapter: Long, id: String = "seam:$host") = UnfinishedSeamRow(
+        id = host, unitId = id, chapterId = chapter, hostPageId = host, chapterNumber = 12f,
+        hostIndex = 0, belowIndex = 1, hostFile = "p/$host.png",
+    )
+
+    @Test
+    fun aUnitCountsAndIsListedApartFromThePages() {
+        val failures = seriesFailures(listOf(page(1, 7, 0)), listOf(unit(1, 7)), StudioIgnoredPages())
+
+        assertEquals("two items are left to do: one page and one unit", 2, failures.count)
+        assertEquals("one page", 1, failures.pages.size)
+        assertEquals("one unit", 1, failures.units.size)
+        assertEquals("the batch is built from pages only", setOf(1L), failures.of(7))
+    }
+
+    @Test
+    fun aUnitOnAnAcceptedPageIsAnsweredToo() {
+        val ignored = StudioIgnoredPages(mapOf(7L to setOf(1L)))
+        val failures = seriesFailures(listOf(page(1, 7, 0)), listOf(unit(1, 7)), ignored)
+
+        assertTrue("the page he accepted answers the join it hosts", failures.isEmpty)
+    }
+}

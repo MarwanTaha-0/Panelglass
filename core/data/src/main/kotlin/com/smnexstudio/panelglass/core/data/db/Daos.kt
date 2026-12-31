@@ -198,6 +198,28 @@ interface GlossaryDao {
  * ordered by their host page's place in the chapter and then by their box, which is the order the pages are read in -
  * computed here, never stored, so a page that moves takes its units with it without a column to keep in step.
  */
+/**
+ * One seam unit a run left without a line, with the chapter and the two pages it belongs to.
+ *
+ * The unit is not a page: it has no place of its own in the chapter, so the list that shows it needs the pages it joins
+ * (their places, and the host page's image for a thumbnail) and the chapter that names it.
+ */
+data class UnfinishedSeamRow(
+    val id: Long,
+    val unitId: String,
+    val chapterId: Long,
+    val chapterNumber: Float? = null,
+    val chapterTitle: String = "",
+    /** The page that hosts the unit: what a page he accepted is matched against. */
+    val hostPageId: Long = 0,
+    /** 0-based places of the two pages, so the row can say "between 2 and 3" the way the chapter screen does. */
+    val hostIndex: Int = 0,
+    val belowIndex: Int = 0,
+    /** The host page's image, relative to the Studio root, for the row's thumbnail. */
+    val hostFile: String = "",
+    val attempts: Int = 0,
+)
+
 @Dao
 interface SeamDao {
     @Insert
@@ -231,6 +253,27 @@ interface SeamDao {
             "WHERE p.chapterId = :chapterId AND s.failed IS NOT NULL AND s.accepted = 0",
     )
     suspend fun unfinished(chapterId: Long): Int
+
+    /**
+     * A series' units that have no line and that he has not accepted, chapter by chapter in the series' order.
+     *
+     * The same rule as the chapter's own gate ([unfinished]): a unit with a line is done and one he accepted is answered,
+     * so neither is something left to do.
+     */
+    @Query(
+        """
+        SELECT s.id AS id, s.unitId AS unitId, p.chapterId AS chapterId, p.id AS hostPageId,
+          c.number AS chapterNumber, c.title AS chapterTitle, p.`index` AS hostIndex, b.`index` AS belowIndex,
+          p.file AS hostFile, s.attempts AS attempts
+        FROM studio_seam s
+          JOIN studio_page p ON p.id = s.hostPageId
+          JOIN studio_page b ON b.id = s.belowPageId
+          JOIN studio_chapter c ON c.id = p.chapterId
+        WHERE c.mangaId = :mangaId AND s.failed IS NOT NULL AND s.accepted = 0
+        ORDER BY c.sortOrder, c.id, p.`index`, s.boxTop, s.boxLeft
+        """,
+    )
+    fun observeUnfinished(mangaId: Long): Flow<List<UnfinishedSeamRow>>
 
     @Query("SELECT * FROM studio_seam WHERE hostPageId IN (:pageIds) OR belowPageId IN (:pageIds)")
     suspend fun forPages(pageIds: List<Long>): List<SeamRow>

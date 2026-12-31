@@ -66,13 +66,15 @@ internal fun UnfinishedPagesSheet(
     onIgnore: () -> Unit,
     onRetryAndIgnoreRest: () -> Unit,
     onOpenPage: (Long, Int) -> Unit,
+    onRetryUnit: (UnfinishedSeam) -> Unit = {},
+    onAcceptUnit: (UnfinishedSeam) -> Unit = {},
     listState: LazyListState,
     onDismiss: () -> Unit,
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
         UnfinishedPagesSheetBody(
             failures, picked, pageFile, onToggle, onPickAll, onRetry, onIgnore, onRetryAndIgnoreRest, onOpenPage,
-            listState, onDismiss,
+            listState, onDismiss, onRetryUnit, onAcceptUnit,
         )
     }
 }
@@ -97,6 +99,8 @@ internal fun UnfinishedPagesSheetBody(
     onOpenPage: (Long, Int) -> Unit,
     listState: LazyListState,
     onDismiss: () -> Unit,
+    onRetryUnit: (UnfinishedSeam) -> Unit = {},
+    onAcceptUnit: (UnfinishedSeam) -> Unit = {},
 ) {
     Column(Modifier.fillMaxWidth()) {
         Row(
@@ -175,6 +179,14 @@ internal fun UnfinishedPagesSheetBody(
                         }
                     }
                 }
+                // The units that have no line, under the same chapter and after its pages: a unit is not a page, so it
+                // is not ticked with them and its two answers are its own - one solo call for that unit, or the join
+                // accepted as it is.
+                failures.unitsByChapter.firstOrNull { it.first == chapterId }?.second?.forEach { seam ->
+                    item(key = "seam-${seam.chapterId}-${seam.unitId}") {
+                        UnfinishedSeamItem(seam, pageFile, onRetryUnit, onAcceptUnit)
+                    }
+                }
             }
         }
         // The two actions, and the one press that answers the list whole: a sheet with nothing ticked offers neither
@@ -198,6 +210,51 @@ internal fun UnfinishedPagesSheetBody(
             )
         }
         Spacer(Modifier.height(6.dp))
+    }
+}
+
+/**
+ * One unit in the list: the pair it sits between, its host page's picture, and the two answers a unit has.
+ *
+ * Drawn in the unit's own cool tint and without a tick, because the sheet's three actions are about pages: a unit is
+ * answered where it is, by the two words under it, and never by a batch.
+ */
+@Composable
+private fun UnfinishedSeamItem(
+    seam: UnfinishedSeam,
+    pageFile: (String) -> File,
+    onRetry: (UnfinishedSeam) -> Unit,
+    onAccept: (UnfinishedSeam) -> Unit,
+) {
+    Row(
+        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).clip(RoundedCornerShape(Radii.row))
+            .background(Tokens.SeamTint).padding(horizontal = 8.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        // The tick's place is left empty on purpose: a unit is not part of the selection.
+        Spacer(Modifier.width(34.dp))
+        Box(Modifier.size(48.dp).clip(RoundedCornerShape(Radii.row)), contentAlignment = Alignment.Center) {
+            PageThumb(pageFile(seam.file), Modifier.size(width = 34.dp, height = 48.dp), targetDp = 48)
+        }
+        Spacer(Modifier.width(10.dp))
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(UiR.string.studio_seam_between, (seam.aboveIndex + 1).toString(), (seam.belowIndex + 1).toString()),
+                fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 14.sp, color = Tokens.Ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            if (seam.attempts >= 2) {
+                Text(
+                    stringResource(UiR.string.studio_unfinished_failed_again),
+                    fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp, color = Tokens.ErrorText,
+                    maxLines = 1, overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                TextAction(stringResource(UiR.string.action_retry), onClick = { onRetry(seam) })
+                TextAction(stringResource(UiR.string.studio_page_ignore), Tokens.InkSoft, onClick = { onAccept(seam) })
+            }
+        }
     }
 }
 

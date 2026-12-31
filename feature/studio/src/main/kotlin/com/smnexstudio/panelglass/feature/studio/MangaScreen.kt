@@ -202,6 +202,12 @@ class MangaViewModel @Inject constructor(
      */
     fun retryFailed(selected: Set<Long>? = null) = viewModelScope.launch { failures.retry(seriesFailures.value, selected) }
 
+    /** One unit's own retry: a solo call, which is the only way a unit is asked on its own. */
+    fun retryUnit(seam: UnfinishedSeam) = viewModelScope.launch { failures.retryUnit(seam) }
+
+    /** One unit accepted as it is, from the list. */
+    fun acceptUnit(seam: UnfinishedSeam) = viewModelScope.launch { failures.acceptUnit(seam) }
+
     /** Accepts the series' unfinished pages as they are, then runs their chapters so they finish and are written. */
     fun ignoreFailed(selected: Set<Long>? = null) = viewModelScope.launch { failures.ignore(seriesFailures.value, selected) }
 
@@ -796,6 +802,8 @@ fun MangaScreen(
         onIgnore = { vm.ignoreFailed(unfinishedPicked); unfinishedOpen = false },
         onRetryAndIgnoreRest = { vm.retryFailedAndIgnoreRest(unfinishedPicked); unfinishedOpen = false },
         onOpenPage = { chapterId, page -> onReview(chapterId, page) },
+        onRetryUnit = vm::retryUnit,
+        onAcceptUnit = vm::acceptUnit,
         listState = unfinishedList,
         onDismiss = { unfinishedOpen = false },
     )
