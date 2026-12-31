@@ -180,6 +180,8 @@ class StudioRepository @Inject constructor(
     suspend fun recordSeamFailure(
         hostPage: StudioPage, belowPage: StudioPage, unitId: String, reason: String, sourceText: String?,
         box: IntRect, bandWidth: Int, bandRows: Int, seamRow: Int, abovePageHeight: Int,
+        /** The replies that came back without the line, when the caller counted them; one otherwise. */
+        attempts: Int? = null,
         now: Long = System.currentTimeMillis(),
     ) {
         val existing = seamDao.unit(hostPage.id, unitId)
@@ -190,13 +192,13 @@ class StudioRepository @Inject constructor(
                     boxLeft = box.left, boxTop = box.top, boxRight = box.right, boxBottom = box.bottom,
                     bandWidth = bandWidth, bandRows = bandRows, seamRow = seamRow,
                     abovePageHeight = abovePageHeight,
-                    failed = reason, attempts = 1, accepted = false, sourceText = sourceText, at = now,
+                    failed = reason, attempts = attempts ?: 1, accepted = false, sourceText = sourceText, at = now,
                 ),
             )
         } else {
             seamDao.update(
                 existing.copy(
-                    failed = reason, attempts = existing.attempts + 1, accepted = false,
+                    failed = reason, attempts = attempts ?: (existing.attempts + 1), accepted = false,
                     sourceText = sourceText, at = now,
                 ),
             )

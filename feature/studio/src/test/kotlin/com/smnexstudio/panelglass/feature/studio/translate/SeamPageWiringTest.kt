@@ -54,11 +54,11 @@ import java.io.File
 /**
  * What a page carrying a seam unit asks the engine for, and what it does when the answer never comes.
  *
- * The unit rides inside the page's own call, so a page costs nothing extra for carrying one. Two cases are the wiring
- * this pins: a unit already stored beside the page is not asked for again (a retry of a page is a retry of the page's
- * own work), and a page the cache answered sends no item at all - the unit is then sent alone rather than left out of
- * the chapter. A page whose unit still has no line is read again without the box it gave up, so the line is translated
- * as an ordinary page line instead of staying in the source language.
+ * The unit rides inside the page's own call, so a page costs no call for carrying one. What is pinned here: a unit
+ * already stored beside the page is not asked for again; a page the cache answered spends none of its unit's chances and
+ * nothing is asked alone; a unit no reply brought back leaves the page unfinished; and a unit that rides a later page is
+ * stored on the page that hosts it, by the index the request gave it, with two of them on one carrier landing in their
+ * own places. A call of a unit's own is his to start, from its row - the run never makes one.
  */
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34])
@@ -81,8 +81,8 @@ class SeamPageWiringTest {
         root.deleteRecursively()
     }
 
-    private suspend fun chapter(): List<StudioPage> {
-        val pages = (1..2).map { n ->
+    private suspend fun chapter(count: Int = 2): List<StudioPage> {
+        val pages = (1..count).map { n ->
             val (rel, dir) = repo.files.newPageDir()
             File(dir, "original.png").writeText("p$n")
             StudioPage(chapterId = 0, index = n - 1, file = "$rel/original.png", width = 200, height = 300)
@@ -137,20 +137,22 @@ class SeamPageWiringTest {
         assertFalse("and the page is not left unfinished over it", answer.unitMissing)
     }
 
-    /** A page the cache answered sends no item, so the unit is sent alone rather than left out of the chapter. */
-    @Test fun aPageTheCacheAnsweredSendsTheUnitAlone() = runBlocking<Unit> {
+    /**
+     * A page the cache answered is a page that made no request, so the unit spent no chance and nothing was asked alone.
+     *
+     * The unit stays owed: the run carries it on a later page's request, and only a reply that came back parsed spends
+     * one of its chances. A call of the unit's own is his to start, from its row.
+     */
+    @Test fun aPageTheCacheAnsweredSpendsNoChanceAndAsksNothingAlone() = runBlocking<Unit> {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
         val stages = SeamStages(cached = true, answer = Reading(text = "sorry", source = "ごめん"))
 
-        translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second)
+        val answer = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second)
 
-        // The page's own call carried the unit and came from the cache, so it answered nothing: the unit went once
-        // on its own, with no region of the page's.
-        assertEquals("the unit went on its own after the page's call answered nothing", 2, stages.seamCalls)
-        assertEquals("and with no region of the page's own", listOf(0, 0), stages.seamRegions)
-        assertEquals("the line is stored beside the page", "sorry", SeamLayers(repo.files).read(first.file).single().target)
-        assertEquals("and beside the page below, for its half", 1, SeamLayers(repo.files).read(second.file).size)
+        assertEquals("one call for the page, and none of the unit's own", 1, stages.seamCalls)
+        assertTrue("the unit is still owed", answer.unitMissing)
+        assertTrue("and nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
     }
 
     /**
@@ -169,7 +171,7 @@ class SeamPageWiringTest {
         val answer = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second)
 
         assertTrue("the page says the unit did not complete", answer.unitMissing)
-        assertEquals("the page and one call for the unit alone: nothing more", 2, stages.seamCalls)
+        assertEquals("the page's own call, and none of the unit's own", 1, stages.seamCalls)
         assertEquals("and nothing was read again", 0, stages.detects)
         val row = repo.getPage(first.id)!!
         assertTrue("the page is in the unfinished pages", row.failed != null)
@@ -209,6 +211,67 @@ class SeamPageWiringTest {
 
         assertTrue("the unit did not complete", answer.unitMissing)
         assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+    }
+
+    /**
+     * A unit that missed its host page rides a later page's request, and its line is stored on the page that hosts it.
+     *
+     * The carrying page's own work is untouched - the unit is one more item at the end of its request - and what comes
+     * back for it is written beside the host page and its own boundary, never beside the page that carried it.
+     */
+    @Test fun aCarriedUnitIsStoredOnItsHostPage() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val stages = SeamStages()
+        val plan = seams(first, second, tight)
+        val carry = StudioTranslator.SeamCarry(
+            hostPlace = 0, hostPage = first, belowPage = second, unitId = unitId(first, tight),
+            work = plan.plan.workFor(0)!!, crop = IntArray(200 * 40),
+        )
+
+        val answer = translator(stages).translatePage(second, textConfig(), emptyList(), null, 1, null, listOf(carry))
+
+        assertTrue("the host's unit was answered", 0 in answer.carriedAnswered)
+        assertFalse("and spent no chance", 0 in answer.carriedMissed)
+        val above = SeamLayers(repo.files).read(first.file).single()
+        assertEquals("the line is beside the page that hosts it", "EN:ごめん", above.target)
+        assertEquals("and beside the page below, for its half", 1, SeamLayers(repo.files).read(second.file).size)
+        assertEquals(
+            "the carrier draws the lower half and nothing of the upper",
+            SeamLayerRole.BELOW, SeamLayers(repo.files).read(second.file).single().role,
+        )
+    }
+
+    /**
+     * Two units riding one page, with that page's own line: three items in one request, each answer in its own place.
+     *
+     * The reply comes back in the request's order, so what maps an answer to its unit is the index the request gave it,
+     * never "the last one": the page's line stays the page's, and each unit's line goes beside the page that hosts it and
+     * its own boundary.
+     */
+    @Test fun twoCarriedUnitsAndThePagesOwnLineEachLandInTheirPlace() = runBlocking<Unit> {
+        val pages = chapter(3)
+        val first = pages[0]
+        val second = pages[1]
+        val third = pages[2]
+        val tightA = IntRect(10, 10, 60, 40)
+        val tightB = IntRect(20, 50, 80, 90)
+        repo.addBubble(third.id, IntRect(5, 100, 100, 140), RegionKind.ENCLOSED)
+        val stages = SeamStages()
+        val workA = seams(first, second, tightA).plan.workFor(0)!!
+        val workB = seams(second, third, tightB).plan.workFor(0)!!
+        val carryA = StudioTranslator.SeamCarry(0, first, second, unitId(first, tightA), workA, IntArray(200 * 40))
+        val carryB = StudioTranslator.SeamCarry(1, second, third, unitId(second, tightB), workB, IntArray(200 * 40))
+
+        val answer = translator(stages).translatePage(
+            third, textConfig(), emptyList(), null, 2, null, listOf(carryA, carryB),
+        )
+
+        assertEquals("one request carried the page's line and both units", 3, stages.translatedTexts.size)
+        assertEquals("both units were answered", setOf(0, 1), answer.carriedAnswered)
+        assertEquals("the first unit is beside the page that hosts it", unitId(first, tightA), SeamLayers(repo.files).read(first.file).single().id)
+        assertEquals("the second is beside its own host", unitId(second, tightB), SeamLayers(repo.files).read(second.file).single { it.role == SeamLayerRole.ABOVE }.id)
+        assertEquals("and its lower half beside the page below it", unitId(second, tightB), SeamLayers(repo.files).read(third.file).single().id)
     }
 
     /** The page's own call, with a seam riding on it when it carries one. */
