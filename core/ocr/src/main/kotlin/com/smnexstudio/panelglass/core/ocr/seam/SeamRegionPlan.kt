@@ -43,11 +43,14 @@ fun planSeamExclusion(regions: List<IntRect>, ignore: List<IntRect>, mergeSlackP
         var role = SeamRegionRole.KEPT
         for (box in ignore) {
             when (classifyRegion(region, box, mergeSlackPx)) {
-                SeamRegionRole.OWNED -> {
-                    role = SeamRegionRole.OWNED
+                // A region that reaches past a unit's box carries the page's own line with it, and that decides the
+                // region whatever another box would have said: stopping at the first box that owns the region hid the
+                // bail-out of a second box, and the page lost the line the bail-out exists to keep.
+                SeamRegionRole.MERGED_BAIL_OUT -> {
+                    role = SeamRegionRole.MERGED_BAIL_OUT
                     break
                 }
-                SeamRegionRole.MERGED_BAIL_OUT -> role = SeamRegionRole.MERGED_BAIL_OUT
+                SeamRegionRole.OWNED -> if (role == SeamRegionRole.KEPT) role = SeamRegionRole.OWNED
                 // The page keeps this region: the role it already holds is the answer, and nothing is written here.
                 SeamRegionRole.KEPT -> {}
             }
