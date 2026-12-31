@@ -176,25 +176,37 @@ class SeamPageWiringTest {
      * The verdict is asked after the read pass, so the page request reads it rather than asking again: a boundary with a
      * balloon in it is the case the whole pass exists for, and a boundary nothing answered is not silently called art.
      */
-    @Test fun anAmbiguousBoundaryCarriesItsUnitOnlyWhenItWasAnswered() = runBlocking<Unit> {
+    /** An ambiguous boundary a balloon was found on carries its unit. */
+    @Test fun anAnsweredAmbiguousBoundaryCarriesItsUnit() = runBlocking<Unit> {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
+        val stages = SeamStages(answer = Reading(text = "ごめん", source = "ごめん"))
 
-        // An engine that answers for the unit: what this pins is whether the unit rode at all, not what came back.
-        val cutStages = SeamStages(answer = Reading(text = "ごめん", source = "ごめん"))
-        val cut = translator(cutStages).translatePage(
+        val answer = translator(stages).translatePage(
             first, config(), emptyList(), seams(first, second, tight, ambiguous = true, cut = true), 0, second,
         )
-        assertEquals("the unit rode the page's own call", 1, cutStages.seamCalls)
-        assertFalse("and the page is finished", cut.unitMissing)
 
-        // A boundary nothing answered builds the unit: an extra unit costs one item, a wrong CLEAN loses the element.
-        val quietStages = SeamStages(answer = Reading(text = "ごめん", source = "ごめん"))
-        val quiet = translator(quietStages).translatePage(
+        assertEquals("the unit rode the page's own call", 1, stages.seamCalls)
+        assertFalse("and the page is finished", answer.unitMissing)
+    }
+
+    /**
+     * A boundary nothing answered builds the unit: an extra unit costs one item, a wrong CLEAN loses the element.
+     *
+     * The verdict needs both pages' balloons, and a page this run did not read has none to give. Today's behaviour is
+     * the safe direction, and the run says so in its log rather than reporting a boundary nobody looked at as art.
+     */
+    @Test fun anUnjudgedAmbiguousBoundaryStillCarriesItsUnit() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val stages = SeamStages(answer = Reading(text = "ごめん", source = "ごめん"))
+
+        val answer = translator(stages).translatePage(
             first, config(), emptyList(), seams(first, second, tight, ambiguous = true, cut = null), 0, second,
         )
-        assertEquals("nothing answered the boundary, and the unit is built", 1, quietStages.seamCalls)
-        assertFalse("the page is finished", quiet.unitMissing)
+
+        assertEquals("nothing answered the boundary, and the unit is built", 1, stages.seamCalls)
+        assertFalse("the page is finished", answer.unitMissing)
     }
 
     /**
