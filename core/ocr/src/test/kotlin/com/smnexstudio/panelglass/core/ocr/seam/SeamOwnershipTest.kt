@@ -135,8 +135,8 @@ class SeamOwnershipTest {
 
         val result = SeamOwnership.decide(candidate, above, below, own, source)
 
-        assertEquals("the short box did not refuse the unit", false, result.shortLine, result.reason)
-        assertNotNull("the line beside it carries the join", result.unit)
+        assertEquals(false, result.shortLine, "the short box did not refuse the unit: ${result.reason}")
+        assertNotNull(result.unit, "the line beside it carries the join")
         assertEquals(line, result.unit!!.line)
     }
 

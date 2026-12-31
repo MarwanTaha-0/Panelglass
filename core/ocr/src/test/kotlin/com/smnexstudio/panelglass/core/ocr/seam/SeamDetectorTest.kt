@@ -259,7 +259,7 @@ class SeamDetectorTest {
 
         val seams = scanner.scan(pages, textSource = source)
 
-        assertEquals("the source was asked about the boundary", 1, asked)
+        assertEquals(1, asked, "the source was asked about the boundary")
         assertEquals(1, seams.size)
         assertEquals(SeamVerdict.Kind.AMBIGUOUS, seams.single().verdict.kind, seams.single().verdict.reason)
     }
