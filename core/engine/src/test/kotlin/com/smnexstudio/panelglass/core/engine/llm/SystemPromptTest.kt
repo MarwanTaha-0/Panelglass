@@ -58,6 +58,30 @@ class SystemPromptTest {
         assertEquals(first, second, "the prefix changed from one page to the next")
     }
 
+    /**
+     * The font's U rule is English only, and it says so by being absent everywhere else.
+     *
+     * It describes how one English comic font draws one letter. A Korean or Japanese page is not read in that font, and
+     * the source-agnostic text a series description arrives in may be in any language at all: neither is touched.
+     */
+    @Test fun theFontsRepairsAreEnglishOnly() {
+        val english = LlmContract.systemPrompt(page())
+        assertTrue(english.contains("OCR may misread this font's U:"), "the U rule is not in the English prompt")
+        assertTrue(english.contains("stray capital P"), "the question mark rule is not in the English prompt")
+
+        val korean = LlmContract.systemPrompt(page().copy(src = Lang.KO))
+        assertTrue("a Korean page was given the U rule", !korean.contains("OCR may misread this font's U:"))
+        assertTrue("a Korean page was given the question mark rule", !korean.contains("stray capital P"))
+
+        val japanese = LlmContract.systemPrompt(page().copy(src = Lang.JA))
+        assertTrue("a Japanese page was given the U rule", !japanese.contains("OCR may misread this font's U:"))
+        assertTrue("a Japanese page was given the question mark rule", !japanese.contains("stray capital P"))
+
+        val agnostic = LlmContract.systemPrompt(page().copy(sourceAgnostic = true))
+        assertTrue("source-agnostic text was given the U rule", !agnostic.contains("OCR may misread this font's U:"))
+        assertTrue("source-agnostic text was given the question mark rule", !agnostic.contains("stray capital P"))
+    }
+
     /** The reader's own notes still reach it, after the rules and unchanged: they are theirs, not the page's. */
     @Test fun theReadersNotesFollowTheRules() {
         val notes = "Mina is a woman; call the guild «النقابة»."

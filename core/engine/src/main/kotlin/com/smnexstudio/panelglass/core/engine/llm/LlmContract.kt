@@ -83,10 +83,21 @@ object LlmContract {
         append("- kind SFX: a short comic onomatopoeia in the ").append(req.tgt.displayName)
         append(" comic style (e.g. SLAM, KRAKOOM, ba-dump, thud), never a literal description. Keep it under 12 characters.\n")
         append("- Never leave an item untranslated and never merge or split items.\n")
-        // A comic font can draw its question mark so close to a P that the on-device OCR reads the letter, and the reader
-        // gets a statement where the page asks a question. This is the one repair the prompt asks for, and it is here
-        // rather than in the reader's notes so it holds for every series and costs none of their characters.
-        append("- OCR may misread punctuation: a word that ends with a stray capital P is usually a misread question mark. If the sentence reads as a question, restore the ? and drop the P.\n")
+        // Two repairs for one English comic font, and only for English text: its question mark can be read as a P, and its
+        // U is drawn with a stem on the right where the reader gets L or LI. Both are in the prompt rather than in the
+        // reader's notes so they hold for every series and cost none of their characters - and both sit behind this one
+        // guard because they describe how that font draws two letters. A page in another language is not set in it, and
+        // the source-agnostic text a series description arrives in may be in any language at all: neither is touched.
+        if (!req.sourceAgnostic && req.src == Lang.EN) {
+            append("- OCR may misread punctuation: a word that ends with a stray capital P is usually a misread question mark. If the sentence reads as a question, restore the ? and drop the P.\n")
+            append(
+                "- OCR may misread this font's U: inside a word, a capital L, or the two letters LI, may stand for a U " +
+                    "that is drawn with a stem on its right. Restore it as a single U only when the word as written is not " +
+                    "a word and the same word with U is a word, for example YOL and YOLI are YOU. Leave every word that " +
+                    "already reads correctly exactly as it is. Replace the L, or the LI, with one U; never add a U beside " +
+                    "it.\n",
+            )
+        }
         // The page's own numbers are read, not translated: a model writing an Arabic target turns 12 into ١٢ on its
         // own, and every number the app draws itself is kept in Western digits for the same reason.
         append("- Keep numbers in Western digits (0-9): never Arabic-Indic (٠١٢) or full-width (０１２) shapes.\n")
