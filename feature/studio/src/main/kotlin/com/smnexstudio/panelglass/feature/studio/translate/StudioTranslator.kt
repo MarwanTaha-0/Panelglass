@@ -165,6 +165,16 @@ class StudioTranslator @Inject constructor(
         this.host = host
     }
     private val one = Mutex()
+
+    /**
+     * The boundaries this process has already decided, so a chapter run again over the same files does not read them.
+     *
+     * Keyed on what can change a boundary's answer: both files as the disk reports them (path, size, modified), the two
+     * configs it was decided under, and the language the text was read in. Nothing on disk, nothing to migrate - the
+     * process ends and it is gone, which is exactly as long as it is trusted. It is cleared wholesale when it grows past
+     * a chapter's worth of boundaries.
+     */
+    private val seamScanCache = HashMap<String, List<SeamScanStage.SeamHit>>()
     private val jobs = ConcurrentHashMap<Long, Job>()
 
     /**
@@ -1277,7 +1287,14 @@ class StudioTranslator @Inject constructor(
         // never shortened - two pages that are not neighbours must not be compared as one boundary.
         val wanted = { i: Int -> seamIds[i] in reading && seamIds.getOrNull(i + 1)?.let { it in reading } == true }
         val runBoundaries = (0 until (seamPages.size - 1).coerceAtLeast(0)).count { wanted(it) }
-        val hits = runCatching { scan.scan(seamPages, source, wanted) }.getOrElse {
+        // What this process already knows about a boundary, by the things that can change its answer.
+        val scope = "${SeamConfig.PROVISIONAL}|${SeamOwnershipConfig.PROVISIONAL}|${cfg.src.code}"
+        val keyOf = { a: SeamPage, b: SeamPage ->
+            "$scope|${a.file.path}|${a.file.length()}|${a.file.lastModified()}|" +
+                "${b.file.path}|${b.file.length()}|${b.file.lastModified()}"
+        }
+        if (seamScanCache.size > SEAM_SCAN_CACHE_MAX) seamScanCache.clear()
+        val hits = runCatching { scan.scan(seamPages, source, wanted, seamScanCache, keyOf) }.getOrElse {
             // A chapter whose strips cannot be read is a chapter with no seams, never a chapter that does not run.
             RunLog.add("seam: the scan could not read this chapter (${it.javaClass.simpleName})")
             return null
@@ -1825,6 +1842,9 @@ class StudioTranslator @Inject constructor(
          * is ever asked on its own: a call of the unit's own is his to start, from the unit's row.
          */
         const val SEAM_UNIT_CHANCES = 5
+
+        /** How many decided boundaries the process keeps: a few chapters' worth, and then the oldest answer goes. */
+        private const val SEAM_SCAN_CACHE_MAX = 4096
 
         /** Why a unit is unfinished when the run had no page left to carry it: it never got its chances at all. */
         private const val SEAM_NO_CARRIER = "seam: no line; the run had no page left to carry it"

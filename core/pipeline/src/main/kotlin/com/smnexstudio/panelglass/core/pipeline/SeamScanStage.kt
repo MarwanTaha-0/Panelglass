@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipResult
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamScanner
 import com.smnexstudio.panelglass.core.ocr.seam.SeamTextSource
+import com.smnexstudio.panelglass.core.ocr.seam.SeamVerdict
 import com.smnexstudio.panelglass.core.ocr.seam.readEdge
 
 /**
@@ -53,14 +54,43 @@ class SeamScanStage(
      */
     fun scan(
         pages: List<SeamPage>, textSource: SeamTextSource? = null, wanted: (Int) -> Boolean = { true },
+        /**
+         * What this boundary was decided to be, if it was decided before.
+         *
+         * An empty list is a boundary that carried nothing: a real answer, and the one worth remembering most - most
+         * boundaries of a chapter carry nothing, and they are the strips nobody needs to read twice.
+         */
+        cache: MutableMap<String, List<SeamHit>>? = null,
+        keyOf: ((SeamPage, SeamPage) -> String)? = null,
     ): List<SeamHit> {
         if (!config.isSet || !ownership.isSet) return emptyList()
         if (pages.size < 2) return emptyList()
         val hits = ArrayList<SeamHit>()
         kept.clear()
         val scanner = SeamScanner(config)
-        val candidates = scanner.scan(pages, wanted, kept)
+        val caching = cache != null && keyOf != null
+        // What the scanner asks before it reads a page: a boundary decided before is not read again. A stored empty list
+        // is a boundary that carried nothing, which is a real answer and the commonest one.
+        val known: ((SeamPage, SeamPage) -> SeamVerdict?)? = if (caching) {
+            { a, b -> cache!![keyOf!!(a, b)]?.let { it.firstOrNull()?.candidate?.verdict ?: SeamVerdict.clean() } }
+        } else {
+            null
+        }
+        // What it says after deciding one itself: a boundary that carried nothing is remembered here, and one that did
+        // is remembered below, with its ownership answer.
+        val onScanned: ((SeamPage, SeamPage, SeamVerdict) -> Unit)? = if (caching) {
+            { a, b, v -> if (!v.isCut) cache!![keyOf!!(a, b)] = emptyList() }
+        } else {
+            null
+        }
+        val candidates = scanner.scan(pages, wanted, kept, known = known, onScanned = onScanned)
         for (candidate in candidates) {
+            // Decided before, ownership and all: nothing about this boundary changed, so nothing is asked again.
+            val remembered = if (caching) cache!![keyOf!!(candidate.above, candidate.below)] else null
+            if (!remembered.isNullOrEmpty()) {
+                hits += remembered
+                continue
+            }
             // The scan's own strips when it had room to keep them, and a second read when it did not.
             val pair = kept[candidate]
             val above = pair?.first ?: readEdge(candidate.above.file, fromBottom = true, rows = config.stripRows) ?: continue
@@ -72,7 +102,9 @@ class SeamScanStage(
                 config = ownership,
                 source = textSource ?: NO_TEXT,
             )
-            hits += SeamHit(candidate, decided)
+            val hit = SeamHit(candidate, decided)
+            hits += hit
+            if (caching) cache!![keyOf!!(candidate.above, candidate.below)] = listOf(hit)
         }
         return hits
     }

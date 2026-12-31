@@ -660,6 +660,10 @@ class SeamScanner(
          */
         kept: MutableMap<SeamCandidate, Pair<EdgeImage, EdgeImage>>? = null,
         keepBytes: Long = SeamConfig.KEEP_STRIP_BYTES,
+        /** A boundary this caller has already decided: its verdict is used and neither strip is read. */
+        known: ((SeamPage, SeamPage) -> SeamVerdict?)? = null,
+        /** Every verdict this scan reached itself, so the caller can decide the same boundary without reading it again. */
+        onScanned: ((SeamPage, SeamPage, SeamVerdict) -> Unit)? = null,
     ): List<SeamCandidate> {
         if (!config.isSet || pages.size < 2) return emptyList()
         val out = ArrayList<SeamCandidate>()
@@ -668,16 +672,19 @@ class SeamScanner(
             if (!wanted(i) || !wanted(i + 1)) continue
             val abovePage = pages[i]
             val belowPage = pages[i + 1]
+            val remembered = known?.invoke(abovePage, belowPage)
+            if (remembered != null) {
+                // Decided before: the verdict stands and neither page is read. A chapter run again over the same files
+                // costs no strips for the boundaries nothing changed on.
+                if (remembered.isCut) out += SeamCandidate(abovePage, belowPage, named(abovePage, belowPage, remembered))
+                continue
+            }
             val above = read(abovePage, true, config.stripRows) ?: continue
             val top = read(belowPage, false, config.stripRows) ?: continue
             val verdict = SeamDetector.compare(above, top, config, belowPage.height, lines)
+            onScanned?.invoke(abovePage, belowPage, verdict)
             if (verdict.isCut) {
-                val named = if (verdict.kind == SeamVerdict.Kind.AMBIGUOUS) {
-                    verdict.copy(reason = "${abovePage.label} -> ${belowPage.label}: ${verdict.reason}")
-                } else {
-                    verdict
-                }
-                val candidate = SeamCandidate(abovePage, belowPage, named)
+                val candidate = SeamCandidate(abovePage, belowPage, named(abovePage, belowPage, verdict))
                 out += candidate
                 if (kept != null) {
                     val bytes = 4L * (above.pixels.size + top.pixels.size)
@@ -691,6 +698,13 @@ class SeamScanner(
         return out
     }
 
+    /** An ambiguous verdict names the two pages it was reached on, so a line about it can be read. */
+    private fun named(above: SeamPage, below: SeamPage, verdict: SeamVerdict): SeamVerdict =
+        if (verdict.kind == SeamVerdict.Kind.AMBIGUOUS) {
+            verdict.copy(reason = "${above.label} -> ${below.label}: ${verdict.reason}")
+        } else {
+            verdict
+        }
 }
 
 /**
