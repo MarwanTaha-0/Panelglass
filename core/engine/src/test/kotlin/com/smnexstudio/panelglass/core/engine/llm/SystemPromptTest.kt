@@ -20,7 +20,11 @@ class SystemPromptTest {
         glossary: Map<String, String> = emptyMap(),
         priorContext: List<ContextPair> = emptyList(),
         notes: String = "",
-    ) = TranslateRequest(items, Lang.EN, Lang.AR, glossary = glossary, priorContext = priorContext, notes = notes)
+        src: Lang = Lang.EN,
+        agnostic: Boolean = false,
+    ) = TranslateRequest(
+        items, src, Lang.AR, glossary = glossary, priorContext = priorContext, notes = notes, sourceAgnostic = agnostic,
+    )
 
     /** A misread question mark is the one repair the prompt asks for, and it asks for it on every series. */
     @Test fun theQuestionMarkRuleIsInThePrefix() {
@@ -69,17 +73,17 @@ class SystemPromptTest {
         assertTrue(english.contains("OCR may misread this font's U:"), "the U rule is not in the English prompt")
         assertTrue(english.contains("stray capital P"), "the question mark rule is not in the English prompt")
 
-        val korean = LlmContract.systemPrompt(page().copy(src = Lang.KO))
-        assertTrue("a Korean page was given the U rule", !korean.contains("OCR may misread this font's U:"))
-        assertTrue("a Korean page was given the question mark rule", !korean.contains("stray capital P"))
+        val korean = LlmContract.systemPrompt(page(src = Lang.KO))
+        assertTrue(!korean.contains("OCR may misread this font's U:"), "a Korean page was given the U rule")
+        assertTrue(!korean.contains("stray capital P"), "a Korean page was given the question mark rule")
 
-        val japanese = LlmContract.systemPrompt(page().copy(src = Lang.JA))
-        assertTrue("a Japanese page was given the U rule", !japanese.contains("OCR may misread this font's U:"))
-        assertTrue("a Japanese page was given the question mark rule", !japanese.contains("stray capital P"))
+        val japanese = LlmContract.systemPrompt(page(src = Lang.JA))
+        assertTrue(!japanese.contains("OCR may misread this font's U:"), "a Japanese page was given the U rule")
+        assertTrue(!japanese.contains("stray capital P"), "a Japanese page was given the question mark rule")
 
-        val agnostic = LlmContract.systemPrompt(page().copy(sourceAgnostic = true))
-        assertTrue("source-agnostic text was given the U rule", !agnostic.contains("OCR may misread this font's U:"))
-        assertTrue("source-agnostic text was given the question mark rule", !agnostic.contains("stray capital P"))
+        val agnostic = LlmContract.systemPrompt(page(agnostic = true))
+        assertTrue(!agnostic.contains("OCR may misread this font's U:"), "source-agnostic text was given the U rule")
+        assertTrue(!agnostic.contains("stray capital P"), "source-agnostic text was given the question mark rule")
     }
 
     /** The reader's own notes still reach it, after the rules and unchanged: they are theirs, not the page's. */
