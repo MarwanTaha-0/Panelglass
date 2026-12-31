@@ -906,6 +906,11 @@
     <string name="studio_seam_ready">Line ready</string>
     <string name="studio_seam_no_line">No line</string>
     <string name="studio_seam_accepted">Accepted as it is</string>
+    <string name="studio_seam_review_title">Seam</string>
+    <string name="studio_seam_gone">The unit is gone</string>
+    <string name="studio_seam_source">Original</string>
+    <string name="studio_seam_target">Translation</string>
+    <string name="studio_seam_state">State</string>
     <string name="set_page_languages">Languages, notes &amp; sound effects</string>
     <string name="set_page_languages_short">Languages &amp; notes</string>
     <string name="set_page_languages_sub">%1$s → %2$s · sound effects: %3$s</string>

@@ -819,6 +819,11 @@
     <string name="studio_seam_ready">Dòng đã sẵn sàng</string>
     <string name="studio_seam_no_line">Không có dòng</string>
     <string name="studio_seam_accepted">Chấp nhận nguyên bản</string>
+    <string name="studio_seam_review_title">Mối nối</string>
+    <string name="studio_seam_gone">Đơn vị không còn nữa</string>
+    <string name="studio_seam_source">Gốc</string>
+    <string name="studio_seam_target">Bản dịch</string>
+    <string name="studio_seam_state">Trạng thái</string>
     <string name="set_page_languages">Ngôn ngữ, ghi chú &amp; hiệu ứng âm thanh</string>
     <string name="set_page_languages_short">Ngôn ngữ &amp; ghi chú</string>
     <string name="set_page_languages_sub">%1$s → %2$s · hiệu ứng: %3$s</string>

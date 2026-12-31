@@ -916,6 +916,11 @@
     <string name="studio_seam_ready">السطر جاهز</string>
     <string name="studio_seam_no_line">بلا سطر</string>
     <string name="studio_seam_accepted">مقبولة كما هي</string>
+    <string name="studio_seam_review_title">خط الوصل</string>
+    <string name="studio_seam_gone">الوحدة مش موجودة</string>
+    <string name="studio_seam_source">الأصل</string>
+    <string name="studio_seam_target">الترجمة</string>
+    <string name="studio_seam_state">الحالة</string>
     <string name="set_page_languages">اللغات والملاحظات والمؤثرات الصوتية</string>
     <string name="set_page_languages_short">اللغات والملاحظات</string>
     <string name="set_page_languages_sub">%1$s ← %2$s · المؤثرات الصوتية: %3$s</string>

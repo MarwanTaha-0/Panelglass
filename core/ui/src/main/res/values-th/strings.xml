@@ -819,6 +819,11 @@
     <string name="studio_seam_ready">บรรทัดพร้อม</string>
     <string name="studio_seam_no_line">ไม่มีบรรทัด</string>
     <string name="studio_seam_accepted">ยอมรับตามเดิม</string>
+    <string name="studio_seam_review_title">รอยต่อ</string>
+    <string name="studio_seam_gone">หน่วยนี้ไม่มีแล้ว</string>
+    <string name="studio_seam_source">ต้นฉบับ</string>
+    <string name="studio_seam_target">คำแปล</string>
+    <string name="studio_seam_state">สถานะ</string>
     <string name="set_page_languages">ภาษา บันทึก และเสียงประกอบ</string>
     <string name="set_page_languages_short">ภาษาและบันทึก</string>
     <string name="set_page_languages_sub">%1$s → %2$s · เสียงประกอบ: %3$s</string>

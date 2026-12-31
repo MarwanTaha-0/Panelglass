@@ -819,6 +819,11 @@
     <string name="studio_seam_ready">줄 준비됨</string>
     <string name="studio_seam_no_line">줄 없음</string>
     <string name="studio_seam_accepted">그대로 수락됨</string>
+    <string name="studio_seam_review_title">이음새</string>
+    <string name="studio_seam_gone">이 단위는 없습니다</string>
+    <string name="studio_seam_source">원문</string>
+    <string name="studio_seam_target">번역</string>
+    <string name="studio_seam_state">상태</string>
     <string name="set_page_languages">언어, 메모 및 효과음</string>
     <string name="set_page_languages_short">언어 및 메모</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 효과음: %3$s</string>

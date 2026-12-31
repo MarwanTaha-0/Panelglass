@@ -85,6 +85,7 @@ import com.smnexstudio.panelglass.feature.studio.fonts.FontsScreen
 import com.smnexstudio.panelglass.feature.studio.trash.TrashScreen
 import com.smnexstudio.panelglass.feature.studio.importer.ImportSource
 import com.smnexstudio.panelglass.feature.studio.review.ReviewScreen
+import com.smnexstudio.panelglass.feature.studio.SeamReviewScreen
 import com.smnexstudio.panelglass.feature.studio.source.MihonScreen
 import com.smnexstudio.panelglass.feature.studio.running.OperationsScreen
 import com.smnexstudio.panelglass.feature.studio.translate.StudioRunService
@@ -449,6 +450,8 @@ internal object Routes {
     /** [ImportSource] name; `manga` preselects where a new chapter goes, `chapter` appends to that chapter. */
     const val STUDIO_IMPORT = "studio/import?source={source}&manga={manga}&chapter={chapter}"
     const val STUDIO_REVIEW = "studio/review/{chapterId}?page={page}"
+    /** One seam unit on its own screen; `unit` is the unit id, which is what the row and its layer are keyed by. */
+    const val STUDIO_SEAM = "studio/seam/{chapterId}?unit={unit}"
     const val STUDIO_FONTS = "studio/fonts"
 
     /** The trash: what a delete removed, with restore and permanent delete. */
@@ -460,6 +463,7 @@ internal object Routes {
     fun studioExport(mangaId: Long, chapterId: Long? = null) = "studio/export/$mangaId" + (chapterId?.let { "?chapter=$it" } ?: "")
     fun studioManga(id: Long) = "studio/manga/$id"
     fun studioReview(chapterId: Long, page: Int) = "studio/review/$chapterId?page=$page"
+    fun studioSeam(chapterId: Long, unitId: String) = "studio/seam/$chapterId?unit=" + Uri.encode(unitId)
     fun studioChapter(id: Long) = "studio/chapter/$id"
     fun studioImport(source: ImportSource, mangaId: Long? = null, chapterId: Long? = null) =
         "studio/import?source=${source.name}" + (mangaId?.let { "&manga=$it" } ?: "") + (chapterId?.let { "&chapter=$it" } ?: "")
@@ -545,7 +549,7 @@ private fun PanelglassMain(
     val backStack by nav.currentBackStackEntryAsState()
     val route = backStack?.destination?.route
     // The Studio's list screens keep the bar; the import flow (and later the review editor) takes the full height.
-    val showBar = route != null && !route.startsWith("reader") && !route.startsWith("studio/import") && !route.startsWith("studio/review") && !route.startsWith("studio/export")
+    val showBar = route != null && !route.startsWith("reader") && !route.startsWith("studio/import") && !route.startsWith("studio/review") && !route.startsWith("studio/seam") && !route.startsWith("studio/export")
 
     // Phones keep the bottom pill bar; tablets, laptops and Chromebook windows get the rail on the left instead.
     val wide = widthClass().wide
@@ -672,6 +676,7 @@ private fun PanelglassMain(
                             onBack = { nav.popBackStack() },
                             onAddImages = { nav.open(Routes.studioImport(ImportSource.IMAGES, chapterId = it)) },
                             onReview = { chapterId, page -> nav.open(Routes.studioReview(chapterId, page)) },
+                            onOpenSeam = { chapterId, unitId -> nav.open(Routes.studioSeam(chapterId, unitId)) },
                             onExport = { mangaId, chapterId -> nav.open(Routes.studioExport(mangaId, chapterId)) },
                             onOpenSettings = { engine -> nav.navigate(Routes.settings(engine?.name)) },
                         )
@@ -686,6 +691,16 @@ private fun PanelglassMain(
                 ) {
                     // Full height: no pill bar, and the editor pads for the keyboard itself.
                     Column(Modifier.statusBarsPadding()) { ReviewScreen(onBack = { nav.popBackStack() }, onOpenFonts = { nav.open(Routes.STUDIO_FONTS) }) }
+                }
+                composable(
+                    Routes.STUDIO_SEAM,
+                    arguments = listOf(
+                        navArgument("chapterId") { type = NavType.StringType },
+                        navArgument("unit") { type = NavType.StringType },
+                    ),
+                ) {
+                    // Full height, like the page review: the light screen is the unit and its two answers, nothing else.
+                    Column(Modifier.statusBarsPadding()) { SeamReviewScreen(onBack = { nav.popBackStack() }) }
                 }
                 composable(
                     Routes.STUDIO_EXPORT,

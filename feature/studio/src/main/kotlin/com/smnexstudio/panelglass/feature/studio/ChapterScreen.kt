@@ -376,6 +376,7 @@ fun ChapterScreen(
     onOpenSettings: (keyFor: EngineId?) -> Unit,
     /** The review editor at a page (0-based). */
     onReview: (chapterId: Long, pageIndex: Int) -> Unit,
+    onOpenSeam: (chapterId: Long, unitId: String) -> Unit = {},
     /** The export flow with this chapter ticked. */
     onExport: (mangaId: Long, chapterId: Long) -> Unit,
     vm: ChapterViewModel = hiltViewModel(),
@@ -533,12 +534,10 @@ fun ChapterScreen(
                     is SeamRow -> SeamTile(
                         entry, pages.firstOrNull { it.id == entry.hostPageId },
                         pages.firstOrNull { it.id == entry.belowPageId },
-                        // A press opens the page that hosts the join, which is where the line is drawn from.
-                        // A press opens the page that hosts the join - and nothing at all while he is selecting pages: a
-                        // unit is not one of them, and it is not dragged either.
-                        onClick = {
-                            if (sel == null) onReview(c.id, pages.indexOfFirst { it.id == entry.hostPageId }.coerceAtLeast(0))
-                        },
+                        // A press opens the unit on its own light screen - its crop, both lines, its state and its two
+                        // answers - and nothing at all while he is selecting pages: a unit is not one of them, and it is
+                        // not dragged either.
+                        onClick = { if (sel == null) onOpenSeam(c.id, entry.unitId) },
                         aboveFile = pages.firstOrNull { it.id == entry.hostPageId }?.let { vm.file(it.file) },
                         belowFile = pages.firstOrNull { it.id == entry.belowPageId }?.let { vm.file(it.file) },
                         onRetry = { vm.retryUnit(entry) }.takeIf { sel == null },

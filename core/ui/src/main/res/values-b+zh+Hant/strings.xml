@@ -819,6 +819,11 @@
     <string name="studio_seam_ready">線條已就緒</string>
     <string name="studio_seam_no_line">無文字</string>
     <string name="studio_seam_accepted">已按原樣接受</string>
+    <string name="studio_seam_review_title">接縫</string>
+    <string name="studio_seam_gone">該單元已不存在</string>
+    <string name="studio_seam_source">原文</string>
+    <string name="studio_seam_target">譯文</string>
+    <string name="studio_seam_state">狀態</string>
     <string name="set_page_languages">語言、備註與音效</string>
     <string name="set_page_languages_short">語言與備註</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 音效：%3$s</string>

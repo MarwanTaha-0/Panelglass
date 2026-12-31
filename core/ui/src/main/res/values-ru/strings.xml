@@ -867,6 +867,11 @@
     <string name="studio_seam_ready">Строка готова</string>
     <string name="studio_seam_no_line">Нет строки</string>
     <string name="studio_seam_accepted">Принято как есть</string>
+    <string name="studio_seam_review_title">Стык</string>
+    <string name="studio_seam_gone">Единицы больше нет</string>
+    <string name="studio_seam_source">Оригинал</string>
+    <string name="studio_seam_target">Перевод</string>
+    <string name="studio_seam_state">Состояние</string>
     <string name="set_page_languages">Языки, заметки и звуковые эффекты</string>
     <string name="set_page_languages_short">Языки и заметки</string>
     <string name="set_page_languages_sub">%1$s → %2$s · эффекты: %3$s</string>

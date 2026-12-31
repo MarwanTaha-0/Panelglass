@@ -835,6 +835,11 @@
     <string name="studio_seam_ready">पंक्ति तैयार</string>
     <string name="studio_seam_no_line">कोई पंक्ति नहीं</string>
     <string name="studio_seam_accepted">जैसी है वैसी स्वीकार</string>
+    <string name="studio_seam_review_title">जोड़</string>
+    <string name="studio_seam_gone">यह इकाई अब नहीं है</string>
+    <string name="studio_seam_source">मूल</string>
+    <string name="studio_seam_target">अनुवाद</string>
+    <string name="studio_seam_state">स्थिति</string>
     <string name="set_page_languages">भाषाएँ, नोट्स और साउंड इफ़ेक्ट</string>
     <string name="set_page_languages_short">भाषाएँ और नोट्स</string>
     <string name="set_page_languages_sub">%1$s → %2$s · साउंड इफ़ेक्ट: %3$s</string>

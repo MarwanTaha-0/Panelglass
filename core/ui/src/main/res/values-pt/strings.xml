@@ -835,6 +835,11 @@
     <string name="studio_seam_ready">Linha pronta</string>
     <string name="studio_seam_no_line">Sem linha</string>
     <string name="studio_seam_accepted">Aceita como está</string>
+    <string name="studio_seam_review_title">Junta</string>
+    <string name="studio_seam_gone">A unidade já não existe</string>
+    <string name="studio_seam_source">Original</string>
+    <string name="studio_seam_target">Tradução</string>
+    <string name="studio_seam_state">Estado</string>
     <string name="set_page_languages">Idiomas, notas e efeitos sonoros</string>
     <string name="set_page_languages_short">Idiomas e notas</string>
     <string name="set_page_languages_sub">%1$s → %2$s · efeitos: %3$s</string>

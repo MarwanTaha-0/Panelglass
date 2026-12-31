@@ -819,6 +819,11 @@
     <string name="studio_seam_ready">行の準備完了</string>
     <string name="studio_seam_no_line">行なし</string>
     <string name="studio_seam_accepted">そのまま承認</string>
+    <string name="studio_seam_review_title">継ぎ目</string>
+    <string name="studio_seam_gone">この単位はありません</string>
+    <string name="studio_seam_source">原文</string>
+    <string name="studio_seam_target">翻訳</string>
+    <string name="studio_seam_state">状態</string>
     <string name="set_page_languages">言語・メモ・効果音</string>
     <string name="set_page_languages_short">言語とメモ</string>
     <string name="set_page_languages_sub">%1$s → %2$s · 効果音：%3$s</string>
