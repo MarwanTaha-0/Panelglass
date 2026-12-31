@@ -217,6 +217,38 @@ class SeamDetectorTest {
         assertTrue(bands.regions.size > 1, "a gradient is more than one region: ${bands.regions.size}")
     }
 
+    /**
+     * A bubble cut through its blank middle carries nothing: the band is one tone inside it, and that tone is paper.
+     *
+     * Nothing crosses the join, so the boundary is not a unit: each page is read on its own and the bubble's own lines
+     * stay with the page they were drawn on.
+     */
+    @Test
+    fun aBubbleCutThroughItsBlankMiddleIsClean() {
+        val w = 200
+        val above = strip(w).also { it.stroke(w, 30..31, 10, 190) }
+        val below = strip(w).also { it.stroke(w, 40..41, 10, 190) }
+        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, lines = oneLine)
+        assertEquals(SeamVerdict.Kind.CLEAN, verdict.kind, "a blank band inside a bubble: ${verdict.reason}")
+        assertTrue(verdict.reason.orEmpty().contains("one tone"), verdict.reason)
+    }
+
+    /**
+     * A bubble cut between two of its lines carries nothing either: the ink is in the band, but not on the boundary.
+     *
+     * This is the case the ink test exists for - a line a row or two away from the join is that page's own, and the
+     * other page's line is the other page's.
+     */
+    @Test
+    fun aBubbleCutBetweenTwoLinesIsClean() {
+        val w = 200
+        val above = strip(w).also { it.stroke(w, 54..55, 40, 160) }
+        val below = strip(w).also { it.stroke(w, 8..9, 40, 160) }
+        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, lines = oneLine)
+        assertEquals(SeamVerdict.Kind.CLEAN, verdict.kind, "text in the band but not on the boundary: ${verdict.reason}")
+        assertTrue(verdict.reason.orEmpty().contains("c1"), verdict.reason)
+    }
+
     /** One tone across the whole band is paper, or it is a panel: the first carries nothing and the second says so. */
     @Test
     fun oneToneAcrossTheBandIsPaperOrSaysSo() {
