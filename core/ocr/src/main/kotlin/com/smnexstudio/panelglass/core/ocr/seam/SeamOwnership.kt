@@ -152,7 +152,9 @@ object SeamOwnership {
             // The box covers the line and the ink it carries: the unit is cropped as a picture, so a crop of the text
             // alone would leave the tail it was built for outside the crop.
             val box = ink.fold(line.rect) { acc, r -> acc.union(r) }
-            candidates += OwnedLine(box, line.text, SeamUnitSource.LINE_BOX, distanceFromSeam(box, seam))
+            // The distance is where the line sits, not where the crop reaches: a box grown to cover the ink would put
+            // every line on the seam at zero and beat a pair that really is one line cut in two.
+            candidates += OwnedLine(box, line.text, SeamUnitSource.LINE_BOX, distanceFromSeam(line.rect, seam))
         }
         splitPair(lines, seam)?.let { candidates += it }
         // The nearest first: a line with rows on both sides of the seam is at zero, a half that ends or starts on the

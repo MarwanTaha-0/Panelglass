@@ -134,7 +134,7 @@ class SeamChapterPlanTest {
      * between the pass that knows it and the page request that uses it.
      */
     @Test
-    fun theVerdictIsKeptForAnAmbiguousBoundaryOnly() {
+    fun theVerdictIsKeptForEveryBoundary() {
         val a = page(1)
         val b = page(2)
         val plan = planChapterSeams(
@@ -146,7 +146,8 @@ class SeamChapterPlanTest {
         assertNull(plan.judgedCut(0), "nothing has answered this boundary yet")
         assertTrue(plan.unjudged().isEmpty(), "a boundary with one crossing is not ambiguous: nothing is left to answer")
         plan.judge(0, cut = true)
-        assertNull(plan.judgedCut(0), "a boundary that was not ambiguous takes no verdict")
+        assertEquals(true, plan.judgedCut(0), "a boundary with one crossing is answered too: the answer says what holds its ink")
+        assertTrue(plan.unjudged().isEmpty(), "and answering it leaves nothing unanswered")
     }
 
     /**

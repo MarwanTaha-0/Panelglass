@@ -232,20 +232,32 @@ class SeamOwnershipTest {
         assertTrue(unit.line.bottom >= 64, "and reaches past the seam to the ink: ${unit.line}")
     }
 
-    /** Sound effects are artwork unless they are carried, whatever the missed-text pass found. */
+    /**
+     * Sound effects are artwork unless they are carried, whatever the missed-text pass found.
+     *
+     * The join still owns a unit when the setting is off - the crossing itself, with no line - so what the setting
+     * decides is the unit's line, not whether there is a unit: with it off nothing the missed-text pass found is
+     * carried, and with it on that lettering is.
+     */
     @Test
     fun soundEffectsAreArtworkWhenTheyAreNotCarried() {
         val (above, below, candidate) = crossingSeam()
         val missed = listOf(IntRect(85, 60, 125, 70))
         val off = SeamOwnership.decide(candidate, above, below, own, source(missed = missed))
-        assertNull(off.unit, "sfx off means no unit: ${off.reason}")
+        assertNotEquals(
+            SeamUnitSource.MISSED_LETTERING, off.unit?.source,
+            "sfx off carries no sound-effect lettering: ${off.reason}",
+        )
 
         val on = SeamOwnership.decide(candidate, above, below, own.copy(sfxUnits = true), source(missed = missed))
         assertNotNull(on.unit, on.reason)
         assertEquals(SeamUnitSource.MISSED_LETTERING, on.unit!!.source)
 
         val onButNothingFound = SeamOwnership.decide(candidate, above, below, own.copy(sfxUnits = true), source())
-        assertNull(onButNothingFound.unit, "never guessed: ${onButNothingFound.reason}")
+        assertNotEquals(
+            SeamUnitSource.MISSED_LETTERING, onButNothingFound.unit?.source,
+            "never guessed: ${onButNothingFound.reason}",
+        )
     }
 
     /** An unset ownership config owns nothing, the same way an unset detector config decides nothing. */
