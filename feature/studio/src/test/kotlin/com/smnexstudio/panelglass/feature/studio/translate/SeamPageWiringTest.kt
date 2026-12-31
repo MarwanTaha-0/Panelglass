@@ -29,6 +29,7 @@ import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.model.TextRegion
