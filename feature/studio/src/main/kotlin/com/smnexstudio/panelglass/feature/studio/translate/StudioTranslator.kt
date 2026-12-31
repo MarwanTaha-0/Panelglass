@@ -1272,8 +1272,12 @@ class StudioTranslator @Inject constructor(
         val crop = seams?.crops?.get(place)
         var seamJob: SeamJob? = null
         var seamBitmap: Bitmap? = null
+        // The paper colour the unit's line is lettered on, sampled from the crop's own border here, where the crop is
+        // known to be there. The layer is built inside a lambda that cannot see that, so the colour travels with it.
+        var seamFill = 0
         if (work != null && crop != null && place !in (seams?.dropped ?: emptySet<Int>())) {
             seamBitmap = Bitmap.createBitmap(crop, work.tight.width, work.tight.height, Bitmap.Config.ARGB_8888)
+            seamFill = fillColour(crop, work.tight.width, work.tight.height)
             seamJob = SeamJob(
                 "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}",
                 seamBitmap,
@@ -1330,7 +1334,7 @@ class StudioTranslator @Inject constructor(
                             abovePageHeight = work.band.abovePageHeight,
                             source = reading.source.orEmpty(),
                             target = reading.text,
-                            fillColor = fillColour(crop, work.tight.width, work.tight.height),
+                            fillColor = seamFill,
                             tgt = cfg.tgt.code,
                         )
                         layers.write(page.file, above)

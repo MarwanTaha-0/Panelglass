@@ -238,7 +238,7 @@ class RenderedPageComposer @Inject constructor(
                     if (content == ExportContent.TRANSLATED) {
                         canvas.save()
                         canvas.translate(0f, -top.toFloat())
-                        drawSeamLayers(canvas, fresh, pageW, pageH, tgt)
+                        drawSeamLayers(canvas, page, pageW, pageH, tgt)
                         canvas.restore()
                     }
                     if (accepted && top + height >= pageH) drawAcceptedMark(canvas, pageW)
