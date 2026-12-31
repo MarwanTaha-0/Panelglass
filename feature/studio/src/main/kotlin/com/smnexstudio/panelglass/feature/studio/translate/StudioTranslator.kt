@@ -1633,11 +1633,13 @@ class StudioTranslator @Inject constructor(
             val read = readUnitText(crop, unit, cfg)
             val held = judgedInABalloon(place, seams)
             val letters = read?.let { SeamAmbiguity.lettersIn(it) } ?: 0
-            // A line no balloon holds is a unit only when it is long enough to be read as one. A balloon's lettering is
-            // carried at any length, and the floor lives here rather than at the join because this is the pass that
-            // knows the balloons. The unit is left on its page: nothing is sent for it, and the run says so instead of
-            // recording a unit that carries nothing.
-            val refused = read != null && !held && letters < SEAM_MIN_LETTERS_OUTSIDE_BALLOON
+            // The floor is the policy's own ladder, applied here because this is the pass that knows the balloons: a
+            // balloon carries from one letter, lettering on the art needs four, and a crop with no letters at all carries
+            // nothing either way. The unit is left on its page: nothing is sent for it, and the run says so instead of
+            // recording a unit that carries nothing. A crop the reader found nothing legible in does not reach this test
+            // at all - it has no line to refuse - and takes the page's empty answer instead.
+            val floor = if (held) SEAM_MIN_LETTERS_IN_A_BALLOON else SEAM_MIN_LETTERS_OUTSIDE_BALLOON
+            val refused = read != null && letters < floor
             // Exposure, not a guard. The reader can turn art into a line, and a boundary whose line no balloon holds is
             // where that line would be invented. Every boundary the plan answered is recorded with the reason it was
             // answered on, the letters its crop gave back and what became of it, so a run on real pages leaves a
@@ -1690,7 +1692,8 @@ class StudioTranslator @Inject constructor(
         // one. The line is read here, by the same reader every bubble goes through, so a carried unit costs the request
         // its tokens and costs the run no call of its own.
         // The same floor the host page would have applied, answered where its own balloons were: a short line no balloon
-        // holds is not a unit, and a carried unit is not a way around that.
+        // holds is not a unit, a line of no letters is not one in a balloon either, and a carried unit is not a way
+        // around either rule.
         val carriedLines = carry.mapNotNull { c ->
             val line = readUnitText(c.crop, c.work, cfg)
             if (line == null) {
@@ -1701,8 +1704,9 @@ class StudioTranslator @Inject constructor(
                 return@mapNotNull null
             }
             val letters = SeamAmbiguity.lettersIn(line)
-            if (!c.held && letters < SEAM_MIN_LETTERS_OUTSIDE_BALLOON) {
-                RunLog.add("seam: carried unit ${c.unitId} outside a balloon reads $letters letter(s): left on its page")
+            val floor = if (c.held) SEAM_MIN_LETTERS_IN_A_BALLOON else SEAM_MIN_LETTERS_OUTSIDE_BALLOON
+            if (letters < floor) {
+                RunLog.add("seam: carried unit ${c.unitId} reads $letters letter(s) under a floor of $floor: left on its page")
                 carriedRefused += c.hostPlace
                 return@mapNotNull null
             }
@@ -2173,9 +2177,17 @@ class StudioTranslator @Inject constructor(
 
         /**
          * The letters a line no balloon holds must have before it is worth a unit: the same floor the ownership pass
-         * names, applied where the balloons are known. A balloon carries its lettering at any length.
+         * names, applied where the balloons are known.
          */
         private const val SEAM_MIN_LETTERS_OUTSIDE_BALLOON = SeamOwnership.MIN_UNIT_CHARS
+
+        /**
+         * The letters a balloon's line needs: one, because a balloon of one character is still a balloon.
+         *
+         * The step below it is zero, and zero carries nothing anywhere - a balloon with no letters in it is not a line,
+         * and a crop nothing could read is a crop of no letters.
+         */
+        private const val SEAM_MIN_LETTERS_IN_A_BALLOON = 1
 
         /** How much of a line an exposure line quotes: enough to recognise it, short of copying a page into a log. */
         private const val SEAM_EXPOSURE_TEXT_MAX = 60

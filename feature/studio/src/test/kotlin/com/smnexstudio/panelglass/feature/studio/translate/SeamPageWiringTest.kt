@@ -396,6 +396,35 @@ class SeamPageWiringTest {
     }
 
     /**
+     * A balloon with no letters in it carries nothing, and the page it was left on is finished.
+     *
+     * The ladder's bottom step, at Marwan's decision (31 December, 6:53 PM): "لو صفر حرف ميعملش وحدة" - a line of
+     * punctuation is not a line even when the reader put it in a balloon, and a unit whose line is nothing is a unit the
+     * run would pay for and could not letter. The page has a bubble of its own, so the refusal is exercised on the
+     * ordinary path: a refused unit does not hold the chapter open and is not one that came back empty.
+     */
+    @Test fun aBalloonWithNoLettersCarriesNothing() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        repo.addBubble(
+            Bubble(
+                pageId = first.id, order = 0, kind = RegionKind.ENCLOSED,
+                polygon = listOf(Pt(5f, 5f), Pt(65f, 5f), Pt(65f, 45f), Pt(5f, 45f)),
+                region = TextRegion(bbox = IntRect(5, 5, 65, 45), kind = RegionKind.ENCLOSED, text = "ごめん"),
+            ),
+        )
+        val stages = SeamStages(ocrText = "……！！")
+
+        val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second)
+
+        assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+        assertFalse("and the crop's line was never sent", stages.translatedTexts.any { it == "……！！" })
+        assertFalse("a refused unit does not hold the chapter open", answer.unitMissing)
+        assertFalse("and it is not a unit that came back empty", answer.unitEmpty)
+        assertNull("the page is not a failed one", repo.getPage(first.id)!!.failed)
+    }
+
+    /**
      * A boundary with one crossing keeps its unit even when the balloon answer says art: the answer is not a verdict.
      *
      * Only a boundary with more than one crossing is dropped on that answer - that is the one where "which element does
