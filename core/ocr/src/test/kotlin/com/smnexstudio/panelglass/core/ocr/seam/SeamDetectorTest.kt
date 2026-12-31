@@ -304,10 +304,10 @@ class SeamDetectorTest {
         // The run reads pages 2 and 3: the boundary between them is its only one.
         val seams = scanner.scan(pages, wanted = { i -> i == 1 })
 
-        assertEquals("the boundary between the two pages the run reads", 1, seams.size)
+        assertEquals(1, seams.size, "the boundary between the two pages the run reads")
         assertEquals("p2", seams.first().above.label)
         assertEquals("p3", seams.first().below.label)
-        assertEquals("only those two edges were read", listOf("p2:bottom", "p3:top"), reads)
+        assertEquals(listOf("p2:bottom", "p3:top"), reads, "only those two edges were read")
     }
 
     /** The last boundary of a chapter is a boundary like any other: nothing about it is special. */
@@ -322,7 +322,7 @@ class SeamDetectorTest {
         // The last two pages of the chapter, and nothing else.
         val seams = scanner.scan(pages, wanted = { i -> i == pages.size - 2 })
 
-        assertEquals("the last boundary of the chapter", 1, seams.size)
+        assertEquals(1, seams.size, "the last boundary of the chapter")
         assertEquals("p3", seams.first().above.label)
         assertEquals("p4", seams.first().below.label)
     }
