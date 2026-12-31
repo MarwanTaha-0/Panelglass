@@ -552,16 +552,21 @@ object SeamDetector {
                 val x = pixel % width
                 val y = pixel / width
                 for (d in 0 until 4) {
-                    perimeter[i]++
-                    sideBorder[i][d]++
                     val nx = if (d == 0) x - 1 else if (d == 1) x + 1 else x
                     val ny = if (d == 2) y - 1 else if (d == 3) y + 1 else y
+                    // The perimeter is the region's boundary, not four sides per pixel: a side shared with the region
+                    // itself is not boundary at all.
                     if (nx < 0 || nx >= width || ny < 0 || ny >= rows) {
+                        perimeter[i]++
+                        sideBorder[i][d]++
                         edgeSide[i][d] = true
                         continue
                     }
                     val j = labels[ny * width + nx]
-                    if (j < 0 || j == i) continue
+                    if (j == i) continue
+                    perimeter[i]++
+                    sideBorder[i][d]++
+                    if (j < 0) continue
                     val k = key(i, j)
                     border[k] = (border[k] ?: 0) + 1
                     dirBorder.getOrPut(k) { IntArray(4) }[d]++
