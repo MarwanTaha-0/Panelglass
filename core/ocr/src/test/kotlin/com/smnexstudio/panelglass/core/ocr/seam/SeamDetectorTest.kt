@@ -289,7 +289,7 @@ class SeamDetectorTest {
             240, SeamDetector.background(EdgeImage(width, 10, panelled), panelledBelow),
             "the paper, though most of the strip is panel",
         )
-        val panelMask = SeamDetector.mask(EdgeImage(width, 10, panelled), EdgeImage(width, 4, panelled), 6, 8, config)
+        val panelMask = SeamDetector.mask(EdgeImage(width, 10, panelled), panelledBelow, 6, 8, config)
         assertTrue(panelMask.count { it } >= width * 2, "a dark panel crossing the seam is ink")
 
         // A bright row on grey paper is not ink; a dark stroke on it is.

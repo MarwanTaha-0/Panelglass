@@ -542,8 +542,8 @@ object SeamDetector {
     /**
      * How much of the two column footprints is one footprint: the real overlap, with the tolerance as a shift allowance.
      *
-     * The columns themselves are compared, with one footprint slid by up to half the tolerance either way - the shift a
-     * cut can put between the two halves of one glyph - and the best share is taken, of the shorter footprint.
+     * The columns themselves are compared, each one against the other footprint's ink within half the tolerance - the
+     * pixel or two a cut can put between the two halves of one glyph - and the share is taken of the shorter footprint.
      *
      * A span cannot answer this: columns {0, 29} and {14, 15} have the same span and nothing in common. Nor is the
      * tolerance overlap of its own: added to the intersection it was, and footprints of 0..29 and 26..55 - four columns
@@ -552,18 +552,19 @@ object SeamDetector {
     internal fun footprintShare(a: IntArray, b: IntArray, tolerance: Int): Float {
         if (a.isEmpty() || b.isEmpty()) return 0f
         val pad = (tolerance / 2).coerceAtLeast(0)
-        val set = b.toHashSet()
         val shorter = minOf(a.size, b.size)
-        var best = 0f
-        // The columns themselves, slid by up to the shift a cut can put between the two halves of one glyph. A span
-        // cannot answer this: columns {0, 29} and {14, 15} have the same span and nothing in common.
-        for (shift in -pad..pad) {
-            var hit = 0
-            for (x in a) if (x - shift in set) hit++
-            val share = hit.toFloat() / shorter
-            if (share > best) best = share
+        if (shorter <= 0) return 0f
+        // Each of the shorter footprint's columns counts when the other footprint has ink within the tolerance of it:
+        // the two halves of one glyph sit on the same columns, a pixel or two apart across the cut. A span cannot answer
+        // this - columns {0, 29} and {14, 15} fill the same span and share nothing - and neither can one global shift,
+        // because the halves of a big glyph are the same drawing with small differences from column to column.
+        val reach = BooleanArray((maxOf(a.max(), b.max()) + pad + 2).coerceAtLeast(1))
+        for (x in b) {
+            for (i in (x - pad).coerceAtLeast(0)..(x + pad).coerceAtMost(reach.size - 1)) reach[i] = true
         }
-        return best.coerceAtMost(1f)
+        var hit = 0
+        for (x in a) if (x in reach.indices && reach[x]) hit++
+        return (hit.toFloat() / shorter).coerceAtMost(1f)
     }
 
     /** The band's own rows, so nothing outside it is ever looked at or kept. */
