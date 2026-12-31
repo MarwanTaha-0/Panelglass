@@ -682,6 +682,12 @@ object SeamDetector {
         val width = band.width
         val rows = config.continuationRows
         val out = ArrayList<SeamCrossing>(components.size)
+        // Each component's own ink, collected once: the verdict asks about the ink and the band is not kept.
+        val ink = Array(components.size) { ArrayList<Int>() }
+        for (i in labels.indices) {
+            val index = labels[i]
+            if (index >= 0) ink[index] += i
+        }
         for (comp in components) {
             // A component that reaches both page edges is a band, not an element: the join itself or a panel edge.
             if (reachesBothEdges(comp.rect, width, config.pageEdgeMarginPx)) continue
@@ -694,7 +700,10 @@ object SeamDetector {
             val downInk = down.sum()
             // No ink on one side is no crossing, whatever the floors say: nothing of this component is on that page.
             if (upInk == 0 || downInk == 0) continue
-            out += SeamCrossing(comp.rect, comp.area, upInk, downInk, footprintShare(up, down, config.footprintTolerancePx))
+            out += SeamCrossing(
+                comp.rect, comp.area, upInk, downInk, footprintShare(up, down, config.footprintTolerancePx),
+                ink[comp.index].toIntArray(),
+            )
         }
         return out
     }
@@ -954,6 +963,14 @@ data class SeamCrossing(
     val inkAbove: Int,
     val inkBelow: Int,
     val footprintOverlap: Float,
+    /**
+     * The component's own ink, as band indices, row-major at the band's width.
+     *
+     * Kept with the crossing because the question asked of it later - is this ink inside something the run will letter -
+     * is a question about the ink, not about its box: a balloon near the join that does not hold the ink is not this
+     * crossing's balloon, and the band is long gone by the time the two pages' boxes are known.
+     */
+    val pixels: IntArray = IntArray(0),
 )
 
 /** One page of a chapter, as the scan needs it: where it is and how wide it is. */

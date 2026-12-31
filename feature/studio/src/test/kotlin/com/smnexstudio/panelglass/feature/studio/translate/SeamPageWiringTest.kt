@@ -35,6 +35,7 @@ import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
 import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
+import com.smnexstudio.panelglass.core.ocr.seam.SeamCrossingInk
 import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPageWork
@@ -128,7 +129,9 @@ class SeamPageWiringTest {
         )
         val plan = SeamChapterPlan(
             work = mapOf(
-                0 to SeamPageWork(band = band, tight = tight, unit = unit, crossings = listOf(tight), ambiguous = ambiguous),
+                0 to SeamPageWork(
+                    band = band, tight = tight, unit = unit, crossings = listOf(SeamCrossingInk(tight)), ambiguous = ambiguous,
+                ),
             ),
             ignores = mapOf(0 to listOf(tight), 1 to listOf(tight)),
         )
@@ -162,7 +165,7 @@ class SeamPageWiringTest {
         assertNotNull("the read pass answers with what the reader found", boxes)
         assertTrue(
             "the box the unit took is in it, with the kind the reader gave it",
-            boxes!!.any { it.box == balloon && it.kind == RegionKind.ENCLOSED },
+            boxes!!.all.any { it.bbox == balloon && it.kind == RegionKind.ENCLOSED },
         )
     }
 
@@ -184,13 +187,13 @@ class SeamPageWiringTest {
         assertEquals("the unit rode the page's own call", 1, cutStages.seamCalls)
         assertFalse("and the page is finished", cut.unitMissing)
 
+        // A boundary nothing answered builds the unit: an extra unit costs one item, a wrong CLEAN loses the element.
         val quietStages = SeamStages()
         val quiet = translator(quietStages).translatePage(
             first, config(), emptyList(), seams(first, second, tight, ambiguous = true, cut = null), 0, second,
         )
-        assertEquals("nothing answered the boundary, so no unit is carried", 0, quietStages.seamCalls)
-        assertFalse("the page is finished as it is", quiet.unitMissing)
-        assertTrue("and nothing was stored for a unit", SeamLayers(repo.files).read(first.file).isEmpty())
+        assertEquals("nothing answered the boundary, and the unit is built", 1, quietStages.seamCalls)
+        assertFalse("the page is finished", quiet.unitMissing)
     }
 
     /**
@@ -212,7 +215,7 @@ class SeamPageWiringTest {
         assertTrue(
             "the line names both pages and says what the run does",
             lines.single().contains("boundary 0/1") && lines.single().contains("not judged") &&
-                lines.single().contains("dropped as it is today"),
+                lines.single().contains("built as it is today"),
         )
     }
 
@@ -478,9 +481,9 @@ class SeamPageWiringTest {
 
         override suspend fun detectWithSeam(
             bitmap: Bitmap, cfg: TranslateConfig, ignore: List<IntRect>, seamBailedOut: MutableList<IntRect>?,
-            seamOwned: MutableList<TextRegion>?,
+            seamAll: MutableList<TextRegion>?,
         ): List<TextRegion> {
-            taken?.let { seamOwned?.add(it) }
+            taken?.let { seamAll?.add(it) }
             return detect(bitmap, cfg)
         }
 

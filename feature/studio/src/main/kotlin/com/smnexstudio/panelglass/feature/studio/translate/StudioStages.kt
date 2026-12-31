@@ -57,8 +57,8 @@ interface StudioStages {
      */
     suspend fun detectWithSeam(
         bitmap: Bitmap, cfg: TranslateConfig, ignore: List<IntRect>, seamBailedOut: MutableList<IntRect>?,
-        /** Where the boxes the page gave up are reported: the regions the unit carries, which the page no longer lists. */
-        seamOwned: MutableList<TextRegion>? = null,
+        /** Where every region the reader found is reported, in reading order, before the exclusion: see [detect]. */
+        seamAll: MutableList<TextRegion>? = null,
     ): List<TextRegion> = detect(bitmap, cfg)
 
     /**
@@ -132,8 +132,8 @@ class PipelineStages @Inject constructor(
     override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig) = pipeline.detectStudioPage(bitmap, cfg)
     override suspend fun detectWithSeam(
         bitmap: Bitmap, cfg: TranslateConfig, ignore: List<IntRect>, seamBailedOut: MutableList<IntRect>?,
-        seamOwned: MutableList<TextRegion>?,
-    ) = pipeline.detectStudioPage(bitmap, cfg, ignore, seamBailedOut, seamOwned)
+        seamAll: MutableList<TextRegion>?,
+    ) = pipeline.detectStudioPage(bitmap, cfg, ignore, seamBailedOut, seamAll)
     override suspend fun translateWithSeam(
         bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>,
         chapterId: Long?, seam: com.smnexstudio.panelglass.core.engine.SeamJob?,

@@ -611,7 +611,7 @@ class StudioTranslator @Inject constructor(
         for ((i, page) in toRead.withIndex()) {
             ready(ChapterRun(chapterId, RunPhase.READING, i, toRead.size), at = placeOf.getValue(page.id))
             val place = placeOf.getValue(page.id)
-            var found: List<SeamAmbiguity.Detected>? = null
+            var found: ReadBoxes? = null
             pageWork {
                 // The wall clock, not [now]: the run's own accounting can be swapped by a test, and a measurement that
                 // moved that clock would change the number it is measuring.
@@ -620,16 +620,26 @@ class StudioTranslator @Inject constructor(
                 else readPage(page, cfg, read, seams, place)
                 readMs += System.currentTimeMillis() - started
             }
-            found?.let { boxes ->
+            found?.let { read ->
                 seams?.let { s ->
-                    s.boxes[place] = boxes
+                    s.boxes[place] = read
                     // The boundary above this page is answered now, with both pages read: this page is the one below it.
                     val above = place - 1
                     val work = s.plan.workFor(above)
                     if (work != null && work.ambiguous && s.plan.judgedCut(above) == null) {
-                        val aboveBoxes = s.boxes[above]
-                        if (aboveBoxes != null) {
-                            s.plan.judge(above, SeamAmbiguity.isCut(work, aboveBoxes, boxes))
+                        val aboveRead = s.boxes[above]
+                        if (aboveRead != null) {
+                            val cut = SeamAmbiguity.isCut(
+                                work, aboveRead.detected(), read.detected(), cfg.sfxMode != SfxMode.SKIP,
+                            )
+                            s.plan.judge(above, cut)
+                            // Not a cut: the unit is not carried, so the boxes it took go back to their pages, in the
+                            // order the reader gave them. The read pass finishes before any page's request, so the
+                            // page's own call still sees its whole list.
+                            if (!cut) {
+                                restoreBoxes(chapterPages[above], aboveRead, cfg)
+                                restoreBoxes(page, read, cfg)
+                            }
                         }
                     }
                     // One page's boxes are enough: the boundary below this one is answered when the page below is read.
@@ -1286,13 +1296,14 @@ class StudioTranslator @Inject constructor(
         val dropped = HashSet<Int>()
 
         /**
-         * What the reader found on a page this pass read: every box, the ones the page kept and the ones the unit took.
+         * What the reader found on a page this pass read, in the page's own order.
          *
          * Kept here rather than read back from the store because the store no longer holds the boxes the unit owns - the
-         * page gave them up - and those are exactly the boxes an ambiguous boundary is asked about. A page's entry is
-         * dropped as soon as the boundary above it is answered, so the pass holds two pages at most.
+         * page gave them up - and those are exactly the boxes an ambiguous boundary is asked about. The same list is
+         * what a boundary that turns out not to be a cut gives back to the page, in its own reading order. A page's entry
+         * is dropped as soon as the boundary above it is answered, so the pass holds two pages at most.
          */
-        val boxes = HashMap<Int, List<SeamAmbiguity.Detected>>()
+        val boxes = HashMap<Int, ReadBoxes>()
 
         /** The units a merge on [place] invalidates: every host whose box this page gave up. */
         fun unitsOf(place: Int): Set<Int> = hostsOf[place] ?: setOf(place)
@@ -1434,7 +1445,7 @@ class StudioTranslator @Inject constructor(
     internal suspend fun readPage(
         page: StudioPage, cfg: TranslateConfig, read: Boolean,
         seams: ChapterSeams? = null, place: Int = -1,
-    ): List<SeamAmbiguity.Detected>? {
+    ): ReadBoxes? {
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
         if (loaded == null) {
             repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))
@@ -1446,9 +1457,9 @@ class StudioTranslator @Inject constructor(
         // image on a page the loader halved.
         val ignore = seams?.plan?.ignoreFor(place).orEmpty().map { it.scale(loaded.scale) }
         val merged = ArrayList<IntRect>()
-        // The regions the page gives up to a seam unit: the boxes it no longer lists, and the ones a boundary's verdict
-        // still has to see.
-        val owned = ArrayList<TextRegion>()
+        // Every region the reader found, in reading order, before the unit's own are taken out: what the page gets back
+        // when the boundary above it is not a cut.
+        val all = ArrayList<TextRegion>()
         // A re-read decides this page's seams again, and the units stored beside it belong to the reading that just went.
         // The ones this run asks again are forgotten here and written by it; the rest - a unit whose other page this run
         // does not read, so nothing will replace it - go from both of their pages and stay unfinished, because half a
@@ -1460,7 +1471,7 @@ class StudioTranslator @Inject constructor(
         }
         val regions = try {
             val found = if (ignore.isEmpty()) stages.detect(loaded.bitmap, cfg)
-            else stages.detectWithSeam(loaded.bitmap, cfg, ignore, merged, owned)
+            else stages.detectWithSeam(loaded.bitmap, cfg, ignore, merged, all)
             if (merged.isNotEmpty()) seams?.dropped?.addAll(seams.unitsOf(place))
             found.map { RegionScale.scale(it, 1f / loaded.scale) }
         } catch (e: UnreadableCrops) {
@@ -1477,9 +1488,10 @@ class StudioTranslator @Inject constructor(
         val latest = repo.getPage(page.id) ?: return null
         val stagesNow = latest.stages - CLEARED_BY_READING + StudioStage.DETECTED + (if (read) setOf(StudioStage.READ) else emptySet())
         repo.saveDetection(latest.copy(stages = stagesNow, failed = null), bubblesOf(page.id, regions, SfxRenderer.modeOf(cfg.sfxMode)))
-        // Everything the reader found, in page pixels: what the page keeps and what the unit took.
-        return regions.map { SeamAmbiguity.Detected(it.kind, it.bbox) } +
-            owned.map { SeamAmbiguity.Detected(it.kind, it.bbox.scale(1f / loaded.scale)) }
+        // Everything the reader found, in page pixels, in the page's own order: the kept list and the list that the
+        // unit's boxes were taken from.
+        val before = if (all.isEmpty()) regions else all.map { RegionScale.scale(it, 1f / loaded.scale) }
+        return ReadBoxes(regions, before)
     }
 
     private suspend fun ocrRegion(bubble: Bubble, loaded: LoadedPage, cfg: TranslateConfig): Bubble {
@@ -1495,7 +1507,7 @@ class StudioTranslator @Inject constructor(
     }
 
     /** For a text engine, OCR the existing regions instead of detecting new bubbles and losing their identity. */
-    private suspend fun readExistingRegions(page: StudioPage, cfg: TranslateConfig): List<SeamAmbiguity.Detected>? {
+    private suspend fun readExistingRegions(page: StudioPage, cfg: TranslateConfig): ReadBoxes? {
         val stored = repo.bubbleList(page.id)
         val sources = stored.filter { bubble ->
             !bubble.ignored && bubble.translationOwner == TranslationOwner.AUTO &&
@@ -1515,8 +1527,10 @@ class StudioTranslator @Inject constructor(
         }
         repo.saveChapterTranslationStep(page.id, StudioStage.READ, refreshed)
         // A page an earlier run detected gives up the same boxes, and its stored list no longer holds the ones the unit
-        // took. The rows read at the top of this call are what there is to ask about then - one query, not two.
-        return stored.mapNotNull { b -> b.region?.bbox?.let { SeamAmbiguity.Detected(b.kind, it) } }
+        // took. The rows read at the top of this call are what there is to ask about then - one query, not two - and a
+        // page nothing was taken from is its own list, so nothing is given back.
+        val boxes = stored.mapNotNull { it.region }
+        return ReadBoxes(boxes, boxes)
     }
 
     /** Translates one page's automatic text; the saved rows, in page order, supply continuity to the next page. */
@@ -1538,7 +1552,7 @@ class StudioTranslator @Inject constructor(
         // one of the two pages; art crossing a join belongs to its page. The answer was asked at the end of the read pass,
         // where both pages' balloons are in hand, and is read here: a boundary nothing answered keeps the behaviour it has
         // today and the run says so in its log.
-        val crossingsAreArt = work != null && work.ambiguous && seams?.plan?.judgedCut(place) != true
+        val crossingsAreArt = work != null && work.ambiguous && seams?.plan?.judgedCut(place) == false
         val unit = work?.takeIf { crop != null && place !in (seams?.dropped ?: emptySet<Int>()) && !crossingsAreArt }
         val unitId = unit?.let {
             "${SEAM_ITEM_ID}${page.id}:${it.tight.left},${it.tight.top},${it.tight.width}x${it.tight.height}"
@@ -1905,6 +1919,26 @@ class StudioTranslator @Inject constructor(
         }
     }
 
+    /** What one page's reading found: what it kept, and every box it found before the unit's were taken out. */
+    internal class ReadBoxes(val kept: List<TextRegion>, val all: List<TextRegion>) {
+        /** The boxes a boundary's verdict is asked about, with the kind and the balloon the reader gave each. */
+        fun detected(): List<SeamAmbiguity.Detected> =
+            all.map { SeamAmbiguity.Detected(it.kind, it.bbox, it.container) }
+    }
+
+    /**
+     * Puts a page's own boxes back after a boundary turned out not to be a cut.
+     *
+     * The page gave its half of the element up to the unit, and the unit is not carried: left as it is, that line would
+     * be read by neither - the page no longer lists it and nothing else asks for it. The list is the one the reader
+     * found, in its own order, so the page's context and its positions are what they would have been.
+     */
+    private suspend fun restoreBoxes(page: StudioPage?, read: ReadBoxes, cfg: TranslateConfig) {
+        if (page == null || read.all == read.kept) return
+        val latest = repo.getPage(page.id) ?: return
+        repo.saveDetection(latest, bubblesOf(page.id, read.all, SfxRenderer.modeOf(cfg.sfxMode)))
+    }
+
     /**
      * What a run says about an ambiguous boundary nothing answered.
      *
@@ -1917,7 +1951,7 @@ class StudioTranslator @Inject constructor(
             val host = chapterPages.getOrNull(place) ?: return@mapNotNull null
             val below = chapterPages.getOrNull(place + 1) ?: return@mapNotNull null
             "seam: boundary ${host.index}/${below.index} was not judged (page ${below.index} was not read this run); " +
-                "the unit is dropped as it is today"
+                "the unit is built as it is today"
         }
 
     /**

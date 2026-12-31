@@ -19,8 +19,8 @@ data class SeamPageWork(
      * Kept with the unit because the ambiguous verdict is answered later than the scan - once both pages have been read
      * and their own bubbles are known - and the answer needs the crossings, not only the line.
      */
-    val crossings: List<IntRect> = emptyList(),
-    /** More than one line crossed: a cut only when one of [crossings] sits inside a detected bubble. */
+    val crossings: List<SeamCrossingInk> = emptyList(),
+    /** More than one line crossed: a cut only when the ink of one of [crossings] sits in something the run will letter. */
     val ambiguous: Boolean = false,
 )
 
@@ -111,7 +111,7 @@ fun planChapterSeams(
             band = band,
             tight = tightBand(unit.line, band, marginPx),
             unit = unit,
-            crossings = candidate.verdict.components.map { it.rect },
+            crossings = candidate.verdict.components.map { SeamCrossingInk(it.rect, it.pixels) },
             ambiguous = candidate.verdict.kind == SeamVerdict.Kind.AMBIGUOUS,
         )
         ignoreRegion(unit.line, band, above = true)?.let { ignores.getOrPut(aboveIndex) { ArrayList() } += it }
