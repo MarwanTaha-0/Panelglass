@@ -598,11 +598,7 @@ object SeamDetector {
                 regions[j].pixels.size < regions[i].pixels.size
             ) holeArea[i] += regions[j].pixels.size
         }
-        fun solidity(i: Int): Float {
-            val area = regions[i].pixels.size
-            val holes = holeArea[i]
-            return if (area + holes == 0) 0f else area.toFloat() / (area + holes)
-        }
+        fun solidity(i: Int): Float = solidityOf(regions[i].pixels.size, holeArea[i])
         // Rule 1, the veto: a surface for a smaller neighbour whose boundary mostly leans on it - and solid enough to
         // be one, so an outlined letter cannot claim surface status for its own counter.
         val surface = HashSet<Int>()
@@ -728,13 +724,23 @@ object SeamDetector {
     private const val ENCLOSED_SHARE = 0.99f
 
     /**
+     * The share of its own shape a region fills once the holes it encloses are counted with it.
+     *
+     * A ring glyph is a thin stroke around a counter and falls well below one; a panel with lettering on it stays near
+     * one. It is the arithmetic the surface rule is gated on, kept out of the classification so the gate can be tested
+     * on both sides of its threshold: no band separates on it, because the gate is inert over the corpus.
+     */
+    internal fun solidityOf(area: Int, holes: Int): Float =
+        if (area + holes == 0) 0f else area.toFloat() / (area + holes)
+
+    /**
      * How much of its own shape a region must fill before it can be a surface rather than an outline.
      *
      * A defensive guard, and inert on the corpus: at 0.75 nothing moves against 0.60 over the 451 boundaries, and it has
      * not been validated against a labelled set. It is kept because it costs nothing and stops an outlined letter from
      * claiming the surface status its own counter would otherwise give it. Do not present it as a measured threshold.
      */
-    private const val SOLID_MIN = 0.75f
+    internal const val SOLID_MIN = 0.75f
 
     /** The share of the band below which a region is a speck, not a mark. */
     private const val NOISE_SHARE = 0.001f

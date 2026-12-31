@@ -47,7 +47,7 @@ internal val twoLines = SeamLineMapper { crossings ->
  * cuts a letter's horizontal stroke.
  */
 
-/** A line long enough to own a unit: the floor is six characters and this is seven. */
+/** A line long enough to own a unit: the floor is four characters and this is seven. */
 private const val LONG = "こんにちは世界"
 
 class SeamDetectorTest {
@@ -189,36 +189,20 @@ class SeamDetectorTest {
     }
 
     /**
-     * The solidity gate separates on both sides: a holder with a small hole is a surface, a holder whose hole fills most
-     * of it is not.
+     * The gate's own arithmetic, on the two sides it separates.
      *
-     * A surface supports what leans on it, and a region that is mostly hole is an outline around its hole rather than
-     * something anything can sit on. The gate is inert on the corpus (0.60 and 0.75 move nothing over the 451
-     * boundaries), so this is the only place the two sides are pinned: a change to how a region's components are counted
-     * would move one of these two bands and nothing else would notice.
+     * A region that is mostly its own hole is an outline around that hole rather than something anything can sit on, and
+     * it is not a surface however much of a neighbour's boundary leans on it. This is the gate's only test and it is a
+     * test of the arithmetic: the gate is inert over the 451 boundaries of the corpus, so no band can separate on it, and
+     * a band fixture written to try would be reading the band's other rules, not this one.
      */
     @Test
-    fun aHoleThatFillsItsHolderLeavesItNoSurface() {
-        val w = 200
-        // A bright ground with a dark hole in the middle of it: a quarter of it, then two thirds of it.
-        fun bandsWithHole(holeLeft: Int, holeRight: Int) =
-            SeamDetector.bandsOf(
-                EdgeImage(w, 64, strip(w).also { for (y in 56..63) for (x in holeLeft until holeRight) it[y * w + x] = 20 }),
-                EdgeImage(w, 64, strip(w).also { for (y in 0..7) for (x in holeLeft until holeRight) it[y * w + x] = 20 }),
-                config,
-            )
-        val smallHole = bandsWithHole(80, 120)
-        val bigHole = bandsWithHole(20, 180)
-        val small = smallHole.regions.filter { it.pixels.isNotEmpty() }
-        val big = bigHole.regions.filter { it.pixels.isNotEmpty() }
-        assertTrue(
-            smallHole.background.any { i -> small.first { it.index == i }.median > 200 },
-            "a small hole leaves the paper a surface: ${smallHole.background.size} background region(s)",
-        )
-        assertTrue(
-            bigHole.background.none { i -> big.first { it.index == i }.median > 200 },
-            "a hole that fills most of the ground leaves it no surface: ${bigHole.background.size} background region(s)",
-        )
+    fun aHolderMostlyMadeOfItsHoleIsNotSolid() {
+        val tenth = SeamDetector.solidityOf(area = 900, holes = 100)
+        val nineTenths = SeamDetector.solidityOf(area = 100, holes = 900)
+        assertTrue(tenth >= SeamDetector.SOLID_MIN, "a tenth of it in holes is solid: $tenth")
+        assertFalse(nineTenths >= SeamDetector.SOLID_MIN, "nine tenths of it in holes is not: $nineTenths")
+        assertFalse(SeamDetector.solidityOf(area = 0, holes = 0) >= SeamDetector.SOLID_MIN, "nothing at all is not solid")
     }
 
     /** Lettering drawn on the panel is the element, whichever polarity it is. */
