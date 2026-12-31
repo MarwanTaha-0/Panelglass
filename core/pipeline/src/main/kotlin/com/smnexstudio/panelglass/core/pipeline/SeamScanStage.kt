@@ -22,13 +22,10 @@ import com.smnexstudio.panelglass.core.ocr.seam.readEdge
  * across asks ownership what it is. It produces seam candidates with their ownership answer and nothing else: the caller
  * owns the keys, the records and the storage.
  *
- * **Inert while [config] is unset**, which is what the app holds today: [scan] returns nothing, no page is read, and the
- * chapter translates exactly as it did before this module existed. Switching the module on is a config change, not a
- * code change.
- *
- * TODO(seam wiring, step 2 of the plan): the text detector. [SeamTextSource] is the app's text detection - the comic
- * text detector, its missed-text pass and the ML Kit backstop - and it needs the model assets and an Android runtime,
- * so it cannot be built here. Until it is wired, a scan runs with no text source and every crossing reads as art.
+ * **Inert while [config] is unset**: [scan] returns nothing, no page is read, and the chapter translates exactly as it
+ * did before this module existed. The app builds it with [SeamConfig.PROVISIONAL] and [SeamOwnershipConfig.PROVISIONAL]
+ * and hands it [DetectorSeamTextSource] as its text source, so a scan on a device is the whole pass - but only when the
+ * user's seam switch is on: with the switch off the chapter's seams are never asked for and nothing here runs.
  */
 class SeamScanStage(
     private val config: SeamConfig,
@@ -164,7 +161,7 @@ class SeamScanStage(
         return out
     }
 
-    /** Until the detector is wired: nothing is text, so every crossing is art and no unit is produced. */
+    /** A scan with no text source at all: nothing is text, so every crossing reads as art and no unit is produced. */
     private object NO_TEXT : SeamTextSource {
         override fun lines(above: com.smnexstudio.panelglass.core.ocr.seam.EdgeImage, below: com.smnexstudio.panelglass.core.ocr.seam.EdgeImage) =
             emptyList<com.smnexstudio.panelglass.core.ocr.seam.SeamTextLine>()
