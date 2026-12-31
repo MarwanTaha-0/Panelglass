@@ -15,9 +15,10 @@ private const val LONG = "こんにちは世界"
 /**
  * The ownership pass: which detected seams own a unit of their own.
  *
- * The seams here are drawn and the text source is a stub, so each test is one rule and nothing else: a line across the
- * seam owns it, a seam with no line owns nothing, two lines split by the row own it, a descender owns it from a box that
- * stops short, and sound effects are carried only when the setting says so and the missed-text pass found them.
+ * The seams here are drawn and the text source is a stub, so each test is one rule and nothing else: a line whose ink
+ * crosses the seam owns it, a seam with no line owns nothing, two lines split by the row own it, a tail under a box that
+ * stops short owns nothing, and sound effects are carried only when the setting says so and the missed-text pass found
+ * them.
  */
 class SeamOwnershipTest {
 
@@ -188,13 +189,14 @@ class SeamOwnershipTest {
      * A short line does not refuse the boundary while a longer one is beside it.
      *
      * The floor is about the line the unit carries, not about whichever line the source reported first: a marks-only box
-     * sitting on the seam refused the whole unit with a full line of text right next to it.
+     * sitting on the seam refused the whole unit with a full line of text right next to it. The marks' box crosses the
+     * row here and still carries nothing, because no ink of it does - a box is not a line.
      */
     @Test
     fun aShortLineDoesNotRefuseALongerOneBesideIt() {
         val (above, below, candidate) = crossingSeam()
-        val marks = IntRect(10, 60, 30, 63)
-        val line = IntRect(80, 30, 130, 58)
+        val marks = IntRect(10, 60, 30, 70)
+        val line = IntRect(80, 50, 130, 70)
         val texts = mapOf(marks to "!!", line to LONG)
         val source = object : SeamTextSource {
             override fun lines(above: EdgeImage, below: EdgeImage) =
@@ -210,14 +212,20 @@ class SeamOwnershipTest {
         assertEquals(line, result.unit!!.line)
     }
 
-    /** A descender: the box stops well above the seam, but the line's own ink crosses it. */
+    /**
+     * A descender: the box stops well above the seam and the line's ink hangs below it.
+     *
+     * A tail is a mark on the page it hangs on, not text the next page is missing. The line is wholly on one page, so it
+     * owns nothing and the two pages keep their boxes as ordinary bubbles - building a unit for it would put a
+     * translation of a line that is entirely on the upper page over the lower one.
+     */
     @Test
-    fun aDescenderWhoseBoxStopsAboveTheSeamOwnsIt() {
+    fun aTailUnderItsBoxOwnsNothing() {
         val (above, below, candidate) = crossingSeam()
         val wellAbove = IntRect(85, 30, 125, 58)
         val result = SeamOwnership.decide(candidate, above, below, own, source(wellAbove))
-        assertNotNull(result.unit, result.reason)
-        assertEquals(SeamUnitSource.GLYPH_INK, result.unit!!.source)
+        assertNull(result.unit, "a tail under a box that stops short owns nothing: ${result.reason}")
+        assertTrue(result.reason.contains("art"), result.reason)
     }
 
     /** Sound effects are artwork unless they are carried, whatever the missed-text pass found. */
