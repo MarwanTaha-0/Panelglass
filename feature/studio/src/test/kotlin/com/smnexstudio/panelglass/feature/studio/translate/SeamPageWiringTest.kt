@@ -17,6 +17,8 @@ import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
 import com.smnexstudio.panelglass.core.engine.Reading
 import com.smnexstudio.panelglass.core.engine.SeamJob
+import com.smnexstudio.panelglass.core.engine.TranslatedItem
+import com.smnexstudio.panelglass.core.engine.TranslateRequest
 import com.smnexstudio.panelglass.core.engine.TranslationEngine
 import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Bubble
@@ -43,6 +45,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -81,10 +84,19 @@ class SeamPageWiringTest {
         root.deleteRecursively()
     }
 
-    private suspend fun chapter(count: Int = 2): List<StudioPage> {
+    private suspend fun chapter(count: Int = 2, pictures: Boolean = false): List<StudioPage> {
         val pages = (1..count).map { n ->
             val (rel, dir) = repo.files.newPageDir()
-            File(dir, "original.png").writeText("p$n")
+            val file = File(dir, "original.png")
+            // A real picture when the test decodes one (a band cut from two pages), text otherwise: the loader below
+            // fakes the decode, and only the band path reads the file itself.
+            if (pictures) {
+                val bitmap = Bitmap.createBitmap(200, 300, Bitmap.Config.ARGB_8888)
+                file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                bitmap.recycle()
+            } else {
+                file.writeText("p$n")
+            }
             StudioPage(chapterId = 0, index = n - 1, file = "$rel/original.png", width = 200, height = 300)
         }
         val id = repo.import(ImportTarget.NewManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN), Chapter(mangaId = 0)), pages)
@@ -285,6 +297,29 @@ class SeamPageWiringTest {
         assertEquals("and its lower half beside the page below it", unitId(second, tightB), SeamLayers(repo.files).read(third.file).single().id)
     }
 
+    /**
+     * His press on a unit that has no line: one call of its own, and the line lands beside the page that hosts it.
+     *
+     * This is the only path that makes a call for a unit alone. The band is rebuilt from the row, so the chapter is not
+     * scanned again, and the row stops being unfinished.
+     */
+    @Test fun aUnitRetriedOnItsOwnGetsItsLine() = runBlocking<Unit> {
+        val pages = chapter(2, pictures = true)
+        val first = pages[0]
+        val second = pages[1]
+        val tight = IntRect(10, 10, 60, 40)
+        val stages = SeamStages()
+        repo.recordSeamFailure(
+            first, second, unitId(first, tight), "seam: no line in 5 replies", null, tight, 200, 40, 20, 300,
+        )
+
+        val ok = StudioTranslator(repo, stages, Loader, WorkingResolver, settings).retryUnit(first.id, unitId(first, tight))
+
+        assertTrue("the unit was asked on its own and answered", ok)
+        assertEquals("the line is stored beside the page that hosts it", "EN:ごめん", SeamLayers(repo.files).read(first.file).single().target)
+        assertNull("and the row is not unfinished any more", repo.seamRow(first.id, unitId(first, tight))!!.failed)
+    }
+
     /** The page's own call, with a seam riding on it when it carries one. */
     private class SeamStages(
         private val cached: Boolean = false,
@@ -339,6 +374,16 @@ class SeamPageWiringTest {
     private object Loader : PageLoader {
         override fun load(file: File, budgetPixels: Int) =
             LoadedPage(Bitmap.createBitmap(200, 300, Bitmap.Config.ARGB_8888), 1f)
+    }
+
+    /** A resolver that answers with an engine: what a chapter with a usable engine looks like to the translator. */
+    private object WorkingResolver : EngineResolver {
+        override suspend fun resolveSelected(): EngineResolution = error("the Studio resolves the engine it was given")
+        override suspend fun resolve(id: EngineId): EngineResolution = EngineResolution.Ready(object : TranslationEngine {
+            override val id = id
+            override val acceptsImages = false
+            override suspend fun translate(req: TranslateRequest): List<TranslatedItem> = error("not called")
+        })
     }
 
     private object NoResolver : EngineResolver {

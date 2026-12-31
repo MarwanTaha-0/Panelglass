@@ -16,6 +16,8 @@ import com.smnexstudio.panelglass.core.pipeline.SeamScanStage
 import com.smnexstudio.panelglass.core.engine.Reading
 import com.smnexstudio.panelglass.core.engine.SeamJob
 import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Rect
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
@@ -51,6 +53,7 @@ import com.smnexstudio.panelglass.core.model.SfxEditMode
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.render.SfxRenderer
 import com.smnexstudio.panelglass.feature.studio.StorageSpace
+import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.model.LegacyTranslations
@@ -1666,6 +1669,72 @@ class StudioTranslator @Inject constructor(
             }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be recorded (${it.javaClass.simpleName})") }
         }
         RunLog.add("seam: the unit on page ${page.index} has no line; the page is in the unfinished pages")
+    }
+
+    /**
+     * One unit, asked on its own: his answer to a row that has no line.
+     *
+     * This is the only path that makes a call for a unit alone, and his press is what starts it. The band is rebuilt from
+     * the row itself - the bottom of the page above, the top of the page below, joined - so nothing has to be scanned
+     * again, and the line is read off that band by the reader every bubble goes through. The answer is stored once, under
+     * the unit's own id, beside its host page, and the row stops being unfinished.
+     *
+     * False when there is nothing to ask with: no page, no row, no engine, or a band the crop no longer fits.
+     */
+    suspend fun retryUnit(hostPageId: Long, unitId: String): Boolean = one.withLock {
+        val host = repo.getPage(hostPageId) ?: return@withLock false
+        val row = repo.seamRow(hostPageId, unitId) ?: return@withLock false
+        val below = repo.getPage(row.belowPageId) ?: return@withLock false
+        // A chapter whose engine cannot be resolved has nothing to ask with, and that is not a crash on his press.
+        val cfg = (runCatching { setup(host.chapterId) }.getOrNull() as? Setup.Ready)?.cfg ?: return@withLock false
+        val band = bandBitmap(host, below, row) ?: return@withLock false
+        try {
+            val box = IntRect(row.boxLeft, row.boxTop, row.boxRight, row.boxBottom).clamp(band.width, band.height)
+            if (box.width <= 0 || box.height <= 0) return@withLock false
+            val line = stages.read(band, box, cfg, RegionKind.ENCLOSED).text.trim().ifBlank { null }
+                ?: return@withLock false
+            val region = TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = line, seam = true)
+            val out = stages.translate(band, listOf(region), cfg, emptyList(), chapterId = host.chapterId)
+            val target = out.translations.firstOrNull()?.takeIf { it.isNotBlank() } ?: return@withLock false
+            val pixels = IntArray(band.width * band.height)
+            band.getPixels(pixels, 0, band.width, 0, 0, band.width, band.height)
+            repo.saveSeam(host, below, SeamLayer(
+                id = unitId, box = listOf(box.left, box.top, box.right, box.bottom),
+                bandWidth = band.width, bandRows = band.height, seamRow = row.seamRow,
+                abovePageHeight = row.abovePageHeight, source = line, target = target,
+                fillColor = fillColour(pixels, box.width, box.height), tgt = cfg.tgt.code,
+            ))
+            repo.clearSeamFailure(hostPageId, unitId)
+            RunLog.add("seam: the unit of page ${host.index} was asked on its own and has a line")
+            true
+        } finally {
+            band.recycle()
+        }
+    }
+
+    /** The band a row describes, cut from the two pages' own files: the bottom of the page above, the top of the below. */
+    private fun bandBitmap(host: StudioPage, below: StudioPage, row: SeamRow): Bitmap? {
+        val above = runCatching { BitmapFactory.decodeFile(repo.files.file(host.file).absolutePath) }.getOrNull() ?: return null
+        val under = runCatching { BitmapFactory.decodeFile(repo.files.file(below.file).absolutePath) }.getOrNull()
+        if (under == null) { above.recycle(); return null }
+        try {
+            val aboveRows = row.seamRow.coerceAtMost(above.height).coerceAtLeast(0)
+            val belowRows = (row.bandRows - row.seamRow).coerceAtMost(under.height).coerceAtLeast(0)
+            val width = minOf(row.bandWidth, above.width, under.width)
+            if (width <= 0 || aboveRows + belowRows <= 0) return null
+            val band = Bitmap.createBitmap(width, aboveRows + belowRows, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(band)
+            canvas.drawBitmap(
+                above, Rect(0, above.height - aboveRows, width, above.height), Rect(0, 0, width, aboveRows), null,
+            )
+            canvas.drawBitmap(
+                under, Rect(0, 0, width, belowRows), Rect(0, aboveRows, width, aboveRows + belowRows), null,
+            )
+            return band
+        } finally {
+            above.recycle()
+            under.recycle()
+        }
     }
 
     /**

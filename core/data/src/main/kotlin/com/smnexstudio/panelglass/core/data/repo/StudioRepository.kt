@@ -221,6 +221,19 @@ class StudioRepository @Inject constructor(
         }
     }
 
+    /** One unit's row, as the page that hosts it and its own id name it. */
+    suspend fun seamRow(hostPageId: Long, unitId: String): SeamRow? = seamDao.unit(hostPageId, unitId)
+
+    /**
+     * The unit has a line now: its failure and its count are forgotten, and it is not an unfinished item any more.
+     *
+     * The row stays - it is what the export and the chapter's gate read - and its line lives in the layer beside the page.
+     */
+    suspend fun clearSeamFailure(hostPageId: Long, unitId: String) {
+        val row = seamDao.unit(hostPageId, unitId) ?: return
+        seamDao.update(row.copy(failed = null, attempts = 0, at = System.currentTimeMillis()))
+    }
+
     /** He answered for one unit: it leaves the unfinished list, and the export draws nothing for it. */
     suspend fun acceptSeam(id: Long) {
         seamDao.row(id)?.let { seamDao.update(it.copy(accepted = true, at = System.currentTimeMillis())) }
