@@ -1,6 +1,10 @@
 package com.smnexstudio.panelglass.core.pipeline
 
+import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
 import com.smnexstudio.panelglass.core.ocr.seam.SeamCandidate
+import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
+import com.smnexstudio.panelglass.core.ocr.seam.bandCrop
+import com.smnexstudio.panelglass.core.ocr.seam.EdgeImage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnership
 import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
@@ -58,6 +62,47 @@ class SeamScanStage(
             hits += SeamHit(candidate, decided)
         }
         return hits
+    }
+
+    /**
+     * The crop each host page's unit needs, as pixels, in the page's own order.
+     *
+     * The crop is cut from the same joined band the unit was decided on: the two strips are read again here rather than
+     * held from the scan, because a chapter of any length must not keep 88 bands in memory. A band that cannot be read a
+     * second time produces no crop, and the caller turns that page's unit off rather than sending an empty one.
+     */
+    fun crops(pages: List<SeamPage>, plan: SeamChapterPlan, hits: List<SeamHit>): Map<Int, IntArray> {
+        if (plan.isEmpty) return emptyMap()
+        val indexOf = HashMap<SeamPage, Int>()
+        pages.forEachIndexed { i, page -> indexOf[page] = i }
+        val byIndex = hits.associateBy { indexOf[it.candidate.above] }
+        val out = HashMap<Int, IntArray>()
+        for (pageIndex in pages.indices) {
+            val work = plan.workFor(pageIndex) ?: continue
+            val hit = byIndex[pageIndex] ?: continue
+            val above = readEdge(hit.candidate.above.file, fromBottom = true, rows = config.stripRows) ?: continue
+            val below = readEdge(hit.candidate.below.file, fromBottom = false, rows = config.stripRows) ?: continue
+            val joined = join(above, below, work.band)
+            out[pageIndex] = bandCrop(joined, work.band, work.tight)
+        }
+        return out
+    }
+
+    /** The two strips as one band, in the order [splitAtSeam] and [bandCrop] read it. */
+    private fun join(above: EdgeImage, below: EdgeImage, band: SeamBandGeometry): IntArray {
+        val aboveRows = band.seamRowInBand.coerceAtMost(above.height)
+        val belowRows = (band.rows - aboveRows).coerceAtMost(below.height)
+        val out = IntArray(band.width * band.rows)
+        for (y in 0 until aboveRows) {
+            val src = (above.height - aboveRows + y) * above.width
+            for (x in 0 until band.width) out[y * band.width + x] = above.pixels[src + x]
+        }
+        for (y in 0 until belowRows) {
+            val src = y * below.width
+            val dst = (aboveRows + y) * band.width
+            for (x in 0 until band.width) out[dst + x] = below.pixels[src + x]
+        }
+        return out
     }
 
     /** Until the detector is wired: nothing is text, so every crossing is art and no unit is produced. */
