@@ -102,7 +102,10 @@ object SeamAmbiguity {
         for (crossing in work.crossings) {
             val d = judge(work.band, crossing, above, below, sfxTranslated)
             if (d.cut) return d.copy(components = work.crossings.size, height = heightShare(crossing, work.band))
-            if (d.why == Why.LENGTH_SKIP || d.why == Why.CONFIG_VETO) skipped = d
+            // Any crossing that answered keeps its answer, including the one that says where the ink is and still builds
+            // nothing: a balloon holding no letters is [Why.CONTAINER] with a cut of false, and the pass reads that word
+            // to know which floor to apply. Only a crossing that found no holder at all leaves the initial answer.
+            if (d.why != Why.NO_CROSSING) skipped = d
         }
         return skipped.copy(components = work.crossings.size, height = heightShare(work.crossings.first(), work.band))
     }
