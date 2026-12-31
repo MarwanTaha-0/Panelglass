@@ -9,7 +9,7 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
 
-/** A line long enough to own a unit: the floor is [SeamOwnership.MIN_UNIT_CHARS], and this is seven characters. */
+/** A line of ordinary dialogue: long enough that the read pass' floor never comes into it. */
 private const val LONG = "こんにちは世界"
 
 /**
@@ -51,25 +51,22 @@ class SeamOwnershipTest {
     }
 
     /**
-     * A line under the floor owns nothing at all: the join carries nothing worth a unit, and the two pages keep their
-     * boxes as ordinary bubbles.
+     * A short line still owns the join here: length is weighed where the balloons are known, not at the join.
      *
-     * The count is of characters, after the width is folded and the whitespace, the punctuation and the symbols are
-     * dropped - so marks alone are nothing, however many of them a page draws.
+     * A balloon carries its lettering at any length, so a line of two characters inside one is a unit. The pass that
+     * reads the pages refuses a short line no balloon holds, and it is the pass that has the balloons - this one has a
+     * strip and the lines on it.
      */
     @Test
-    fun aLineUnderTheFloorOwnsNothing() {
+    fun aShortLineStillOwnsTheJoinHere() {
         val (above, below, candidate) = crossingSeam()
         val line = IntRect(85, 60, 125, 70)
         val two = SeamOwnership.decide(candidate, above, below, own, source(line, text = "おい！"))
-        assertNull(two.unit, "two characters is not a line to carry: ${two.reason}")
-        assertTrue(two.shortLine, two.reason)
+        assertNotNull(two.unit, "two characters is still a unit here: ${two.reason}")
+        assertEquals(line, two.unit!!.line)
+        assertEquals(false, two.shortLine, two.reason)
         val marks = SeamOwnership.decide(candidate, above, below, own, source(line, text = "……！！……！！"))
-        assertNull(marks.unit, "punctuation is not a line: ${marks.reason}")
-        assertTrue(marks.shortLine, marks.reason)
-        val atFloor = SeamOwnership.decide(candidate, above, below, own, source(line, text = "おはようござ"))
-        assertNotNull(atFloor.unit, "six characters is the floor: ${atFloor.reason}")
-        assertEquals(false, atFloor.shortLine, atFloor.reason)
+        assertNotNull(marks.unit, "marks alone are the balloon's lettering, and the read pass decides: ${marks.reason}")
     }
 
     @Test

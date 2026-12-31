@@ -6,6 +6,7 @@ import com.smnexstudio.panelglass.core.render.PageCleaner
 import com.smnexstudio.panelglass.core.ocr.UnreadableCrops
 import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
 import com.smnexstudio.panelglass.core.ocr.seam.SeamConfig
+import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnership
 import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamAmbiguity
@@ -1584,6 +1585,9 @@ class StudioTranslator @Inject constructor(
         // An engine that does not read pictures is sent the unit's line as text, read off the same crop by the app's own
         // OCR - the reader every bubble already goes through. The line then rides the page's own call as one more region.
         var unitText: String? = null
+        // A unit refused for carrying too short a line on art: the page keeps its box, and the run does not record the
+        // unit as one that was asked and came back empty.
+        var refusedShort = false
         if (unit != null && crop != null && stored == null) {
             seamFill = fillColour(crop, unit.tight.width, unit.tight.height)
             if (cfg.readsCrops) {
@@ -1603,7 +1607,20 @@ class StudioTranslator @Inject constructor(
                 // ink was lettering. Nothing here refuses the unit - the number, the text and the box are recorded so a
                 // run on real pages leaves a denominator behind, and a line invented over a drawing is read as the
                 // drawing it was drawn over rather than as a rule that went wrong.
-                if (unitText != null && !insideABalloon(unit.tight, bubbles)) {
+                val held = insideABalloon(unit.tight, bubbles)
+                // A line no balloon holds is a unit only when it is long enough to be read as one. A balloon's lettering
+                // is carried at any length, and the floor lives here rather than at the join because this is the pass
+                // that knows the page's balloons. The unit is left on its page: nothing is sent for it, and the run
+                // says so instead of recording a unit that carries nothing.
+                if (unitText != null && !held && unitText.count { it.isLetterOrDigit() } < SEAM_MIN_LETTERS_OUTSIDE_BALLOON) {
+                    RunLog.add(
+                        "seam: page ${page.index} unit outside a balloon reads " +
+                            "${unitText.count { it.isLetterOrDigit() }} letter(s): left on its page",
+                    )
+                    unitText = null
+                    refusedShort = true
+                }
+                if (unitText != null && !held) {
                     val letters = unitText.count { it.isLetterOrDigit() }
                     if (letters >= SEAM_EXPOSURE_MIN_LETTERS) {
                         val ink = work.crossings.joinToString(",") { "x${it.rect.left}..${it.rect.right}" }
@@ -1650,7 +1667,7 @@ class StudioTranslator @Inject constructor(
             val pair = stored?.let { ContextPair(it.source.ifBlank { SEAM_SOURCE_UNKNOWN }, it.target) }
             // A unit whose crop had no legible text, on a page with nothing else: there is no line to carry, and a page
             // with no line at the join is finished as it is rather than unfinished for it.
-            val empty = unit != null && stored == null && unitRegion == null
+            val empty = unit != null && !refusedShort && stored == null && unitRegion == null
             return PageResult(
                 withSeamPair(context, pair, context.size), fromCache = false, unitMissing = false, unitEmpty = empty,
             )
@@ -2079,8 +2096,14 @@ class StudioTranslator @Inject constructor(
         /** The margin the unit's crop keeps around the element, so a glyph's edge is not cut off. */
         private const val SEAM_CROP_MARGIN_PX = 8
 
-        /** The letters a unit outside a balloon must read before the run records it: the floor a line has to clear. */
-        private const val SEAM_EXPOSURE_MIN_LETTERS = 4
+        /**
+         * The letters a line no balloon holds must have before it is worth a unit: the same floor the ownership pass
+         * names, applied where the balloons are known. A balloon carries its lettering at any length.
+         */
+        private const val SEAM_MIN_LETTERS_OUTSIDE_BALLOON = SeamOwnership.MIN_UNIT_CHARS
+
+        /** The letters that make a recorded exposure worth reading: the same floor, for the same reason. */
+        private const val SEAM_EXPOSURE_MIN_LETTERS = SeamOwnership.MIN_UNIT_CHARS
 
         /** How much of an invented line the run records: enough to recognise it, short of copying a page into a log. */
         private const val SEAM_EXPOSURE_TEXT_MAX = 60

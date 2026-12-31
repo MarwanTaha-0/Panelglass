@@ -63,7 +63,7 @@ data class SeamUnit(val above: SeamPage, val below: SeamPage, val line: IntRect,
 /**
  * The pass's answer: a unit, or why there is none.
  *
- * [shortLine] is the one refusal that is not about ownership: the line did cross the seam, and it is too short to be
+ * [shortLine] is the refusal the read pass makes for a line no balloon holds: the line did cross the seam, and it is too short to be
  * worth a unit of its own. The chapter's log counts them, because a chapter where a dozen were refused is a chapter
  * whose joins were mostly punctuation.
  */
@@ -88,26 +88,28 @@ data class SeamOwnershipResult(val unit: SeamUnit?, val reason: String, val shor
  *    when the missed-text pass actually found it. Nothing is guessed.
  *
  * The text candidates are weighed together rather than one at a time: the one nearest the seam is tried first, and at
- * the same distance a single line beats a pair of them. A candidate under [MIN_UNIT_CHARS] does not refuse the boundary
- * while another one could carry it - but a boundary whose only text is under the floor owns no text unit, and the floor
- * is about text the unit would carry, not about the ink.
+ * the same distance a single line beats a pair of them. Length is not weighed here: [MIN_UNIT_CHARS] belongs to the pass
+ * that reads the pages, because a balloon carries its lettering at any length and only that pass knows the balloons.
  *
  * Doubt resolves the other way here than it does in detection. Detection doubt means not cut, because a false cut costs
  * a whole element. Ownership doubt means unit, because a false unit costs one small item while a false single owner
  * reproduces the broken line this work exists to fix.
  *
- * One answer overrides the text rules: a line under [MIN_UNIT_CHARS] characters is not text a unit carries, whatever
- * rule found it. It does not take the ink with it - a boundary whose only text is under the floor still owns the
- * crossing, with no line. The
+ * Length is not weighed here at all. A unit's text may be one character: the floor that keeps a stray mark from being a
+ * unit is about a line no balloon holds, and the balloons are known after the read pass, not at the join. The unit is
+ * built either way - the pass that reads the pages drops the ones the floor refuses, and it is the pass that knows. The
  * line is too short to be worth an item of its own, so the two pages keep their boxes as ordinary bubbles and the join
  * carries nothing. It is the only refusal that is not about ownership, which is why the result says so separately.
  */
 object SeamOwnership {
 
     /**
-     * The shortest line that owns a unit: four characters, counted after the width is folded and the punctuation, the
-     * whitespace and the symbols are dropped. One number, one place - a line under it stays a bubble on its own page,
-     * and a balloon's lettering is carried at any length.
+     * The shortest line a unit carries when no balloon holds it: four characters, counted after the width is folded and
+     * the punctuation, the whitespace and the symbols are dropped.
+     *
+     * The floor is not applied here. A balloon's lettering is carried at any length, and whether a unit sits in a balloon
+     * is known only after the two pages are read - so the pass that reads them owns this number, and this is the one
+     * place it is written down for it to use.
      */
     const val MIN_UNIT_CHARS = 4
 
@@ -159,15 +161,11 @@ object SeamOwnership {
         // beat ink alone. The pair can only tie with its own halves, never with a line that spans the join: that one is
         // nearer, which is what the distance is for.
         val ordered = candidates.sortedWith(compareBy({ it.distance }, { priorityOf(it.source) }))
-        val first = ordered.firstOrNull { TextNorm.sfxKey(it.text).length >= MIN_UNIT_CHARS }
-        if (first != null) {
+        // No length floor here. How short a line may be and still be worth a unit is a question about the balloon it
+        // sits in, and a balloon is not known until the two pages have been read: the pass that reads them refuses a
+        // short line that no balloon holds, and carries a balloon's lettering at any length.
+        ordered.firstOrNull()?.let { first ->
             return SeamOwnershipResult(SeamUnit(candidate.above, candidate.below, first.box, first.source), first.source.name.lowercase())
-        }
-        ordered.firstOrNull()?.let { short ->
-            val characters = TextNorm.sfxKey(short.text).length
-            return SeamOwnershipResult(
-                null, "short: the line is $characters character(s) once punctuation is dropped", shortLine = true,
-            )
         }
 
         // Sound effects: artwork unless they are carried, and then only when the missed-text pass found them.
@@ -195,25 +193,11 @@ object SeamOwnership {
         )
     }
 
-    /**
-     * The unit, or the refusal of a line too short to be one.
-     *
-     * A line under [MIN_UNIT_CHARS] characters - counted after [TextNorm.sfxKey] folds the width and drops the
-     * whitespace, the punctuation and the symbols - is not a unit at all: the join carries nothing worth a call, and the
-     * two pages keep their boxes as ordinary bubbles. The rule lives here, where a unit is decided, rather than at the
-     * request: a unit that is made and then not sent leaves the page's box given up for a line nothing draws.
-     */
+    /** The unit a source named outright, when the missed-text pass found the lettering. */
     private fun unit(
         box: IntRect, source: SeamUnitSource, candidate: SeamCandidate, text: String,
-    ): SeamOwnershipResult {
-        val characters = TextNorm.sfxKey(text).length
-        if (characters < MIN_UNIT_CHARS) {
-            return SeamOwnershipResult(
-                null, "short: the line is $characters character(s) once punctuation is dropped", shortLine = true,
-            )
-        }
-        return SeamOwnershipResult(SeamUnit(candidate.above, candidate.below, box, source), source.name.lowercase())
-    }
+    ): SeamOwnershipResult =
+        SeamOwnershipResult(SeamUnit(candidate.above, candidate.below, box, source), source.name.lowercase())
 
     /**
      * Two recognised lines against the row on either side, which is the text itself split.
