@@ -19,10 +19,13 @@ import java.io.File
  * light bubble *and* white strokes on dark art - a darkness mask scores zero on the second, which is what made the
  * offline experiment miss "LET US LIVE?".
  *
- * The rest belong to the three conditions: [minInkPx] and [minSpanOverlap] to C1, [minRowCorrelation] to C2,
- * [minContinuationPx], [continuationRows], [footprintTolerancePx] and [minFootprintOverlap] to C3, and
- * [maxTextCrossings] to how many text elements one seam unit may carry before it answers
- * [SeamVerdict.Kind.AMBIGUOUS] instead of quietly taking the biggest one.
+ * The rest belong to the three conditions: [minInkPx] and [minSpanOverlap] to C1, [minRowCorrelation] to C2, and
+ * [minContinuationPx] - a count of the component's own ink pixels, not a distance it extends - with [continuationRows],
+ * [footprintTolerancePx] and [minFootprintOverlap] to C3.
+ *
+ * [maxTextCrossings] does more than choose which lines are reported: a boundary over it answers
+ * [SeamVerdict.Kind.AMBIGUOUS] instead of quietly taking the biggest crossing, and the ambiguity is what later lets the
+ * art guard drop a boundary whose crossings no balloon holds. A boundary under it never reaches that guard at all.
  */
 data class SeamConfig(
     val stripRows: Int = 0,
@@ -724,7 +727,13 @@ object SeamDetector {
     /** A region's boundary with one neighbour at or above this is that neighbour enclosing it. */
     private const val ENCLOSED_SHARE = 0.99f
 
-    /** How much of its own shape a region must fill before it can be a surface rather than an outline. */
+    /**
+     * How much of its own shape a region must fill before it can be a surface rather than an outline.
+     *
+     * A defensive guard, and inert on the corpus: at 0.75 nothing moves against 0.60 over the 451 boundaries, and it has
+     * not been validated against a labelled set. It is kept because it costs nothing and stops an outlined letter from
+     * claiming the surface status its own counter would otherwise give it. Do not present it as a measured threshold.
+     */
     private const val SOLID_MIN = 0.75f
 
     /** The share of the band below which a region is a speck, not a mark. */

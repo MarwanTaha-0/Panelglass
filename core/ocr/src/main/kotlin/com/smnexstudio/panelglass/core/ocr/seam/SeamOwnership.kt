@@ -36,7 +36,10 @@ data class SeamOwnershipConfig(
     companion object {
         val UNSET = SeamOwnershipConfig()
 
-        /** What the tests run on: no slack at the seam, and sound effects left as artwork. */
+        /**
+         * What the tests run on: sound effects left as artwork. [sfxUnits] is off here and nothing in the app turns it
+         * on, so a sound-effect lettering unit is not built in production at all.
+         */
         val PROVISIONAL = SeamOwnershipConfig(enabled = true, sfxUnits = false)
     }
 }
@@ -108,8 +111,13 @@ object SeamOwnership {
      * the punctuation, the whitespace and the symbols are dropped.
      *
      * The floor is not applied here. A balloon's lettering is carried at any length, and whether a unit sits in a balloon
-     * is known only after the two pages are read - so the pass that reads them owns this number, and this is the one
-     * place it is written down for it to use.
+     * is known only after the two pages are read - so the pass that reads them owns this number, and this is where it is
+     * written down for it to use.
+     *
+     * It is not the only four in the seam pass: [SeamAmbiguity.MIN_LETTERS_ON_THE_ART] is the same number for the same
+     * rule at the ambiguity judgement, and the characters are counted in three places - this constant's users, the
+     * judgement's own count, and the read pass' `count { it.isLetterOrDigit() }`. They agree by construction today and
+     * nothing enforces it; a change to one is a change to all three.
      */
     const val MIN_UNIT_CHARS = 4
 
@@ -177,8 +185,12 @@ object SeamOwnership {
         }
 
         // No text line on the ink at all: the unit is the crossing. A drawing cut by the join is still a mark cut in
-        // two, and the unit is what erases the join on both pages. It carries no line, so it is never sent and never
-        // drawn - but the boundary owns it, and a run that does not build it cannot clean the cut.
+        // two, and the unit is what erases the join on both pages. The box is the LARGEST single component's, not the
+        // union of them: the unit is cropped as one picture and the largest mark is the one the join cut in two.
+        //
+        // It carries no line from here - there was no line to carry - but the read pass still runs its own reader over
+        // the crop, so a unit built this way can come back with a line and be sent and drawn like any other. That is the
+        // exposure the counter in the read pass exists to measure.
         val ink = verdict.components.maxByOrNull { it.area }?.rect
         if (ink != null) {
             return SeamOwnershipResult(
