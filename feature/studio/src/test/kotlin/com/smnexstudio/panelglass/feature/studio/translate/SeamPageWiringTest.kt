@@ -130,7 +130,7 @@ class SeamPageWiringTest {
         val answer = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second.file)
 
         assertEquals("no call carried the unit", 0, stages.seamCalls)
-        assertEquals("the stored line is the page's last line", "sorry", answer.context.last().target)
+        assertEquals("the stored line is the page's last line", "sorry", answer.context.last().translation)
         assertFalse("and the page is not left unfinished over it", answer.unitMissing)
     }
 
