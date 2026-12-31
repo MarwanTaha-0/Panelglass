@@ -41,6 +41,18 @@ internal object SeamThumbs {
     var wholePageDecodes = 0
         private set
 
+    /**
+     * How a region decoder is opened, behind a field so a test can hand over one that works.
+     *
+     * A runtime that answers a region with a blank bitmap is not a runtime this code can tell apart from one that cut the
+     * region properly - the picture is the same shape either way - so the test that checks the crop's pixels opens the
+     * decoder itself. On a device this is the path overload, which streams the file instead of holding it.
+     */
+    internal var openRegion: (File) -> BitmapRegionDecoder? = { file ->
+        @Suppress("DEPRECATION")
+        BitmapRegionDecoder.newInstance(file.absolutePath, false)
+    }
+
     private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
@@ -118,8 +130,7 @@ internal object SeamThumbs {
     private fun region(file: File, rect: Rect, width: Int, height: Int, targetPx: Int): Bitmap? {
         val sample = sampleFor(width, targetPx)
         val decoder = try {
-            @Suppress("DEPRECATION")
-            BitmapRegionDecoder.newInstance(file.absolutePath, false)
+            openRegion(file)
         } catch (e: Exception) {
             null
         }

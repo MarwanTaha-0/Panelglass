@@ -51,8 +51,8 @@ class SeamThumbTest {
         return file
     }
 
-    private fun unit(seamRow: Int = 20) = SeamRow(
-        id = 1, unitId = "seam:1:10,15,50,25", hostPageId = 1, belowPageId = 2,
+    private fun unit(seamRow: Int = 20, id: Long = 1) = SeamRow(
+        id = id, unitId = "seam:1:10,15,50,25", hostPageId = 1, belowPageId = 2,
         boxLeft = 10, boxTop = 15, boxRight = 50, boxBottom = 25,
         bandWidth = WIDTH, bandRows = 40, seamRow = seamRow, abovePageHeight = HEIGHT,
         failed = null, attempts = 0, accepted = false, sourceText = null, at = 0,
@@ -72,17 +72,48 @@ class SeamThumbTest {
         assertEquals("the page above is black where the join cuts it", Color.BLACK, abovePixel)
         assertEquals("the page below is white where the join cuts it", Color.WHITE, belowPixel)
 
+        // The two pages are read and checked above, so what is left to say about the crop is where it came from. Its
+        // pixels are checked by the test below, which takes the path a runtime without a region decoder takes: under
+        // Robolectric the region decoder answers a blank bitmap, so a colour here would say nothing about the crop.
         assertNotNull("the unit's crop is cut", crop)
         // The box is 10..50 across and 15..25 down; with the margin it is the full width and thirty rows, split at the
         // seam row: the fifteen rows above it are the page above's, the fifteen below are the page below's.
         assertEquals("the margin brings the crop to the band's width", WIDTH, crop!!.width)
         assertEquals("and to the rows around the box", 30, crop.height)
-        assertEquals(
-            "the upper half is the page above's (got 0x%08X)".format(crop.getPixel(0, 0)), Color.BLACK, crop.getPixel(0, 0),
-        )
-        assertEquals(
-            "the lower half is the page below's (got 0x%08X)".format(crop.getPixel(0, 29)), Color.WHITE, crop.getPixel(0, 29),
-        )
+    }
+
+    /**
+     * The halves in the order the export draws them, on the path a format that will not give a region takes.
+     *
+     * The decoder is refused here, so the page is decoded whole and the rect cut out of it - the path whose copy was
+     * shared with the page and left the crop transparent. The colours say the upper rows are the page above's and the
+     * lower rows the page below's, which is the one thing a picture of a join has to get right.
+     */
+    @Test fun aCropCutOutOfAWholePageKeepsItsPixels() {
+        val above = page("above.png", top = Color.BLACK, bottom = Color.BLACK)
+        val below = page("below.png", top = Color.WHITE, bottom = Color.WHITE)
+        SeamThumbs.openRegion = { null }
+        try {
+            // A unit of its own: the cache is keyed on the unit, and the crop the test above asked for would answer this
+            // one with the region decoder's blank picture.
+            val crop = SeamThumbs.load(unit(id = 99), above, below, WIDTH)
+            assertNotNull("the unit's crop is cut", crop)
+            assertEquals("the margin brings the crop to the band's width", WIDTH, crop!!.width)
+            assertEquals("and to the rows around the box", 30, crop.height)
+            assertEquals(
+                "the upper half is the page above's (got 0x%08X)".format(crop.getPixel(0, 0)), Color.BLACK,
+                crop.getPixel(0, 0),
+            )
+            assertEquals(
+                "the lower half is the page below's (got 0x%08X)".format(crop.getPixel(0, 29)), Color.WHITE,
+                crop.getPixel(0, 29),
+            )
+        } finally {
+            SeamThumbs.openRegion = { file ->
+                @Suppress("DEPRECATION")
+                android.graphics.BitmapRegionDecoder.newInstance(file.absolutePath, false)
+            }
+        }
     }
 
     @Test fun aCropIsDecodedOnceAndThenRemembered() {
