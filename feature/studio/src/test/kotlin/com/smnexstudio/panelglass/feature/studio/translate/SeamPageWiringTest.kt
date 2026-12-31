@@ -859,6 +859,44 @@ class SeamPageWiringTest {
     }
 
     /**
+     * The exposure line counts the characters it read and quotes none of them.
+     *
+     * A log that copies a page's own text is the page leaving the app's keeping, and the denominator does not need the
+     * words: how many characters a crop gave back is what says whether a line was there to carry. Nothing in the line is
+     * taken from the page, so no character of the read text can be found in it.
+     */
+    @Test fun theExposureLineCountsTheTextAndDoesNotQuoteIt() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val plan = seams(first, second, tight)
+        val said = "ごめんね"
+        RunLog.clear()
+        translator(SeamStages(ocrText = said)).translatePage(first, textConfig(), emptyList(), plan, 0, second)
+
+        val line = RunLog.snapshot().firstOrNull { it.contains("seam: exposure page") }
+        assertNotNull("the page is recorded in the exposure", line)
+        assertTrue("the count is there: $line", line!!.contains("text-chars=${said.length}"))
+        assertTrue(
+            "and not one character of the page's own text: $line",
+            said.none { it in line },
+        )
+        assertFalse("and no quoted text at all: $line", line.contains("\""))
+    }
+
+    /** A crop the reader found nothing in is no characters, not an empty quote. */
+    @Test fun aCropWithNothingInItIsCountedAsNoCharacters() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val plan = seams(first, second, tight)
+        RunLog.clear()
+        translator(SeamStages(ocrText = "")).translatePage(first, textConfig(), emptyList(), plan, 0, second)
+
+        val line = RunLog.snapshot().firstOrNull { it.contains("seam: exposure page") }
+        assertNotNull("the page is recorded in the exposure", line)
+        assertTrue("the count is zero: $line", line!!.contains("text-chars=0"))
+    }
+
+    /**
      * A unit this run never asked is recorded on the verdict the pass read, not on the row's default.
      *
      * The row's default is a balloon, and a row written that way on a unit the reader judged art hands a retry a

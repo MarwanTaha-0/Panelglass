@@ -1685,9 +1685,11 @@ class StudioTranslator @Inject constructor(
                 // An unanswered boundary is recorded as unanswered rather than left out: a boundary nothing judged
                 // carries a unit on its own, and a counter that skipped it would report a denominator that is smaller
                 // than the number of units it is a denominator for.
+                // The line counts the characters it read and quotes none of them: a count is what the denominator
+                // needs, and a log that copies a page's own text is the page leaving the app's keeping.
                 "seam: exposure page ${page.index} why=${why ?: "unjudged"} letters=$letters " +
                     "result=${if (refused) "refused" else "kept"} over ink at $ink, " +
-                    "text \"${read.orEmpty().take(SEAM_EXPOSURE_TEXT_MAX)}\"",
+                    "text-chars=${read?.length ?: 0}",
             )
             exposure.record(
                 SeamExposure.Kind.NOT_STORED, unitId.orEmpty(), page.index,
@@ -2275,9 +2277,6 @@ class StudioTranslator @Inject constructor(
          * and a crop nothing could read is a crop of no letters.
          */
         private const val SEAM_MIN_LETTERS_IN_A_BALLOON = 1
-
-        /** How much of a line an exposure line quotes: enough to recognise it, short of copying a page into a log. */
-        private const val SEAM_EXPOSURE_TEXT_MAX = 60
 
 
         const val CLEAN_INPUT_CHANGED = "Sound effect changed while cleaning"
