@@ -436,6 +436,25 @@ class StudioTranslatorTest {
     }
 
     /**
+     * A run that stops partway still writes its denominator: the exposure line is the chapter's own count, and a stop
+     * is the case a reader most needs it in. The stop is the engine's key on the first page, inside the pass, so the
+     * pass leaves through its stopping branch rather than its end.
+     */
+    @Test fun aRunThatStopsStillWritesItsSummary() = runBlocking {
+        val ch = chapter(2)
+        settings.setBatchEngine(EngineId.GEMINI)
+        stages.failOn["p1"] = EngineFailure.MissingKey(EngineId.GEMINI)
+        RunLog.clear()
+        val t = translator()
+        t.run(ch)
+        assertEquals("the run stopped on the engine's key", RunPhase.FAILED, t.runs.value.getValue(ch).phase)
+        assertTrue(
+            "the chapter's count is written on the way out: ${RunLog.snapshot().takeLast(3)}",
+            RunLog.snapshot().any { it.contains("seam: exposure units") },
+        )
+    }
+
+    /**
      * A page the custom engine could not shape is that page's failure. The batch carried on to the next page, and only
      * three pages failing one after another stop it - one odd page must not cost a series.
      */

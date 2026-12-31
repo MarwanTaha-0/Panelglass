@@ -913,6 +913,9 @@ class StudioTranslator @Inject constructor(
                         // it spends no chance and waits for a later page of this run to carry it.
                         carryOf(page, pages.getOrNull(place + 1), seams, place)?.let { carried[place] = it }
                         publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, f, failedPages + 1))
+                        // The run stops here, and the units it met before it stopped are still the chapter's denominator.
+                        RunLog.add(exposure.summary())
+                        exposure.nextChapter()
                         return
                     }
                     // The page's own trouble, asked once more before it is recorded as a page that failed: the
@@ -985,6 +988,7 @@ class StudioTranslator @Inject constructor(
         }
         carried.clear()
         RunLog.add(exposure.summary())
+        exposure.nextChapter()
         // ---- clean: every read page in scope whose clean layer is missing or out of date -----------------------
         // For a page retry, use its just-saved row: a translated sound effect may have invalidated its old layer.
         // Read again before the pass that writes pages: an ignore that landed while the chapter was translating is his
@@ -1615,14 +1619,19 @@ class StudioTranslator @Inject constructor(
         // today and the run says so in its log.
         val crossingsAreArt = work != null && work.ambiguous && seams?.plan?.judgedCut(place) == false
         val unit = work?.takeIf { crop != null && place !in (seams?.dropped ?: emptySet<Int>()) && !crossingsAreArt }
-        if (work != null && unit == null) exposure.record(SeamExposure.Kind.ART_REMOVED, page.index)
+        // A unit the verdict called art, or one whose box the scan dropped, is a unit this pass took out before building
+        // anything. A boundary with no crop is not that: it is a unit that could not be cut, and it has its own row.
+        val takenOut = crossingsAreArt || place in (seams?.dropped ?: emptySet<Int>())
+        if (work != null && unit == null && takenOut) {
+            exposure.record(SeamExposure.Kind.ART_REMOVED, seamUnitId(page, work.tight), page.index)
+        }
         val unitId = unit?.let { seamUnitId(page, it.tight) }
         // A unit this page already carries, in the language being read, is not read again: a retry of a page is a retry
         // of the page's own work, and a line already at the join is a line already answered.
         val stored = unitId?.let { id ->
             SeamLayers(repo.files).read(page.file).firstOrNull { it.id == id && it.tgt == cfg.tgt.code }
         }
-        if (stored != null) exposure.record(SeamExposure.Kind.STORED, page.index)
+        if (stored != null) exposure.record(SeamExposure.Kind.STORED, unitId.orEmpty(), page.index)
         var seamJob: SeamJob? = null
         var seamBitmap: Bitmap? = null
         // The paper colour the unit's line is lettered on, sampled from the crop's own border here, where the crop is
@@ -1671,7 +1680,10 @@ class StudioTranslator @Inject constructor(
                     "result=${if (refused) "refused" else "kept"} over ink at $ink, " +
                     "text \"${read.orEmpty().take(SEAM_EXPOSURE_TEXT_MAX)}\"",
             )
-            exposure.record(SeamExposure.Kind.NOT_STORED, page.index, if (refused) "result=refused" else "result=kept")
+            exposure.record(
+                SeamExposure.Kind.NOT_STORED, unitId.orEmpty(), page.index,
+                if (refused) "result=refused" else "result=kept",
+            )
             if (refused) {
                 RunLog.add("seam: page ${page.index} unit outside a balloon reads $letters letter(s): left on its page")
                 refusedShort = true
@@ -1713,7 +1725,7 @@ class StudioTranslator @Inject constructor(
         // holds is not a unit, a line of no letters is not one in a balloon either, and a carried unit is not a way
         // around either rule.
         val carriedLines = carry.mapNotNull { c ->
-            exposure.record(SeamExposure.Kind.CARRIED, page.index, "unit=${c.unitId}")
+            exposure.record(SeamExposure.Kind.CARRIED, c.unitId, page.index)
             val line = readUnitText(c.crop, c.work, cfg)
             if (line == null) {
                 // A crop with nothing legible in it has no line to carry, and it will not have one on the next page
@@ -1967,7 +1979,7 @@ class StudioTranslator @Inject constructor(
      * nothing - and a crop that could not be cut leaves nothing to send. Neither is a page failure: the page has its own
      * lines and is translated. What is missing is the line across the join, and that is what the row says.
      */
-    private suspend fun recordUnitNotAsked(
+    internal suspend fun recordUnitNotAsked(
         pages: List<StudioPage>, place: Int, page: StudioPage, cfg: TranslateConfig, seams: ChapterSeams?,
     ) {
         if (seams == null) return
@@ -1987,6 +1999,9 @@ class StudioTranslator @Inject constructor(
             repo.recordSeamFailure(
                 page, below, id, reason, null, work.tight,
                 work.band.width, work.band.rows, work.band.seamRowInBand, work.band.abovePageHeight,
+                // The same answer the pass read for this boundary: a retry holds the row's line to that floor, and the
+                // default would call an art unit a balloon's and carry a line of one letter on his press.
+                held = judgedInABalloon(place, seams),
             )
         }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be recorded (${it.javaClass.simpleName})") }
     }
@@ -2043,7 +2058,7 @@ class StudioTranslator @Inject constructor(
         // A chapter whose engine cannot be resolved has nothing to ask with, and that is not a crash on his press.
         val cfg = (runCatching { setup(host.chapterId) }.getOrNull() as? Setup.Ready)?.cfg ?: return@withLock false
         val band = bandBitmap(host, below, row) ?: return@withLock false
-        exposure.record(SeamExposure.Kind.RETRY, host.index, "unit=$unitId")
+        exposure.record(SeamExposure.Kind.RETRY, unitId, host.index)
         try {
             val box = IntRect(row.boxLeft, row.boxTop, row.boxRight, row.boxBottom).clamp(band.width, band.height)
             if (box.width <= 0 || box.height <= 0) return@withLock false

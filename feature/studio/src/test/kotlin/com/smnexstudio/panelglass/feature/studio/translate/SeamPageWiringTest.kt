@@ -637,7 +637,10 @@ class SeamPageWiringTest {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
         val plan = seams(first, second, tight)
-        repo.recordPageFailure(first.id, "the engine said no to this page")
+        val engineSaidNo = StudioTranslator.encode(
+            EngineFailure.Unavailable(EngineId.GEMINI, "the engine said no to this page"),
+        )
+        repo.recordPageFailure(first.id, engineSaidNo)
         repo.updatePage(repo.getPage(first.id)!!.copy(stages = repo.getPage(first.id)!!.stages - StudioStage.TRANSLATED))
         repo.recordSeamFailure(
             first, second, unitId(first, tight), "seam: the unit has no line", "ごめん", tight, 200, 40, 20, 300,
@@ -654,7 +657,7 @@ class SeamPageWiringTest {
         assertNull("its row leaves the book", repo.seamRow(first.id, unitId(first, tight)))
         assertEquals(
             "and the page keeps the failure that was its own",
-            "the engine said no to this page", repo.getPage(first.id)!!.failed,
+            engineSaidNo, repo.getPage(first.id)!!.failed,
         )
         assertFalse(
             "and it is not translated for a line nobody got",
@@ -668,25 +671,82 @@ class SeamPageWiringTest {
      * One page run twice: the first pass builds the unit and sends it, the second finds it already stored. The summary is
      * the chapter's denominator in one line, so the total can be read against its parts instead of standing alone.
      */
-    @Test fun theExposureCountsEveryKindAndSaysTheTotal() = runBlocking<Unit> {
+    @Test fun theExposureCountsAUnitOnceAndSaysTheTotal() = runBlocking<Unit> {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
         val counting = translator(SeamStages())
         val plan = seams(first, second, tight)
 
+        // The same unit twice: built and sent on the first pass, found already stored on the second. It is one unit.
         counting.translatePage(first, textConfig(), emptyList(), plan, 0, second)
         counting.translatePage(first, textConfig(), emptyList(), plan, 0, second)
 
-        assertEquals("the first pass built and sent the unit", 1, counting.exposure.count(SeamExposure.Kind.NOT_STORED))
-        assertEquals("the second found it stored", 1, counting.exposure.count(SeamExposure.Kind.STORED))
+        assertEquals("the unit was met and built", 1, counting.exposure.count(SeamExposure.Kind.NOT_STORED))
+        assertEquals("and met again is not a second unit", 0, counting.exposure.count(SeamExposure.Kind.STORED))
         assertEquals("nothing was removed", 0, counting.exposure.count(SeamExposure.Kind.ART_REMOVED))
         assertEquals("nothing was carried", 0, counting.exposure.count(SeamExposure.Kind.CARRIED))
         assertEquals("nothing was retried", 0, counting.exposure.count(SeamExposure.Kind.RETRY))
-        assertEquals("two units met", 2, counting.exposure.total)
+        assertEquals("one unit", 1, counting.exposure.total)
         assertEquals(
             "and the line names every part of it",
-            "seam: exposure units not-stored=1 art-removed=0 stored=1 carried=0 retry=0 total=2",
+            "seam: exposure units not-stored=1 art-removed=0 stored=0 carried=0 retry=0 total=1",
             counting.exposure.summary(),
+        )
+    }
+
+    /**
+     * A unit that rides several pages is one unit, counted where it was first met.
+     *
+     * The host's pass counts it as a unit it built and sent; every page that carries it sees the same id, and a denominator
+     * that counted encounters would report one line as three. This is the case that made the total say units while it
+     * counted pages.
+     */
+    @Test fun aUnitRidingSeveralPagesIsCountedOnce() = runBlocking<Unit> {
+        val pages = chapter(3)
+        val first = pages[0]
+        val second = pages[1]
+        val third = pages[2]
+        val tight = IntRect(10, 10, 60, 40)
+        val plan = seams(first, second, tight)
+        val counting = translator(SeamStages())
+
+        // The host's own pass: the unit is built and sent there, which is where it is first met.
+        counting.translatePage(first, textConfig(), emptyList(), plan, 0, second)
+        // And it rides the two pages after it, under the same id.
+        val carry = StudioTranslator.SeamCarry(
+            hostPlace = 0, hostPage = first, belowPage = second, unitId = unitId(first, tight),
+            work = plan.plan.workFor(0)!!, crop = IntArray(200 * 40),
+        )
+        counting.translatePage(second, textConfig(), emptyList(), null, 1, third, listOf(carry))
+        counting.translatePage(third, textConfig(), emptyList(), null, 2, null, listOf(carry))
+
+        assertEquals("the unit was met once", 1, counting.exposure.count(SeamExposure.Kind.NOT_STORED))
+        assertEquals("and riding two pages did not add any", 0, counting.exposure.count(SeamExposure.Kind.CARRIED))
+        assertEquals("one unit in the chapter's denominator", 1, counting.exposure.total)
+    }
+
+    /**
+     * A retry is his press outside any pass, and it survives to the summary.
+     *
+     * The pass clears the units it meets at its start; the retries are not cleared there, because a retry happens between
+     * passes and a summary that never saw one would report a zero that means nothing.
+     */
+    @Test fun aRetryShowsInTheSummary() = runBlocking<Unit> {
+        val pages = chapter(2, pictures = true)
+        val first = pages[0]
+        val second = pages[1]
+        val tight = IntRect(10, 10, 60, 40)
+        repo.recordSeamFailure(
+            first, second, unitId(first, tight), "seam: no line", null, tight, 200, 40, 20, 300, held = true,
+        )
+        val retrying = StudioTranslator(repo, SeamStages(), Loader, WorkingResolver, settings)
+
+        assertTrue("the retry answered", retrying.retryUnit(first.id, unitId(first, tight)))
+        assertEquals("and it is counted", 1, retrying.exposure.count(SeamExposure.Kind.RETRY))
+        assertEquals(
+            "and the summary says so",
+            "seam: exposure units not-stored=0 art-removed=0 stored=0 carried=0 retry=1 total=1",
+            retrying.exposure.summary(),
         )
     }
 
@@ -760,6 +820,39 @@ class SeamPageWiringTest {
         assertNull("its row leaves the book", repo.seamRow(first.id, unitId(first, tight)))
         assertNull("and the host is not left unfinished for it", repo.getPage(first.id)!!.failed)
         assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+    }
+
+    /**
+     * A unit this run never asked is recorded on the verdict the pass read, not on the row's default.
+     *
+     * The row's default is a balloon, and a row written that way on a unit the reader judged art hands a retry a
+     * one-letter line on art the chapter should not carry. The pass answers the boundary at the end of its read, where
+     * both pages' balloons are in hand, and this is that answer reaching the row: art stays art, and a boundary inside a
+     * balloon keeps the ladder a balloon has.
+     */
+    @Test fun aUnitTheRunNeverAskedIsRecordedOnItsArtAndNotOnABalloon() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+
+        // The box was merged into a neighbouring region on the page, so the unit has no crop and no line: it is a unit
+        // this run planned and never asked, which is what the pass records.
+        val art = seams(first, second, tight, ambiguous = true, cut = false, why = SeamAmbiguity.Why.NO_CROSSING)
+        art.dropped.add(0)
+        translator(SeamStages()).recordUnitNotAsked(listOf(first, second), 0, first, textConfig(), art)
+
+        val row = repo.seamRow(first.id, unitId(first, tight))
+        assertNotNull("the unit is on its page as a line the chapter is missing", row)
+        assertFalse("it was judged art, and its row says so", row!!.held)
+
+        // The same merge on a boundary whose crossing sits inside a balloon: the row is a balloon's.
+        val balloon = seams(first, second, tight, ambiguous = true, cut = true, why = SeamAmbiguity.Why.CONTAINER)
+        balloon.dropped.add(0)
+        val other = chapter()
+        val otherFirst = other[0]
+        translator(SeamStages()).recordUnitNotAsked(listOf(otherFirst, other[1]), 0, otherFirst, textConfig(), balloon)
+        val held = repo.seamRow(otherFirst.id, unitId(otherFirst, tight))
+        assertNotNull("the balloon's unit has its row too", held)
+        assertTrue("and a balloon keeps the ladder a balloon has", held!!.held)
     }
 
     /**
