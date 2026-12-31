@@ -33,6 +33,14 @@ class SeamScanStage(
     private val config: SeamConfig,
     private val ownership: SeamOwnershipConfig,
 ) {
+    /**
+     * The strips the last scan kept for its boundaries, until [crops] has used them.
+     *
+     * One chapter is scanned and cropped at a time - the caller holds the Studio's own lock - so this is the scan's own
+     * handover to the crop and not shared state. It is emptied as soon as the crops are cut, so no strip outlives the
+     * work that needed it.
+     */
+    private val kept = HashMap<SeamCandidate, Pair<EdgeImage, EdgeImage>>()
 
     /** One boundary that carries something across, with the ownership answer for it. */
     data class SeamHit(val candidate: SeamCandidate, val ownership: SeamOwnershipResult)
@@ -49,11 +57,14 @@ class SeamScanStage(
         if (!config.isSet || !ownership.isSet) return emptyList()
         if (pages.size < 2) return emptyList()
         val hits = ArrayList<SeamHit>()
+        kept.clear()
         val scanner = SeamScanner(config)
-        val candidates = scanner.scan(pages, wanted)
+        val candidates = scanner.scan(pages, wanted, kept)
         for (candidate in candidates) {
-            val above = readEdge(candidate.above.file, fromBottom = true, rows = config.stripRows) ?: continue
-            val below = readEdge(candidate.below.file, fromBottom = false, rows = config.stripRows) ?: continue
+            // The scan's own strips when it had room to keep them, and a second read when it did not.
+            val pair = kept[candidate]
+            val above = pair?.first ?: readEdge(candidate.above.file, fromBottom = true, rows = config.stripRows) ?: continue
+            val below = pair?.second ?: readEdge(candidate.below.file, fromBottom = false, rows = config.stripRows) ?: continue
             val decided = SeamOwnership.decide(
                 candidate = candidate,
                 above = above,
@@ -74,7 +85,10 @@ class SeamScanStage(
      * second time produces no crop, and the caller turns that page's unit off rather than sending an empty one.
      */
     fun crops(pages: List<SeamPage>, plan: SeamChapterPlan, hits: List<SeamHit>): Map<Int, IntArray> {
-        if (plan.isEmpty) return emptyMap()
+        if (plan.isEmpty) {
+            kept.clear()
+            return emptyMap()
+        }
         val indexOf = HashMap<SeamPage, Int>()
         pages.forEachIndexed { i, page -> indexOf[page] = i }
         val byIndex = hits.associateBy { indexOf[it.candidate.above] }
@@ -82,11 +96,14 @@ class SeamScanStage(
         for (pageIndex in pages.indices) {
             val work = plan.workFor(pageIndex) ?: continue
             val hit = byIndex[pageIndex] ?: continue
-            val above = readEdge(hit.candidate.above.file, fromBottom = true, rows = config.stripRows) ?: continue
-            val below = readEdge(hit.candidate.below.file, fromBottom = false, rows = config.stripRows) ?: continue
+            val pair = kept[hit.candidate]
+            val above = pair?.first ?: readEdge(hit.candidate.above.file, fromBottom = true, rows = config.stripRows) ?: continue
+            val below = pair?.second ?: readEdge(hit.candidate.below.file, fromBottom = false, rows = config.stripRows) ?: continue
             val joined = join(above, below, work.band)
             out[pageIndex] = bandCrop(joined, work.band, work.tight)
         }
+        // The crop was the last thing that needed them: the chapter's strips are let go here rather than at the next scan.
+        kept.clear()
         return out
     }
 

@@ -85,6 +85,12 @@ data class SeamConfig(
             pageEdgeMarginPx > 0 && maxLineHeightShare > 0f
 
     companion object {
+        /**
+         * How much of a scan's own strips may be held for the boundaries it found: eight megabytes, about thirteen of
+         * them. Past it a boundary is read again rather than kept.
+         */
+        const val KEEP_STRIP_BYTES = 8L * 1024 * 1024
+
         /** What the app holds until validation lands: nothing is decided, nothing changes. */
         val UNSET = SeamConfig()
 
@@ -642,9 +648,22 @@ class SeamScanner(
      * Each pair reads its own two strips and lets them go, so a subset of a chapter costs the strips of that subset and
      * nothing more, and a whole chapter costs the same two reads per boundary it always did.
      */
-    fun scan(pages: List<SeamPage>, wanted: (Int) -> Boolean = { true }): List<SeamCandidate> {
+    fun scan(
+        pages: List<SeamPage>,
+        wanted: (Int) -> Boolean = { true },
+        /**
+         * Where the two strips of each boundary that carried something are left for the caller, when it has room.
+         *
+         * Ownership and the crop both need the same two edges the scan just read, and reading them again is the cost this
+         * exists to remove. [keepBytes] is the ceiling: past it a boundary is simply not kept and the caller reads its
+         * edges again - a slow boundary, never a wrong one.
+         */
+        kept: MutableMap<SeamCandidate, Pair<EdgeImage, EdgeImage>>? = null,
+        keepBytes: Long = SeamConfig.KEEP_STRIP_BYTES,
+    ): List<SeamCandidate> {
         if (!config.isSet || pages.size < 2) return emptyList()
         val out = ArrayList<SeamCandidate>()
+        var held = 0L
         for (i in 0 until pages.size - 1) {
             if (!wanted(i) || !wanted(i + 1)) continue
             val abovePage = pages[i]
@@ -658,7 +677,15 @@ class SeamScanner(
                 } else {
                     verdict
                 }
-                out += SeamCandidate(abovePage, belowPage, named)
+                val candidate = SeamCandidate(abovePage, belowPage, named)
+                out += candidate
+                if (kept != null) {
+                    val bytes = 4L * (above.pixels.size + top.pixels.size)
+                    if (held + bytes <= keepBytes) {
+                        kept[candidate] = above to top
+                        held += bytes
+                    }
+                }
             }
         }
         return out
