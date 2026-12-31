@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -72,6 +73,7 @@ import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Settings
+import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.ui.ChoiceSheet
@@ -135,6 +137,13 @@ class ChapterViewModel @Inject constructor(
             list.sortedBy { rank[it.id] ?: Int.MAX_VALUE }
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
+
+    /**
+     * The chapter's seam units, in reading order: the line each join carries, and - for a unit with no line - the reason
+     * its page is unfinished. Kept beside the pages because the grid draws each one between the two it joins.
+     */
+    val seams: StateFlow<List<SeamRow>> = repo.seams(chapterId)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
     val selected = MutableStateFlow<Set<Long>?>(null)
     /** Chapters of the same manga the selection can move to. */
@@ -350,6 +359,7 @@ fun ChapterScreen(
     val gone by vm.gone.collectAsStateWithLifecycle()
     val manga by vm.manga.collectAsStateWithLifecycle()
     val pages by vm.pages.collectAsStateWithLifecycle()
+    val seams by vm.seams.collectAsStateWithLifecycle()
     val selected by vm.selected.collectAsStateWithLifecycle()
     val deleteRefused by vm.deleteRefused.collectAsStateWithLifecycle()
     val others by vm.otherChapters.collectAsStateWithLifecycle()
@@ -459,6 +469,16 @@ fun ChapterScreen(
                 }
             }
         }
+        // The chapter in reading order, each join's unit between the two pages it joins: a unit belongs to no page, and
+        // the grid of pages is where he looks for the chapter's lines.
+        val entries: List<Any> = remember(pages, seams) {
+            buildList {
+                for (p in pages) {
+                    add(p)
+                    for (unit in seams) if (unit.hostPageId == p.id) add(unit)
+                }
+            }
+        }
         Row(Modifier.fillMaxSize()) {
         if (wide && sel == null) Column(
             Modifier.width(380.dp).fillMaxHeight().verticalScroll(rememberScrollState()).padding(start = 12.dp, bottom = 24.dp),
@@ -478,20 +498,35 @@ fun ChapterScreen(
             if (pages.size > 1 && sel == null) item(key = "hint", span = { GridItemSpan(maxLineSpan) }) {
                 Text(stringResource(UiR.string.studio_reorder_hint), style = MaterialTheme.typography.bodySmall, color = Tokens.MutedText, modifier = Modifier.padding(horizontal = 4.dp))
             }
-            items(pages, key = { it.id }) { p ->
-                val hasCleanStage = StudioStage.CLEANED in p.stages
-                val cleanKey = p.file to hasCleanStage
-                val currentClean by produceState<Pair<String, Boolean>?>(null, cleanKey) {
-                    value = cleanKey.takeIf { vm.hasCurrentClean(p) }
-                }
-                Box(reorder.itemModifier(p.id)) {
-                    PageTile(
-                        p, vm.file(p.file), currentClean = hasCleanStage && currentClean == cleanKey, selected = sel?.contains(p.id),
-                        ignored = p.id in ignoredPages,
-                        onClick = { if (sel != null) vm.toggle(p.id) else onReview(c.id, p.index) },
-                        onRetry = { vm.translateRemaining(setOf(p.id)) },
-                        onIgnore = { vm.ignorePages(setOf(p.id)) },
+            // Counted rather than listed so a unit can take the whole width: it sits between two cells, and a tile the
+            // size of a page would read as a third page.
+            items(
+                count = entries.size,
+                key = { i -> (entries[i] as? StudioPage)?.id ?: "seam-" + (entries[i] as SeamRow).id },
+                span = { i -> if (entries[i] is SeamRow) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+            ) { i ->
+                when (val entry = entries[i]) {
+                    is SeamRow -> SeamTile(
+                        entry, pages.firstOrNull { it.id == entry.hostPageId },
+                        pages.firstOrNull { it.id == entry.belowPageId },
                     )
+                    is StudioPage -> {
+                        val hasCleanStage = StudioStage.CLEANED in entry.stages
+                        val cleanKey = entry.file to hasCleanStage
+                        val currentClean by produceState<Pair<String, Boolean>?>(null, cleanKey) {
+                            value = cleanKey.takeIf { vm.hasCurrentClean(entry) }
+                        }
+                        Box(reorder.itemModifier(entry.id)) {
+                            PageTile(
+                                entry, vm.file(entry.file), currentClean = hasCleanStage && currentClean == cleanKey,
+                                selected = sel?.contains(entry.id),
+                                ignored = entry.id in ignoredPages,
+                                onClick = { if (sel != null) vm.toggle(entry.id) else onReview(c.id, entry.index) },
+                                onRetry = { vm.translateRemaining(setOf(entry.id)) },
+                                onIgnore = { vm.ignorePages(setOf(entry.id)) },
+                            )
+                        }
+                    }
                 }
             }
             if (sel == null && !wide) item(key = "add", span = { GridItemSpan(maxLineSpan) }) {
@@ -548,6 +583,42 @@ private fun stageLabel(p: StudioPage, currentClean: Boolean): Pair<String, Boole
         currentClean -> stringResource(UiR.string.studio_stage_cleaned) to false
         StudioStage.TRANSLATED in p.stages -> stringResource(UiR.string.studio_stage_translated) to false
         else -> null
+    }
+}
+
+/**
+ * One unit in the chapter's grid: the line a join carries, drawn between the two pages it joins.
+ *
+ * It takes the grid's whole width because it belongs to no cell - the line is drawn across the join, and a tile the
+ * size of a page would read as a third page. It says which two pages it joins and what state it is in. A unit with no
+ * line is the reason its page is unfinished, so it says so here, where he goes looking for the page.
+ */
+@Composable
+internal fun SeamTile(unit: SeamRow, above: StudioPage?, below: StudioPage?) {
+    val shape = RoundedCornerShape(10.dp)
+    Row(
+        Modifier.fillMaxWidth().clip(shape).background(Tokens.Card, shape).padding(horizontal = 10.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Column(Modifier.weight(1f)) {
+            Text(
+                stringResource(UiR.string.studio_seam_between, (above?.index ?: 0) + 1, (below?.index ?: 0) + 1),
+                fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp, color = Tokens.Ink,
+                maxLines = 1, overflow = TextOverflow.Ellipsis,
+            )
+            // The line it was meant to carry, when the run kept it: a unit with no layer has nowhere else to keep it.
+            unit.sourceText?.takeIf { it.isNotBlank() }?.let {
+                Text(it, fontSize = 11.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            }
+        }
+        Badge(
+            when {
+                unit.accepted -> stringResource(UiR.string.studio_seam_accepted)
+                unit.failed != null -> stringResource(UiR.string.studio_seam_no_line)
+                else -> stringResource(UiR.string.studio_seam_ready)
+            },
+            strong = unit.failed == null && !unit.accepted,
+        )
     }
 }
 

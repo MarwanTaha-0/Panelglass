@@ -831,6 +831,10 @@
     <string name="set_auto_glossary_note">Crée le glossaire de chaque série tout seul après un chapitre terminé. Le désactiver ne supprime rien : les termes enregistrés restent, et la création manuelle du Studio fonctionne toujours.</string>
     <string name="set_seams">Bulles coupées entre deux pages</string>
     <string name="set_seams_note">Trouve les jointures où une page a été coupée en deux et traite une ligne coupée par la jointure comme un élément à part. Désactivé, c’est exactement l’ancien comportement : aucun balayage, aucune lecture en plus. Le même réglage est dans la fenêtre où démarre un lot.</string>
+    <string name="studio_seam_between">Pages %1$d et %2$d</string>
+    <string name="studio_seam_ready">Ligne prête</string>
+    <string name="studio_seam_no_line">Aucune ligne</string>
+    <string name="studio_seam_accepted">Acceptée telle quelle</string>
     <string name="set_page_languages">Langues, notes et effets sonores</string>
     <string name="set_page_languages_short">Langues et notes</string>
     <string name="set_page_languages_sub">%1$s → %2$s · effets : %3$s</string>

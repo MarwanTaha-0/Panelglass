@@ -831,6 +831,10 @@
     <string name="set_auto_glossary_note">Crea el glosario de cada serie solo al terminar un capítulo. Apagarlo no borra nada: los términos guardados se quedan, y la creación manual del Studio sigue funcionando.</string>
     <string name="set_seams">Globos partidos entre páginas</string>
     <string name="set_seams_note">Encuentra las uniones donde una página se cortó en dos y lleva una línea cortada por la unión como su propio elemento. Apagado es exactamente el comportamiento anterior: sin escaneo y sin lecturas extra. El mismo interruptor está en la ventana donde empieza un lote.</string>
+    <string name="studio_seam_between">Páginas %1$d y %2$d</string>
+    <string name="studio_seam_ready">Línea lista</string>
+    <string name="studio_seam_no_line">Sin línea</string>
+    <string name="studio_seam_accepted">Aceptada tal cual</string>
     <string name="set_page_languages">Idiomas, notas y efectos de sonido</string>
     <string name="set_page_languages_short">Idiomas y notas</string>
     <string name="set_page_languages_sub">%1$s → %2$s · efectos: %3$s</string>

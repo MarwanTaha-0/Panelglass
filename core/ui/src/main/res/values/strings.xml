@@ -902,6 +902,10 @@
     <string name="set_auto_glossary_note">Builds the glossary of each series by itself after a finished chapter. Turning it off deletes nothing: the terms already stored stay, and the manual build in Studio still works.</string>
     <string name="set_seams">Split bubbles across pages</string>
     <string name="set_seams_note">Finds the joins where one page was sliced in two, and carries a line cut across the join as its own item. Off is exactly the old behaviour: no scan, no extra reads. The same switch is in the window a batch starts from.</string>
+    <string name="studio_seam_between">Pages %1$d and %2$d</string>
+    <string name="studio_seam_ready">Line ready</string>
+    <string name="studio_seam_no_line">No line</string>
+    <string name="studio_seam_accepted">Accepted as it is</string>
     <string name="set_page_languages">Languages, notes &amp; sound effects</string>
     <string name="set_page_languages_short">Languages &amp; notes</string>
     <string name="set_page_languages_sub">%1$s → %2$s · sound effects: %3$s</string>

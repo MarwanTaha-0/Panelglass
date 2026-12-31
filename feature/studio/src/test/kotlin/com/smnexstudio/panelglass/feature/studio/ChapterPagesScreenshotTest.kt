@@ -9,8 +9,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -19,6 +19,7 @@ import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import com.smnexstudio.panelglass.core.model.AppTheme
+import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
@@ -90,6 +91,14 @@ class ChapterPagesScreenshotTest {
             .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
+    /** The unit between pages 2 and 3: a line the join carries, stored by a run that read it. */
+    private fun seam() = SeamRow(
+        id = 1, unitId = "seam:2:40,1180,320,32", hostPageId = 2, belowPageId = 3,
+        boxLeft = 40, boxTop = 1180, boxRight = 360, boxBottom = 1212,
+        bandWidth = 800, bandRows = 64, seamRow = 32, abovePageHeight = 1200,
+        failed = null, attempts = 1, accepted = false, sourceText = "ماذا تفعل هنا؟", at = 0,
+    )
+
     @Test
     fun theChapterPageGridInArabic() {
         val root = pagesOnDisk()
@@ -97,6 +106,9 @@ class ChapterPagesScreenshotTest {
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 PanelglassTheme(AppTheme.DEFAULT) {
+                    val entries: List<Any> = pages().flatMap { p ->
+                        if (p.id == 2L) listOf<Any>(p, seam()) else listOf(p)
+                    }
                     LazyVerticalGrid(
                         GridCells.Adaptive(104.dp),
                         modifier = Modifier.fillMaxSize().background(Color.White),
@@ -104,16 +116,25 @@ class ChapterPagesScreenshotTest {
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalArrangement = Arrangement.spacedBy(10.dp),
                     ) {
-                        items(pages(), key = { it.id }) { p ->
-                            PageTile(
-                                p, File(root, p.file),
-                                currentClean = StudioStage.CLEANED in p.stages && p.id == 3L,
-                                selected = null,
-                                ignored = p.id in accepted,
-                                onClick = {},
-                                onRetry = {},
-                                onIgnore = {},
-                            )
+                        // Counted rather than listed, as the screen does it: a unit between two pages takes the whole
+                        // width, and the picture is what the chapter screen shows.
+                        items(
+                            count = entries.size,
+                            key = { i -> (entries[i] as? StudioPage)?.id ?: "seam-" + (entries[i] as SeamRow).id },
+                            span = { i -> if (entries[i] is SeamRow) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
+                        ) { i ->
+                            when (val entry = entries[i]) {
+                                is SeamRow -> SeamTile(entry, pages()[1], pages()[2])
+                                is StudioPage -> PageTile(
+                                    entry, File(root, entry.file),
+                                    currentClean = StudioStage.CLEANED in entry.stages && entry.id == 3L,
+                                    selected = null,
+                                    ignored = entry.id in accepted,
+                                    onClick = {},
+                                    onRetry = {},
+                                    onIgnore = {},
+                                )
+                            }
                         }
                     }
                 }

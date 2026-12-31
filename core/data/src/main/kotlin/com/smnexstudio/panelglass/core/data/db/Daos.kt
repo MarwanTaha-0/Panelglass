@@ -218,6 +218,13 @@ interface SeamDao {
     )
     suspend fun forChapter(chapterId: Long): List<SeamRow>
 
+    /** The same list, as the chapter screen reads it: a unit saved by a run reaches the grid without a reload. */
+    @Query(
+        "SELECT s.* FROM studio_seam s JOIN studio_page p ON p.id = s.hostPageId " +
+            "WHERE p.chapterId = :chapterId ORDER BY p.`index`, s.boxTop, s.boxLeft",
+    )
+    fun observeForChapter(chapterId: Long): Flow<List<SeamRow>>
+
     /** A chapter's units that have no line and that he has not accepted: what keeps a chapter from being finished. */
     @Query(
         "SELECT COUNT(*) FROM studio_seam s JOIN studio_page p ON p.id = s.hostPageId " +
