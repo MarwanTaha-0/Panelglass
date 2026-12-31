@@ -127,8 +127,9 @@ class SeamAmbiguityTest {
     @Test
     fun theCountIsOneRegionsAndNotTheirSum() {
         // The seam cuts the line itself, so each page may hold a fragment of the same line: two fragments of two
-        // characters are one line of two, not a line of four.
-        val work = work(ink(IntRect(50, 8, 90, 14)))
+        // characters are one line of two, not a line of four. The ink straddles the seam - band rows 14..19 around row
+        // 16 - so each box really does hold half of it; ink sitting wholly on one page would have tested nothing.
+        val work = work(ink(IntRect(50, 14, 90, 20)))
         val aboveHalf = box(40, 186, 110, 200, letters = 2)
         val belowHalf = box(40, 0, 110, 10, letters = 2)
         assertFalse(
