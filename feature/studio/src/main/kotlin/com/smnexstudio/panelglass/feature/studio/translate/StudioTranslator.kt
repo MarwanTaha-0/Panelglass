@@ -1934,8 +1934,12 @@ class StudioTranslator @Inject constructor(
     /** What one page's reading found: what it kept, and every box it found before the unit's were taken out. */
     internal class ReadBoxes(val kept: List<TextRegion>, val all: List<TextRegion>) {
         /** The boxes a boundary's verdict is asked about, with the kind and the balloon the reader gave each. */
-        fun detected(): List<SeamAmbiguity.Detected> =
-            all.map { SeamAmbiguity.Detected(it.kind, it.bbox, it.container, it.text.count(Char::isLetter)) }
+        fun detected(): List<SeamAmbiguity.Detected> = all.map { region ->
+            // A region the engine reads from its crop carries a filler for its text, and the filler is a word: counting
+            // it would make every unread region look like lettering worth carrying. Unread is no letters at all.
+            val letters = if (region.unread || region.unreadable) 0 else region.text.count(Char::isLetter)
+            SeamAmbiguity.Detected(region.kind, region.bbox, region.container, letters)
+        }
     }
 
     /**
