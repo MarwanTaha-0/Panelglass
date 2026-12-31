@@ -186,6 +186,27 @@ internal fun dilate(pixels: IntArray, width: Int, height: Int, radius: Int): Int
 }
 
 /**
+ * The crop the engine reads: the band cut to [tight], as pixels, row by row.
+ *
+ * [joined] is the whole band in the same order [splitAtSeam] takes it, so the crop is cut from exactly the pixels the
+ * unit was decided on and never from a re-read of the two pages. The box is refused rather than clamped: a box outside
+ * its band is a caller that measured against a different band, and a silently clipped crop is a line with its end gone.
+ */
+fun bandCrop(joined: IntArray, band: SeamBandGeometry, tight: IntRect): IntArray {
+    require(joined.size == band.width * band.rows) { "the band is ${band.width}x${band.rows}, the pixels are ${joined.size}" }
+    require(tight.left >= 0 && tight.right <= band.width && tight.top >= 0 && tight.bottom <= band.rows) {
+        "the crop $tight is not inside a ${band.width}x${band.rows} band"
+    }
+    val w = tight.right - tight.left
+    val h = tight.bottom - tight.top
+    return IntArray(w * h) { i ->
+        val y = tight.top + i / w
+        val x = tight.left + i % w
+        joined[y * band.width + x]
+    }
+}
+
+/**
  * The box one page's detector must ignore, given the region the seam unit owns in the joined band.
  *
  * The owned box is in band coordinates, so its rows above the seam row belong to the page above and the rest to the page

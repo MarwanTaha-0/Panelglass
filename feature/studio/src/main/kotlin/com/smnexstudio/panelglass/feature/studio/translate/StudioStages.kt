@@ -48,6 +48,28 @@ interface StudioStages {
         chapterId: Long? = null,
     ): TranslationPipeline.StudioTranslation
 
+    /**
+     * Detects a page that carries a seam unit, giving up the boxes the unit owns.
+     *
+     * Its own name rather than two more parameters on [detect]: a stand-in in a test implements the plain call and
+     * inherits this, so adding the seam does not touch every fake in the suite. [seamBailedOut] is where a region the
+     * detector merged the seam's text into is reported: the page keeps it and the caller drops the unit.
+     */
+    suspend fun detectWithSeam(
+        bitmap: Bitmap, cfg: TranslateConfig, ignore: List<IntRect>, seamBailedOut: MutableList<IntRect>?,
+    ): List<TextRegion> = detect(bitmap, cfg)
+
+    /**
+     * Translates a page that carries a seam unit, sent as the page's last item in its last group.
+     *
+     * As [detectWithSeam], the separate name keeps every stand-in working: one that does not know about seams translates
+     * the page's regions exactly as before.
+     */
+    suspend fun translateWithSeam(
+        bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>,
+        chapterId: Long?, seam: com.smnexstudio.panelglass.core.engine.SeamJob?,
+    ): TranslationPipeline.StudioTranslation = translate(bitmap, regions, cfg, prior, chapterId)
+
     /** Reads the text inside [rect] (bitmap pixels) as one region of [kind]. */
     suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind): TextRegion
 
@@ -96,6 +118,13 @@ class PipelineStages @Inject constructor(
     // TODO(seam wiring, step 3 of the plan): the boxes a seam unit owns on this page. They come from the chapter's
     // scan, which binds a unit to its host page; detectStudioPage already takes them and ignores nothing today.
     override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig) = pipeline.detectStudioPage(bitmap, cfg)
+    override suspend fun detectWithSeam(
+        bitmap: Bitmap, cfg: TranslateConfig, ignore: List<IntRect>, seamBailedOut: MutableList<IntRect>?,
+    ) = pipeline.detectStudioPage(bitmap, cfg, ignore, seamBailedOut)
+    override suspend fun translateWithSeam(
+        bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>,
+        chapterId: Long?, seam: com.smnexstudio.panelglass.core.engine.SeamJob?,
+    ) = pipeline.translateRegions(bitmap, regions, cfg, prior, chapterId = chapterId, seam = seam)
     override suspend fun translate(
         bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>, chapterId: Long?,
     ) = pipeline.translateRegions(bitmap, regions, cfg, prior, chapterId = chapterId)

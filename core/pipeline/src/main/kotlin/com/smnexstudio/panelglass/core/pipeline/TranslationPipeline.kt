@@ -9,6 +9,7 @@ import com.smnexstudio.panelglass.core.data.repo.GlossaryRepository
 import com.smnexstudio.panelglass.core.engine.BatchingTranslator
 import com.smnexstudio.panelglass.core.engine.EngineRegistry
 import com.smnexstudio.panelglass.core.engine.TranslateJob
+import com.smnexstudio.panelglass.core.engine.SeamJob
 import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
@@ -495,6 +496,11 @@ class TranslationPipeline @Inject constructor(
          * of a batch arrived as the same page.
          */
         pageId: String = "",
+        /**
+         * The seam unit this page carries, sent as the last item of the page's **last** group: the unit is the page's
+         * last line, and a group before the last one would put it in the middle of the page. Null for a page with none.
+         */
+        seam: SeamJob? = null,
         onGroup: suspend (group: List<Int>, translated: Array<String?>) -> Unit,
     ): GroupsOutcome {
         // A bubble too short to be worth a request is not put in front of the engine at all: it keeps its null in
@@ -507,10 +513,11 @@ class TranslationPipeline @Inject constructor(
         val translated = arrayOfNulls<String>(regions.size)
         var context = priorContext
         var translateStart = -1L; var translateMs = 0L
-        for (group in groups) {
+        for ((groupIndex, group) in groups.withIndex()) {
             val groupCrops = group.withIndex().mapNotNull { (k, idx) -> crops[idx]?.let { k to it } }.toMap()
             val job = TranslateJob(
                 pageId, cfg, group.map { regions[it] }, groupCrops, context, immediate = true, chapterId = chapterId,
+                seam = if (groupIndex == groups.lastIndex) seam else null,
             )
             // The stage flips, and the clock starts, only once this image holds a permit and the warm-up is over:
             // an image still queued has spent nothing, so Stop and engine changes may still cancel it.
@@ -632,6 +639,11 @@ class TranslationPipeline @Inject constructor(
          * page with no seam, which is every page today.
          */
         seamPair: ContextPair? = null,
+        /**
+         * The seam unit this page carries: its band's crop, read by the engine as the page's last item. Its reading comes
+         * back in its own deferred and never in this page's list. Null for a page with no seam, which is every page today.
+         */
+        seam: SeamJob? = null,
     ): StudioTranslation = withContext(Dispatchers.Default) {
         if (regions.isEmpty()) return@withContext StudioTranslation(emptyList(), emptyList(), priorContext)
         val src = PageSource.of(bitmap)
@@ -657,7 +669,7 @@ class TranslationPipeline @Inject constructor(
             // take minutes for a group, which is still progress. The reader keeps its tight cap.
             val out = translateGroups(
                 work, crops, series.resolve(cfg), priorContext, started, onStage = {}, timeoutMs = studioTranslationTimeoutMs(cfg.engineId),
-                onGroup = { _, _ -> }, chapterId = chapterId, pageId = nativeHash(bitmap).take(PAGE_ID_CHARS),
+                onGroup = { _, _ -> }, chapterId = chapterId, pageId = nativeHash(bitmap).take(PAGE_ID_CHARS), seam = seam,
             )
             // Durations only (no text).
             android.util.Log.i(TAG, "studio ${cfg.engineId.name}: translate=${out.translateMs}ms regions=${work.size} groups=${out.groups}")

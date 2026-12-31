@@ -158,6 +158,22 @@ class SeamUnitTest {
         assertEquals(null, ignoreRegion(IntRect(80, 10, 130, 40), band, above = false))
     }
 
+    /** The crop the engine reads is the band cut to the element's box, row by row. */
+    @Test
+    fun theCropIsTheBandCutToItsBox() {
+        val band = SeamBandGeometry(width = 4, rows = 4, seamRowInBand = 2, abovePageHeight = 40)
+        val joined = IntArray(16) { it }
+        val crop = bandCrop(joined, band, IntRect(1, 1, 3, 3))
+        assertEquals(intArrayOf(5, 6, 9, 10).toList(), crop.toList())
+    }
+
+    @Test
+    fun aCropOutsideItsBandIsRefused() {
+        val band = SeamBandGeometry(width = 4, rows = 4, seamRowInBand = 2, abovePageHeight = 40)
+        val failed = runCatching { bandCrop(IntArray(16), band, IntRect(0, 0, 5, 2)) }.isFailure
+        assertTrue("a crop that leaves its band is a bug, not a clip", failed)
+    }
+
     /** Composing a patch changes pixels, never the page's shape. */
     @Test
     fun composingAPatchKeepsThePageShape() {
