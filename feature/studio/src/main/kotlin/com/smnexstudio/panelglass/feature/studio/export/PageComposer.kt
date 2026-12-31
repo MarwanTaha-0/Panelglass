@@ -16,6 +16,7 @@ import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.render.PageCleaner
@@ -80,6 +81,13 @@ class RenderedPageComposer @Inject constructor(
             // The clean layer is at the analysis resolution: full size, or 1/2ⁿ for a page over the pixel budget.
             val scale = base.width.toFloat() / pageW
             val pageH = (base.height / scale).roundToInt()
+            // The file the user keeps is the page's own size, and nothing the composer draws - the lettering, the
+            // accepted mark, a unit's line across the join - moves it: a page written at another size is a page whose
+            // lettering the reader's own viewer will place differently. Said in the run's log rather than thrown,
+            // because a page already on disk is the user's and a save that stops over a size is worse than a line.
+            if (fresh.width > 0 && fresh.height > 0 && (fresh.width != pageW || fresh.height != pageH)) {
+                RunLog.add("export: page ${fresh.index} was written ${pageW}x$pageH, its row says ${fresh.width}x${fresh.height}")
+            }
             if (scale < 1f) {
                 // A page over the budget is analysed at half size, and the file the user keeps is the page's own size:
                 // written from the reduced layer it came out at half its resolution, art and lettering both. It is
