@@ -533,16 +533,7 @@ object SeamDetector {
         val adj = adjacency(labels, width, rows, regions.size)
         val background = HashSet<Int>()
         val bar = (width * rows * BACKGROUND_SHARE).toInt()
-        // Size alone is not enough to be the page's ground: a pale stroke drawn across the join is big enough by area and
-        // is still an element, an island of one tone inside the paper. Ground crosses the band - the paper does, a panel
-        // does - so it is also wide. A third of the band's width separates the two on his pages: every panel and every
-        // paper spans it, and the widest element that was being taken for ground is a tenth of it.
-        val wide = (width * BACKGROUND_WIDTH_SHARE).toInt()
-        for (region in live) {
-            if (region.pixels.size < bar) continue
-            if (spanOf(region, width, alongX = true) < wide) continue
-            background += region.index
-        }
+        for (region in live) if (region.pixels.size >= bar) background += region.index
         var grew = true
         while (grew) {
             grew = false
@@ -609,14 +600,6 @@ object SeamDetector {
 
     /** The share of the band a region needs to be a page's background rather than an element. */
     private const val BACKGROUND_SHARE = 0.05f
-
-    /**
-     * How much of the band's width a region has to span to be its ground rather than an element drawn on it.
-     *
-     * A panel and the paper cross the band; an element is an island inside one of them. Measured on his pages: every
-     * panel and every paper spans the band, and the pale stroke the 072-073 boundary is cut through spans a tenth of it.
-     */
-    private const val BACKGROUND_WIDTH_SHARE = 0.34f
 
     /** The share of the band below which a region is a boundary halo, and folded into its neighbour if it sits between. */
     private const val THIN_SHARE = 0.005f
