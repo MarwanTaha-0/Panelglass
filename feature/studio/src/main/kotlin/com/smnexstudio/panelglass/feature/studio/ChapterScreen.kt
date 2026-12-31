@@ -147,6 +147,20 @@ class ChapterViewModel @Inject constructor(
     val seams: StateFlow<List<SeamRow>> = repo.seams(chapterId)
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /**
+     * One unit, asked on its own: the only path that makes a call for a unit alone, and it is his press that starts it.
+     *
+     * The unit's row stops being unfinished when the line comes back; nothing else in the chapter is asked again.
+     */
+    fun retryUnit(unit: SeamRow) {
+        viewModelScope.launch { translator.retryUnit(unit.hostPageId, unit.unitId) }
+    }
+
+    /** He accepts the unit as it is: it leaves the unfinished list, and the export draws nothing across that join. */
+    fun acceptUnit(unit: SeamRow) {
+        viewModelScope.launch { repo.acceptSeam(unit.id) }
+    }
+
     val selected = MutableStateFlow<Set<Long>?>(null)
     /** Chapters of the same manga the selection can move to. */
     val otherChapters = MutableStateFlow<List<Chapter>>(emptyList())
@@ -514,7 +528,13 @@ fun ChapterScreen(
                         entry, pages.firstOrNull { it.id == entry.hostPageId },
                         pages.firstOrNull { it.id == entry.belowPageId },
                         // A press opens the page that hosts the join, which is where the line is drawn from.
-                        onClick = { onReview(c.id, pages.indexOfFirst { it.id == entry.hostPageId }.coerceAtLeast(0)) },
+                        // A press opens the page that hosts the join - and nothing at all while he is selecting pages: a
+                        // unit is not one of them, and it is not dragged either.
+                        onClick = {
+                            if (sel == null) onReview(c.id, pages.indexOfFirst { it.id == entry.hostPageId }.coerceAtLeast(0))
+                        },
+                        onRetry = { vm.retryUnit(entry) }.takeIf { sel == null },
+                        onIgnore = { vm.acceptUnit(entry) }.takeIf { sel == null },
                     )
                     is StudioPage -> {
                         val hasCleanStage = StudioStage.CLEANED in entry.stages
@@ -602,7 +622,10 @@ private fun stageLabel(p: StudioPage, currentClean: Boolean): Pair<String, Boole
  * unfinished.
  */
 @Composable
-internal fun SeamTile(unit: SeamRow, above: StudioPage?, below: StudioPage?, onClick: () -> Unit = {}) {
+internal fun SeamTile(
+    unit: SeamRow, above: StudioPage?, below: StudioPage?, onClick: () -> Unit = {},
+    onRetry: (() -> Unit)? = null, onIgnore: (() -> Unit)? = null,
+) {
     val shape = RoundedCornerShape(10.dp)
     val tint = Tokens.Yellow
     // Where the cut sits in the band: the strip on the tile is the join, not a rule drawn across the middle.
@@ -641,6 +664,14 @@ internal fun SeamTile(unit: SeamRow, above: StudioPage?, below: StudioPage?, onC
                 "${(above?.index ?: 0) + 1} ↔ ${(below?.index ?: 0) + 1}",
                 fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp, color = Tokens.InkSoft,
             )
+        }
+        // The same two answers a failed page carries, on the unit that has no line: ask it on its own, or accept the
+        // join as it is. A unit that is not unfinished has nothing to answer.
+        if (unit.failed != null && !unit.accepted && onRetry != null && onIgnore != null) {
+            Row(Modifier.fillMaxWidth().padding(top = 2.dp), horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                TileAction(stringResource(UiR.string.action_retry), onRetry, Modifier.weight(1f))
+                TileAction(stringResource(UiR.string.studio_page_ignore), onIgnore, Modifier.weight(1f))
+            }
         }
     }
 }
