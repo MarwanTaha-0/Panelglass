@@ -357,14 +357,30 @@ class SeamDetectorTest {
     fun theFootprintShareIsOneNumberForOnePair() {
         val wide = footprint(0..99)
         val sparse = footprint(0..0, 200..200)
-        assertEquals(0.5f, share(wide, sparse), 0.0001f, "two of four columns in reach is half")
-        assertEquals(0.5f, share(sparse, wide), 0.0001f, "the same pair the other way round is the same half")
+        // The narrower side is covered halfway, and the wider side owes its ink across a span twice its own: the smaller
+        // of the two answers is what the pair is worth, and it is the same number whichever side came first.
+        assertEquals(0.055f, share(wide, sparse), 0.001f, "eleven of two hundred columns against a span twice as wide")
         assertEquals(share(wide, sparse), share(sparse, wide), 0.0001f, "the wider side first is the same number")
 
         val narrow = footprint(0..9)
         val same = footprint(0..9)
         assertEquals(1f, share(narrow, same), 0.0001f, "one footprint over itself is all of it")
         assertEquals(share(narrow, same), share(same, narrow), 0.0001f, "and the same either way round")
+    }
+
+    /**
+     * A stroke that tapers is one stroke, and the wide half owes only the coverage its shrinkage leaves it.
+     *
+     * The wide half is a hundred columns and the narrow one eleven: the narrower side lands on the wider one whole, and
+     * the wider side's eleven percent of ink on the narrower one is all it owes. Asking the wide half for full coverage
+     * failed every tapered stroke, which is what a brush stroke crossing a join looks like.
+     */
+    @Test
+    fun aTaperIsOneFootprint() {
+        val wide = footprint(0..99)
+        val narrow = footprint(0..10)
+        assertEquals(1f, share(wide, narrow), 0.001f, "a taper is one footprint: ${share(wide, narrow)}")
+        assertEquals(share(wide, narrow), share(narrow, wide), 0.0001f, "and the same either way round")
     }
 
     /**
@@ -384,21 +400,21 @@ class SeamDetectorTest {
     }
 
     /**
-     * A hatch over a block is measured from the hatch, which is the side with less ink, so every one of its columns
-     * lands on the block and the block's own gaps are never asked about.
+     * A hatch is not a solid block: with the spans equal the block is judged in full and its gaps are what answers.
      *
-     * This pins the number the specified formula gives, not the number one would want: a hatch every twenty columns and
-     * one every forty both score 1.0 against a block over the same range. The direction that would answer 0.26 - the
-     * block measured against the hatch - is not measured at all.
+     * A hatch every forty columns leaves gaps wider than the tolerance, so two thirds of the block lands on nothing and
+     * the pair fails. A hatch every twenty columns is a different case and passes at 1.0, because half the tolerance on
+     * each side of a hatch column reaches the next one: at that spacing the reach is continuous, and a footprint measure
+     * has nothing left to separate them by.
      */
     @Test
-    fun aHatchOverABlockIsMeasuredFromTheHatch() {
+    fun hatchingIsNotASolidBlock() {
         val block = footprint(0..200)
         val everyTwenty = footprint(0..0, 20..20, 40..40, 60..60, 80..80, 100..100, 120..120, 140..140, 160..160, 180..180, 200..200)
         val everyForty = footprint(0..0, 40..40, 80..80, 120..120, 160..160, 200..200)
-        assertEquals(1f, share(everyTwenty, block), 0.0001f, "a hatch every twenty columns over a block")
-        assertEquals(1f, share(everyForty, block), 0.0001f, "a hatch every forty columns over a block")
+        assertTrue(share(everyForty, block) < config.minFootprintOverlap, "a hatch is not a block: ${share(everyForty, block)}")
         assertEquals(share(everyForty, block), share(block, everyForty), 0.0001f, "the same number either way round")
+        assertEquals(1f, share(everyTwenty, block), 0.0001f, "at half the tolerance a side the reach is continuous")
     }
 
     /**

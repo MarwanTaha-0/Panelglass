@@ -558,24 +558,60 @@ object SeamDetector {
      * a single pixel is not a column filled in both rows. A column of the measured side counts when the other side has
      * ink within half the tolerance of it.
      *
-     * A span cannot answer this: columns {0, 29} and {14, 15} have the same span and nothing in common. Nor is the
-     * tolerance overlap of its own: added to the intersection it was, and footprints of 0..29 and 26..55 - four columns
-     * of thirty, thirteen percent - read 0.8 and passed.
+     * Two shares are taken and the smaller answers: how much of the narrower side lands on the wider one, and how much
+     * of the wider side's ink lands on the narrower one in proportion to how much it narrowed. A span cannot answer this:
+     * columns {0, 29} and {14, 15} have the same span and nothing in common. Nor is the tolerance overlap of its own:
+     * added to the intersection it was, and footprints of 0..29 and 26..55 - four columns of thirty, thirteen percent -
+     * read 0.8 and passed.
      */
     internal fun footprintShare(a: IntArray, b: IntArray, tolerance: Int): Float {
         val pad = (tolerance / 2).coerceAtLeast(0)
         val totalA = a.sum()
         val totalB = b.sum()
         if (totalA <= 0 || totalB <= 0) return 0f
-        // The side with less ink is the one measured, and never the caller's first argument: measuring the wider side and
+        // The side with less ink is measured first, and never the caller's first argument: measuring the wider side and
         // dividing by the narrower one's count scored eleven matched columns of two at 5.5, passed as 1.0, and scored 0.5
-        // the same pair the other way round. The share is of the side it measured, so the answer cannot depend on order.
+        // the same pair the other way round. Equal ink on both sides can still disagree, so there the smaller of the two
+        // orders is the answer and the result cannot depend on which argument came first.
         return when {
-            totalA < totalB -> shareOf(a, b, pad)
-            totalB < totalA -> shareOf(b, a, pad)
-            // Equal ink on both sides, where the two directions can still disagree: the smaller of them is the answer.
-            else -> minOf(shareOf(a, b, pad), shareOf(b, a, pad))
+            totalA < totalB -> minOf(containment(a, b, pad), tapered(b, a, pad))
+            totalB < totalA -> minOf(containment(b, a, pad), tapered(a, b, pad))
+            else -> minOf(
+                minOf(containment(a, b, pad), tapered(b, a, pad)),
+                minOf(containment(b, a, pad), tapered(a, b, pad)),
+            )
         }
+    }
+
+    /**
+     * How much of the larger side's ink lands on the smaller one, asked only for the coverage the shrinkage leaves it.
+     *
+     * The two failures this replaces came from asking the large side for full coverage: a hatch beside a solid block of
+     * the same span read 0.26 and failed, while a stroke that legitimately tapered read 0.11 and passed as full. The
+     * denominator is the large side's own weight times the ratio of the two spans, so a shape that narrowed owes
+     * coverage in proportion to how much it narrowed, and a shape of the same span owes all of it.
+     */
+    private fun tapered(large: IntArray, small: IntArray, pad: Int): Float {
+        val largeTotal = large.sum()
+        val spanLarge = span(large)
+        val spanSmall = span(small)
+        if (largeTotal <= 0 || spanLarge <= 0 || spanSmall <= 0) return 0f
+        val matched = matchedWeight(large, small, pad)
+        val owed = largeTotal.toFloat() * (spanSmall.toFloat() / spanLarge.toFloat())
+        if (owed <= 0f) return 0f
+        return (matched / owed).coerceAtMost(1f)
+    }
+
+    /** The columns a footprint covers, first to last: the span its shrinkage is measured against. */
+    private fun span(footprint: IntArray): Int {
+        var first = -1
+        var last = -1
+        for (x in footprint.indices) {
+            if (footprint[x] <= 0) continue
+            if (first < 0) first = x
+            last = x
+        }
+        return if (first < 0) 0 else last - first + 1
     }
 
     /**
@@ -586,18 +622,24 @@ object SeamDetector {
      * and {14, 15} fill the same span and share nothing - and neither can one shift for the whole footprint, because the
      * halves of a big glyph are the same drawing with small differences from column to column.
      */
-    private fun shareOf(small: IntArray, large: IntArray, pad: Int): Float {
+    private fun containment(small: IntArray, large: IntArray, pad: Int): Float {
         var total = 0
         for (w in small) total += w
         if (total <= 0) return 0f
-        val reach = BooleanArray((maxOf(small.size, large.size) + pad + 2).coerceAtLeast(1))
-        for (x in large.indices) {
-            if (large[x] <= 0) continue
+        val hit = matchedWeight(small, large, pad)
+        return (hit.toFloat() / total.toFloat()).coerceAtMost(1f)
+    }
+
+    /** How much of [from]'s weight sits on a column [onto] has ink in, within [pad] columns. */
+    private fun matchedWeight(from: IntArray, onto: IntArray, pad: Int): Int {
+        val reach = BooleanArray((maxOf(from.size, onto.size) + pad + 2).coerceAtLeast(1))
+        for (x in onto.indices) {
+            if (onto[x] <= 0) continue
             for (i in (x - pad).coerceAtLeast(0)..(x + pad).coerceAtMost(reach.size - 1)) reach[i] = true
         }
         var hit = 0
-        for (x in small.indices) if (small[x] > 0 && reach[x]) hit += small[x]
-        return (hit.toFloat() / total.toFloat()).coerceAtMost(1f)
+        for (x in from.indices) if (from[x] > 0 && reach[x]) hit += from[x]
+        return hit
     }
 
     /** The band's own rows, so nothing outside it is ever looked at or kept. */
