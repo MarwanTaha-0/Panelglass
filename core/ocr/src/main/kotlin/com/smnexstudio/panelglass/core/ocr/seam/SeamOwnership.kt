@@ -100,10 +100,27 @@ object SeamOwnership {
         val margin = config.seamMarginPx
         val lines = source.lines(above, below)
 
-        // Two recognised lines against the row on either side: the text itself is split.
-        val lastAbove = lines.filter { it.rect.bottom in (seam - margin)..seam }.maxByOrNull { it.rect.right - it.rect.left }
-        val firstBelow = lines.filter { it.rect.top in seam..(seam + margin) }.maxByOrNull { it.rect.right - it.rect.left }
-        if (lastAbove != null && firstBelow != null && horizontallyOverlaps(lastAbove.rect, firstBelow.rect)) {
+        // Two recognised lines against the row on either side: the text itself is split. The pair is the one that shares
+        // the most columns - the widest line above and the widest below need not be the same line at all, and pairing
+        // them would carry a box spanning two unrelated bubbles.
+        val aboveRow = lines.filter { it.rect.bottom in (seam - margin)..seam }
+        val belowRow = lines.filter { it.rect.top in seam..(seam + margin) }
+        var pairAbove: SeamTextLine? = null
+        var pairBelow: SeamTextLine? = null
+        var shared = 0
+        for (a in aboveRow) {
+            for (b in belowRow) {
+                val columns = minOf(a.rect.right, b.rect.right) - maxOf(a.rect.left, b.rect.left)
+                if (columns > shared) {
+                    shared = columns
+                    pairAbove = a
+                    pairBelow = b
+                }
+            }
+        }
+        val lastAbove = pairAbove
+        val firstBelow = pairBelow
+        if (lastAbove != null && firstBelow != null) {
             val box = IntRect(
                 minOf(lastAbove.rect.left, firstBelow.rect.left),
                 lastAbove.rect.top,
@@ -119,10 +136,12 @@ object SeamOwnership {
             return unit(crossing.rect, SeamUnitSource.LINE_BOX, candidate)
         }
 
-        // A descender or a punctuation mark: the line's own ink crosses although its box stops short.
+        // A descender or a punctuation mark: the line's own ink crosses although its box stops short. Only a component
+        // that sits within the line's own box counts as that line's ink - summing every component that merely touches the
+        // box counted a whole neighbouring drawing as proof that this line crosses the seam.
         for (line in lines) {
             val ink = verdict.components
-                .filter { intersects(it.rect, line.rect) || descends(it.rect, line.rect, margin) }
+                .filter { withinLine(it.rect, line.rect, margin) }
                 .sumOf { it.inkAbove + it.inkBelow }
             if (ink >= config.minGlyphInkPx) return unit(line.rect, SeamUnitSource.GLYPH_INK, candidate)
         }
@@ -152,14 +171,11 @@ object SeamOwnership {
 
     private fun horizontallyOverlaps(a: IntRect, b: IntRect): Boolean = a.left < b.right && b.left < a.right
 
-    private fun intersects(a: IntRect, b: IntRect): Boolean =
-        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
-
-    /** Whether [crossing] sits just outside [line] on the side its glyphs would hang from: a descender or a comma. */
-    private fun descends(crossing: IntRect, line: IntRect, gap: Int): Boolean {
-        if (!horizontallyOverlaps(crossing, line)) return false
-        val below = crossing.top - line.bottom
-        val above = line.top - crossing.bottom
-        return below in -gap..gap || above in -gap..gap
-    }
+    /**
+     * Whether [crossing] is the line's own ink: inside [line]'s box, with [gap] rows of slack for a descender or a comma
+     * that hangs out of the box the detector drew.
+     */
+    private fun withinLine(crossing: IntRect, line: IntRect, gap: Int): Boolean =
+        crossing.left >= line.left - gap && crossing.right <= line.right + gap &&
+            crossing.top >= line.top - gap && crossing.bottom <= line.bottom + gap
 }

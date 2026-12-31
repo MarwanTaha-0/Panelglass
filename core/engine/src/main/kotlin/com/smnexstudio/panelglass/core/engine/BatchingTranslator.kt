@@ -221,7 +221,10 @@ class BatchingTranslator @Inject constructor(
         }
         // The seam item goes in last, after every one of the page's own items: the page is what the call is for, and the
         // unit is one small item riding with it. Its reading never enters [out]: it is the unit's, not a region's.
-        val seamJob = job.seam
+        // A seam's band is lettering the engine has to read from a picture. An engine that does not read crops cannot
+        // read it, so the seam has no layer rather than a call carrying an item with no text in it.
+        val seamJob = job.seam?.takeIf { cfg.readsCrops }
+        if (job.seam != null && seamJob == null) job.seam.result.complete(null)
         val seamPending = seamJob?.let { seam ->
             Pending(
                 RegionItem(0, seam.imageId, seam.kind, ""), seam.crop, cfg.src, cfg.tgt, cfg.glossary, job.priorContext,
@@ -297,15 +300,10 @@ class BatchingTranslator @Inject constructor(
         // A call carries at most MAX_ITEMS text items and at most MAX_IMAGES pictures: a crop is what the provider
         // bills per request, and every item of a page a vision engine reads carries one, so a page of 60 bubbles used
         // to go as a single call of 60 images.
-        // A seam item waiting in the lane keeps one item slot and one picture slot in this call, so the unit rides with
-        // its page instead of costing a call of its own.
-        val seamWaiting = lane.items.any { it.optional }
-        val take = CallBudget.take(
-            lane.items.size,
-            reserveItems = if (seamWaiting) 1 else 0,
-            reserveImages = if (seamWaiting) 1 else 0,
-            isImage = { lane.items[it].read },
-        )
+        // A seam item queued behind its page joins this call when the take would otherwise stop just short of it, so
+        // the unit rides with the page instead of costing a call of its own.
+        val seamAt = lane.items.indexOfFirst { it.optional }.takeIf { it >= 0 }
+        val take = CallBudget.take(lane.items.size, { lane.items[it].read }, seamAt)
         val members = ArrayList(lane.items.subList(0, take))
         lane.items.subList(0, take).clear()
         lane.flushJob?.cancel(); lane.flushJob = null

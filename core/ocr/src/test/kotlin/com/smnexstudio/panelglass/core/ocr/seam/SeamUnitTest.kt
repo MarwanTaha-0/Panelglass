@@ -58,7 +58,7 @@ class SeamUnitTest {
             "notes digest" to key(notes = "notes-2"),
             "font" to key(font = "cat:another"),
             "render key" to key(render = "r2"),
-            "band geometry" to key(geometry = "w940r160s80"),
+            "band geometry" to key(geometry = "w940r160s80h2000"),
             "pipeline version" to key(pipeline = 4),
         )
         for ((name, variant) in variants) {
@@ -69,13 +69,13 @@ class SeamUnitTest {
 
     @Test
     fun theBandIsCroppedToTheElementAndItsMargin() {
-        val band = SeamBandGeometry(width = 200, rows = 128, seamRowInBand = 64)
+        val band = SeamBandGeometry(width = 200, rows = 128, seamRowInBand = 64, abovePageHeight = 2000)
         assertEquals(IntRect(80, 50, 130, 80), tightBand(IntRect(85, 55, 125, 75), band, marginPx = 5))
     }
 
     @Test
     fun theCropIsClampedToTheBand() {
-        val band = SeamBandGeometry(width = 200, rows = 128, seamRowInBand = 64)
+        val band = SeamBandGeometry(width = 200, rows = 128, seamRowInBand = 64, abovePageHeight = 2000)
         assertEquals(IntRect(0, 0, 200, 128), tightBand(IntRect(-20, -20, 400, 400), band, marginPx = 40))
     }
 
@@ -108,15 +108,15 @@ class SeamUnitTest {
      */
     @Test
     fun dilationHappensBeforeTheSplitSoTheSeamHasNoHairline() {
-        val band = SeamBandGeometry(width = 10, rows = 8, seamRowInBand = 4)
+        val band = SeamBandGeometry(width = 10, rows = 8, seamRowInBand = 4, abovePageHeight = 500)
         val joined = IntArray(10 * 8)
         for (y in 0 until 8) joined[y * 10 + 5] = 0xFFFFFFFF.toInt()
         val (top, bottom) = splitAtSeam(joined, band, dilateRadiusPx = 1)
 
         assertEquals(4, top.height, "the top patch is the rows above the seam row")
         assertEquals(4, bottom.height, "the bottom patch is the rows at and below it")
-        assertEquals(0, top.pageRowTop)
-        assertEquals(4, bottom.pageRowTop, "the lower page draws from its own row 4")
+        assertEquals(496, top.pageRowTop, "the upper page's half is its last rows, not its first")
+        assertEquals(0, bottom.pageRowTop, "the lower page's half starts at its own row 0")
 
         val topLastRow = (0 until 10).count { (top.pixels[3 * 10 + it] ushr 24) != 0 }
         val bottomFirstRow = (0 until 10).count { (bottom.pixels[0 * 10 + it] ushr 24) != 0 }
@@ -126,7 +126,7 @@ class SeamUnitTest {
 
     @Test
     fun withoutDilationTheSplitIsExact() {
-        val band = SeamBandGeometry(width = 4, rows = 4, seamRowInBand = 2)
+        val band = SeamBandGeometry(width = 4, rows = 4, seamRowInBand = 2, abovePageHeight = 40)
         val joined = IntArray(16)
         joined[1 * 4 + 1] = 0xFF00FF00.toInt()
         joined[2 * 4 + 2] = 0xFFFF0000.toInt()
@@ -139,18 +139,21 @@ class SeamUnitTest {
     /** The owned box's rows above the seam row are the upper page's ignore box; the rest belong to the lower page. */
     @Test
     fun theOwnedBoxBecomesAnIgnoreBoxOnEachPage() {
-        val band = SeamBandGeometry(width = 200, rows = 128, seamRowInBand = 64)
+        val band = SeamBandGeometry(width = 200, rows = 128, seamRowInBand = 64, abovePageHeight = 2000)
         val owned = IntRect(80, 40, 130, 90)
 
         val above = ignoreRegion(owned, band, above = true)
-        assertEquals(IntRect(80, 40, 130, 64), above, "the upper page ignores its own rows 40..64")
+        assertEquals(
+            IntRect(80, 1976, 130, 2000), above,
+            "the upper page ignores its last rows: band rows 40..64 are its rows 1976..2000",
+        )
         val below = ignoreRegion(owned, band, above = false)
         assertEquals(IntRect(80, 0, 130, 26), below, "the lower page ignores rows 0..26 of its own, which are band rows 64..90")
     }
 
     @Test
     fun aPageWithNoOwnedRowsIgnoresNothing() {
-        val band = SeamBandGeometry(width = 200, rows = 128, seamRowInBand = 64)
+        val band = SeamBandGeometry(width = 200, rows = 128, seamRowInBand = 64, abovePageHeight = 2000)
         assertEquals(null, ignoreRegion(IntRect(80, 70, 130, 90), band, above = true))
         assertEquals(null, ignoreRegion(IntRect(80, 10, 130, 40), band, above = false))
     }
@@ -188,7 +191,7 @@ class SeamUnitTest {
     /** The record ties the key, the tight crop, the two patches and the two ignore boxes together. */
     @Test
     fun aRecordCarriesTheKeyTheCropThePatchesAndTheIgnoreBoxes() {
-        val band = SeamBandGeometry(width = 10, rows = 8, seamRowInBand = 4)
+        val band = SeamBandGeometry(width = 10, rows = 8, seamRowInBand = 4, abovePageHeight = 500)
         val joined = IntArray(80)
         for (y in 3..5) for (x in 2..6) joined[y * 10 + x] = 0xFF00FF00.toInt()
         val pages = SeamPage(java.io.File("/tmp/377-072.png"), 10, 800, "072") to
@@ -201,8 +204,12 @@ class SeamUnitTest {
         assertEquals(IntRect(1, 1, 8, 7), record.tight, "the crop is the element plus a one pixel margin")
         assertEquals(8, record.abovePatch.height + record.belowPatch.height, "the two patches cover the band")
         assertEquals(4, record.abovePatch.height)
-        assertEquals(4, record.belowPatch.pageRowTop)
-        assertEquals(IntRect(2, 2, 7, 4), record.aboveIgnore, "the upper page ignores the element's own rows above the seam")
+        assertEquals(496, record.abovePatch.pageRowTop, "the upper page's half is drawn at its last rows")
+        assertEquals(0, record.belowPatch.pageRowTop, "the lower page's half starts at its own row 0")
+        assertEquals(
+            IntRect(2, 498, 7, 500), record.aboveIgnore,
+            "the upper page ignores its own last rows: band rows 2..4 are its rows 498..500",
+        )
         assertEquals(IntRect(2, 0, 7, 2), record.belowIgnore, "the lower page ignores rows 0..2, which are band rows 4..6")
     }
 

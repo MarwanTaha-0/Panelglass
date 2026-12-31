@@ -52,14 +52,28 @@ data class SeamBandGeometry(
     val width: Int,
     val rows: Int,
     val seamRowInBand: Int,
+    /**
+     * The upper page's height in rows, which is what turns a band row into a row of that page.
+     *
+     * The band's rows above the seam are the upper page's *last* rows, not its first: band row 0 is page row
+     * `abovePageHeight - seamRowInBand`. Without this the two patches and the upper page's ignore box land on the wrong
+     * rows, and a page that is 2000 rows tall would be drawn at its top.
+     */
+    val abovePageHeight: Int,
 ) {
     init {
         require(width > 0) { "a band needs a width" }
         require(seamRowInBand in 1 until rows) { "the seam row must leave rows on both sides: $seamRowInBand of $rows" }
+        require(abovePageHeight >= seamRowInBand) {
+            "the upper page is $abovePageHeight rows tall, the band's upper half is $seamRowInBand"
+        }
     }
 
+    /** The row of the upper page that the band's row 0 is. */
+    val aboveBandTop: Int get() = abovePageHeight - seamRowInBand
+
     /** The key's form of the geometry: it must change when the band does. */
-    fun key(): String = "w${width}r${rows}s$seamRowInBand"
+    fun key(): String = "w${width}r${rows}s${seamRowInBand}h$abovePageHeight"
 }
 
 /**
@@ -138,7 +152,9 @@ fun splitAtSeam(joined: IntArray, band: SeamBandGeometry, dilateRadiusPx: Int): 
     val bottomRows = band.rows - band.seamRowInBand
     val top = IntArray(band.width * topRows) { i -> dilated[i] }
     val bottom = IntArray(band.width * bottomRows) { i -> dilated[topRows * band.width + i] }
-    return SeamPatch(0, band.width, topRows, top) to SeamPatch(topRows, band.width, bottomRows, bottom)
+    // Each half is placed in its own page: the upper page's half is the rows just above its bottom edge, and the lower
+    // page's half starts at its row 0. Placing them at the band's own rows drew the upper patch at the top of the page.
+    return SeamPatch(band.aboveBandTop, band.width, topRows, top) to SeamPatch(0, band.width, bottomRows, bottom)
 }
 
 /**
@@ -180,8 +196,11 @@ fun ignoreRegion(owned: IntRect, band: SeamBandGeometry, above: Boolean): IntRec
     val top = if (above) owned.top.coerceAtLeast(0) else owned.top.coerceAtLeast(band.seamRowInBand)
     val bottom = if (above) owned.bottom.coerceAtMost(band.seamRowInBand) else owned.bottom.coerceAtMost(band.rows)
     if (top >= bottom) return null
-    val shift = if (above) 0 else band.seamRowInBand
-    return IntRect(owned.left, top - shift, owned.right, bottom - shift)
+    // Above, band row 0 is the upper page's row `aboveBandTop`, so a band row is that far down that page; below, band
+    // row `seamRowInBand` is the lower page's row 0, so its rows are counted back to its top. Either way the box the
+    // page is told to ignore is in that page's own rows.
+    val shift = if (above) band.aboveBandTop else -band.seamRowInBand
+    return IntRect(owned.left, top + shift, owned.right, bottom + shift)
 }
 
 /**

@@ -41,6 +41,11 @@ class DetectionStage(private val detector: TextDetector) {
         src: PageSource, lang: Lang, read: Boolean,
         /** Boxes a seam unit owns on this page: the page gives them up and the unit carries their text. */
         ignore: List<IntRect> = emptyList(),
+        /**
+         * Where a merged region is reported: a region the detector put the seam's text and another line in. The page
+         * keeps it, and the caller must drop the seam unit for that boundary, or the same text would be sent twice.
+         */
+        seamBailedOut: MutableList<IntRect>? = null,
     ): List<TextRegion> {
         val results = ArrayList<TileDetection.TileResult>()
         // Bands whose crops could not be read at all. One of them is one band: the page's own verdict is taken once,
@@ -82,7 +87,7 @@ class DetectionStage(private val detector: TextDetector) {
             throw UnreadableCrops("no band of this page could be read")
         }
         android.util.Log.d(TAG, "detect tiled: tiles=${results.size} boxes=${boxes.size} lines=${lines.size} reread=${orphans.size}")
-        return excludeSeam(buildRegions(src, lang, lines + orphans, boxes), ignore)
+        return excludeSeam(buildRegions(src, lang, lines + orphans, boxes), ignore, seamBailedOut)
     }
 
     /**
@@ -130,6 +135,8 @@ class DetectionStage(private val detector: TextDetector) {
         keepUnreadable: Boolean = false,
         /** Boxes a seam unit owns on this page: the page gives them up and the unit carries their text. */
         ignore: List<IntRect> = emptyList(),
+        /** Where a merged region is reported, so the caller can drop the unit for that boundary. */
+        seamBailedOut: MutableList<IntRect>? = null,
     ): List<TextRegion> {
         val lines = ArrayList<TextLine>()
         val boxes = ArrayList<TextBox>()
@@ -177,7 +184,7 @@ class DetectionStage(private val detector: TextDetector) {
         }
         if (read && keepUnreadable) lines += unreadableLines(boxes, lines)
         android.util.Log.d(TAG, "detect: boxes=$found kept=${boxes.size} lines=${lines.size} deferred=${deferred?.size ?: 0}")
-        return excludeSeam(buildRegions(src, lang, lines, boxes), ignore)
+        return excludeSeam(buildRegions(src, lang, lines, boxes), ignore, seamBailedOut)
     }
 
     /**
@@ -189,9 +196,14 @@ class DetectionStage(private val detector: TextDetector) {
      * translated as it is today rather than losing a line. With no boxes to ignore, which is every page today, the list
      * comes back untouched.
      */
-    private fun excludeSeam(regions: List<TextRegion>, ignore: List<IntRect>): List<TextRegion> {
+    private fun excludeSeam(
+        regions: List<TextRegion>,
+        ignore: List<IntRect>,
+        seamBailedOut: MutableList<IntRect>? = null,
+    ): List<TextRegion> {
         if (ignore.isEmpty()) return regions
         val plan = planSeamExclusion(regions.map { it.bbox }, ignore, SEAM_MERGE_SLACK_PX)
+        plan.bailedOut.forEach { seamBailedOut?.add(regions[it].bbox) }
         if (plan.seamTextMerged) {
             android.util.Log.w(
                 TAG,

@@ -585,6 +585,11 @@ class TranslationPipeline @Inject constructor(
          * their text. Empty is every page today, and the detection is then exactly what it was.
          */
         ignore: List<IntRect> = emptyList(),
+        /**
+         * Where a region the seam's text was merged into is reported. The page keeps it; the caller drops the unit for
+         * that boundary, so the same line is never sent with the page and with the unit.
+         */
+        seamBailedOut: MutableList<IntRect>? = null,
     ): List<TextRegion> = withContext(Dispatchers.Default) {
         val src = PageSource.of(bitmap)
         if (src.width < MIN_EDGE || src.height < MIN_EDGE) return@withContext emptyList()
@@ -593,8 +598,11 @@ class TranslationPipeline @Inject constructor(
         runCatching { detector.warmUp(cfg.src, recognizers = read) }
         gates.detect.withPermit {
             coroutineContext.ensureActive()
-            if (TileDetection.isTall(src.width, src.height)) detection.detectTiled(src, cfg.src, read, ignore)
-            else detection.detectAll(src, cfg.src, read = read, ignore = ignore)
+            if (TileDetection.isTall(src.width, src.height)) {
+                detection.detectTiled(src, cfg.src, read, ignore, seamBailedOut)
+            } else {
+                detection.detectAll(src, cfg.src, read = read, ignore = ignore, seamBailedOut = seamBailedOut)
+            }
         }.filter { it.text.isNotBlank() && it.bbox.area >= 16 }
     }
 

@@ -29,24 +29,25 @@ class CallBudgetTest {
         assertEquals(1, CallBudget.take(1) { true })
     }
 
-    @Test fun aSeamWaitingBehindItsPageKeepsOneItemSlot() {
-        // Sixty bubbles and the unit that rides last: the call takes 59, so the unit is in the next call with the last
-        // bubble instead of a call of its own.
-        assertEquals(59, CallBudget.take(61, reserveItems = 1, isImage = { false }))
-        assertEquals(1, CallBudget.take(1, reserveItems = 1, isImage = { false }))
+    @Test fun theSeamItemRidesWithThePageItBelongsTo() {
+        // Fifty-nine bubbles and the unit queued right behind them: the call takes sixty, not fifty-nine and then a
+        // call of its own for one line.
+        assertEquals(60, CallBudget.take(60, { false }, seamAt = 59))
+        // The unit is the last of the sixty, so the call is full: it is taken as it is.
+        assertEquals(60, CallBudget.take(60, { false }, seamAt = 60))
     }
 
-    @Test fun aSeamKeepsOnePictureSlotToo() {
-        // Eight crops fill a call; one slot is kept for the unit, which is itself a crop.
-        assertEquals(7, CallBudget.take(20, reserveImages = 1, isImage = { true }))
-        // Nothing to reserve means the cap is the cap.
-        assertEquals(8, CallBudget.take(20) { true })
+    @Test fun aFullCallLeavesTheSeamForTheNextOne() {
+        // Sixty bubbles fill the call by themselves; the unit behind them cannot join without going over the cap.
+        assertEquals(60, CallBudget.take(61, { false }, seamAt = 60))
+        // Eight pictures fill it too, and the unit is a picture.
+        assertEquals(8, CallBudget.take(20, { true }, seamAt = 8))
     }
 
-    @Test fun aReservationNeverStallsTheCall() {
-        // Even with the whole call reserved, a non-empty lane still makes progress.
-        assertEquals(1, CallBudget.take(5, reserveItems = CallBudget.MAX_ITEMS, isImage = { false }))
-        assertEquals(1, CallBudget.take(5, reserveImages = CallBudget.MAX_IMAGES, isImage = { true }))
+    @Test fun aSeamThatIsNotNextIsNotPulledIn() {
+        // Only the item at the boundary is a candidate: a unit further down the lane waits its turn.
+        assertEquals(60, CallBudget.take(80, { false }, seamAt = 70))
+        assertEquals(60, CallBudget.take(80, { false }))
     }
 
     @Test fun everyItemIsPlannedExactlyOnce() {

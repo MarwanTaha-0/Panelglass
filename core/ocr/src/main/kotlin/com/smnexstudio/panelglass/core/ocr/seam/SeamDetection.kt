@@ -380,8 +380,16 @@ object SeamDetector {
         return Band(mask(above, below, top, bottom, config), above.width, top, bottom - top, config.spanEdgeTrim)
     }
 
+    /**
+     * One column of the joined strip, in the page that owns that row.
+     *
+     * The column is clamped to the image it reads: two pages may differ in width by the tolerance, and an unclamped
+     * column read past the narrower one runs into the next row - a column that is really the row's first pixel, which
+     * made a pair of rows correlate on the wrong pixels.
+     */
     private fun luminanceAt(above: EdgeImage, below: EdgeImage, x: Int, y: Int): Int =
-        if (y < above.height) above.luminance(x, y) else below.luminance(x, y - above.height)
+        if (y < above.height) above.luminance(x.coerceAtMost(above.width - 1), y)
+        else below.luminance(x.coerceAtMost(below.width - 1), y - above.height)
 
     /** One row of the joined strip, as it actually looks. */
     private fun luminanceRow(above: EdgeImage, below: EdgeImage, pageRow: Int): IntArray {
@@ -612,8 +620,10 @@ data class SeamCandidate(val above: SeamPage, val below: SeamPage, val verdict: 
  * One strip per page is held at a time: the bottom strip of the page just read, until the next page's top strip is read
  * and compared, and then only the new one. Two full pages are never decoded at once and no chapter-wide mask exists.
  *
- * The read is two-stage on purpose. The cheap pre-check reads a few rows at each edge and asks C1's question of them; a
- * pair that fails it costs two slivers and no component work, which is what makes 88 seams affordable on a phone.
+ * One strip per page is read, always. A cheap pre-check on the edge's own pixels used to skip a page whose bottom edge
+ * showed no local contrast, and it skipped exactly the boundaries this work exists for: a page ending in a solid dark
+ * panel is flat there, while C1 counts its ink by deviation from the pair's background and would have called it a cut.
+ * The cost of reading the strip is a strip decode per page, and it is the only way a dark edge is seen at all.
  */
 class SeamScanner(
     private val config: SeamConfig,
@@ -622,9 +632,6 @@ class SeamScanner(
         readEdge(page.file, fromBottom, rows)
     },
 ) {
-    /** Rows the pre-check reads: enough to see contrast on the boundary row itself. */
-    private val preCheckRows = 4
-
     fun scan(pages: List<SeamPage>): List<SeamCandidate> {
         if (!config.isSet) return emptyList()
         val out = ArrayList<SeamCandidate>()
@@ -649,26 +656,11 @@ class SeamScanner(
             }
             // The page just read replaces the strip held for the one before it: never two, never a whole chapter.
             previous = page
-            previousBottom = if (preCheck(page)) read(page, true, config.stripRows) else null
+            previousBottom = read(page, true, config.stripRows)
         }
         return out
     }
 
-    /** C1's cheap half: does this page's bottom edge carry contrast at all? A sliver, no components. */
-    private fun preCheck(page: SeamPage): Boolean {
-        val sliver = read(page, true, preCheckRows) ?: return false
-        for (y in 0 until sliver.height) {
-            for (x in 0 until sliver.width) {
-                val here = sliver.luminance(x, y)
-                val right = if (x + 1 < sliver.width) sliver.luminance(x + 1, y) else here
-                val down = if (y + 1 < sliver.height) sliver.luminance(x, y + 1) else here
-                if (kotlin.math.abs(here - right) > config.contrast || kotlin.math.abs(here - down) > config.contrast) {
-                    return true
-                }
-            }
-        }
-        return false
-    }
 }
 
 /**
