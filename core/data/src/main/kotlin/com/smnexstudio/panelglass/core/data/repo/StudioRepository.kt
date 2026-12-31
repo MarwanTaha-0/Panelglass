@@ -309,15 +309,20 @@ class StudioRepository @Inject constructor(
         val known = rows.mapTo(HashSet()) { it.hostPageId to it.unitId }
         var added = 0
         val seen = HashSet<String>()
+        // What each page holds on disk, read once: the pass below asks it of every row, and a directory listing per row
+        // is a long chapter's worth of the same listing. Null is a page whose units could not be read at all.
+        val onDisk = HashMap<Long, Set<String>?>()
         for ((i, page) in pages.withIndex()) {
             val below = pages.getOrNull(i + 1) ?: continue
             val units = try {
                 layers.read(page.file)
             } catch (e: Exception) {
                 // A file that is not the JSON this build wrote is not a unit: it is left where it is and said once.
+                onDisk[page.id] = null
                 RunLog.add("seam: a unit beside page ${page.index + 1} could not be read (${e.javaClass.simpleName})")
                 continue
             }
+            onDisk[page.id] = units.mapTo(HashSet()) { it.id }
             for (layer in units) {
                 if (layer.role != SeamLayerRole.ABOVE) continue
                 if (!seen.add(layer.id)) {
@@ -340,11 +345,11 @@ class StudioRepository @Inject constructor(
         }
         // A row with no failure and no file is a unit that no longer exists - a page re-read, a chapter edited. A row
         // that failed keeps its place: the failure is what the list is for, and a missing file is its symptom.
-        val byPage = pages.associateBy { it.id }
         for (row in rows) {
             if (row.failed != null || row.accepted) continue
-            val host = byPage[row.hostPageId] ?: continue
-            if (layers.read(host.file).none { it.id == row.unitId }) seamDao.deleteUnit(row.hostPageId, row.unitId)
+            // A page whose units could not be read keeps its rows: an unreadable directory is not a unit that went.
+            val ids = onDisk[row.hostPageId] ?: continue
+            if (row.unitId !in ids) seamDao.deleteUnit(row.hostPageId, row.unitId)
         }
         added
     }
