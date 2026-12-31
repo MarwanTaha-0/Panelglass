@@ -48,7 +48,8 @@ fun planSeamExclusion(regions: List<IntRect>, ignore: List<IntRect>, mergeSlackP
                     break
                 }
                 SeamRegionRole.MERGED_BAIL_OUT -> role = SeamRegionRole.MERGED_BAIL_OUT
-                SeamRegionRole.KEPT -> Unit
+                // The page keeps this region: the role it already holds is the answer, and nothing is written here.
+                SeamRegionRole.KEPT -> {}
             }
         }
         when (role) {
