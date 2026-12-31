@@ -1196,7 +1196,7 @@ class StudioTranslator @Inject constructor(
         // One line per chapter, whatever it found: the units the scan carries, the pages that gave a box up for them,
         // and how many boundaries the ink found under it all. Without the last number a chapter with no seam in it and
         // a scan that sees nothing are the same line.
-        RunLog.add("seam: ${plan.work.size} unit(s) on ${plan.ignores.size} page(s) from ${hits.size} boundary candidate(s)")
+        RunLog.add("seam: ${plan.unitCount} unit(s) on ${plan.pageCount} page(s) from ${hits.size} boundary candidate(s)")
         if (plan.isEmpty) return null
         val hostOf = HashMap<Int, Int>()
         for (hit in usable) {

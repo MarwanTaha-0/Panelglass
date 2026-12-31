@@ -35,6 +35,12 @@ class SeamChapterPlan(private val work: Map<Int, SeamPageWork>, private val igno
 
     val isEmpty: Boolean get() = work.isEmpty() && ignores.isEmpty()
 
+    /** How many units the chapter carries: one per host page, and the number a run reports finding. */
+    val unitCount: Int get() = work.size
+
+    /** How many pages gave a box up for a unit: the page above the join and, when it has ink, the page below it. */
+    val pageCount: Int get() = ignores.size
+
     companion object {
         val EMPTY = SeamChapterPlan(emptyMap(), emptyMap())
     }
