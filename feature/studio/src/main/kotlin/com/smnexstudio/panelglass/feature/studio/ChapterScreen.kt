@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -49,6 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -501,17 +503,18 @@ fun ChapterScreen(
             if (pages.size > 1 && sel == null) item(key = "hint", span = { GridItemSpan(maxLineSpan) }) {
                 Text(stringResource(UiR.string.studio_reorder_hint), style = MaterialTheme.typography.bodySmall, color = Tokens.MutedText, modifier = Modifier.padding(horizontal = 4.dp))
             }
-            // Counted rather than listed so a unit can take the whole width: it sits between two cells, and a tile the
-            // size of a page would read as a third page.
+            // Counted rather than listed so one entry can be a unit: it takes a cell of its own, the size of a page's,
+            // and is told apart by its colour and by what it draws - not by being wider than the pages it joins.
             items(
                 count = entries.size,
                 key = { i -> (entries[i] as? StudioPage)?.id ?: "seam-" + (entries[i] as SeamRow).id },
-                span = { i -> if (entries[i] is SeamRow) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
             ) { i ->
                 when (val entry = entries[i]) {
                     is SeamRow -> SeamTile(
                         entry, pages.firstOrNull { it.id == entry.hostPageId },
                         pages.firstOrNull { it.id == entry.belowPageId },
+                        // A press opens the page that hosts the join, which is where the line is drawn from.
+                        onClick = { onReview(c.id, pages.indexOfFirst { it.id == entry.hostPageId }.coerceAtLeast(0)) },
                     )
                     is StudioPage -> {
                         val hasCleanStage = StudioStage.CLEANED in entry.stages
@@ -590,38 +593,55 @@ private fun stageLabel(p: StudioPage, currentClean: Boolean): Pair<String, Boole
 }
 
 /**
- * One unit in the chapter's grid: the line a join carries, drawn between the two pages it joins.
+ * One unit in the chapter's grid: the line a join carries, in a cell the size of a page's own.
  *
- * It takes the grid's whole width because it belongs to no cell - the line is drawn across the join, and a tile the
- * size of a page would read as a third page. It says which two pages it joins and what state it is in. A unit with no
- * line is the reason its page is unfinished, so it says so here, where he goes looking for the page.
+ * It is told apart by its colour and by what it draws, not by its shape: a cell wider than the pages read as a third
+ * kind of thing in a grid of pages. The colour is the theme's own, thinned to a tint, so it sits in every one of the
+ * eight themes without shouting in any of them, and the line across the cell is drawn where the cut really sits in the
+ * band. Its state says whether the line is ready, accepted, or still missing - the last is what keeps its page
+ * unfinished.
  */
 @Composable
-internal fun SeamTile(unit: SeamRow, above: StudioPage?, below: StudioPage?) {
+internal fun SeamTile(unit: SeamRow, above: StudioPage?, below: StudioPage?, onClick: () -> Unit = {}) {
     val shape = RoundedCornerShape(10.dp)
-    Row(
-        Modifier.fillMaxWidth().clip(shape).background(Tokens.Card, shape).padding(horizontal = 10.dp, vertical = 8.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
-    ) {
-        Column(Modifier.weight(1f)) {
-            Text(
-                stringResource(UiR.string.studio_seam_between, (above?.index ?: 0) + 1, (below?.index ?: 0) + 1),
-                fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp, color = Tokens.Ink,
-                maxLines = 1, overflow = TextOverflow.Ellipsis,
-            )
+    val tint = Tokens.Yellow
+    // Where the cut sits in the band: the strip on the tile is the join, not a rule drawn across the middle.
+    val cut = if (unit.bandRows > 0) (unit.seamRow.toFloat() / unit.bandRows).coerceIn(0.08f, 0.92f) else 0.5f
+    Column {
+        Box(
+            Modifier.fillMaxWidth().aspectRatio(0.7f).clip(shape)
+                .background(tint.copy(alpha = 0.16f), shape)
+                .border(1.dp, tint.copy(alpha = 0.5f), shape)
+                .clickable(onClick = onClick),
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val y = size.height * cut
+                drawLine(tint, Offset(0f, y), Offset(size.width, y), strokeWidth = 3f)
+            }
             // The line it was meant to carry, when the run kept it: a unit with no layer has nowhere else to keep it.
             unit.sourceText?.takeIf { it.isNotBlank() }?.let {
-                Text(it, fontSize = 11.sp, color = Tokens.InkSoft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(
+                    it, fontSize = 11.sp, color = Tokens.Ink, maxLines = 3, overflow = TextOverflow.Ellipsis,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 6.dp),
+                )
             }
+            Badge(
+                when {
+                    unit.accepted -> stringResource(UiR.string.studio_seam_accepted)
+                    unit.failed != null -> stringResource(UiR.string.studio_seam_no_line)
+                    else -> stringResource(UiR.string.studio_seam_ready)
+                },
+                Modifier.align(Alignment.BottomStart).padding(6.dp),
+                strong = unit.failed == null && !unit.accepted,
+            )
         }
-        Badge(
-            when {
-                unit.accepted -> stringResource(UiR.string.studio_seam_accepted)
-                unit.failed != null -> stringResource(UiR.string.studio_seam_no_line)
-                else -> stringResource(UiR.string.studio_seam_ready)
-            },
-            strong = unit.failed == null && !unit.accepted,
-        )
+        Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.Center) {
+            Text(
+                "${(above?.index ?: 0) + 1} ↔ ${(below?.index ?: 0) + 1}",
+                fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 12.sp, color = Tokens.InkSoft,
+            )
+        }
     }
 }
 
