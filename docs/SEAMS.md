@@ -131,3 +131,19 @@ the page's regions only, so a cache hit for the page can never serve the seam's 
 The glossary's filing reads the same rows: `StudioRepository.captureLines` takes the chapter's bubbles in page and
 reading order and merges the chapter's seam rows in at the slot each one sits at, so a line a join carried is filed with
 the chapter's own lines rather than left out of the automatic glossary.
+
+## What the corpus says about ink no balloon holds
+
+The numbers below come from the offline port of the detector and the ownership rules, run over the 451 boundaries of six
+chapters (377-382, every page 940 px wide). They are **not** a measurement taken by the app, and nothing in the code
+enforces or asserts them: they are here so a later change can be read against what the chapters actually hold.
+
+- 1359 crossings over 451 boundaries.
+- 194 of them have their ink inside something the reader will letter or erase (a balloon, a caption, free lettering).
+- **1165 of them are ink no balloon holds.** Of those, 969 are on boundaries the geometric policy refuses, and a strict
+  filter of four letters or more on the crop leaves five - every one of them art with a hallucinated string over it
+  (eyelashes, a panel edge, drawn lettering, a face, a bubble edge). The real text crossings sit on the boundaries the
+  policy already builds units for.
+
+So on these chapters the short-line floor is what keeps invented lines off the art, and the exposure counter in the read
+pass exists to leave the same denominator behind for a chapter nobody has measured.
