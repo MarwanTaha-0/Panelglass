@@ -521,6 +521,9 @@ class SeamPageWiringTest {
         assertFalse("the unit is not an unfinished item", answer.unitMissing)
         assertFalse("and it is not a unit that came back with nothing: nothing was asked", answer.unitEmpty)
         assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+        assertNull("the page is not a failed one", repo.getPage(first.id)!!.failed)
+    }
+
     /**
      * The same empty crop on a page that has a bubble: the page finishes, and nothing is recorded against it.
      *
@@ -573,8 +576,6 @@ class SeamPageWiringTest {
         assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
     }
 
-        assertNull("the page is not a failed one", repo.getPage(first.id)!!.failed)
-    }
 
     /**
      * An engine that answers for the unit with nothing finishes the page, where a call that failed does not.
