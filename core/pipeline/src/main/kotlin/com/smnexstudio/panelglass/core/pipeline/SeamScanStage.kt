@@ -43,12 +43,14 @@ class SeamScanStage(
      * The read is the seam module's own: one strip per page at a time, never two full pages, so a chapter of any length
      * costs two strips of memory per boundary and nothing more.
      */
-    fun scan(pages: List<SeamPage>, textSource: SeamTextSource? = null): List<SeamHit> {
+    fun scan(
+        pages: List<SeamPage>, textSource: SeamTextSource? = null, wanted: (Int) -> Boolean = { true },
+    ): List<SeamHit> {
         if (!config.isSet || !ownership.isSet) return emptyList()
         if (pages.size < 2) return emptyList()
         val hits = ArrayList<SeamHit>()
         val scanner = SeamScanner(config)
-        val candidates = scanner.scan(pages)
+        val candidates = scanner.scan(pages, wanted)
         for (candidate in candidates) {
             val above = readEdge(candidate.above.file, fromBottom = true, rows = config.stripRows) ?: continue
             val below = readEdge(candidate.below.file, fromBottom = false, rows = config.stripRows) ?: continue

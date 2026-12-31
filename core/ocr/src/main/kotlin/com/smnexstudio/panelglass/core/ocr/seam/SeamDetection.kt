@@ -632,31 +632,34 @@ class SeamScanner(
         readEdge(page.file, fromBottom, rows)
     },
 ) {
-    fun scan(pages: List<SeamPage>): List<SeamCandidate> {
-        if (!config.isSet) return emptyList()
+    /**
+     * Scans the boundaries of [pages] that [wanted] includes, by the place of the page above each one.
+     *
+     * [wanted] is asked about both pages of a boundary and the pair is scanned only when both are in: a caller that wants
+     * a few boundaries of a chapter must not hand a shorter list, because two pages that are not neighbours would then be
+     * compared as one boundary and the scan would decide a cut that does not exist.
+     *
+     * Each pair reads its own two strips and lets them go, so a subset of a chapter costs the strips of that subset and
+     * nothing more, and a whole chapter costs the same two reads per boundary it always did.
+     */
+    fun scan(pages: List<SeamPage>, wanted: (Int) -> Boolean = { true }): List<SeamCandidate> {
+        if (!config.isSet || pages.size < 2) return emptyList()
         val out = ArrayList<SeamCandidate>()
-        var previous: SeamPage? = null
-        var previousBottom: EdgeImage? = null
-        for (page in pages) {
-            val abovePage = previous
-            val above = previousBottom
-            if (abovePage != null && above != null) {
-                val top = read(page, false, config.stripRows)
-                if (top != null) {
-                    val verdict = SeamDetector.compare(above, top, config, page.height, lines)
-                    if (verdict.isCut) {
-                        val named = if (verdict.kind == SeamVerdict.Kind.AMBIGUOUS) {
-                            verdict.copy(reason = "${abovePage.label} -> ${page.label}: ${verdict.reason}")
-                        } else {
-                            verdict
-                        }
-                        out += SeamCandidate(abovePage, page, named)
-                    }
+        for (i in 0 until pages.size - 1) {
+            if (!wanted(i) || !wanted(i + 1)) continue
+            val abovePage = pages[i]
+            val belowPage = pages[i + 1]
+            val above = read(abovePage, true, config.stripRows) ?: continue
+            val top = read(belowPage, false, config.stripRows) ?: continue
+            val verdict = SeamDetector.compare(above, top, config, belowPage.height, lines)
+            if (verdict.isCut) {
+                val named = if (verdict.kind == SeamVerdict.Kind.AMBIGUOUS) {
+                    verdict.copy(reason = "${abovePage.label} -> ${belowPage.label}: ${verdict.reason}")
+                } else {
+                    verdict
                 }
+                out += SeamCandidate(abovePage, belowPage, named)
             }
-            // The page just read replaces the strip held for the one before it: never two, never a whole chapter.
-            previous = page
-            previousBottom = read(page, true, config.stripRows)
         }
         return out
     }

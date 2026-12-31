@@ -1259,16 +1259,25 @@ class StudioTranslator @Inject constructor(
     ): ChapterSeams? {
         if (!settings.current().seamsEnabled) return null
         val seamPages = ArrayList<SeamPage>()
+        // The page each seam page came from: a page with no file is left out of the scan, so the scan's own places are
+        // not the chapter's, and the boundaries this run may scan are read off these.
+        val seamIds = ArrayList<Long>()
         val indexOf = HashMap<SeamPage, Int>()
         for ((i, page) in pages.withIndex()) {
             val seamPage = seamPageOf(page) ?: continue
             seamPages += seamPage
+            seamIds += page.id
             indexOf[seamPage] = i
         }
         if (seamPages.size < 2) return null
         val source = stages.seamTextSource(cfg.src) ?: return null
         val scan = SeamScanStage(SeamConfig.PROVISIONAL, SeamOwnershipConfig.PROVISIONAL)
-        val hits = runCatching { scan.scan(seamPages, source) }.getOrElse {
+        // Only the boundaries whose two pages this run reads: a pair the run does not read cannot carry a unit it would
+        // send, and the scan's own answer about it would cost strips and a detector pass for nothing. The list itself is
+        // never shortened - two pages that are not neighbours must not be compared as one boundary.
+        val wanted = { i: Int -> seamIds[i] in reading && seamIds.getOrNull(i + 1)?.let { it in reading } == true }
+        val runBoundaries = (0 until (seamPages.size - 1).coerceAtLeast(0)).count { wanted(it) }
+        val hits = runCatching { scan.scan(seamPages, source, wanted) }.getOrElse {
             // A chapter whose strips cannot be read is a chapter with no seams, never a chapter that does not run.
             RunLog.add("seam: the scan could not read this chapter (${it.javaClass.simpleName})")
             return null
@@ -1287,7 +1296,7 @@ class StudioTranslator @Inject constructor(
         if (usable.isEmpty()) {
             // Said even when nothing came of it: a chapter with no seam and a scan that saw no boundary look the same
             // in a log that only writes failures, and the difference is the whole point of the trial.
-            RunLog.add("seam: 0 unit(s) on 0 page(s) from ${hits.size} boundary candidate(s)")
+            RunLog.add("seam: 0 unit(s) on 0 page(s) from $runBoundaries run boundary(ies), ${hits.size} carried something")
             return null
         }
         val plan = planChapterSeams(
@@ -1302,9 +1311,11 @@ class StudioTranslator @Inject constructor(
         // The short lines are counted here, with the units: they crossed the join and were refused for being too short to
         // be a unit of their own, so the chapter's own line says how much of the scan went that way.
         val short = hits.count { it.ownership.shortLine }
+        // Counted as the run's boundaries, not the chapter's: a chapter of 77 pages whose run reads six has three
+        // boundaries in it, and a line that said 76 would be a number about something else.
         RunLog.add(
-            "seam: ${plan.unitCount} unit(s) on ${plan.pageCount} page(s) from ${hits.size} boundary candidate(s), " +
-                "$short short line(s) left on their pages",
+            "seam: ${plan.unitCount} unit(s) on ${plan.pageCount} page(s) from $runBoundaries run boundary(ies), " +
+                "${hits.size} carried something, $short short line(s) left on their pages",
         )
         if (plan.isEmpty) return null
         val hostsOf = HashMap<Int, MutableSet<Int>>()
