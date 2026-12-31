@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.ocr.seam
 
 import com.smnexstudio.panelglass.core.model.IntRect
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -112,6 +113,49 @@ class SeamOwnershipTest {
         assertNotNull(result.unit, result.reason)
         assertEquals(SeamUnitSource.SPLIT_TEXT, result.unit!!.source)
         assertEquals(IntRect(80, 50, 130, 78), result.unit!!.line)
+    }
+
+    /**
+     * Two complete lines sitting at the two page edges are two lines, not one cut in two.
+     *
+     * The pair rule asks each box to end or start **on** the seam row and to share most of the narrower line's columns.
+     * Asked as "each box is within its margin and they overlap at all", two separate bubbles at the two edges were
+     * merged into one unit carrying both texts run together.
+     */
+    @Test
+    fun twoLinesAtTheEdgesAreNotOneLine() {
+        val (above, below, candidate) = crossingSeam()
+        // Each line stops three rows short of the seam: neither half touches the row the text would have been cut on.
+        val upper = IntRect(80, 30, 130, 61)
+        val lower = IntRect(80, 67, 130, 98)
+        val texts = mapOf(upper to LONG, lower to LONG)
+        val source = object : SeamTextSource {
+            override fun lines(above: EdgeImage, below: EdgeImage) = texts.map { (rect, text) -> SeamTextLine(rect, text) }
+
+            override fun missedLettering(above: EdgeImage, below: EdgeImage) = emptyList<SeamTextLine>()
+        }
+
+        val result = SeamOwnership.decide(candidate, above, below, own, source)
+
+        assertNotEquals(SeamUnitSource.SPLIT_TEXT, result.unit?.source, "two lines were merged: ${result.unit?.line}")
+    }
+
+    /** Two lines that merely graze each other's columns are two lines, whatever rows they sit on. */
+    @Test
+    fun twoLinesThatBarelyOverlapAreNotOneLine() {
+        val (above, below, candidate) = crossingSeam()
+        val upper = IntRect(0, 50, 100, 64)
+        val lower = IntRect(90, 64, 190, 78)
+        val texts = mapOf(upper to LONG, lower to LONG)
+        val source = object : SeamTextSource {
+            override fun lines(above: EdgeImage, below: EdgeImage) = texts.map { (rect, text) -> SeamTextLine(rect, text) }
+
+            override fun missedLettering(above: EdgeImage, below: EdgeImage) = emptyList<SeamTextLine>()
+        }
+
+        val result = SeamOwnership.decide(candidate, above, below, own, source)
+
+        assertNotEquals(SeamUnitSource.SPLIT_TEXT, result.unit?.source, "a tenth of the narrower line was enough")
     }
 
     /**

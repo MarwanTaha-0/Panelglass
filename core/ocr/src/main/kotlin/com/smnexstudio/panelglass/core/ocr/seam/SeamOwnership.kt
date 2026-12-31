@@ -106,6 +106,12 @@ object SeamOwnership {
      */
     const val MIN_UNIT_CHARS = 6
 
+    /** How far from the seam row a split line's half may end or start and still be that line's half. */
+    private const val SPLIT_TOUCH_ROWS = 2
+
+    /** How much of the narrower half a split pair must share to be one line rather than two that sit at the edges. */
+    private const val SPLIT_MIN_SHARE = 0.5f
+
     fun decide(
         candidate: SeamCandidate,
         above: EdgeImage,
@@ -133,9 +139,7 @@ object SeamOwnership {
             if (!reaches(line.rect, seam, margin)) continue
             candidates += OwnedLine(line.rect, line.text, SeamUnitSource.LINE_BOX, distanceFromSeam(line.rect, seam))
         }
-        splitPair(lines, seam, margin)?.let { pair ->
-            candidates += OwnedLine(pair.first, pair.second, SeamUnitSource.SPLIT_TEXT, distanceFromSeam(pair.first, seam))
-        }
+        splitPair(lines, seam)?.let { candidates += it }
         for (line in lines) {
             val ink = verdict.components
                 .filter { withinLine(it.rect, line.rect, margin) }
@@ -144,9 +148,11 @@ object SeamOwnership {
                 candidates += OwnedLine(line.rect, line.text, SeamUnitSource.GLYPH_INK, distanceFromSeam(line.rect, seam))
             }
         }
-        // The nearest first; at the same distance a single line beats a pair of them, and both beat ink alone - one box
-        // that spans the join is stronger evidence than two that touch it from either side.
-        val ordered = candidates.sortedWith(compareBy({ it.distance }, { it.source.ordinal }))
+        // The nearest first. At the same distance a pair that genuinely forms one split line beats either of its own
+        // halves - half a line's text is a worse unit than the pair's whole line - and both beat ink alone. A line whose
+        // box contains the seam is nearer than a pair whose halves stop a row or two short, so a genuine crossing line
+        // still wins over a split pair.
+        val ordered = candidates.sortedWith(compareBy({ it.distance }, { priorityOf(it.source) }))
         val first = ordered.firstOrNull { TextNorm.sfxKey(it.text).length >= MIN_UNIT_CHARS }
         if (first != null) {
             return SeamOwnershipResult(SeamUnit(candidate.above, candidate.below, first.box, first.source), first.source.name.lowercase())
@@ -195,26 +201,52 @@ object SeamOwnership {
     }
 
     /**
-     * Two recognised lines against the row on either side, which is the text itself split: the pair that shares the most
-     * columns, because the widest line above and the widest line below need not be the same line at all.
+     * Two recognised lines against the row on either side, which is the text itself split.
+     *
+     * The pair has to be one line's two halves and not two lines that happen to sit at the two page edges: both halves
+     * end or start **on the seam row**, within [SPLIT_TOUCH_ROWS] rows of it, and they share at least
+     * [SPLIT_MIN_SHARE] of the narrower one's columns. Asked as "each box is within the margin of its own row and they
+     * overlap at all", two separate bubbles at the two edges were merged into one unit carrying both texts run together.
+     *
+     * What still gets through: two complete lines stacked exactly at the join, in the same columns - one page's last
+     * line ending on its bottom row, the next page's first line starting on its top row, with the same width. Geometry
+     * alone cannot tell that from one line cut in two, and the pair is carried as one unit; the review screen shows the
+     * crop and the two texts, so it is visible before it is exported.
+     *
+     * The pair's distance is the further of its two halves from the seam, so a line whose own box contains the seam is
+     * nearer and wins - a pair's box always contains the seam by construction, and reading its distance as zero made it
+     * beat a genuine crossing line every time.
      */
-    private fun splitPair(lines: List<SeamTextLine>, seam: Int, margin: Int): Pair<IntRect, String>? {
-        val aboveRow = lines.filter { it.rect.bottom in (seam - margin)..seam }
-        val belowRow = lines.filter { it.rect.top in seam..(seam + margin) }
-        var best: Pair<IntRect, String>? = null
-        var shared = 0
+    private fun splitPair(lines: List<SeamTextLine>, seam: Int): OwnedLine? {
+        val aboveRow = lines.filter { it.rect.bottom in (seam - SPLIT_TOUCH_ROWS)..seam }
+        val belowRow = lines.filter { it.rect.top in seam..(seam + SPLIT_TOUCH_ROWS) }
+        var best: OwnedLine? = null
+        var bestShare = 0f
         for (a in aboveRow) {
             for (b in belowRow) {
-                val columns = minOf(a.rect.right, b.rect.right) - maxOf(a.rect.left, b.rect.left)
-                if (horizontallyOverlaps(a.rect, b.rect) && columns > shared) {
-                    shared = columns
-                    best = IntRect(
-                        minOf(a.rect.left, b.rect.left), a.rect.top, maxOf(a.rect.right, b.rect.right), b.rect.bottom,
-                    ) to (a.text + b.text)
-                }
+                val shared = minOf(a.rect.right, b.rect.right) - maxOf(a.rect.left, b.rect.left)
+                if (shared <= 0) continue
+                val narrower = minOf(a.rect.width, b.rect.width)
+                if (narrower <= 0) continue
+                val share = shared.toFloat() / narrower
+                if (share < SPLIT_MIN_SHARE || share <= bestShare) continue
+                bestShare = share
+                val box = IntRect(
+                    minOf(a.rect.left, b.rect.left), a.rect.top, maxOf(a.rect.right, b.rect.right), b.rect.bottom,
+                )
+                val distance = maxOf(distanceFromSeam(a.rect, seam), distanceFromSeam(b.rect, seam))
+                best = OwnedLine(box, a.text + b.text, SeamUnitSource.SPLIT_TEXT, distance)
             }
         }
         return best
+    }
+
+    /** Which candidate wins when two sit the same distance from the seam. */
+    private fun priorityOf(source: SeamUnitSource): Int = when (source) {
+        SeamUnitSource.SPLIT_TEXT -> 0
+        SeamUnitSource.LINE_BOX -> 1
+        SeamUnitSource.GLYPH_INK -> 2
+        SeamUnitSource.MISSED_LETTERING -> 3
     }
 
     /** How far a box sits from the seam row: zero when it contains the row, the gap in rows when it does not. */
@@ -227,8 +259,6 @@ object SeamOwnership {
     /** Whether the box comes within [margin] rows of the seam row. */
     private fun reaches(box: IntRect, seam: Int, margin: Int): Boolean =
         box.top <= seam - 1 + margin && box.bottom >= seam - margin
-
-    private fun horizontallyOverlaps(a: IntRect, b: IntRect): Boolean = a.left < b.right && b.left < a.right
 
     /**
      * Whether [crossing] is the line's own ink: its columns are the line's columns.
