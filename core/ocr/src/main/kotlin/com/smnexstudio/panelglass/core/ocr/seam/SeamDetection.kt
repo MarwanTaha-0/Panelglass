@@ -683,8 +683,13 @@ object SeamDetector {
         for (h in ink.toList()) {
             val holder = neighbours[h].firstOrNull {
                 share(h, it) >= ENCLOSED_SHARE && it in figure && it !in surface && crosses(it)
-            }
-            if (holder != null) ink -= h
+            } ?: continue
+            // A counter is the ground seen through the mark, so it carries the tone of what lies outside its holder. A
+            // region whose tone differs from that ground is the middle of the same mark: the blur leaves a stroke as a
+            // flat core inside a halo, and reading that core as a hole leaves the boundary with the stroke's two ends
+            // and nothing else - 6 px against a floor of 8, and a real cut answers clean.
+            val ground = neighbours[holder].filter { it != h }.maxByOrNull { border[key(holder, it)] ?: 0 }
+            if (ground == null || kotlin.math.abs(regions[h].median - regions[ground].median) < contrast) ink -= h
         }
         // The band's field: a region that wraps the band on three sides and holds another region inside it is the
         // page's own ground even when no neighbour leans on it - a mark that spans the band's height leaves the paper
