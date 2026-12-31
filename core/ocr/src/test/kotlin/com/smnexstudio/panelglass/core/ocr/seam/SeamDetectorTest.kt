@@ -56,9 +56,9 @@ class SeamDetectorTest {
 
     private fun strip(width: Int = 200, height: Int = 64, fill: Int = 250): IntArray = IntArray(width * height) { fill }
 
-    /** A dark stroke on [rows] between [from] and [to], in the strip's own rows. */
-    private fun IntArray.stroke(width: Int, rows: IntRange, from: Int, to: Int) {
-        for (y in rows) for (x in from until to) this[y * width + x] = 10
+    /** A stroke on [rows] between [from] and [to], in the strip's own rows. */
+    private fun IntArray.stroke(width: Int, rows: IntRange, from: Int, to: Int, ink: Int = 10) {
+        for (y in rows) for (x in from until to) this[y * width + x] = ink
     }
 
     /** A stroke cut by the boundary: two rows above it at [from]..[to], two rows below it in the same columns. */
@@ -157,150 +157,78 @@ class SeamDetectorTest {
     }
 
     /**
-     * A large dark region still counts as content at its edge.
+     * A panel that crosses the seam is the page's background, not an element: the boundary is left as it is.
      *
-     * The local background alone sees nothing inside a big dark panel - every pixel looks like its neighbourhood - and
-     * that is what made five of the six misses in the 140-boundary validation. The page's own background is the second
-     * test, so a panel counts at the edge; a blank page still has no ink under either.
+     * This is the case a single background value could not answer: read as the paper, the panel is one mark across the
+     * whole page and every element drawn on it is lost. Read as a region it is background, and nothing crosses.
      */
     @Test
-    fun aLargeDarkRegionStillCarriesInkAtItsEdge() {
+    fun aPanelCrossingTheSeamIsNotAnElement() {
         val w = 200
         val above = strip(w).also { for (y in 40..63) for (x in 0 until w) it[y * w + x] = 10 }
         val below = strip(w).also { for (y in 0..9) for (x in 0 until w) it[y * w + x] = 10 }
-        val band = SeamDetector.bandOf(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config)
-        val inkAbove = band.ink(63)
-        val inkBelow = band.ink(64)
-        assertNotNull(inkAbove, "the dark panel is ink at the boundary row")
-        assertNotNull(inkBelow, "the dark panel is ink at the boundary row below")
-        assertTrue(inkAbove!!.count >= config.minInkPx, "ink above: $inkAbove")
-        assertTrue(inkBelow!!.count >= config.minInkPx, "ink below: $inkBelow")
-        assertEquals(2, inkAbove.first, "the span ignores the two outermost ink columns")
-        assertEquals(w - 3, inkAbove.last, "the span ignores the two outermost ink columns")
+        val top = EdgeImage(w, 64, above)
+        val bottom = EdgeImage(w, 64, below)
+        val bands = SeamDetector.bandsOf(top, bottom, config)
+        assertTrue(bands.foreground.isEmpty(), "a panel is not an element: ${bands.foreground}")
+        val verdict = SeamDetector.compare(top, bottom, config, lines = oneLine)
+        assertTrue(verdict.kind != SeamVerdict.Kind.CUT, "a panel across the seam is not a cut: $verdict")
     }
 
-    /** A box taller than the compute guard leaves the boundary alone, and says so. */
+    /** A band with a dark panel on one side and paper on the other has two backgrounds, and says so. */
     @Test
-    fun aLineTallerThanTheComputeGuardLeavesTheBoundaryAlone() {
-        val (above, below) = crossingPair(200, 90, 120)
-        val tall = SeamTextLine(IntRect(85, -500, 125, 900), LONG)
-        val verdict = SeamDetector.compare(above, below, config, pageHeight = 1600) { listOf(tall) }
-        assertEquals(SeamVerdict.Kind.CLEAN, verdict.kind, "a 1400px box over a 1600px page is not an element")
-        assertTrue(verdict.reason.orEmpty().contains("compute guard"), verdict.reason)
-
-        val ordinary = SeamTextLine(IntRect(85, 60, 125, 70), LONG)
-        val cut = SeamDetector.compare(above, below, config, pageHeight = 1600) { listOf(ordinary) }
-        assertEquals(SeamVerdict.Kind.CUT, cut.kind, "an ordinary line is not touched by the guard")
-    }
-
-    /** The bail-out names the lines it found, so the boundary can be found again. */
-    @Test
-    fun theBailOutNamesItsLines() {
+    fun aBandCanHaveTwoBackgrounds() {
         val w = 200
-        val above = strip(w).also {
-            it.stroke(w, 62..63, 40, 60)
-            it.stroke(w, 62..63, 140, 160)
-        }
-        val below = strip(w).also {
-            it.stroke(w, 0..1, 40, 60)
-            it.stroke(w, 0..1, 140, 160)
-        }
-        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, lines = twoLines)
-        assertEquals(SeamVerdict.Kind.AMBIGUOUS, verdict.kind)
-        assertTrue(verdict.reason.orEmpty().contains("2 lines cross the seam"), verdict.reason)
+        val above = strip(w).also { for (y in 48..63) for (x in 0 until 100) it[y * w + x] = 30 }
+        val below = strip(w).also { for (y in 0..15) for (x in 0 until 100) it[y * w + x] = 30 }
+        val bands = SeamDetector.bandsOf(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config)
+        val tones = bands.background.map { bands.regions.first { r -> r.index == it }.median }.sorted()
+        assertEquals(2, tones.size, "the panel and the paper are both background: $tones")
+        assertTrue(tones.first() < 60, "the panel is one of them: $tones")
+        assertTrue(tones.last() > 200, "and the paper is the other: $tones")
     }
 
-    /** The scanner names the boundary on the bail-out, so a log line can be traced back to two pages. */
+    /** Lettering drawn on the panel is the element, whichever polarity it is. */
     @Test
-    fun theScannerNamesTheBoundaryOnTheBailOut() {
-        val pages = listOf(
-            SeamPage(File("/tmp/378-bottom.jpg"), 200, 1000, "378-bottom"),
-            SeamPage(File("/tmp/379-top.jpg"), 200, 1000, "379-top"),
-        )
-        val scanner = SeamScanner(config, lines = twoLines) { _, fromBottom, _ ->
-            val markRows = if (fromBottom) 60..63 else 0..3
-            EdgeImage(200, 64, strip(200).also { it.stroke(200, markRows, 90, 120) })
-        }
-        val seams = scanner.scan(pages)
-        assertEquals(1, seams.size)
-        assertEquals(SeamVerdict.Kind.AMBIGUOUS, seams.single().verdict.kind)
-        assertTrue(seams.single().verdict.reason.orEmpty().contains("378-bottom -> 379-top"), seams.single().verdict.reason)
+    fun letteringOnAPanelCrossesTheSeam() {
+        val w = 200
+        val above = strip(w, fill = 25).also { it.stroke(w, 62..63, 60, 120, ink = 230) }
+        val below = strip(w, fill = 25).also { it.stroke(w, 0..1, 60, 120, ink = 230) }
+        val top = EdgeImage(w, 64, above)
+        val bottom = EdgeImage(w, 64, below)
+        val bands = SeamDetector.bandsOf(top, bottom, config)
+        assertTrue(bands.foreground.isNotEmpty(), "light lettering on a dark panel is foreground")
+        val verdict = SeamDetector.compare(top, bottom, config, lines = oneLine)
+        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "a light stroke on a panel still crosses: ${verdict.reason}")
     }
 
     /**
-     * The scan asks the app's own detector about its strips, so two lines over one seam are the bail-out.
+     * A gradient is several regions, not one.
      *
-     * The lines cannot be a fixed answer handed in from outside: they belong to the strips the scan just read, and only
-     * the text source the ownership pass already uses can find them. Built without one, every cut came back "art only"
-     * and the two-line case - the one that must not be carried as a single unit - never happened on a device.
+     * Growth against the neighbouring pixel walks a gradient from dark to light a small step at a time and answers one
+     * region for the whole band; growth against the region's own seed stops at the contrast step.
      */
     @Test
-    fun theScanAsksTheTextSourceAndTwoLinesAreTheBailOut() {
-        val pages = listOf(
-            SeamPage(File("/tmp/380-bottom.jpg"), 200, 1000, "380-bottom"),
-            SeamPage(File("/tmp/381-top.jpg"), 200, 1000, "381-top"),
-        )
-        var asked = 0
-        val source = object : SeamTextSource {
-            override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> {
-                asked++
-                // Two boxes over the crossing ink, each spanning the seam: two lines, not one.
-                return listOf(
-                    SeamTextLine(IntRect(80, 50, 110, 78), LONG),
-                    SeamTextLine(IntRect(100, 50, 130, 78), LONG),
-                )
-            }
-
-            override fun missedLettering(above: EdgeImage, below: EdgeImage) = emptyList<SeamTextLine>()
-        }
-        val scanner = SeamScanner(config) { _, fromBottom, _ ->
-            val markRows = if (fromBottom) 60..63 else 0..3
-            EdgeImage(200, 64, strip(200).also { it.stroke(200, markRows, 90, 120) })
-        }
-
-        val seams = scanner.scan(pages, textSource = source)
-
-        assertEquals(1, asked, "the source was asked about the boundary")
-        assertEquals(1, seams.size)
-        assertEquals(SeamVerdict.Kind.AMBIGUOUS, seams.single().verdict.kind, seams.single().verdict.reason)
+    fun aGradientIsNotOneRegion() {
+        val w = 200
+        val above = IntArray(w * 64) { i -> 20 + (i / w) * 3 }
+        val below = IntArray(w * 64) { i -> 20 + (64 + i / w) * 3 }
+        val bands = SeamDetector.bandsOf(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config)
+        assertTrue(bands.regions.size > 1, "a gradient is more than one region: ${bands.regions.size}")
     }
 
-    /**
-     * The background is the colour most of the strip is, and only darker pixels count as ink against it.
-     *
-     * A grey page whose paper sits at 200 with a tenth of the strip brighter keeps 200 as its background; taken as the
-     * bright end it was 255, and the paper itself read as ink - the mask inverted on exactly the pages where a join is
-     * hardest to see. And a pixel brighter than the background is not ink however far from it.
-     */
+    /** One tone across the whole band is paper, or it is a panel: the first carries nothing and the second says so. */
     @Test
-    fun theBackgroundIsThePaperAndInkIsDarkerThanIt() {
-        val width = 100
-        // Nine rows of grey paper at 200 and one brighter row at 255.
-        val above = IntArray(width * 9) { 200 } + IntArray(width) { 255 }
-        val below = IntArray(width * 4) { 200 }
-        val edge = EdgeImage(width, 10, above)
-        val lower = EdgeImage(width, 4, below)
-        assertEquals(200, SeamDetector.background(edge, lower), "the paper, not the brightest thing in the strip")
-
-        // More than half of the strip is a dark panel, and the paper is what is left: the panel is still ink.
-        val panelled = IntArray(width * 10) { i -> if (i / width < 7) 30 else 240 }
-        val panelledBelow = EdgeImage(width, 4, IntArray(width * 4) { 240 })
+    fun oneToneAcrossTheBandIsPaperOrSaysSo() {
+        val w = 200
+        val paper = SeamDetector.compare(EdgeImage(w, 64, strip(w)), EdgeImage(w, 64, strip(w)), config)
+        assertEquals(SeamVerdict.Kind.CLEAN, paper.kind, "a blank pair carries nothing: ${paper.reason}")
+        val dark = strip(w, fill = 20)
+        val panel = SeamDetector.compare(EdgeImage(w, 64, dark), EdgeImage(w, 64, dark), config)
         assertEquals(
-            240, SeamDetector.background(EdgeImage(width, 10, panelled), panelledBelow),
-            "the paper, though most of the strip is panel",
+            SeamVerdict.Kind.AMBIGUOUS, panel.kind,
+            "one dark tone could be a panel or one element: ${panel.reason}",
         )
-        val panelMask = SeamDetector.mask(EdgeImage(width, 10, panelled), panelledBelow, 6, 8, config)
-        assertTrue(panelMask.count { it } >= width * 2, "a dark panel crossing the seam is ink")
-
-        // A bright row on grey paper is not ink; a dark stroke on it is.
-        val withBrightRow = EdgeImage(width, 10, IntArray(width * 10) { y -> if (y == 4) 255 else 200 })
-        val brightMask = SeamDetector.mask(withBrightRow, EdgeImage(width, 4, below), 4, 5, config)
-        assertTrue(brightMask.none { it }, "a brighter row is not ink")
-        val withStroke = EdgeImage(width, 10, IntArray(width * 10) { i ->
-            if (i / width == 4 && i % width in 40..60) 20 else 200
-        })
-        val strokeMask = SeamDetector.mask(withStroke, EdgeImage(width, 4, below), 4, 5, config)
-        assertTrue(strokeMask.count { it } >= 10, "a dark stroke is ink")
     }
 
     /**

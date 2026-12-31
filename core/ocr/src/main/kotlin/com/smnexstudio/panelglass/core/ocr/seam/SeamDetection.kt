@@ -253,14 +253,35 @@ object SeamDetector {
             return SeamVerdict.skipped("widths differ: ${above.width} and ${below.width}")
         }
         val seam = above.height
-        val band = bandOf(above, below, config)
-        if (band.rows < 2) return SeamVerdict.skipped("band holds no rows")
+        val bands = bandsOf(above, below, config)
+        if (bands.rows < 2) return SeamVerdict.skipped("band holds no rows")
+        // One tone across the whole band is the page's paper, which carries nothing - or it is a panel, or one element
+        // filling the band, and the band cannot tell those apart. A cut called clean is the failure this whole pass
+        // exists to stop, so that case answers ambiguous instead.
+        if (bands.regions.size == 1) {
+            val only = bands.regions.single()
+            return if (only.median >= BRIGHT_MIN) {
+                SeamVerdict.clean("one tone across the band: the page's paper, nothing crosses")
+            } else {
+                SeamVerdict(
+                    SeamVerdict.Kind.AMBIGUOUS,
+                    reason = "one tone across the band, darker than paper: a panel or one element, the band cannot say",
+                )
+            }
+        }
+        if (bands.background.isEmpty()) {
+            return SeamVerdict(
+                SeamVerdict.Kind.AMBIGUOUS,
+                reason = "no background region in the band: nothing to read the band against",
+            )
+        }
+        val band = Band(bands.mask(), bands.width, bands.top, bands.rows, config.spanEdgeTrim)
 
         // C1: ink on both boundary rows, and the two rows' ink in one band.
-        val inkAbove = band.ink(seam - 1) ?: return SeamVerdict.clean("c1: no ink on row ${seam - 1}")
-        val inkBelow = band.ink(seam) ?: return SeamVerdict.clean("c1: no ink on row $seam")
+        val inkAbove = band.ink(seam - 1) ?: return SeamVerdict.clean("c1: nothing crosses row ${seam - 1}")
+        val inkBelow = band.ink(seam) ?: return SeamVerdict.clean("c1: nothing crosses row $seam")
         if (inkAbove.count < config.minInkPx || inkBelow.count < config.minInkPx) {
-            return SeamVerdict.clean("c1: ink ${inkAbove.count}/${inkBelow.count} under ${config.minInkPx}")
+            return SeamVerdict.clean("c1: foreground ${inkAbove.count}/${inkBelow.count} under ${config.minInkPx}")
         }
         val shared = spanOverlap(inkAbove, inkBelow)
         if (shared < config.minSpanOverlap) return SeamVerdict.clean("c1: spans share ${"%.2f".format(shared)}")
@@ -322,42 +343,137 @@ object SeamDetector {
     }
 
     /**
-     * The contrast mask over the band: a pixel is marked when its luminance is far from the average of its
-     * neighbourhood **or** far from the page's own background.
+     * The band's luminance regions, and which of them are the page's background and which are what crosses it.
      *
-     * The local form is what makes white lettering on a black bubble and black lettering on a white one the same case,
-     * which a darkness threshold cannot do, and it is the form the lettering case depends on. But on its own it loses a
-     * large dark region: a big panel produces no local deviation at its facing edge, so C1 saw an empty edge and five of
-     * the six misses in the 140-boundary validation were that. The global form is the second test: a pixel far from the
-     * page's background estimate is content whatever its neighbourhood says, so a large dark panel counts at the edge.
-     * A blank page still has no ink under either form, which is what keeps 019-020 clean.
+     * One background value cannot answer for a band that holds a dark panel and paper at once. On the 018-019 pair the
+     * panel covers 81% of the columns and the paper 1.3%: taken as the median the panel is the paper and nothing inside
+     * it is ink, taken as the paper the panel is one mark across the whole page and every element drawn on it is lost.
+     * Background is a property of a region, and a band can have two of them at once - the panel and the paper - each
+     * supplying its own reference.
+     *
+     * Growth is constrained to the contrast step of the region's own seed and not to the neighbouring pixel: single
+     * linkage walks a gradient from dark to light a small step at a time and answers one region for a page that has a
+     * gradient in it.
      */
-    internal fun mask(above: EdgeImage, below: EdgeImage, top: Int, bottom: Int, config: SeamConfig): BooleanArray {
+    internal fun bandsOf(above: EdgeImage, below: EdgeImage, config: SeamConfig): Bands {
         val width = above.width
-        val rows = bottom - top
-        val out = BooleanArray(width * rows)
-        val r = config.blurRadius
-        val background = background(above, below)
-        for (y in top until bottom) {
-            for (x in 0 until width) {
-                var sum = 0
-                var n = 0
-                for (dy in -r..r) {
-                    val yy = y + dy
-                    if (yy < 0 || yy >= above.height + below.height) continue
-                    for (dx in -r..r) {
-                        val xx = x + dx
-                        if (xx < 0 || xx >= width) continue
-                        sum += luminanceAt(above, below, xx, yy)
-                        n++
+        val seam = above.height
+        val top = (seam - config.bandRows).coerceAtLeast(0)
+        val bottom = (seam + config.bandRows).coerceAtMost(seam + below.height)
+        val rows = (bottom - top).coerceAtLeast(0)
+        val smooth = IntArray(width * rows) { i ->
+            meanAt(above, below, i % width, top + i / width, config.blurRadius, top, bottom)
+        }
+        val (regions, labels) = segments(smooth, width, rows, config.contrast)
+        mergeThin(smooth, regions, labels, width, rows)
+        return classify(regions, labels, width, top, rows, config.contrast)
+    }
+
+    /** One luminance region of the band: its pixels as band indices, and the tone the band reads it as. */
+    internal class Region(val index: Int, var pixels: IntArray, var median: Int)
+
+    /**
+     * The band as regions, with the classification the verdict is read from.
+     *
+     * [background] is every region the page's paper or its panel is, and there can be more than one. [foreground] is
+     * every region measured against the background it sits on - reached through whatever lies between, so the rings a
+     * blurred stroke leaves are all that stroke and not just the one that touches the panel.
+     */
+    internal class Bands(
+        val width: Int,
+        val top: Int,
+        val rows: Int,
+        val regions: List<Region>,
+        val background: Set<Int>,
+        val foreground: Set<Int>,
+        private val labels: IntArray,
+    ) {
+        /** What crosses the seam, as the mask the components are grown from. */
+        fun mask(): BooleanArray = BooleanArray(labels.size) { labels[it] in foreground }
+
+        fun regionAt(x: Int, bandRow: Int): Region = regions.first { it.index == labels[bandRow * width + x] }
+    }
+
+    /** The mean luminance around one pixel, clipped at the band's own edges: nothing outside it is read. */
+    private fun meanAt(above: EdgeImage, below: EdgeImage, x: Int, y: Int, radius: Int, top: Int, bottom: Int): Int {
+        var sum = 0
+        var n = 0
+        for (dy in -radius..radius) {
+            val yy = y + dy
+            if (yy < top || yy >= bottom) continue
+            for (dx in -radius..radius) {
+                val xx = x + dx
+                if (xx < 0 || xx >= above.width) continue
+                sum += luminanceAt(above, below, xx, yy)
+                n++
+            }
+        }
+        return if (n == 0) 0 else sum / n
+    }
+
+    /** The band's regions, each grown from its first unclaimed pixel within the contrast step of that pixel. */
+    private fun segments(smooth: IntArray, width: Int, rows: Int, contrast: Int): Pair<MutableList<Region>, IntArray> {
+        val labels = IntArray(smooth.size) { -1 }
+        val regions = ArrayList<Region>()
+        val stack = ArrayDeque<Int>()
+        for (start in smooth.indices) {
+            if (labels[start] >= 0) continue
+            val seed = smooth[start]
+            val index = regions.size
+            val pixels = ArrayList<Int>()
+            stack.clear()
+            stack.addLast(start)
+            labels[start] = index
+            while (stack.isNotEmpty()) {
+                val i = stack.removeLast()
+                pixels += i
+                val x = i % width
+                val y = i / width
+                for (dy in -1..1) {
+                    val ny = y + dy
+                    if (ny < 0 || ny >= rows) continue
+                    for (dx in -1..1) {
+                        val nx = x + dx
+                        if (nx < 0 || nx >= width) continue
+                        val ni = ny * width + nx
+                        if (labels[ni] >= 0) continue
+                        if (kotlin.math.abs(smooth[ni] - seed) > contrast) continue
+                        labels[ni] = index
+                        stack.addLast(ni)
                     }
                 }
-                val local = sum.toFloat() / n
-                val here = luminanceAt(above, below, x, y)
-                // Ink is darker than the paper. A pixel brighter than the background is not ink however far from it:
-                // read both ways, a grey page whose paper sat below a brighter panel had its paper marked as ink.
-                if (kotlin.math.abs(here - local) > config.contrast || here < background - config.contrast) {
-                    out[(y - top) * width + x] = true
+            }
+            regions += Region(index, pixels.toIntArray(), medianOf(smooth, pixels.toIntArray()))
+        }
+        return regions to labels
+    }
+
+    private fun medianOf(smooth: IntArray, pixels: IntArray): Int {
+        if (pixels.isEmpty()) return 0
+        val values = IntArray(pixels.size) { smooth[pixels[it]] }
+        values.sort()
+        return values[values.size / 2]
+    }
+
+    /** Which regions touch which, over the four-connected edges of the band. */
+    private fun adjacency(labels: IntArray, width: Int, rows: Int, count: Int): Array<MutableSet<Int>> {
+        val out = Array(count) { HashSet<Int>() }
+        for (y in 0 until rows) {
+            for (x in 0 until width) {
+                val a = labels[y * width + x]
+                if (x + 1 < width) {
+                    val b = labels[y * width + x + 1]
+                    if (a != b) {
+                        out[a].add(b)
+                        out[b].add(a)
+                    }
+                }
+                if (y + 1 < rows) {
+                    val b = labels[(y + 1) * width + x]
+                    if (a != b) {
+                        out[a].add(b)
+                        out[b].add(a)
+                    }
                 }
             }
         }
@@ -365,59 +481,114 @@ object SeamDetector {
     }
 
     /**
-     * The page's own paper: the colour most of the strip's *bright* pixels are, sampled so it costs nothing.
+     * Folds a thin intermediate region into the neighbour its tone sits next to.
      *
-     * Two estimators were tried here and each broke one of the two cases the clause in [mask] exists for. The median
-     * answers with whatever most of the strip is, so a strip that is more than half dark panel answers with the panel:
-     * nothing inside it is darker than itself, and a panel crossing the seam stopped counting as ink at its facing edge.
-     * The 90th percentile answers with the brightest thing there, so grey paper at 200 with a tenth of the strip at 255
-     * answered 255 and the paper itself became ink.
-     *
-     * The paper is a light thing - that is the module's whole model of dark ink on it - so the estimator only looks at
-     * the bright half of the samples and answers with the value most of them are. A dark panel, however much of the
-     * strip it covers, is not in that half; a brighter patch has to be most of the bright half to be mistaken for the
-     * paper. A strip with nothing bright in it falls back to the median, and nothing inverts: the clause that uses this
-     * only ever marks a pixel *darker* than it.
+     * Where two tones meet, the blur leaves a third tone of its own, and left alone every element carries a halo of its
+     * own components. Only a region whose tone lies *between* its neighbours' is folded: a small element that contrasts
+     * with the one region around it is not a halo, and folding every thin region away swallowed the lettering drawn on a
+     * dark panel.
      */
-    internal fun background(above: EdgeImage, below: EdgeImage): Int {
-        val step = 4
-        val samples = ArrayList<Int>((above.width / step + 1) * ((above.height + below.height) / step + 1))
-        var y = 0
-        while (y < above.height + below.height) {
-            var x = 0
-            while (x < above.width) {
-                samples += luminanceAt(above, below, x, y)
-                x += step
+    private fun mergeThin(smooth: IntArray, regions: MutableList<Region>, labels: IntArray, width: Int, rows: Int) {
+        val thin = maxOf(4, (width * rows * THIN_SHARE).toInt())
+        var changed = true
+        while (changed) {
+            changed = false
+            val adj = adjacency(labels, width, rows, regions.size)
+            for (region in regions) {
+                if (region.pixels.isEmpty() || region.pixels.size >= thin) continue
+                val neighbours = adj[region.index].filter { it != region.index && regions[it].pixels.isNotEmpty() }
+                if (neighbours.isEmpty()) continue
+                val lo = neighbours.minOf { regions[it].median }
+                val hi = neighbours.maxOf { regions[it].median }
+                if (region.median <= lo || region.median >= hi) continue
+                val target = neighbours.minByOrNull { kotlin.math.abs(regions[it].median - region.median) } ?: continue
+                for (i in region.pixels) labels[i] = target
+                val grown = regions[target].pixels + region.pixels
+                regions[target] = Region(target, grown, medianOf(smooth, grown))
+                regions[region.index] = Region(region.index, IntArray(0), region.median)
+                changed = true
             }
-            y += step
         }
-        if (samples.isEmpty()) return 0
-        samples.sort()
-        val median = samples[samples.size / 2]
-        val bright = samples.subList(samples.size / 2, samples.size)
-        val paper = bright.filter { it >= BRIGHT_MIN }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-        // The brighter of the two answers. On a page that is mostly paper they are the same value, so nothing moves; on a
-        // page that is mostly dark the median is the panel and the bright half is the paper, and the paper is what a
-        // pixel is measured against. Taking the bright half alone moved the background on ordinary pages too, which is a
-        // change no one asked for.
-        return maxOf(median, paper ?: median)
     }
 
     /**
-     * Where the bright half starts: a pixel at or above this is a candidate for the paper, below it never is.
+     * Which regions are the page's background and which cross the seam.
+     *
+     * A region is background when it is large enough to be a page's paper or its panel rather than an element; a region
+     * within the contrast step of a background it touches is the same paper or panel and joins it. Everything else is
+     * foreground when it differs from the background it sits on by at least the contrast - whichever way round, so white
+     * lettering on a panel and dark lettering on paper are the same kind of object.
+     */
+    private fun classify(
+        regions: MutableList<Region>,
+        labels: IntArray,
+        width: Int,
+        top: Int,
+        rows: Int,
+        contrast: Int,
+    ): Bands {
+        val live = regions.filter { it.pixels.isNotEmpty() }
+        val adj = adjacency(labels, width, rows, regions.size)
+        val background = HashSet<Int>()
+        val bar = (width * rows * BACKGROUND_SHARE).toInt()
+        for (region in live) if (region.pixels.size >= bar) background += region.index
+        var grew = true
+        while (grew) {
+            grew = false
+            for (region in live) {
+                if (region.index in background) continue
+                val same = adj[region.index].any { it in background && kotlin.math.abs(regions[it].median - region.median) < contrast }
+                if (same) {
+                    background += region.index
+                    grew = true
+                }
+            }
+        }
+        val owner = IntArray(regions.size) { -1 }
+        val queue = ArrayDeque<Int>()
+        for (index in background) {
+            owner[index] = index
+            queue.addLast(index)
+        }
+        while (queue.isNotEmpty()) {
+            val index = queue.removeFirst()
+            for (next in adj[index]) {
+                if (owner[next] >= 0) continue
+                owner[next] = owner[index]
+                queue.addLast(next)
+            }
+        }
+        val foreground = HashSet<Int>()
+        for (region in live) {
+            if (region.index in background) continue
+            val reference = owner[region.index]
+            if (reference >= 0 && kotlin.math.abs(regions[reference].median - region.median) >= contrast) {
+                foreground += region.index
+            }
+        }
+        return Bands(width, top, rows, live, background, foreground, labels)
+    }
+
+    /**
+     * Where the paper starts: a region at or above this tone is a page's paper rather than its panel.
      *
      * Half the range, and it is a statement about the model rather than a tuned number: the module reads a page as dark
-     * ink on light paper, so paper is on the bright side of the middle by definition.
+     * ink on light paper, so paper is on the bright side of the middle by definition. It is used for the one case the
+     * band cannot decide - one tone across the whole band, which is paper and nothing to carry, or a panel or an element
+     * that the band cannot tell apart.
      */
     private const val BRIGHT_MIN = 128
 
+    /** The share of the band a region needs to be a page's background rather than an element. */
+    private const val BACKGROUND_SHARE = 0.05f
+
+    /** The share of the band below which a region is a boundary halo, and folded into its neighbour if it sits between. */
+    private const val THIN_SHARE = 0.005f
+
     /** The band for one pair, for the tests that measure C1 on its own. */
     internal fun bandOf(above: EdgeImage, below: EdgeImage, config: SeamConfig): Band {
-        val seam = above.height
-        val rows = above.height + below.height
-        val top = (seam - config.bandRows).coerceAtLeast(0)
-        val bottom = (seam + config.bandRows).coerceAtMost(rows)
-        return Band(mask(above, below, top, bottom, config), above.width, top, bottom - top, config.spanEdgeTrim)
+        val bands = bandsOf(above, below, config)
+        return Band(bands.mask(), bands.width, bands.top, bands.rows, config.spanEdgeTrim)
     }
 
     /**

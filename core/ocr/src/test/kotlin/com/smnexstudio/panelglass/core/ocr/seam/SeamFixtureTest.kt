@@ -31,6 +31,17 @@ class SeamFixtureTest {
         val elapsed = System.currentTimeMillis() - started
         val art = SeamDetector.compare(strip(above), strip(below), config, lines = SeamLineMapper.NONE)
         println("seam $above -> $below: ${verdict.kind} ${elapsed}ms lines=${verdict.crossings} no-line=${art.kind}")
+        // The band as regions: how many, how big, and which of them the page's background is.
+        val bands = SeamDetector.bandsOf(strip(above), strip(below), config)
+        val total = bands.width * bands.rows
+        val regions = bands.regions.sortedByDescending { it.pixels.size }
+        println(
+            "  regions $above -> $below: ${regions.size} " +
+                regions.take(6).joinToString { r ->
+                    val kind = when (r.index) { in bands.background -> "bg"; in bands.foreground -> "fg"; else -> "-" }
+                    "${r.pixels.size}px(${100 * r.pixels.size / total}%,tone ${r.median},$kind)"
+                },
+        )
         // What C3 measured, before either floor: the number a change to the measure moves, not only the verdict it flips.
         val measured = SeamDetector.seamCandidates(strip(above), strip(below), config)
         println("  c3 measured $above -> $below: ${measured.map { "cols=${it.rect} ink=${it.inkAbove}/${it.inkBelow} share=${it.footprintOverlap}" }}")
