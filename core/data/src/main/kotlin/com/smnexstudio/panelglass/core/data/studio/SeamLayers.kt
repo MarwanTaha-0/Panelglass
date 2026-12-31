@@ -58,24 +58,6 @@ data class SeamLayer(
 
     /** The rows this page draws, from its own edge. */
     val rows: Int get() = if (role == SeamLayerRole.ABOVE) aboveRows else belowRows
-
-    /**
-     * The unit's box in the strip this page draws, or null when the box holds no row on this side.
-     *
-     * The strip is the page's own edge: for the page above, its rows are the band's rows 0..seamRow, so a band row is a
-     * strip row; for the page below, the strip starts at the seam, so a band row is one row earlier. A box that sits
-     * entirely on the other side draws nothing here, which is the common case: a seam's text usually sits on one side.
-     */
-    fun stripBox(): IntRect? {
-        val top = if (role == SeamLayerRole.ABOVE) box.getOrNull(1) ?: return null else (box.getOrNull(1) ?: return null) - seamRow
-        val bottom = if (role == SeamLayerRole.ABOVE) box.getOrNull(3) ?: return null else (box.getOrNull(3) ?: return null) - seamRow
-        val left = box.getOrNull(0) ?: return null
-        val right = box.getOrNull(2) ?: return null
-        val t = top.coerceIn(0, rows)
-        val b = bottom.coerceIn(0, rows)
-        if (t >= b) return null
-        return IntRect(left.coerceIn(0, bandWidth), t, right.coerceIn(0, bandWidth), b)
-    }
 }
 
 /**

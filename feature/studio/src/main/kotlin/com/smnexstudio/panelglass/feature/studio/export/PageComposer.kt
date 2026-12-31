@@ -113,14 +113,18 @@ class RenderedPageComposer @Inject constructor(
     }
 
     /**
-     * The seam halves this page draws: the line a unit carries, drawn once into a strip and set on the page's edge.
+     * The seam halves this page draws: the line a unit carries, lettered once over the whole band and cut at the join.
      *
-     * A unit straddles the join, so the page above draws the rows up to the seam at its bottom edge and the page below
-     * draws the rest at its top edge; each page reads only the layers stored beside it, and a page with none is drawn
-     * exactly as before. The strip is transparent, so the lettering lands on the page and nothing else does.
+     * A unit straddles the join, so the page above draws the band's rows up to the seam at its bottom edge and the page
+     * below draws the rest at its top edge; each page reads only the layers stored beside it, and a page with none is
+     * drawn exactly as before.
+     *
+     * The line is set once, over the unit's own box in the band's coordinates, and only then cut: each page takes its
+     * rows out of that one layout. Fitted into each page's half instead, the whole line was lettered twice - squeezed
+     * into four rows on one page and six on the other - which is the one thing a line crossing a join must not be.
      *
      * It is called by both ways a page is written: whole, and band by band for a page over the pixel budget. The banded
-     * path draws it in page coordinates and lets the band's own canvas clip it, so the strip lands on the band it belongs
+     * path draws it in page coordinates and lets the band's own canvas clip it, so the rows land on the band they belong
      * to and on no other.
      */
     private fun drawSeamLayers(canvas: Canvas, page: StudioPage, pageW: Int, pageH: Int, tgt: Lang) {
@@ -130,16 +134,19 @@ class RenderedPageComposer @Inject constructor(
             // A line drawn for another language is not this export's line: the page goes out as it is rather than with
             // a translation the reader did not ask for drawn over it.
             if (layer.tgt.isNotEmpty() && layer.tgt != tgt.code) continue
-            val box = layer.stripBox() ?: continue
-            val height = layer.rows.coerceAtLeast(1)
-            val strip = Bitmap.createBitmap(pageW, height, Bitmap.Config.ARGB_8888)
+            // The rows of the band this page draws: up to the seam above it, from the seam below it.
+            val bandRows = layer.bandRows.coerceAtLeast(1)
+            val rows = layer.rows.coerceAtLeast(0)
+            if (rows <= 0) continue
+            val band = Bitmap.createBitmap(pageW, bandRows, Bitmap.Config.ARGB_8888)
             try {
-                val left = box.left.coerceIn(0, pageW).toFloat()
-                val right = box.right.coerceIn(box.left + 1, pageW).toFloat()
-                val top = box.top.toFloat()
-                val bottom = box.bottom.toFloat()
+                val left = layer.box.getOrNull(0)?.coerceIn(0, pageW)?.toFloat() ?: continue
+                val right = (layer.box.getOrNull(2) ?: continue).coerceIn(left.toInt() + 1, pageW).toFloat()
+                val top = (layer.box.getOrNull(1) ?: continue).toFloat()
+                val bottom = (layer.box.getOrNull(3) ?: continue).toFloat()
                 // One region, drawn by the same renderer a bubble uses: the unit's line is lettered, fitted and coloured
-                // the way every other line of the page is.
+                // the way every other line of the page is - over the whole box, so the cut falls through the glyphs
+                // rather than between two layouts.
                 val bubble = Bubble(
                     pageId = page.id,
                     order = 0,
@@ -151,11 +158,18 @@ class RenderedPageComposer @Inject constructor(
                     // fill covers it before the line is drawn, the way the cleaner covers a balloon.
                     style = BubbleStyle(fillColor = layer.fillColor),
                 )
-                renderer.draw(Canvas(strip), listOf(bubble), tgt, 1f, art = null)
-                val at = if (layer.role == SeamLayerRole.ABOVE) pageH - height else 0
-                canvas.drawBitmap(strip, 0f, at.toFloat(), null)
+                renderer.draw(Canvas(band), listOf(bubble), tgt, 1f, art = null)
+                val above = layer.role == SeamLayerRole.ABOVE
+                val srcTop = if (above) 0 else layer.seamRow.coerceIn(0, bandRows)
+                val dstTop = if (above) (pageH - rows).coerceAtLeast(0) else 0
+                canvas.drawBitmap(
+                    band,
+                    Rect(0, srcTop, pageW, (srcTop + rows).coerceAtMost(bandRows)),
+                    Rect(0, dstTop, pageW, (dstTop + rows).coerceAtMost(pageH)),
+                    null,
+                )
             } finally {
-                strip.recycle()
+                band.recycle()
             }
         }
     }

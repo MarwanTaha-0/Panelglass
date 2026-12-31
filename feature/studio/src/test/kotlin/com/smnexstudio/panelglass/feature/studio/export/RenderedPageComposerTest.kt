@@ -21,11 +21,13 @@ import com.smnexstudio.panelglass.core.engine.EngineResolver
 import com.smnexstudio.panelglass.core.engine.TranslationEngine
 import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Bubble
+import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
@@ -176,6 +178,81 @@ class RenderedPageComposerTest {
             composer().write(page, Lang.EN, it, PageQuality.PNG, ExportContent.TRANSLATED)
         }.toByteArray()
         assertTrue("the page is the page it would have been", plain.contentEquals(exported))
+    }
+
+    /** A chapter of two pages, both inside the pixel budget, each with a clean layer at its own size. */
+    private suspend fun pair(w: Int, h: Int): Pair<StudioPage, StudioPage> {
+        val pages = (0..1).map { n ->
+            val (rel, dir) = repo.files.newPageDir()
+            File(dir, "original.png").writeBytes(png(w, h))
+            StudioPage(chapterId = 0, index = n, file = "$rel/original.png", width = w, height = h)
+        }
+        val mangaId = repo.createManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN))
+        val chapterId = repo.import(
+            ImportTarget.NewChapter(mangaId, Chapter(mangaId = 0, number = 1f)), pages,
+        )
+        val (above, below) = repo.pageList(chapterId)
+        listOf(above, below).forEach { page ->
+            repo.files.file(StudioFiles.layer(page.file, StudioFiles.CLEAN)).writeBytes(png(w, h))
+            repo.markCleanIfSfxUnchanged(page.id, emptySet())
+        }
+        return repo.getPage(above.id)!! to repo.getPage(below.id)!!
+    }
+
+    private suspend fun written(page: StudioPage): Bitmap {
+        val out = ByteArrayOutputStream()
+        composer().write(page, Lang.EN, out, PageQuality.PNG, ExportContent.TRANSLATED)
+        return BitmapFactory.decodeByteArray(out.toByteArray(), 0, out.size())
+    }
+
+    /**
+     * The line is set once over the join and cut, not lettered again into each page's half.
+     *
+     * A line crossing a join is one line: the page above carries its top rows and the page below its bottom rows, and
+     * both come out of the same layout - the same glyphs, cut at the same row. Fitted into each half instead, each page
+     * was given a whole line of its own, squeezed into four rows on one page and six on the other, which is the broken
+     * line this work exists to remove. Every pixel of the reference layout has to land on the page that owns its row.
+     */
+    @Test fun theLineIsSetOnceOverTheJoinAndCutAtIt() = runBlocking<Unit> {
+        val (above, below) = pair(w = 600, h = 800)
+        val layer = unit(Lang.EN).copy(
+            box = listOf(100, 100, 400, 140), bandWidth = 600, bandRows = 200, seamRow = 120,
+        )
+        repo.saveSeam(above, below, layer)
+
+        val aboveOut = written(above)
+        val belowOut = written(below)
+        // The same line, lettered once over the whole band: what both pages' rows must come out of.
+        val band = Bitmap.createBitmap(600, 200, Bitmap.Config.ARGB_8888)
+        StudioRenderer().draw(
+            Canvas(band),
+            listOf(
+                Bubble(
+                    pageId = above.id, order = 0, kind = RegionKind.FREE,
+                    polygon = listOf(Pt(100f, 100f), Pt(400f, 100f), Pt(400f, 140f), Pt(100f, 140f)),
+                    sourceText = layer.source, translatedText = layer.target,
+                    style = BubbleStyle(fillColor = layer.fillColor),
+                ),
+            ),
+            Lang.EN, 1f, art = null,
+        )
+
+        var checked = 0
+        for (y in 0 until 200) {
+            // The rows above the seam belong to the page above, at its bottom edge; the rest to the page below, at its top.
+            val page = if (y < 120) aboveOut else belowOut
+            val pageY = if (y < 120) 800 - 120 + y else y - 120
+            for (x in 0 until 600) {
+                val want = band.getPixel(x, y)
+                if (Color.alpha(want) != 255) continue
+                assertEquals("band row $y, column $x is on the page that owns it", want, page.getPixel(x, pageY))
+                checked++
+            }
+        }
+        assertTrue("the line has ink to compare ($checked pixels)", checked > 1000)
+        band.recycle()
+        aboveOut.recycle()
+        belowOut.recycle()
     }
 
     /**

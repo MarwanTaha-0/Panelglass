@@ -1,6 +1,5 @@
 package com.smnexstudio.panelglass.core.data.studio
 
-import com.smnexstudio.panelglass.core.model.IntRect
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -76,26 +75,6 @@ class SeamLayersTest {
         layers().write(page, layer())
         File(root, SeamLayers.pathOf(page, "other")).writeText("{not json")
         assertEquals(1, layers().read(page).size, "the readable unit is still read")
-    }
-
-    @Test
-    fun eachPageDrawsItsOwnHalfOfTheLine() {
-        val straddling = layer().copy(box = listOf(10, 60, 30, 70))
-        assertEquals(
-            IntRect(10, 60, 30, 64), straddling.stripBox(),
-            "the page above draws the rows up to the seam, at its bottom edge",
-        )
-        assertEquals(
-            IntRect(10, 0, 30, 6), straddling.copy(role = SeamLayerRole.BELOW).stripBox(),
-            "the page below draws the rows from the seam on, at its top edge",
-        )
-    }
-
-    @Test
-    fun aLineOnOneSideDrawsNothingOnTheOther() {
-        val above = layer().copy(box = listOf(10, 20, 30, 40))
-        assertEquals(IntRect(10, 20, 30, 40), above.stripBox())
-        assertEquals(null, above.copy(role = SeamLayerRole.BELOW).stripBox(), "the lower page has no rows of this line")
     }
 
     @Test
