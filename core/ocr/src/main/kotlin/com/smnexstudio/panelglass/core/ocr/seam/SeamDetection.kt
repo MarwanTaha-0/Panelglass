@@ -367,7 +367,7 @@ object SeamDetector {
         val step = config.contrast.toInt()
         val (regions, labels) = segments(smooth, width, rows, step)
         mergeThin(smooth, regions, labels, width, rows)
-        return classify(regions, labels, width, top, rows, step, config.blurRadius)
+        return classify(regions, labels, width, top, rows, step, config.blurRadius, seam - top)
     }
 
     /** One luminance region of the band: its pixels as band indices, and the tone the band reads it as. */
@@ -533,6 +533,7 @@ object SeamDetector {
         rows: Int,
         contrast: Int,
         blurRadius: Int,
+        seam: Int,
     ): Bands {
         val live = regions.filter { it.pixels.isNotEmpty() }
         val count = regions.size
@@ -585,7 +586,9 @@ object SeamDetector {
         for ((k, v) in border) {
             val i = (k ushr 32).toInt()
             val j = (k and 0xffffffffL).toInt()
-            if (perimeter[j] > 0 && v.toFloat() / perimeter[j] >= ENCLOSED_SHARE) holeArea[i] += regions[j].pixels.size
+            if (perimeter[j] > 0 && v.toFloat() / perimeter[j] >= ENCLOSED_SHARE &&
+                regions[j].pixels.size < regions[i].pixels.size
+            ) holeArea[i] += regions[j].pixels.size
         }
         fun solidity(i: Int): Float {
             val area = regions[i].pixels.size
@@ -649,10 +652,7 @@ object SeamDetector {
             if (different.isNotEmpty() && sides.size >= 3) { figure += i; continue }
             // Different tones on the opposing pair only, running across the band the other way: the interface where
             // two grounds meet. A tonal step between a panel and the paper is this, not a mark.
-            if (different.any { axis -> sides == setOf(axis * 2, axis * 2 + 1) && (1 - axis) in sp }) {
-                background += i
-                continue
-            }
+            if (different.any { axis -> sides == setOf(axis * 2, axis * 2 + 1) && (1 - axis) in sp }) continue
             // Runs off the band and meets a neighbour on one side only: the page's own ground.
             if (edgeSide[i].any { it } && sp.isNotEmpty() && sides.size == 1) { background += i; continue }
             // Anything else that does not run across the band and is met on two sides or mostly by one neighbour is
@@ -665,9 +665,29 @@ object SeamDetector {
         ink.removeAll(surface)
         // A counter is not ink: a region enclosed by a figure is the hole in it. A region enclosed by a surface is
         // lettering on it, and stays a figure.
+        fun crosses(i: Int): Boolean {
+            var above = false
+            var below = false
+            for (p in regions[i].pixels) {
+                val r = p / width
+                if (r == seam - 1) above = true else if (r == seam) below = true
+                if (above && below) return true
+            }
+            return false
+        }
         for (h in ink.toList()) {
-            val holder = neighbours[h].firstOrNull { share(h, it) >= ENCLOSED_SHARE && it in figure && it !in surface }
+            val holder = neighbours[h].firstOrNull {
+                share(h, it) >= ENCLOSED_SHARE && it in figure && it !in surface && crosses(it)
+            }
             if (holder != null) ink -= h
+        }
+        // The band's field: a region that wraps the band on three sides and holds another region inside it is the
+        // page's own ground even when no neighbour leans on it - a mark that spans the band's height leaves the paper
+        // no such neighbour, and without this the band would read as having no ground at all.
+        for (region in live) {
+            val i = region.index
+            if (i in figure || i in background) continue
+            if (edgeSide[i].count { it } >= 3 && holeArea[i] > 0) background += i
         }
         // Noise rejection, after the shape is settled: the smallest share that drops specks without moving a verdict.
         val noise = (width * rows * NOISE_SHARE).toInt()
