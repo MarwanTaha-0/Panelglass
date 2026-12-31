@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.StudioIgnoredPages
 import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
+import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.combine
 import javax.inject.Inject
