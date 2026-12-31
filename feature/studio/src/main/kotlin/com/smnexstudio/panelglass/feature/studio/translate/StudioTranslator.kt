@@ -1752,6 +1752,9 @@ class StudioTranslator @Inject constructor(
         val noCrop = seams.crops[place] == null
         if (!merged && !noCrop) return
         val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
+        // A unit that already has its line is not this run's to fail: its row says so, and flipping it would put an
+        // answered join in the unfinished list and take a line out of the export that the reader has already read.
+        if (repo.seamRow(page.id, id)?.failed == null && repo.seamRow(page.id, id) != null) return
         val reason = encode(EngineFailure.Unavailable(cfg.engineId, if (merged) SEAM_MERGED else SEAM_NO_CROP))
         runCatching {
             repo.recordSeamFailure(
