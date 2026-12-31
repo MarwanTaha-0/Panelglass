@@ -478,9 +478,9 @@ class SeamPageWiringTest {
 
         override suspend fun detectWithSeam(
             bitmap: Bitmap, cfg: TranslateConfig, ignore: List<IntRect>, seamBailedOut: MutableList<IntRect>?,
-            seamOwned: MutableList<IntRect>?,
+            seamOwned: MutableList<TextRegion>?,
         ): List<TextRegion> {
-            taken?.let { seamOwned?.add(it.bbox) }
+            taken?.let { seamOwned?.add(it) }
             return detect(bitmap, cfg)
         }
 

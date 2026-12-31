@@ -622,7 +622,7 @@ class TranslationPipeline @Inject constructor(
          * Where the boxes the page gave up are reported: the regions the unit carries. A boundary's verdict is asked
          * against everything the reader found, and the balloon that crosses the join is one of the boxes the unit took.
          */
-        seamOwned: MutableList<IntRect>? = null,
+        seamOwned: MutableList<TextRegion>? = null,
     ): List<TextRegion> = withContext(Dispatchers.Default) {
         val src = PageSource.of(bitmap)
         if (src.width < MIN_EDGE || src.height < MIN_EDGE) return@withContext emptyList()

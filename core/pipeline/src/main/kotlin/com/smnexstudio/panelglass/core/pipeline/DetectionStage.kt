@@ -50,7 +50,7 @@ class DetectionStage(private val detector: TextDetector) {
          * Where the boxes the page gave up are reported: the regions the unit carries. A boundary's verdict is asked
          * against everything the reader found, and the balloon crossing the join is one of the boxes the unit took.
          */
-        seamOwned: MutableList<IntRect>? = null,
+        seamOwned: MutableList<TextRegion>? = null,
     ): List<TextRegion> {
         val results = ArrayList<TileDetection.TileResult>()
         // Bands whose crops could not be read at all. One of them is one band: the page's own verdict is taken once,
@@ -143,7 +143,7 @@ class DetectionStage(private val detector: TextDetector) {
         /** Where a merged region is reported, so the caller can drop the unit for that boundary. */
         seamBailedOut: MutableList<IntRect>? = null,
         /** Where the boxes the page gave up are reported: what the unit carries, which the page no longer lists. */
-        seamOwned: MutableList<IntRect>? = null,
+        seamOwned: MutableList<TextRegion>? = null,
     ): List<TextRegion> {
         val lines = ArrayList<TextLine>()
         val boxes = ArrayList<TextBox>()
@@ -207,11 +207,11 @@ class DetectionStage(private val detector: TextDetector) {
         regions: List<TextRegion>,
         ignore: List<IntRect>,
         seamBailedOut: MutableList<IntRect>? = null,
-        seamOwned: MutableList<IntRect>? = null,
+        seamOwned: MutableList<TextRegion>? = null,
     ): List<TextRegion> {
         if (ignore.isEmpty()) return regions
         val plan = planSeamExclusion(regions.map { it.bbox }, ignore, SEAM_MERGE_SLACK_PX)
-        plan.owned.forEach { seamOwned?.add(regions[it].bbox) }
+        plan.owned.forEach { seamOwned?.add(regions[it]) }
         plan.bailedOut.forEach { seamBailedOut?.add(regions[it].bbox) }
         if (plan.seamTextMerged) {
             android.util.Log.w(
