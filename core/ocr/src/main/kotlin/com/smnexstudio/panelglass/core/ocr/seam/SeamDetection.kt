@@ -537,25 +537,28 @@ object SeamDetector {
     /**
      * How much of the two column footprints is one footprint: the real overlap, with the tolerance as a shift allowance.
      *
-     * Each span is widened by half the tolerance on each side - the two halves of a glyph can sit a pixel or two apart
-     * across a cut, and a shift of that much should not break the pair - and the two widened spans are intersected. The
-     * share is taken of the shorter widened span, so a wide footprint cannot carry a narrow one.
+     * The columns themselves are compared, with one footprint slid by up to half the tolerance either way - the shift a
+     * cut can put between the two halves of one glyph - and the best share is taken, of the shorter footprint.
      *
-     * The tolerance is not overlap of its own. Added to the intersection it was: footprints of 0..29 and 26..55 share
-     * four columns of thirty, which is thirteen percent, and the sum read 0.8 and passed - any glyph narrower than twice
-     * the tolerance went through with almost nothing in common.
+     * A span cannot answer this: columns {0, 29} and {14, 15} have the same span and nothing in common. Nor is the
+     * tolerance overlap of its own: added to the intersection it was, and footprints of 0..29 and 26..55 - four columns
+     * of thirty, thirteen percent - read 0.8 and passed.
      */
     internal fun footprintShare(a: IntArray, b: IntArray, tolerance: Int): Float {
         if (a.isEmpty() || b.isEmpty()) return 0f
         val pad = (tolerance / 2).coerceAtLeast(0)
-        val aLo = a.first() - pad
-        val aHi = a.last() + pad
-        val bLo = b.first() - pad
-        val bHi = b.last() + pad
-        val shared = (minOf(aHi, bHi) - maxOf(aLo, bLo) + 1).coerceAtLeast(0)
-        val shorter = minOf(aHi - aLo + 1, bHi - bLo + 1)
-        if (shared <= 0 || shorter <= 0) return 0f
-        return (shared.toFloat() / shorter).coerceAtMost(1f)
+        val set = b.toHashSet()
+        val shorter = minOf(a.size, b.size)
+        var best = 0f
+        // The columns themselves, slid by up to the shift a cut can put between the two halves of one glyph. A span
+        // cannot answer this: columns {0, 29} and {14, 15} have the same span and nothing in common.
+        for (shift in -pad..pad) {
+            var hit = 0
+            for (x in a) if (x - shift in set) hit++
+            val share = hit.toFloat() / shorter
+            if (share > best) best = share
+        }
+        return best.coerceAtMost(1f)
     }
 
     /** The band's own rows, so nothing outside it is ever looked at or kept. */

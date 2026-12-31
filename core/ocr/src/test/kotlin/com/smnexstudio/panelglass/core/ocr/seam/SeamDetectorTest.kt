@@ -338,6 +338,10 @@ class SeamDetectorTest {
             SeamDetector.footprintShare(above, apart, tolerance) < config.minFootprintOverlap,
             "four columns of thirty is not a footprint: ${SeamDetector.footprintShare(above, apart, tolerance)}",
         )
+        assertTrue(
+            SeamDetector.footprintShare(intArrayOf(0, 29), intArrayOf(14, 15), tolerance) < config.minFootprintOverlap,
+            "the same span and nothing in common is not a footprint",
+        )
     }
 
     /** A mark that stops above the boundary is that page's own: nothing crosses. */
