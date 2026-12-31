@@ -202,21 +202,21 @@ class SeamAmbiguityTest {
         val balloonFirst = SeamAmbiguity.decide(
             work(balloonInk, artInk), listOf(letterlessBalloon), listOf(shortArt), sfxTranslated = false,
         )
-        assertEquals("the balloon's answer is the one kept", SeamAmbiguity.Why.CONTAINER, balloonFirst.why)
-        assertFalse("and it still builds nothing", balloonFirst.cut)
+        assertEquals(SeamAmbiguity.Why.CONTAINER, balloonFirst.why, "the balloon's answer is the one kept")
+        assertFalse(balloonFirst.cut, "and it still builds nothing")
 
         val artFirst = SeamAmbiguity.decide(
             work(artInk, balloonInk), listOf(letterlessBalloon), listOf(shortArt), sfxTranslated = false,
         )
-        assertEquals("and the order they are asked in does not change it", SeamAmbiguity.Why.CONTAINER, artFirst.why)
-        assertFalse("and it still builds nothing", artFirst.cut)
+        assertEquals(SeamAmbiguity.Why.CONTAINER, artFirst.why, "and the order they are asked in does not change it")
+        assertFalse(artFirst.cut, "and it still builds nothing")
 
         // The same boundary with no balloon at all: the short line on the art is what the answer is then.
         val noBalloon = SeamAmbiguity.decide(
             work(artInk, balloonInk), listOf(box(40, 186, 110, 200, letters = 0)), listOf(shortArt), sfxTranslated = false,
         )
-        assertEquals("with no balloon the answer is the floor", SeamAmbiguity.Why.LENGTH_SKIP, noBalloon.why)
-        assertFalse("and it builds nothing either", noBalloon.cut)
+        assertEquals(SeamAmbiguity.Why.LENGTH_SKIP, noBalloon.why, "with no balloon the answer is the floor")
+        assertFalse(noBalloon.cut, "and it builds nothing either")
     }
 
     @Test
