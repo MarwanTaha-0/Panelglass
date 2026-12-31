@@ -81,6 +81,14 @@ class SeamJob(
     val kind: RegionKind = RegionKind.ENCLOSED,
 ) {
     val result = kotlinx.coroutines.CompletableDeferred<Reading?>()
+
+    companion object {
+        /**
+         * The reply came back and carried no line for the unit: the engine's finished answer, and the unit is dropped
+         * with it. It is not the same thing as a call that failed, which answers null and leaves the page unfinished.
+         */
+        val EMPTY = Reading("", null)
+    }
 }
 
 /** A region's translation, and what the engine read when the region was [TextRegion.unread]. */
@@ -240,8 +248,16 @@ class BatchingTranslator @Inject constructor(
         // before the unit's if the budget split them, and the page must not wait for an item it does not depend on.
         if (seamJob != null && seamPending != null) {
             scope.launch {
-                val reading = runCatching { seamPending.result.await() }.getOrNull()?.takeIf { it.text.isNotBlank() }
-                seamJob.result.complete(reading)
+                // A reply that came back and carried no line is a finished answer, not a failed call: the two used to
+                // arrive here as the same null, and a unit the engine simply had nothing for was reported as a page
+                // failure with the line still drawn nowhere.
+                val answer = runCatching { seamPending.result.await() }
+                seamJob.result.complete(
+                    answer.fold(
+                        onSuccess = { reading -> if (reading.text.isBlank()) SeamJob.EMPTY else reading },
+                        onFailure = { null },
+                    ),
+                )
             }
         }
         try {

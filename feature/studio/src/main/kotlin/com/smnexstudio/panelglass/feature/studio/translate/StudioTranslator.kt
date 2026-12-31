@@ -771,7 +771,10 @@ class StudioTranslator @Inject constructor(
                                 c.misses++
                                 // Out of chances: it is the chapter's unfinished item now, not one still waiting.
                                 if (c.misses >= SEAM_UNIT_CHANCES) {
-                                    recordCarriedFailure(c, SEAM_MISSED.format(c.misses))
+                                    // Every reply parsed and none of them carried the line: the unit is dropped quietly.
+                                    // An answer of nothing is not a failure, so nothing is written for it and no page is
+                                    // unfinished for it. A call that failed is the page's own failure and never gets here.
+                                    RunLog.add("seam: the unit of page ${c.hostPage.index} had no line in ${c.misses} replies; dropped")
                                     carried.remove(c.hostPlace)
                                     seamDropped++
                                 }
@@ -779,7 +782,10 @@ class StudioTranslator @Inject constructor(
                         }
                         // The page's own unit, unanswered, waits for a later page of this run to carry it. Its own
                         // request was chance one: counting the carries alone made "five chances" six requests.
-                        if (pageResult.unitMissing) {
+                        // A unit with no line yet rides a later page either way: one the engine never answered for, and
+                        // one it answered empty - the model may simply have left the item out, and a later reply can
+                        // still carry it.
+                        if (pageResult.unitMissing || pageResult.unitEmpty) {
                             carryOf(page, pages.getOrNull(place + 1), seams, place)?.let { carry ->
                                 carried[place] = carry.also { it.misses = 1 }
                             }
@@ -790,7 +796,7 @@ class StudioTranslator @Inject constructor(
                         // A unit that never came back is an item of this page that did not complete: the page keeps the
                         // lines it has, and it goes with the pages the run did not finish, where he can retry it (which
                         // asks for the unit again) or accept it as it is.
-                        if (pageResult.unitMissing) seamDropped++
+                        if (pageResult.unitMissing || pageResult.unitEmpty) seamDropped++
                         if (pageResult.unitMissing && page.id !in ignored) {
                             failedPages++
                             failedIds += page.id
@@ -894,8 +900,9 @@ class StudioTranslator @Inject constructor(
         // unfinished item now, with the count of the replies that came back without it; one that never got a carrier at
         // all says that instead. Nothing here asks a unit on its own: a call of its own is his to start, from its row.
         for (c in carried.values) {
-            val reason = if (c.misses == 0) SEAM_NO_CARRIER else SEAM_MISSED.format(c.misses)
-            recordCarriedFailure(c, reason)
+            // A unit the run never got a line for goes with the run, quietly: no reply carried it, and nothing that came
+            // back failed. The page it belongs to keeps its own lines and stays finished.
+            RunLog.add("seam: the unit of page ${c.hostPage.index} left without a line (${c.misses} replies); dropped")
             seamDropped++
         }
         carried.clear()
@@ -1202,6 +1209,14 @@ class StudioTranslator @Inject constructor(
         val fromCache: Boolean,
         /** The page's seam unit has no line: the page carries the rest of its work and this one item is unfinished. */
         val unitMissing: Boolean = false,
+        /**
+         * The engine answered for the unit and had no line in it: the unit is dropped and the page is finished.
+         *
+         * Not the same thing as [unitMissing], which is a call that never answered. An answer of nothing is what an
+         * engine says about a crop with no legible lettering, and reporting that as a failed page left the join looking
+         * like work the run still owed.
+         */
+        val unitEmpty: Boolean = false,
         /** The hosts of the carried units this request answered, by the place of the page that hosts each one. */
         val carriedAnswered: Set<Int> = emptySet(),
         /**
@@ -1543,11 +1558,12 @@ class StudioTranslator @Inject constructor(
             // A unit already stored is still this page's last line: a page with nothing else to translate does not take
             // the join out of the chapter's continuity.
             val pair = stored?.let { ContextPair(it.source.ifBlank { SEAM_SOURCE_UNKNOWN }, it.target) }
-            // A unit whose crop had no text, on a page with nothing else, is the page's unfinished item - not a page
-            // answered as it came.
-            val missing = unit != null && stored == null && unitRegion == null
-            if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty(), nextPage)
-            return PageResult(withSeamPair(context, pair, context.size), fromCache = false, unitMissing = missing)
+            // A unit whose crop had no legible text, on a page with nothing else: there is no line to carry, and a page
+            // with no line at the join is finished as it is rather than unfinished for it.
+            val empty = unit != null && stored == null && unitRegion == null
+            return PageResult(
+                withSeamPair(context, pair, context.size), fromCache = false, unitMissing = false, unitEmpty = empty,
+            )
         }
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
@@ -1556,6 +1572,8 @@ class StudioTranslator @Inject constructor(
         var fromCache = false
         // What the unit's own line came back as: from the page's call, from a call of its own, or not at all.
         var unitReading: Reading? = null
+        // The engine answered for the unit and had no line for it: a finished unit that carries nothing, not a failure.
+        var unitEmpty = false
         // The carried units this request answered, and the ones its reply came back without.
         val carriedAnswered = HashSet<Int>()
         val carriedMissed = HashSet<Int>()
@@ -1596,7 +1614,11 @@ class StudioTranslator @Inject constructor(
                 // A picture's answer, if the page's call made one. There is no call of the unit's own here: a unit is
                 // asked only by the requests its pages make, and one that comes back without a line rides the next page
                 // this run still asks. A call of its own is his to start, from the unit's row.
-                unitReading = withTimeoutOrNull(SEAM_WAIT_MS) { job.result.await() }
+                val answer = withTimeoutOrNull(SEAM_WAIT_MS) { job.result.await() }
+                // A reply that came back without the line is the engine's finished answer: the unit is dropped and the
+                // page is finished with it. Only a call that never answered - a failure, a refusal, this wait timing out -
+                // leaves the unit unfinished, and the two are kept apart from here on.
+                if (answer === SeamJob.EMPTY) unitEmpty = true else unitReading = answer
             }
             if (ownIndex >= 0) {
                 val translated = out.translations.getOrNull(ownIndex)?.takeIf { it.isNotBlank() }
@@ -1685,7 +1707,9 @@ class StudioTranslator @Inject constructor(
         // bitmap. A bitmap that was never answered is left to the collector rather than risk that.
         if (seamJob?.result?.isCompleted == true) seamBitmap?.recycle()
         val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, updated)
-        val missing = unit != null && seamPair == null
+        // An answer that came back without a line finishes the unit; a call that never answered does not.
+        val empty = unit != null && seamPair == null && unitEmpty
+        val missing = unit != null && seamPair == null && !unitEmpty
         // After the save, never before: saving a page's translation clears its failure, so a failure recorded first would
         // be wiped by the very save that says the page is translated. The page keeps its lines and stops claiming to be
         // finished, which is what puts it in the unfinished pages.
@@ -1694,7 +1718,7 @@ class StudioTranslator @Inject constructor(
         val carriedFirst = if (carriedPairs.isEmpty()) context else carriedPairs + context
         return PageResult(
             withSeamPair(carriedFirst, seamPair, carriedFirst.size), fromCache, unitMissing = missing,
-            carriedAnswered = carriedAnswered, carriedMissed = carriedMissed,
+            carriedAnswered = carriedAnswered, carriedMissed = carriedMissed, unitEmpty = empty,
         )
     }
 
@@ -1716,23 +1740,6 @@ class StudioTranslator @Inject constructor(
         val crop = seams.crops[place] ?: return null
         val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
         return SeamCarry(place, page, below, id, work, crop)
-    }
-
-    /**
-     * A unit no chance answered: it is the chapter's unfinished item, with the reason saying how many replies came back
-     * without it. It is written once, at the end of the pass, so a run cut short leaves it owed rather than failed - and
-     * the reconciliation picks it up the next time the chapter is opened.
-     *
-     * The count on the row is runs, not replies: it is left to the repository to add this run to whatever the row already
-     * carried, so a unit that failed in three runs says three and not "five" three times over.
-     */
-    private suspend fun recordCarriedFailure(c: SeamCarry, reason: String) {
-        runCatching {
-            repo.recordSeamFailure(
-                c.hostPage, c.belowPage, c.unitId, reason, null, c.work.tight,
-                c.work.band.width, c.work.band.rows, c.work.band.seamRowInBand, c.work.band.abovePageHeight,
-            )
-        }.onFailure { RunLog.add("seam: the unit of page ${c.hostPage.index} could not be recorded (${it.javaClass.simpleName})") }
     }
 
     /**
@@ -1917,11 +1924,6 @@ class StudioTranslator @Inject constructor(
         /** How many decided boundaries the process keeps: a few chapters' worth, and then the oldest answer goes. */
         private const val SEAM_SCAN_CACHE_MAX = 4096
 
-        /** Why a unit is unfinished when the run had no page left to carry it: it never got its chances at all. */
-        private const val SEAM_NO_CARRIER = "seam: no line; the run had no page left to carry it"
-
-        /** Why a unit is unfinished when replies came back without it: the count of the replies that did. */
-        private const val SEAM_MISSED = "seam: no line in %d replies"
         /** How long a page waits for its unit's line before carrying on without it. The unit rides with the page's call. */
         private const val SEAM_WAIT_MS = 30_000L
         /** What a unit's context pair says when the engine read the lettering but did not say what it read. */

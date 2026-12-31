@@ -214,16 +214,42 @@ class SeamPageWiringTest {
         assertFalse("the unit is not an unfinished item", answer.unitMissing)
     }
 
-    /** A crop the OCR finds nothing in is an unfinished unit, never an empty one sent to the engine. */
-    @Test fun aCropWithNoLegibleTextLeavesTheUnitUnfinished() = runBlocking<Unit> {
+    /**
+     * A crop the OCR finds nothing in is a unit with no line, never an empty one sent to the engine.
+     *
+     * Nothing legible came off the crop, so there is no line to carry: the page is finished as it is, and it is not one
+     * of the run's unfinished pages for a join that has nothing to translate.
+     */
+    @Test fun aCropWithNoLegibleTextLeavesThePageFinished() = runBlocking<Unit> {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
         val stages = SeamStages(ocrText = "")
 
         val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second)
 
-        assertTrue("the unit did not complete", answer.unitMissing)
+        assertFalse("the unit is not an unfinished item", answer.unitMissing)
+        assertTrue("and the run knows it carried nothing", answer.unitEmpty)
         assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+        assertNull("the page is not a failed one", repo.getPage(first.id)!!.failed)
+    }
+
+    /**
+     * An engine that answers for the unit with nothing finishes the page, where a call that failed does not.
+     *
+     * The two used to arrive as the same null: a crop the engine had no line for was reported as a page failure with a
+     * row in the unfinished list, and the chapter stayed open over a join that had nothing to translate.
+     */
+    @Test fun anEmptyAnswerLeavesThePageFinished() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val stages = SeamStages(answer = SeamJob.EMPTY)
+
+        val answer = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second)
+
+        assertFalse("an answer of nothing is not an unfinished page", answer.unitMissing)
+        assertTrue("but the unit carried nothing", answer.unitEmpty)
+        assertNull("the page is not a failed one", repo.getPage(first.id)!!.failed)
+        assertTrue("and no half of a line is left behind", SeamLayers(repo.files).read(first.file).isEmpty())
     }
 
     /**
