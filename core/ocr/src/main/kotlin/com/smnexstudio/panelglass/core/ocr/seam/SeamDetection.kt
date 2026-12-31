@@ -283,7 +283,12 @@ object SeamDetector {
         for (index in components.indices) {
             val comp = components[index]
             // A component that reaches both page edges is a band, not an element: the join itself or a panel edge.
-            if (comp.rect.left <= config.pageEdgeMarginPx && comp.rect.right >= width - config.pageEdgeMarginPx) continue
+            // Reaching is the whole test, and the margin is only the tolerance for ink that stops a pixel or two short
+            // of the edge: the right edge was compared against `width` rather than the last column, which let a
+            // component that stops short of the paper's edge by the margin pass as a band.
+            val touchesLeft = comp.rect.left <= config.pageEdgeMarginPx
+            val touchesRight = comp.rect.right >= width - 1 - config.pageEdgeMarginPx
+            if (touchesLeft && touchesRight) continue
             val up = columns(labels, comp, seam - config.continuationRows until seam)
             val down = columns(labels, comp, seam until seam + config.continuationRows)
             // Ink, counted as ink: the floor is a number of pixels, and the columns were what was counted here. A stroke
