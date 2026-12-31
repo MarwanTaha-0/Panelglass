@@ -32,6 +32,26 @@ class SeriesFailuresUnitsTest {
         assertEquals("the batch is built from pages only", setOf(1L), failures.of(7))
     }
 
+    /** A chapter whose only unfinished item is a join is still a chapter in the list, in its own place in the series. */
+    @Test
+    fun aChapterWithOnlyAUnitKeepsItsPlace() {
+        val failures = seriesFailures(
+            listOf(
+                FailedPageRow(chapterId = 7, pageId = 1, chapterNumber = 12f, pageIndex = 0, chapterSort = 0),
+                FailedPageRow(chapterId = 9, pageId = 3, chapterNumber = 14f, pageIndex = 0, chapterSort = 2),
+            ),
+            listOf(
+                UnfinishedSeamRow(
+                    id = 2, unitId = "seam:2", chapterId = 8, hostPageId = 2, chapterNumber = 13f,
+                    hostIndex = 0, belowIndex = 1, hostFile = "p/2.png", chapterSort = 1,
+                ),
+            ),
+            StudioIgnoredPages(),
+        )
+
+        assertEquals("the chapter with only a unit sits between the two that have pages", listOf(7L, 8L, 9L), failures.chapterOrder)
+    }
+
     @Test
     fun aUnitOnAnAcceptedPageIsAnsweredToo() {
         val ignored = StudioIgnoredPages(mapOf(7L to listOf(1L)))

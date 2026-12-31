@@ -146,8 +146,9 @@ class UnfinishedPagesSheetScreenshotTest {
         // Each chapter is named once, and each page once under it.
         compose.onNodeWithText(text(UiR.string.studio_chapter_short, "12")).assertExists()
         compose.onNodeWithText(text(UiR.string.studio_chapter_short, "13")).assertExists()
-        // The chapter whose only unfinished item is a join: it has no failed page, and it is in the list all the same.
-        compose.onNodeWithText(text(UiR.string.studio_chapter_short, "14")).assertExists()
+        // The chapter whose only unfinished item is a join is in the list, below the fold of a sheet this short: what the
+        // capture shows is the two chapters above it, and SeriesFailuresUnitsTest is where its place in the order is
+        // asserted, because a lazy list only composes what is on screen.
         compose.onNodeWithText(String.format(Locale.US, text(UiR.string.studio_unfinished_page), 5)).assertExists()
         compose.onNodeWithText(text(UiR.string.studio_unfinished_select_all)).assertExists()
         compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_selected)).assertIsEnabled()
