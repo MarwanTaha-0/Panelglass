@@ -824,6 +824,10 @@ class StudioTranslator @Inject constructor(
                         for (c in riding) {
                             if (c.hostPlace in pageResult.carriedAnswered) {
                                 carried.remove(c.hostPlace)
+                            } else if (c.hostPlace in pageResult.carriedRefused) {
+                                // Refused for its own reason: out of the book, and the chapter is not held open for it.
+                                carried.remove(c.hostPlace)
+                                RunLog.add("seam: the unit of page ${c.hostPage.index} was refused and leaves the book")
                             } else if (c.hostPlace in pageResult.carriedMissed) {
                                 c.misses++
                                 // Out of chances: it is the chapter's unfinished item now, not one still waiting.
@@ -1283,6 +1287,13 @@ class StudioTranslator @Inject constructor(
          * next page the run still asks.
          */
         val carriedMissed: Set<Int> = emptySet(),
+        /**
+         * The carried units this pass refused for their own reason - a line no balloon holds, under the floor.
+         *
+         * They leave the book instead of spending a chance: nothing about them can change by riding another page, and a
+         * unit that stays in the book is read again on every page of the chapter.
+         */
+        val carriedRefused: Set<Int> = emptySet(),
     )
 
     /**
@@ -1603,6 +1614,8 @@ class StudioTranslator @Inject constructor(
         // A unit refused for carrying too short a line on art: the page keeps its box, and the run does not record the
         // unit as one that was asked and came back empty.
         var refusedShort = false
+        // The carried units this pass refuses for the same reason, by the place of the page that hosts them.
+        val carriedRefused = HashSet<Int>()
         if (unit != null && crop != null && stored == null) {
             seamFill = fillColour(crop, unit.tight.width, unit.tight.height)
             // The crop is read once, for every engine, before the branch that decides how the unit travels: the floor
@@ -1672,6 +1685,7 @@ class StudioTranslator @Inject constructor(
             val letters = line.count { it.isLetterOrDigit() }
             if (!c.held && letters < SEAM_MIN_LETTERS_OUTSIDE_BALLOON) {
                 RunLog.add("seam: carried unit ${c.unitId} outside a balloon reads $letters letter(s): left on its page")
+                carriedRefused += c.hostPlace
                 return@mapNotNull null
             }
             c to line
@@ -1841,7 +1855,10 @@ class StudioTranslator @Inject constructor(
         val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, updated)
         // An answer that came back without a line finishes the unit; a call that never answered does not.
         val empty = unit != null && seamPair == null && unitEmpty
-        val missing = unit != null && seamPair == null && !unitEmpty
+        // A unit refused for its own reason is not a page that failed: it has no line by the rule that was asked of it,
+        // and recording it as missing would hold the whole chapter open for a join nothing was owed on. It leaves the
+        // chapter finished and says why in the run's log.
+        val missing = unit != null && !refusedShort && seamPair == null && !unitEmpty
         // After the save, never before: saving a page's translation clears its failure, so a failure recorded first would
         // be wiped by the very save that says the page is translated. The page keeps its lines and stops claiming to be
         // finished, which is what puts it in the unfinished pages.
@@ -1852,7 +1869,8 @@ class StudioTranslator @Inject constructor(
         val carriedFirst = if (carriedPairs.isEmpty()) context else carriedPairs + context
         return PageResult(
             withSeamPair(carriedFirst, seamPair, carriedFirst.size), fromCache, unitMissing = missing,
-            carriedAnswered = carriedAnswered, carriedMissed = carriedMissed, unitEmpty = empty,
+            carriedAnswered = carriedAnswered, carriedMissed = carriedMissed, carriedRefused = carriedRefused,
+            unitEmpty = empty,
         )
     }
 

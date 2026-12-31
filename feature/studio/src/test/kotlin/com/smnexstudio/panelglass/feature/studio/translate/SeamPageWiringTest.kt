@@ -412,14 +412,24 @@ class SeamPageWiringTest {
     @Test fun aCutBoundaryJudgedAsArtLosesAShortLine() = runBlocking<Unit> {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
+        // A bubble of the page's own, so the refusal is exercised on the ordinary path: a page with something to
+        // translate is where a missing unit used to hold the chapter open.
+        repo.addBubble(
+            Bubble(
+                pageId = first.id, order = 0, kind = RegionKind.ENCLOSED,
+                polygon = listOf(Pt(5f, 50f), Pt(65f, 50f), Pt(65f, 90f), Pt(5f, 90f)),
+                region = TextRegion(bbox = IntRect(5, 50, 65, 90), kind = RegionKind.ENCLOSED, text = "ごめん"),
+            ),
+        )
         val stages = SeamStages(ocrText = "はい！")
 
         val answer = translator(stages)
             .translatePage(first, textConfig(), emptyList(), seams(first, second, tight, ambiguous = false, cut = false), 0, second)
 
-        assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
-        assertFalse("it is not an unfinished page", answer.unitMissing)
-        assertFalse("and not a unit that came back empty", answer.unitEmpty)
+        assertTrue("nothing was stored for the unit", SeamLayers(repo.files).read(first.file).isEmpty())
+        assertFalse("a refused unit does not hold the chapter open", answer.unitMissing)
+        assertFalse("and it is not a unit that came back empty", answer.unitEmpty)
+        assertNull("the page is not a failed one", repo.getPage(first.id)!!.failed)
     }
 
     /**
