@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.data.repo
 
 import androidx.room.withTransaction
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.model.StageRules
 import com.smnexstudio.panelglass.core.model.StudioStage
@@ -134,6 +135,9 @@ class StudioRepository @Inject constructor(
     /** A chapter's seam units, in reading order: its host page's place, then the box inside the join. */
     suspend fun seamsOf(chapterId: Long): List<SeamRow> = seamDao.forChapter(chapterId)
 
+    /** The chapter's units as a flow, in reading order, for the screen that puts each one between its two pages. */
+    fun seams(chapterId: Long): Flow<List<SeamRow>> = seamDao.observeForChapter(chapterId)
+
     /** How many of a chapter's units have no line and are not accepted: what keeps it from being finished. */
     suspend fun unfinishedSeams(chapterId: Long): Int = seamDao.unfinished(chapterId)
 
@@ -244,8 +248,11 @@ class StudioRepository @Inject constructor(
         val seen = HashSet<String>()
         for ((i, page) in pages.withIndex()) {
             val below = pages.getOrNull(i + 1) ?: continue
-            val units = runCatching { layers.read(page.file) }.getOrElse {
-                RunLog.add("seam: a unit beside page ${page.index + 1} could not be read (${it.javaClass.simpleName})")
+            val units = try {
+                layers.read(page.file)
+            } catch (e: Exception) {
+                // A file that is not the JSON this build wrote is not a unit: it is left where it is and said once.
+                RunLog.add("seam: a unit beside page ${page.index + 1} could not be read (${e.javaClass.simpleName})")
                 continue
             }
             for (layer in units) {

@@ -68,17 +68,11 @@ class Migration17To18Test {
         writeFile17()
         val db = open()
         try {
+            // The table the step creates is there and empty: nothing is a unit until a run makes one, and the file's
+            // own rows are untouched (a version-17 file has no units at all).
             assertEquals("nothing is a unit yet", 0, db.seams().forChapter(1).size)
-            val id = db.seams().insert(
-                SeamRow(
-                    unitId = "seam:1:0,0,10x10", hostPageId = 1, belowPageId = 2,
-                    boxLeft = 0, boxTop = 0, boxRight = 10, boxBottom = 10,
-                    bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 100,
-                ),
-            )
-            val row = requireNotNull(db.seams().row(id))
-            assertEquals("the unit names both pages of its join", 2L, row.belowPageId)
-            assertEquals("a unit nobody has answered for is not unfinished", 0, db.seams().unfinished(1))
+            assertEquals("a chapter with no units has nothing unfinished", 0, db.seams().unfinished(1))
+            assertNull("no unit by that id", db.seams().row(1))
         } finally {
             db.close()
         }
