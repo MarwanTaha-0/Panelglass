@@ -691,6 +691,14 @@ class SeamScanner(
         onScanned: ((SeamPage, SeamPage, SeamVerdict) -> Unit)? = null,
         /** Counted as it goes, for the run's own line. */
         stats: Stats? = null,
+        /**
+         * The app's own text detection, asked about each boundary's strips.
+         *
+         * The lines belong to the strips this scan just read, so the mapper is built per boundary from this source rather
+         * than handed in whole: without it every crossing came back "art only", and the two-line bail-out - two lines
+         * over one seam, which no single unit can carry - never happened on a device.
+         */
+        textSource: SeamTextSource? = null,
     ): List<SeamCandidate> {
         if (!config.isSet || pages.size < 2) return emptyList()
         val out = ArrayList<SeamCandidate>()
@@ -714,7 +722,7 @@ class SeamScanner(
             val above = read(abovePage, true, config.stripRows) ?: continue
             val top = read(belowPage, false, config.stripRows) ?: continue
             stats?.strips = (stats?.strips ?: 0) + 2
-            val verdict = SeamDetector.compare(above, top, config, belowPage.height, lines)
+            val verdict = SeamDetector.compare(above, top, config, belowPage.height, mapperFor(textSource, above, top))
             onScanned?.invoke(abovePage, belowPage, verdict)
             if (verdict.isCut) {
                 val candidate = SeamCandidate(abovePage, belowPage, named(abovePage, belowPage, verdict))
@@ -740,6 +748,10 @@ class SeamScanner(
         var fromMemory = 0
         var strips = 0
     }
+
+    /** The lines of one boundary: the app's own detector over these two strips, or the fixed mapper a test hands in. */
+    private fun mapperFor(source: SeamTextSource?, above: EdgeImage, below: EdgeImage): SeamLineMapper =
+        if (source == null) lines else SeamLineMapper { source.lines(above, below) }
 
     /** An ambiguous verdict names the two pages it was reached on, so a line about it can be read. */
     private fun named(above: SeamPage, below: SeamPage, verdict: SeamVerdict): SeamVerdict =

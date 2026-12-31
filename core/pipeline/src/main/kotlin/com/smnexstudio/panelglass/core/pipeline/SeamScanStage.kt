@@ -95,7 +95,9 @@ class SeamScanStage(
         } else {
             null
         }
-        val candidates = scanner.scan(pages, wanted, kept, known = known, onScanned = onScanned, stats = stats)
+        val candidates = scanner.scan(
+            pages, wanted, kept, known = known, onScanned = onScanned, stats = stats, textSource = textSource,
+        )
         for (candidate in candidates) {
             // Decided before, ownership and all: nothing about this boundary changed, so nothing is asked again.
             val remembered = if (caching) cache!![keyOf!!(candidate.above, candidate.below)] else null

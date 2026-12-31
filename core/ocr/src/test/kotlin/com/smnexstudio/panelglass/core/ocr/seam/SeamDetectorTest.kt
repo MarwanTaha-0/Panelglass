@@ -226,6 +226,44 @@ class SeamDetectorTest {
         assertTrue(seams.single().verdict.reason.orEmpty().contains("378-bottom -> 379-top"), seams.single().verdict.reason)
     }
 
+    /**
+     * The scan asks the app's own detector about its strips, so two lines over one seam are the bail-out.
+     *
+     * The lines cannot be a fixed answer handed in from outside: they belong to the strips the scan just read, and only
+     * the text source the ownership pass already uses can find them. Built without one, every cut came back "art only"
+     * and the two-line case - the one that must not be carried as a single unit - never happened on a device.
+     */
+    @Test
+    fun theScanAsksTheTextSourceAndTwoLinesAreTheBailOut() {
+        val pages = listOf(
+            SeamPage(File("/tmp/380-bottom.jpg"), 200, 1000, "380-bottom"),
+            SeamPage(File("/tmp/381-top.jpg"), 200, 1000, "381-top"),
+        )
+        var asked = 0
+        val source = object : SeamTextSource {
+            override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> {
+                asked++
+                // Two boxes over the crossing ink, each spanning the seam: two lines, not one.
+                return listOf(
+                    SeamTextLine(IntRect(80, 50, 110, 78), LONG),
+                    SeamTextLine(IntRect(100, 50, 130, 78), LONG),
+                )
+            }
+
+            override fun missedLettering(above: EdgeImage, below: EdgeImage) = emptyList<SeamTextLine>()
+        }
+        val scanner = SeamScanner(config) { _, fromBottom, _ ->
+            val markRows = if (fromBottom) 60..63 else 0..3
+            EdgeImage(200, 64, strip(200).also { it.stroke(200, markRows, 90, 120) })
+        }
+
+        val seams = scanner.scan(pages, textSource = source)
+
+        assertEquals("the source was asked about the boundary", 1, asked)
+        assertEquals(1, seams.size)
+        assertEquals(SeamVerdict.Kind.AMBIGUOUS, seams.single().verdict.kind, seams.single().verdict.reason)
+    }
+
     /** A mark that stops above the boundary is that page's own: nothing crosses. */
     @Test
     fun aMarkThatStopsShortOfTheBoundaryIsClean() {
