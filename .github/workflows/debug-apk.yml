@@ -726,11 +726,12 @@ jobs:
       # next attempt. The retry has never dispatched anything because of this, not because of the head guard.
       - uses: actions/checkout@v4
 
-      # A rate limit or an artefact that could not be fetched is worth another attempt; a test that failed, or a
-      # compiler, will fail again, and dispatching for it spends a whole run reproducing a known red. The tests job
-      # already greps its own log for this; the retry job is where it was missing, and it dispatched on a deterministic
-      # failure on 561, then again on the run whose studio module died on a junit-jupiter 429 in :core:model.
-      - name: Is this a fetch failure or a failing commit?
+      # Only a rate limit is worth another run. A compiler error, a failing test, a dependency that would not resolve, a
+      # runner that fell over: each of those is the verdict, and a second run for it spends two minutes reproducing a
+      # known red and hides the red behind a new run. Marwan's rule (31 Dec): automatic retry for "too many requests"
+      # and nothing else. The fetch patterns this used to accept - 502/503/504, connection resets, "could not resolve" -
+      # are gone: a genuine outage shows as red, and the builder decides.
+      - name: Is this a rate limit or a failing commit?
         id: kind
         env:
           GH_TOKEN: ${{ github.token }}
@@ -751,14 +752,17 @@ jobs:
           #
           # "Could not resolve all" and not "Could not resolve": the short form also matches a project dependency that
           # does not exist, which is a commit that will fail the same way on every attempt.
-          case "$log" in
-            *"status code 429"*|*"Could not resolve all"*|*"Could not GET"*|*"Could not HEAD"*|*"Could not download"*|*"Could not transfer artifact"*|*"Could not install Gradle distribution"*|*"Read timed out"*|*"Connection reset"*|*"Connection timed out"*|*"Temporary failure in name resolution"*|*"Remote end closed connection"*|*"Premature end of Content-Length"*|*"502 Bad Gateway"*|*"503 Service Unavailable"*|*"504 Gateway Timeout"*|*"not found in any of the following sources"*)
+          # Lowercased first: the log says "Too Many Requests" in one place and "too many requests" in another, and a
+          # case on a glob is case-sensitive. The list is the rate limit and nothing else.
+          lower=$(printf '%s' "$log" | tr 'A-Z' 'a-z')
+          case "$lower" in
+            *"status code 429"*|*"too many requests"*|*"rate limit"*|*"rate-limit"*)
               echo "fetch=yes" >> "$GITHUB_OUTPUT"
-              echo "this run lost a fetch, not a commit: another attempt is worth it"
+              echo "this run lost to a rate limit, not to a commit: another attempt is worth it"
               ;;
             *)
               echo "fetch=no" >> "$GITHUB_OUTPUT"
-              echo "nothing in the failed logs looks like a fetch failure: the verdict stands and nothing is dispatched"
+              echo "the failed logs show no rate limit: the verdict stands and nothing is dispatched"
               ;;
           esac
 
