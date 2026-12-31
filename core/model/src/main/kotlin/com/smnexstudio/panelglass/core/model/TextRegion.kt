@@ -68,6 +68,14 @@ data class TextRegion(
     val state: ReadState = ReadState.READ,
     /** A Studio polygon explicitly set by the user; cleanup must not replace it with an inferred outline. */
     val preserveStudioPolygon: Boolean = false,
+    /**
+     * A line that crosses a page join, sent with its page but never one of the page's own items.
+     *
+     * The flag keeps the rules that belong to a bubble off it: it is not filed as the page's line, not cleaned, not one
+     * of the page's positions, and never too short to ask about - a join's line is the chapter's, and the page above it
+     * has already given its box up for it.
+     */
+    val seam: Boolean = false,
 ) {
     /** Built from [ReadState.UNREAD] lines: the engine reads this region from its crop. */
     val unread: Boolean get() = state == ReadState.UNREAD
@@ -115,7 +123,9 @@ data class TextRegion(
      * worth a call.
      */
     fun tooShortToAsk(): Boolean {
-        if (unread) return false
+        // A seam's line is asked about however short it is: the page gave its box up for it, and a line left unasked is a
+        // hole at the join that nothing else in the chapter fills.
+        if (unread || seam) return false
         val trimmed = text.trim()
         val characters = trimmed.count { !it.isWhitespace() }
         return if (kind == RegionKind.SFX) characters < 2 else characters < 3 || trimmed.none { it.isLetter() }
