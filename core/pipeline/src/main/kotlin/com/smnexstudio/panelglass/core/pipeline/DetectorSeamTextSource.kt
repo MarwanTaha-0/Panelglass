@@ -6,6 +6,7 @@ import com.smnexstudio.panelglass.core.ocr.TextDetector
 import com.smnexstudio.panelglass.core.ocr.seam.EdgeImage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamTextLine
 import com.smnexstudio.panelglass.core.ocr.seam.SeamTextSource
+import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
 import kotlinx.coroutines.runBlocking
 
 /**
@@ -37,7 +38,7 @@ class DetectorSeamTextSource(
 
     override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> {
         val band = join(above, below) ?: return emptyList()
-        val bitmap = Bitmap.createBitmap(band.argb(), band.width, band.height, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(luminanceToArgb(band.pixels), band.width, band.height, Bitmap.Config.ARGB_8888)
         return try {
             val started = System.currentTimeMillis()
             val found = runBlocking { detector.detect(bitmap, lang) }

@@ -186,7 +186,9 @@ class SeamUnitTest {
 
     @Test
     fun aCropOfOnePixelIsItsOwnFill() {
-        assertEquals(0xFF203040.toInt(), fillColour(intArrayOf(0xFF203040.toInt()), 1, 1))
+        // The crop is luminance and the fill is the colour the export draws: opaque, the same grey. Passed through as it
+        // was, a bright fill came out fully transparent and the source lettering showed under the line.
+        assertEquals(0xFFFAFAFA.toInt(), fillColour(intArrayOf(250), 1, 1))
     }
 
     /** Composing a patch changes pixels, never the page's shape. */
