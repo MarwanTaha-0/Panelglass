@@ -768,9 +768,12 @@ class StudioTranslator @Inject constructor(
                                 }
                             }
                         }
-                        // The page's own unit, unanswered, waits for a later page of this run to carry it.
+                        // The page's own unit, unanswered, waits for a later page of this run to carry it. Its own
+                        // request was chance one: counting the carries alone made "five chances" six requests.
                         if (pageResult.unitMissing) {
-                            carryOf(page, pages.getOrNull(place + 1), seams, place)?.let { carried[place] = it }
+                            carryOf(page, pages.getOrNull(place + 1), seams, place)?.let { carry ->
+                                carried[place] = carry.also { it.misses = 1 }
+                            }
                         }
                         translateMs += System.currentTimeMillis() - started
                         context = pageResult.context
@@ -1677,16 +1680,18 @@ class StudioTranslator @Inject constructor(
     }
 
     /**
-     * A unit no chance answered: it is the chapter's unfinished item, with the reason and the number of replies that
-     * came back without it. It is written once, at the end of the pass, so a run cut short leaves it owed rather than
-     * failed - and the reconciliation picks it up the next time the chapter is opened.
+     * A unit no chance answered: it is the chapter's unfinished item, with the reason saying how many replies came back
+     * without it. It is written once, at the end of the pass, so a run cut short leaves it owed rather than failed - and
+     * the reconciliation picks it up the next time the chapter is opened.
+     *
+     * The count on the row is runs, not replies: it is left to the repository to add this run to whatever the row already
+     * carried, so a unit that failed in three runs says three and not "five" three times over.
      */
     private suspend fun recordCarriedFailure(c: SeamCarry, reason: String) {
         runCatching {
             repo.recordSeamFailure(
                 c.hostPage, c.belowPage, c.unitId, reason, null, c.work.tight,
                 c.work.band.width, c.work.band.rows, c.work.band.seamRowInBand, c.work.band.abovePageHeight,
-                attempts = c.misses,
             )
         }.onFailure { RunLog.add("seam: the unit of page ${c.hostPage.index} could not be recorded (${it.javaClass.simpleName})") }
     }
