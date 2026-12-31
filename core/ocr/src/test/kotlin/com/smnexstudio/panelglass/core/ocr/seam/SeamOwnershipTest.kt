@@ -140,6 +140,32 @@ class SeamOwnershipTest {
         assertNotEquals(SeamUnitSource.SPLIT_TEXT, result.unit?.source, "two lines were merged: ${result.unit?.line}")
     }
 
+    /**
+     * A line whose box spans the join beats a pair whose halves only touch it.
+     *
+     * A half ending exactly on the seam row used to count as containing it, so the pair sat at distance zero, tied with
+     * the line that really does span the join, and won the tie. One box measured across the join is the stronger
+     * evidence, and the distance says so now.
+     */
+    @Test
+    fun aLineThatSpansTheJoinBeatsAPairThatOnlyTouchesIt() {
+        val (above, below, candidate) = crossingSeam()
+        val spanning = IntRect(80, 50, 130, 78)
+        val upperHalf = IntRect(140, 50, 190, 64)
+        val lowerHalf = IntRect(140, 64, 190, 78)
+        val texts = mapOf(spanning to LONG, upperHalf to LONG, lowerHalf to LONG)
+        val source = object : SeamTextSource {
+            override fun lines(above: EdgeImage, below: EdgeImage) = texts.map { (rect, text) -> SeamTextLine(rect, text) }
+
+            override fun missedLettering(above: EdgeImage, below: EdgeImage) = emptyList<SeamTextLine>()
+        }
+
+        val result = SeamOwnership.decide(candidate, above, below, own, source)
+
+        assertEquals(SeamUnitSource.LINE_BOX, result.unit?.source, "the pair won the tie again: ${result.reason}")
+        assertEquals(spanning, result.unit!!.line)
+    }
+
     /** Two lines that merely graze each other's columns are two lines, whatever rows they sit on. */
     @Test
     fun twoLinesThatBarelyOverlapAreNotOneLine() {

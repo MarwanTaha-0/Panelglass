@@ -156,10 +156,11 @@ object SeamOwnership {
                 candidates += OwnedLine(line.rect, line.text, SeamUnitSource.GLYPH_INK, distanceFromSeam(line.rect, seam))
             }
         }
-        // The nearest first. At the same distance a pair that genuinely forms one split line beats either of its own
-        // halves - half a line's text is a worse unit than the pair's whole line - and both beat ink alone. A line whose
-        // box contains the seam is nearer than a pair whose halves stop a row or two short, so a genuine crossing line
-        // still wins over a split pair.
+        // The nearest first: a line with rows on both sides of the seam is at zero, a half that ends or starts on the
+        // seam row is at one, and the gap grows from there. At the same distance a pair that genuinely forms one split
+        // line beats either of its own halves - half a line's text is a worse unit than the pair's whole line - and both
+        // beat ink alone. The pair can only tie with its own halves, never with a line that spans the join: that one is
+        // nearer, which is what the distance is for.
         val ordered = candidates.sortedWith(compareBy({ it.distance }, { priorityOf(it.source) }))
         val first = ordered.firstOrNull { TextNorm.sfxKey(it.text).length >= MIN_UNIT_CHARS }
         if (first != null) {
@@ -249,7 +250,12 @@ object SeamOwnership {
         return best
     }
 
-    /** Which candidate wins when two sit the same distance from the seam. */
+    /**
+     * Which candidate wins when two sit the same distance from the seam.
+     *
+     * A pair of halves beats either half alone - the pair's text is the whole line, one half's is not - and both beat a
+     * line that merely has ink crossing it. A line whose box spans the join is never in this tie: it is nearer.
+     */
     private fun priorityOf(source: SeamUnitSource): Int = when (source) {
         SeamUnitSource.SPLIT_TEXT -> 0
         SeamUnitSource.LINE_BOX -> 1
@@ -257,9 +263,19 @@ object SeamOwnership {
         SeamUnitSource.MISSED_LETTERING -> 3
     }
 
-    /** How far a box sits from the seam row: zero when it contains the row, the gap in rows when it does not. */
-    private fun distanceFromSeam(box: IntRect, seam: Int): Int =
-        if (box.top <= seam && box.bottom >= seam) 0 else minOf(kotlin.math.abs(box.top - seam), kotlin.math.abs(box.bottom - seam))
+    /**
+     * How far a box sits from the seam: zero only for a box with rows on both sides of it, one for a box that ends or
+     * starts on the seam itself, and the gap in rows past that.
+     *
+     * "Contains the seam" has to mean rows on both sides. A half that ends exactly at the seam row is the boundary case
+     * the split pair lives in: counted as containing the seam it sat at zero, tied with a line that really does span the
+     * join, and - because a pair wins the tie - beat it.
+     */
+    private fun distanceFromSeam(box: IntRect, seam: Int): Int {
+        if (box.top <= seam - 1 && box.bottom >= seam + 1) return 0
+        val gap = maxOf(seam - box.bottom, box.top - seam, 0)
+        return gap + 1
+    }
 
     /** One line the boundary could own, and how close it sits to the seam: the order the candidates are tried in. */
     private class OwnedLine(val box: IntRect, val text: String, val source: SeamUnitSource, val distance: Int)
