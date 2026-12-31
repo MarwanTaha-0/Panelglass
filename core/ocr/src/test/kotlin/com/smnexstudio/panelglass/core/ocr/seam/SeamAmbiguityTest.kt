@@ -90,6 +90,23 @@ class SeamAmbiguityTest {
     }
 
     @Test
+    fun theCountIsOneRegionsAndNotTheirSum() {
+        // The seam cuts the line itself, so each page may hold a fragment of the same line: two fragments of two
+        // characters are one line of two, not a line of four.
+        val work = work(ink(IntRect(50, 8, 90, 14)))
+        val aboveHalf = box(40, 186, 110, 200, letters = 2)
+        val belowHalf = box(40, 0, 110, 10, letters = 2)
+        assertFalse(
+            SeamAmbiguity.isCut(work, listOf(aboveHalf), listOf(belowHalf), sfxTranslated = false),
+            "two halves of one short line are one short line",
+        )
+        assertTrue(
+            SeamAmbiguity.isCut(work, listOf(aboveHalf), listOf(box(40, 0, 110, 10, letters = 5)), sfxTranslated = false),
+            "and the longer of the two answers",
+        )
+    }
+
+    @Test
     fun aBalloonOfOneCharacterIsStillABalloon() {
         // The count is for lettering on the art. A balloon of one character is a line the reader put in a balloon, and
         // the join is cut through it just the same.

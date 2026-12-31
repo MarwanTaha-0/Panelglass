@@ -86,7 +86,10 @@ object SeamAmbiguity {
         // balloon of one character is a balloon. Outside one it is lettering on the art, and there the count decides:
         // four letters is a word, three is what the reader makes of a sound effect it misread.
         if (holders.any { it.ballooned }) return true
-        return holders.sumOf { it.letters } >= MIN_LETTERS_ON_THE_ART
+        // The count is the largest single region's, never their sum: the seam cuts the line itself, so each page may hold
+        // a fragment of the same line, and adding the two would count one line twice. Digits count, spaces and
+        // punctuation do not, so a region of "?!" is a region of nothing and carries nothing outside a balloon.
+        return holders.maxOf { it.letters } >= MIN_LETTERS_ON_THE_ART
     }
 
     /**

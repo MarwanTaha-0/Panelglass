@@ -1937,7 +1937,8 @@ class StudioTranslator @Inject constructor(
         fun detected(): List<SeamAmbiguity.Detected> = all.map { region ->
             // A region the engine reads from its crop carries a filler for its text, and the filler is a word: counting
             // it would make every unread region look like lettering worth carrying. Unread is no letters at all.
-            val letters = if (region.unread || region.unreadable) 0 else region.text.count(Char::isLetter)
+            // Digits count and spaces and punctuation do not: a bubble of "42" says something, a bubble of "?!" does not.
+            val letters = if (region.unread || region.unreadable) 0 else region.text.count { it.isLetterOrDigit() }
             SeamAmbiguity.Detected(region.kind, region.bbox, region.container, letters)
         }
     }
