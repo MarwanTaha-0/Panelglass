@@ -144,7 +144,7 @@ object SeamOwnership {
         val candidates = ArrayList<OwnedLine>()
         // The band the verdict was decided on, so a line's box can be read against the ink that is really there rather
         // than against the box the detector drew: its box carries a few pixels of slack around the glyphs.
-        val band = verdict.bandMask?.let { Band(it, above.width, verdict.bandTop, verdict.bandRows, 0) }
+        val band = verdict.bandMask?.let { SeamDetector.Band(it, above.width, verdict.bandTop, verdict.bandRows, 0) }
         for (line in lines) {
             if (!reaches(line.rect, seam, margin)) continue
             if (!inkCrosses(line.rect, seam, band)) continue
@@ -285,7 +285,7 @@ object SeamOwnership {
      * clipped to the ink inside its columns and the clipped rows are the answer. A band that the verdict does not carry
      * (a hand-made verdict, a fake in a test) falls back to the box itself rather than inventing a refusal.
      */
-    private fun inkCrosses(box: IntRect, seam: Int, band: Band?): Boolean {
+    private fun inkCrosses(box: IntRect, seam: Int, band: SeamDetector.Band?): Boolean {
         if (band == null) return true
         val rows = band.inkRowsIn(box.left..box.right) ?: return false
         return rows.first + band.top <= seam - 1 && rows.last + band.top >= seam
