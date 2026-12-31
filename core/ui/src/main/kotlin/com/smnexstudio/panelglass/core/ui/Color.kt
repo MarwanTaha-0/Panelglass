@@ -24,6 +24,14 @@ data class PanelglassColors(
     val orange: Color,
     val sky: Color,
     val skyDeep: Color,
+    /**
+     * The ground of a seam unit's cell: a cool grey-blue, deliberately not the page tiles' warm paper.
+     *
+     * A unit is not a page and must not read as one, and it must not shout either: a low-chroma cold tint is what tells
+     * the two apart at a glance in every palette. The badge keeps its own ground, so its lettering never reads against
+     * this one.
+     */
+    val seamTint: Color,
     val error: Color,
     val tiles: List<Color>,
 ) {
@@ -144,6 +152,7 @@ val DefaultColors = PanelglassColors(
     orange = Color(0xFFEE6F11),
     sky = Color(0xFFA2D4E6),
     skyDeep = Color(0xFF5BA9C7),
+    seamTint = Color(0xFFE3EDF2),
     error = Color(0xFFE5484D),
     tiles = listOf(
         Color(0xFFFFE9B8), Color(0xFFD5EEF7), Color(0xFFFFD9C2), Color(0xFFDDF3E1),
@@ -166,6 +175,7 @@ val PanelPopColors = PanelglassColors(
     orange = Color(0xFFFF3B30), // Comic red
     sky = Color(0xFFFFD23F),
     skyDeep = Color(0xFF2F6FED), // Comic blue
+    seamTint = Color(0xFFDCE9F5),
     error = Color(0xFFFF3B30),
     tiles = listOf(
         Color(0xFFFF3B30), // Red
@@ -189,6 +199,7 @@ val SoftBloomColors = PanelglassColors(
     orange = Color(0xFF9C87E8),
     sky = Color(0xFFEDE7FA),
     skyDeep = Color(0xFF9C87E8),
+    seamTint = Color(0xFFE6E9F7),
     error = Color(0xFFE5484D),
     tiles = listOf(
         Color(0xFFA6E3C4), // Mint
@@ -212,6 +223,7 @@ val PaperInkColors = PanelglassColors(
     orange = Color(0xFF3A4562),
     sky = Color(0xFFEAE6DF),
     skyDeep = Color(0xFF3A4562),
+    seamTint = Color(0xFFE2E6EA),
     error = Color(0xFFB33A3A),
     tiles = listOf(
         Color(0xFFEAE6DF), Color(0xFFE2DDD5), Color(0xFFD9D4CB),
@@ -237,6 +249,7 @@ val DefaultDarkColors = PanelglassColors(
     orange = Color(0xFFFF8C42),
     sky = Color(0xFF2A3F49),
     skyDeep = Color(0xFF7FC0D6),
+    seamTint = Color(0xFF1E2A31),
     error = Color(0xFFFF6B6E),
     tiles = listOf(
         Color(0xFF3A2F1D), Color(0xFF23353C), Color(0xFF3D2A22), Color(0xFF22322A),
@@ -263,6 +276,7 @@ val PanelPopDarkColors = PanelglassColors(
     orange = Color(0xFFFF4B40),
     sky = Color(0xFFFFD23F),
     skyDeep = Color(0xFF6E9BFF),
+    seamTint = Color(0xFF1B2530),
     error = Color(0xFFFF4B40),
     tiles = listOf(
         Color(0xFFFF4B40),
@@ -290,6 +304,7 @@ val SoftBloomDarkColors = PanelglassColors(
     orange = Color(0xFFA78BEF),
     sky = Color(0xFF2B2340),
     skyDeep = Color(0xFFA78BEF),
+    seamTint = Color(0xFF20233A),
     error = Color(0xFFFF7A85),
     tiles = listOf(
         Color(0xFF2F4C40),
@@ -316,6 +331,7 @@ val PaperInkDarkColors = PanelglassColors(
     orange = Color(0xFFA8B6D8),
     sky = Color(0xFF232220),
     skyDeep = Color(0xFFA8B6D8),
+    seamTint = Color(0xFF232A33),
     error = Color(0xFFD9736F),
     tiles = listOf(
         Color(0xFF232220), Color(0xFF2A2724), Color(0xFF312D29),
@@ -349,6 +365,7 @@ private val PrivateWindowBase = PanelglassColors(
     orange = Color(0xFFFF8C42),
     sky = Color(0xFF1B2A33),
     skyDeep = Color(0xFF7FC0D6),
+    seamTint = Color(0xFF1B2430),
     error = Color(0xFFFF6B6E),
     tiles = listOf(
         Color(0xFF23262C), Color(0xFF1B2A33), Color(0xFF2A2230),
@@ -431,6 +448,7 @@ object Tokens {
     val Orange: Color @Composable get() = LocalPanelglassColors.current.orange
     val Sky: Color @Composable get() = LocalPanelglassColors.current.sky
     val SkyDeep: Color @Composable get() = LocalPanelglassColors.current.skyDeep
+    val SeamTint: Color @Composable get() = LocalPanelglassColors.current.seamTint
     val Ink: Color @Composable get() = LocalPanelglassColors.current.ink
     val InkRaised: Color @Composable get() = LocalPanelglassColors.current.inkRaised
     val InkSoft: Color @Composable get() = LocalPanelglassColors.current.inkSoft

@@ -627,19 +627,22 @@ internal fun SeamTile(
     onRetry: (() -> Unit)? = null, onIgnore: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(10.dp)
-    val tint = Tokens.Yellow
+    // A cool ground against the pages' warm paper: a unit is not a page, and the difference is read before anything on
+    // the cell is. The line and the frame are the theme's own cool accent, so all eight palettes keep the same reading.
+    val tint = Tokens.SeamTint
+    val edge = Tokens.SkyDeep
     // Where the cut sits in the band: the strip on the tile is the join, not a rule drawn across the middle.
     val cut = if (unit.bandRows > 0) (unit.seamRow.toFloat() / unit.bandRows).coerceIn(0.08f, 0.92f) else 0.5f
     Column {
         Box(
             Modifier.fillMaxWidth().aspectRatio(0.7f).clip(shape)
-                .background(tint.copy(alpha = 0.16f), shape)
-                .border(1.dp, tint.copy(alpha = 0.5f), shape)
+                .background(tint, shape)
+                .border(1.dp, edge.copy(alpha = 0.55f), shape)
                 .clickable(onClick = onClick),
         ) {
             Canvas(Modifier.fillMaxSize()) {
                 val y = size.height * cut
-                drawLine(tint, Offset(0f, y), Offset(size.width, y), strokeWidth = 3f)
+                drawLine(edge, Offset(0f, y), Offset(size.width, y), strokeWidth = 2f)
             }
             // The line it was meant to carry, when the run kept it: a unit with no layer has nowhere else to keep it.
             unit.sourceText?.takeIf { it.isNotBlank() }?.let {
