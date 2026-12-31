@@ -636,11 +636,14 @@ class SeamPageWiringTest {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
         val plan = seams(first, second, tight)
-        // The host is read first and its unit never comes back: that is the row and the failure the carrier finds.
-        val hostAnswer = translator(SeamStages(answer = null))
-            .translatePage(first, textConfig(), emptyList(), plan, 0, second)
-        assertTrue("the host is unfinished for its unit", hostAnswer.unitMissing)
-        assertNotNull("and the unit has a row", repo.seamRow(first.id, unitId(first, tight)))
+        // The state a host is left in when its unit never came back: the row the carrier finds, and the page failure
+        // that keeps the chapter unfinished. Written here rather than reached through a translation, because what this
+        // test is about is what the carrier does to them.
+        repo.recordPageFailure(first.id, "seam: the unit has no line")
+        repo.recordSeamFailure(
+            first, second, unitId(first, tight), "seam: the unit has no line", "ごめん", tight, 200, 40, 20, 300,
+        )
+        assertNotNull("the host has the unit's row", repo.seamRow(first.id, unitId(first, tight)))
         assertNotNull("and the page carries a failure", repo.getPage(first.id)!!.failed)
 
         val carry = StudioTranslator.SeamCarry(
