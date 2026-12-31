@@ -1,0 +1,102 @@
+package com.smnexstudio.panelglass.feature.studio
+
+import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.model.SeamRow
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+
+/**
+ * The unit's crop, decoded from the two pages it was cut from.
+ *
+ * The two halves are told apart by colour: the page above is black where the join cuts it, the page below is white, so
+ * the picture says whether the halves landed in the order the export draws them. The counts say which decode answered -
+ * the region decoder, or the whole page downscaled - because a runtime that cannot cut a region falls back silently and
+ * a picture alone would not say so.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34])
+class SeamThumbTest {
+    private lateinit var root: File
+
+    @Before fun setUp() {
+        root = File(ApplicationProvider.getApplicationContext<Context>().cacheDir, "seam-thumb")
+            .apply { deleteRecursively(); mkdirs() }
+    }
+
+    /** A page whose last [bottomRows] rows are [bottom] and the rest [top]. */
+    private fun page(name: String, top: Int, bottom: Int, bottomRows: Int = 20): File {
+        val bitmap = Bitmap.createBitmap(WIDTH, HEIGHT, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bitmap)
+        canvas.drawColor(top)
+        canvas.drawRect(0f, (HEIGHT - bottomRows).toFloat(), WIDTH.toFloat(), HEIGHT.toFloat(), Paint().apply { color = bottom })
+        val file = File(root, name)
+        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.recycle()
+        return file
+    }
+
+    private fun unit(seamRow: Int = 20) = SeamRow(
+        id = 1, unitId = "seam:1:10,15,50,25", hostPageId = 1, belowPageId = 2,
+        boxLeft = 10, boxTop = 15, boxRight = 50, boxBottom = 25,
+        bandWidth = WIDTH, bandRows = 40, seamRow = seamRow, abovePageHeight = HEIGHT,
+        failed = null, attempts = 0, accepted = false, sourceText = null, at = 0,
+    )
+
+    @Test fun theCropIsTheBoxWithItsMarginOutOfBothPages() {
+        // The page above is black at its bottom edge, the page below white at its top: the crop's upper rows are the
+        // first page's and its lower rows the second's, in that order.
+        val above = page("above.png", top = Color.BLACK, bottom = Color.BLACK)
+        val below = page("below.png", top = Color.WHITE, bottom = Color.WHITE)
+        val crop = SeamThumbs.load(unit(), above, below, WIDTH)
+
+        assertNotNull("the unit's crop is cut", crop)
+        // The box is 10..50 across and 15..25 down; with the margin it is the full width and thirty rows, split at the
+        // seam row: the fifteen rows above it are the page above's, the fifteen below are the page below's.
+        assertEquals("the margin brings the crop to the band's width", WIDTH, crop!!.width)
+        assertEquals("and to the rows around the box", 30, crop.height)
+        assertEquals("the upper half is the page above's", Color.BLACK, crop.getPixel(0, 0))
+        assertEquals("the lower half is the page below's", Color.WHITE, crop.getPixel(0, 29))
+    }
+
+    @Test fun aCropIsDecodedOnceAndThenRemembered() {
+        val above = page("above.png", top = Color.BLACK, bottom = Color.BLACK)
+        val below = page("below.png", top = Color.WHITE, bottom = Color.WHITE)
+        val first = SeamThumbs.load(unit(), above, below, WIDTH)
+        val second = SeamThumbs.load(unit(), above, below, WIDTH)
+
+        assertNotNull(first)
+        assertSame("the second ask is the first picture", first, second)
+    }
+
+    @Test fun theDecodeSaysWhichPathAnswered() {
+        val above = page("above.png", top = Color.BLACK, bottom = Color.BLACK)
+        val below = page("below.png", top = Color.WHITE, bottom = Color.WHITE)
+        val before = SeamThumbs.regionDecodes + SeamThumbs.wholePageDecodes
+        SeamThumbs.load(unit(seamRow = 20), above, below, WIDTH)
+
+        assertTrue(
+            "a crop is decoded one way or the other: region=${SeamThumbs.regionDecodes}, whole=${SeamThumbs.wholePageDecodes}",
+            SeamThumbs.regionDecodes + SeamThumbs.wholePageDecodes > before,
+        )
+    }
+
+    private companion object {
+        const val WIDTH = 60
+        const val HEIGHT = 100
+    }
+}

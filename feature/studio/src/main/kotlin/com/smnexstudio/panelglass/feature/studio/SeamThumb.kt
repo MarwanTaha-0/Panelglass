@@ -30,6 +30,17 @@ internal object SeamThumbs {
     /** The margin around the unit's box, in band pixels: enough for the bubble's own edge, not enough to bring a neighbour. */
     private const val MARGIN_PX = 10
 
+    /**
+     * Which path a crop came by: the region decoder, or the whole page downscaled.
+     *
+     * Counted because the two look the same in a picture and only one of them is the decode this was built for - a
+     * runtime that cannot decode a region silently falls back, and that is worth knowing rather than guessing.
+     */
+    var regionDecodes = 0
+        private set
+    var wholePageDecodes = 0
+        private set
+
     private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
     }
@@ -121,7 +132,7 @@ internal object SeamThumbs {
                 val options = BitmapFactory.Options().apply { inSampleSize = sample }
                 // A decoder that opens and then answers nothing is the same dead end as one that will not open: the
                 // page is decoded whole and the rect cut out of it, rather than the cell losing its picture.
-                decoder.decodeRegion(bounds, options)?.let { return it }
+                decoder.decodeRegion(bounds, options)?.let { regionDecodes++; return it }
             } catch (e: Exception) {
                 // A format that will not give a region: the whole page, downscaled, and the same rect cut out of it.
             } finally {
@@ -131,6 +142,7 @@ internal object SeamThumbs {
         val whole = runCatching {
             BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
         }.getOrNull() ?: return null
+        wholePageDecodes++
         val scaled = Rect(rect.left / sample, rect.top / sample, rect.right / sample, rect.bottom / sample)
         if (scaled.left >= scaled.right || scaled.top >= scaled.bottom) {
             whole.recycle()
