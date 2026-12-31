@@ -22,6 +22,7 @@ import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ContextPair
+import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
@@ -188,6 +189,30 @@ class SeamPageWiringTest {
 
         assertEquals("the unit rode the page's own call", 1, stages.seamCalls)
         assertFalse("and the page is finished", answer.unitMissing)
+    }
+
+    /**
+     * A boundary nothing judged says so in its own row, not only in the run's log.
+     *
+     * The unit is built anyway, and when it comes back without a line the row is what a person reads: it has to say
+     * whether the engine gave nothing or whether nothing ever decided the boundary was one.
+     */
+    @Test fun anUnjudgedBoundarySaysSoInItsRow() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+
+        translator(SeamStages(answer = null)).translatePage(
+            first, config(), emptyList(), seams(first, second, tight, ambiguous = true, cut = null), 0, second,
+        )
+
+        val row = repo.seamRow(first.id, unitId(first, tight))
+        assertNotNull("the unit is in the rows", row)
+        val failure = StudioTranslator.decode(row!!.failed)
+        assertEquals(
+            "the row says the boundary was never judged",
+            StudioTranslator.SEAM_NOT_JUDGED,
+            (failure as? EngineFailure.Unavailable)?.reason,
+        )
     }
 
     /**

@@ -1777,7 +1777,8 @@ class StudioTranslator @Inject constructor(
         // After the save, never before: saving a page's translation clears its failure, so a failure recorded first would
         // be wiped by the very save that says the page is translated. The page keeps its lines and stops claiming to be
         // finished, which is what puts it in the unfinished pages.
-        if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty(), nextPage)
+        val notJudged = work != null && work.ambiguous && seams?.plan?.judgedCut(place) == null
+        if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty(), nextPage, notJudged)
         val context = contextOf(saved).ifEmpty { prior }
         val carriedFirst = if (carriedPairs.isEmpty()) context else carriedPairs + context
         return PageResult(
@@ -1840,15 +1841,18 @@ class StudioTranslator @Inject constructor(
     private suspend fun recordUnitMissing(
         page: StudioPage, cfg: TranslateConfig, unit: SeamPageWork?, unitId: String, sourceText: String,
         below: StudioPage?,
+        /** The boundary was never judged: this run did not read the page below it, so no verdict was asked. */
+        notJudged: Boolean = false,
     ) {
-        repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, SEAM_NOT_READ)))
+        val why = if (notJudged) SEAM_NOT_JUDGED else SEAM_NOT_READ
+        repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, why)))
         repo.getPage(page.id)?.let { latest -> repo.updatePage(latest.copy(stages = latest.stages - StudioStage.TRANSLATED)) }
         // The unit itself, where a list can read it: which two pages, which box, and the line it was meant to carry -
         // a unit with no layer has nowhere else to keep that.
         if (unit != null && below != null) {
             runCatching {
                 repo.recordSeamFailure(
-                    page, below, unitId, encode(EngineFailure.Unavailable(cfg.engineId, SEAM_NOT_READ)),
+                    page, below, unitId, encode(EngineFailure.Unavailable(cfg.engineId, why)),
                     sourceText.takeIf { it.isNotBlank() },
                     unit.unit.line, unit.band.width, unit.band.rows, unit.band.seamRowInBand, unit.band.abovePageHeight,
                 )
@@ -2039,6 +2043,14 @@ class StudioTranslator @Inject constructor(
 
         /** The line at the join was not translated: the engine dropped the unit and the call that carried it alone failed. */
         const val SEAM_NOT_READ = "The line across the page join was not translated"
+
+        /**
+         * The same, and why nothing decided whether the line was one: the boundary's verdict needs the balloons of both
+         * pages, and this run did not read the page below it. The unit was built anyway - an extra unit costs one item,
+         * a wrong CLEAN loses the element - so the row says which of the two it was.
+         */
+        const val SEAM_NOT_JUDGED =
+            "The line across the page join was not translated: this run did not read the page below it, so the boundary was not judged"
 
         /** The page beside the unit was read again and this run did not ask the unit, so its line is not this reading's. */
         const val SEAM_READ_AGAIN = "The page beside it was read again, so the line across the join is not in this reading"

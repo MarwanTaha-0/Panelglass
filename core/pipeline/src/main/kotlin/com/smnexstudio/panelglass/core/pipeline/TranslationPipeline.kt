@@ -846,9 +846,12 @@ class TranslationPipeline @Inject constructor(
          * It covers the translation as well as the drawing, because a cached page carries both. 17 is the short-bubble
          * rule: a page kept by 16 may hold a translation for a bubble of one or two characters that the app no longer
          * asks about, and serving it would put text on a bubble the rule leaves as drawn.
+         * 18 is the seam verdict: whether a boundary with more than one crossing carries a unit is decided from the two
+         * pages' own balloons now, so a page kept by 17 may have been drawn without a unit this rule builds - and the
+         * key holds the page's bytes, not the verdict, so nothing else would tell the two apart.
          * [PatchCache.sweepOldVersions] deletes what this bump leaves behind at the next start.
          */
-        const val PIPELINE_VERSION = 17
+        const val PIPELINE_VERSION = 18
         const val MIN_EDGE = 96
         /** Bubbles per on-device call on a viewport: small enough that the first patches come early. */
         const val LOCAL_GROUP = 4
