@@ -74,7 +74,7 @@ internal object SeamPreviews {
         }
     }
 
-    private fun writePage(composer: PageComposer, page: StudioPage, tgt: Lang, out: File): Boolean {
+    private suspend fun writePage(composer: PageComposer, page: StudioPage, tgt: Lang, out: File): Boolean {
         val stream = runCatching { FileOutputStream(out) }.getOrNull() ?: return false
         return try {
             stream.use { composer.write(page, tgt, it, PageQuality.PNG, ExportContent.TRANSLATED) }
