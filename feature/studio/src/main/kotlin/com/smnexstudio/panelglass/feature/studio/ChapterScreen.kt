@@ -561,7 +561,7 @@ private fun pageFailureLabel(stored: String): String =
     StudioTranslator.decode(stored)?.let { failureText(it) } ?: stringResource(UiR.string.studio_stage_failed)
 
 @Composable
-private fun PageTile(
+internal fun PageTile(
     p: StudioPage, file: File, currentClean: Boolean, selected: Boolean?, onClick: () -> Unit, ignored: Boolean = false,
     onRetry: (() -> Unit)? = null, onIgnore: (() -> Unit)? = null,
 ) {

@@ -1,0 +1,126 @@
+package com.smnexstudio.panelglass.feature.studio
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import com.smnexstudio.panelglass.core.model.AppTheme
+import com.smnexstudio.panelglass.core.model.StudioPage
+import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
+import java.io.File
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * A chapter's page grid as the chapter screen draws it: the tiles, their numbers, their state, and the two answers a
+ * page that failed carries.
+ *
+ * The tiles are the screen's own (`PageTile`, the one `ChapterScreen` puts in its grid) and the grid is the same one -
+ * the same cell size, padding and spacing - so the picture is what the chapter screen shows under its bar. The bar and
+ * the translate card above the grid are the screen's own chrome and are not drawn here: this is the part a row between
+ * two pages would be inserted into.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w411dp-h900dp-xxhdpi")
+class ChapterPagesScreenshotTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    /** Seven pages: translated, cleaned, failed with its reason, and one accepted as it is. */
+    private fun pages() = listOf(
+        StudioPage(id = 1, chapterId = 7, index = 0, file = "pages/a/original.png", width = 800, height = 1200, stages = setOf(StudioStage.TRANSLATED)),
+        StudioPage(id = 2, chapterId = 7, index = 1, file = "pages/b/original.png", width = 800, height = 1200, stages = setOf(StudioStage.TRANSLATED, StudioStage.REVIEWED)),
+        StudioPage(id = 3, chapterId = 7, index = 2, file = "pages/c/original.png", width = 800, height = 1200, stages = setOf(StudioStage.CLEANED)),
+        StudioPage(
+            id = 4, chapterId = 7, index = 3, file = "pages/d/original.png", width = 800, height = 1200,
+            stages = setOf(StudioStage.DETECTED),
+            failed = StudioTranslator.encode(
+                com.smnexstudio.panelglass.core.model.EngineFailure.Unavailable(
+                    com.smnexstudio.panelglass.core.model.EngineId.GOOGLE, StudioTranslator.SEAM_NOT_READ,
+                ),
+            ),
+        ),
+        StudioPage(id = 5, chapterId = 7, index = 4, file = "pages/e/original.png", width = 800, height = 1200, stages = setOf(StudioStage.TRANSLATED)),
+        StudioPage(id = 6, chapterId = 7, index = 5, file = "pages/f/original.png", width = 800, height = 1200, stages = setOf(StudioStage.DETECTED)),
+        StudioPage(id = 7, chapterId = 7, index = 6, file = "pages/g/original.png", width = 800, height = 1200, stages = setOf(StudioStage.TRANSLATED)),
+    )
+
+    /** Real page images: a grey box would say nothing about what a tile looks like, and the thumb has its own states. */
+    private fun pagesOnDisk(): File {
+        val root = File(compose.activity.cacheDir, "chapter-pages").apply { deleteRecursively(); mkdirs() }
+        pages().forEachIndexed { i, page ->
+            val f = File(root, page.file).apply { parentFile?.mkdirs() }
+            val bmp = Bitmap.createBitmap(240, 360, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bmp)
+            canvas.drawColor(0xFFEFE7D6.toInt())
+            val ink = android.graphics.Paint().apply { color = 0xFF20242B.toInt() }
+            // A page of panels: the boxes move down the page so no two tiles are the same picture.
+            canvas.drawRect(18f, 24f + i * 8f, 222f, 120f + i * 8f, ink)
+            canvas.drawRect(18f, 150f + i * 8f, 120f, 260f + i * 8f, ink)
+            canvas.drawRect(140f, 150f + i * 8f, 222f, 260f + i * 8f, ink)
+            f.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        }
+        return root
+    }
+
+    private fun save(name: String, view: View) {
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File("build/screenshots").apply { mkdirs() }.resolve("$name.png").outputStream()
+            .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+
+    @Test
+    fun theChapterPageGridInArabic() {
+        val root = pagesOnDisk()
+        val accepted = setOf(6L)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    LazyVerticalGrid(
+                        GridCells.Adaptive(104.dp),
+                        modifier = Modifier.fillMaxSize().background(Color.White),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(pages(), key = { it.id }) { p ->
+                            PageTile(
+                                p, File(root, p.file),
+                                currentClean = StudioStage.CLEANED in p.stages && p.id == 3L,
+                                selected = null,
+                                ignored = p.id in accepted,
+                                onClick = {},
+                                onRetry = {},
+                                onIgnore = {},
+                            )
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        save("chapter-pages-ar", compose.activity.window.decorView)
+    }
+}
