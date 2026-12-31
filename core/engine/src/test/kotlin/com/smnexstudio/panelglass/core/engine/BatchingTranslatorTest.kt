@@ -239,7 +239,10 @@ class BatchingTranslatorTest {
             assertEquals("2", payload[2].jsonObject["i"]!!.jsonPrimitive.content)
             assertEquals("it carries its own id, not the page's", "seam-key", payload[2].jsonObject["imageId"]!!.jsonPrimitive.content)
             assertEquals("its own crop rides with it", "Item 2", parts[1].jsonObject["text"]!!.jsonPrimitive.content)
-            assertEquals("no answer for the unit is a seam with no layer", null, withTimeout(5_000) { seam.result.await() })
+            // A reply that came back and carried no line for the unit is the engine's finished answer, not a failed
+            // call: it arrives as [SeamJob.EMPTY] and the unit is dropped with it. Only a call that failed answers null.
+            val answer = withTimeout(5_000) { seam.result.await() }
+            assertEquals("no line for the unit is an empty answer, not a failed call", "", answer?.text)
         } finally { server.shutdown() }
     }
 
