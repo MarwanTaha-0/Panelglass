@@ -5,8 +5,11 @@ boundary between two slices of one page, and something drawn across it - a line 
 half. The seam module (`core/ocr/src/main/kotlin/.../core/ocr/seam/`) finds those boundaries so the unit that translates a
 page can carry the cut element with it.
 
-Nothing is wired to the app yet: every threshold in `SeamConfig.UNSET` is zero, and an unset config makes the detector
-answer `SKIPPED`, so the app behaves exactly as it did before.
+The module is wired to the app and switched by the user's own setting. A run builds the pass with the provisional
+thresholds (`SeamConfig.PROVISIONAL`, `SeamOwnershipConfig.PROVISIONAL`), hands it the comic text detector the rest of the
+Studio uses, and reads the chapter's boundaries before translating any page; with the switch off nothing here runs and a
+chapter translates exactly as it did before the feature. An unset config still answers `SKIPPED` - the detector's
+thresholds are the only thing that decides whether a boundary is looked at, and they live in one place.
 
 ## The three conditions
 
@@ -125,7 +128,6 @@ line would read as a sentence the page does not have.
 The unit's reading never enters the page cache: `SeamJob.result` carries it, the page's own list and its cached entry hold
 the page's regions only, so a cache hit for the page can never serve the seam's line twice or serve a stale one.
 
-Still to wire (step 4, second half): the glossary's filing. `StudioRepository.captureLines` reads the chapter's bubbles
-from the database in page and reading order, and a seam's line is not a bubble, so it needs its own stored row (keyed by
-the unit key and its page and slot) that the capture merges in at the same slot. Until then a chapter's filed lines are
-the page's own, exactly as today.
+The glossary's filing reads the same rows: `StudioRepository.captureLines` takes the chapter's bubbles in page and
+reading order and merges the chapter's seam rows in at the slot each one sits at, so a line a join carried is filed with
+the chapter's own lines rather than left out of the automatic glossary.
