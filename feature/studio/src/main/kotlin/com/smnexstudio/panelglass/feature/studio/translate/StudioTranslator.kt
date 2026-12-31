@@ -1598,6 +1598,22 @@ class StudioTranslator @Inject constructor(
                     if (unitText == null) "seam: page ${page.index} unit sent as text, but the OCR found nothing"
                     else "seam: page ${page.index} unit sent as text (${unitText.length} chars)",
                 )
+                // Exposure, not a guard. The reader can turn art into a line, and a unit whose box no balloon holds is
+                // where that line would be invented: the crop is the crossing itself, so there is no balloon to say the
+                // ink was lettering. Nothing here refuses the unit - the number, the text and the box are recorded so a
+                // run on real pages leaves a denominator behind, and a line invented over a drawing is read as the
+                // drawing it was drawn over rather than as a rule that went wrong.
+                if (unitText != null && !insideABalloon(unit.tight, bubbles)) {
+                    val letters = unitText.count { it.isLetterOrDigit() }
+                    if (letters >= SEAM_EXPOSURE_MIN_LETTERS) {
+                        val ink = work.crossings.joinToString(",") { "x${it.rect.left}..${it.rect.right}" }
+                        RunLog.add(
+                            "seam: exposure page ${page.index} unit outside a balloon read $letters letter(s) " +
+                                "\"${unitText.take(SEAM_EXPOSURE_TEXT_MAX)}\" over ink at $ink, " +
+                                "box ${unit.tight.left},${unit.tight.top},${unit.tight.right},${unit.tight.bottom}",
+                        )
+                    }
+                }
             }
         }
         // The line the OCR read off the crop, when there is one: a val of its own, because the request below is built in
@@ -1993,6 +2009,12 @@ class StudioTranslator @Inject constructor(
      * it can translate. Nothing is returned when the crop holds no legible text, and the unit is then unfinished rather
      * than sent empty.
      */
+    /** Whether a balloon the reader found holds the whole box: the case where a line read off it is the balloon's own. */
+    private fun insideABalloon(box: IntRect, bubbles: List<Bubble>): Boolean = bubbles.any { b ->
+        val r = b.region?.bbox ?: return@any false
+        r.left <= box.left && r.top <= box.top && r.right >= box.right && r.bottom >= box.bottom
+    }
+
     private suspend fun readUnitText(crop: IntArray, work: SeamPageWork, cfg: TranslateConfig): String? {
         val width = work.tight.width
         val height = work.tight.height
@@ -2056,6 +2078,12 @@ class StudioTranslator @Inject constructor(
         private const val SEAM_SOURCE_UNKNOWN = "…"
         /** The margin the unit's crop keeps around the element, so a glyph's edge is not cut off. */
         private const val SEAM_CROP_MARGIN_PX = 8
+
+        /** The letters a unit outside a balloon must read before the run records it: the floor a line has to clear. */
+        private const val SEAM_EXPOSURE_MIN_LETTERS = 4
+
+        /** How much of an invented line the run records: enough to recognise it, short of copying a page into a log. */
+        private const val SEAM_EXPOSURE_TEXT_MAX = 60
         const val CLEAN_INPUT_CHANGED = "Sound effect changed while cleaning"
         const val NO_BUBBLE_TRANSLATION = "No replacement translation returned"
         const val UNREADABLE_PAGE = "Unreadable page"
