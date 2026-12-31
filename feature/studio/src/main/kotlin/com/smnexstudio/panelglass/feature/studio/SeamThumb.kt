@@ -152,9 +152,16 @@ internal object SeamThumbs {
         scaled.top = scaled.top.coerceIn(0, whole.height - 1)
         scaled.right = scaled.right.coerceIn(scaled.left + 1, whole.width)
         scaled.bottom = scaled.bottom.coerceIn(scaled.top + 1, whole.height)
-        return runCatching { Bitmap.createBitmap(whole, scaled.left, scaled.top, scaled.width(), scaled.height()) }
-            .also { whole.recycle() }
-            .getOrNull()
+        // Copied, not cut: Bitmap.createBitmap returns a bitmap that can share its pixels with the page it came from, and
+        // recycling the page then leaves the crop transparent - a blank thumbnail for every format that will not give a
+        // region. Drawing it into a bitmap of its own is the copy that makes the recycle safe.
+        val cut = Bitmap.createBitmap(scaled.width(), scaled.height(), Bitmap.Config.ARGB_8888)
+        return runCatching {
+            Canvas(cut).drawBitmap(
+                whole, Rect(scaled), Rect(0, 0, cut.width, cut.height), Paint(Paint.FILTER_BITMAP_FLAG),
+            )
+            cut
+        }.also { whole.recycle() }.getOrNull()
     }
 
     /** The largest power of two that still leaves the crop at least [targetPx] wide. */
