@@ -266,6 +266,34 @@ class SeamDetectorTest {
     }
 
     /**
+     * The background is the colour most of the strip is, and only darker pixels count as ink against it.
+     *
+     * A grey page whose paper sits at 200 with a tenth of the strip brighter keeps 200 as its background; taken as the
+     * bright end it was 255, and the paper itself read as ink - the mask inverted on exactly the pages where a join is
+     * hardest to see. And a pixel brighter than the background is not ink however far from it.
+     */
+    @Test
+    fun theBackgroundIsThePaperAndInkIsDarkerThanIt() {
+        val width = 100
+        // Nine rows of grey paper at 200 and one brighter row at 255.
+        val above = IntArray(width * 9) { 200 } + IntArray(width) { 255 }
+        val below = IntArray(width * 4) { 200 }
+        val edge = EdgeImage(width, 10, above)
+        val lower = EdgeImage(width, 4, below)
+        assertEquals(200, SeamDetector.background(edge, lower), "the paper, not the brightest thing in the strip")
+
+        // A bright row on grey paper is not ink; a dark stroke on it is.
+        val withBrightRow = EdgeImage(width, 10, IntArray(width * 10) { y -> if (y == 4) 255 else 200 })
+        val brightMask = SeamDetector.mask(withBrightRow, EdgeImage(width, 4, below), 4, 5, config)
+        assertTrue("a brighter row is not ink", brightMask.none { it })
+        val withStroke = EdgeImage(width, 10, IntArray(width * 10) { i ->
+            if (i / width == 4 && i % width in 40..60) 20 else 200
+        })
+        val strokeMask = SeamDetector.mask(withStroke, EdgeImage(width, 4, below), 4, 5, config)
+        assertTrue("a dark stroke is ink", strokeMask.count { it } >= 10)
+    }
+
+    /**
      * A band reaches both edges of the strip; a wide element that stops short of the paper does not.
      *
      * The rect's right edge is exclusive, so reaching the last column is `right == width`. Read as `width - 1 - margin`,

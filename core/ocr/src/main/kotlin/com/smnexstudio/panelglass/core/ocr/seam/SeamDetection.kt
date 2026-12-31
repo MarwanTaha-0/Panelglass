@@ -373,7 +373,9 @@ object SeamDetector {
                 }
                 val local = sum.toFloat() / n
                 val here = luminanceAt(above, below, x, y)
-                if (kotlin.math.abs(here - local) > config.contrast || kotlin.math.abs(here - background) > config.contrast) {
+                // Ink is darker than the paper. A pixel brighter than the background is not ink however far from it:
+                // read both ways, a grey page whose paper sat below a brighter panel had its paper marked as ink.
+                if (kotlin.math.abs(here - local) > config.contrast || here < background - config.contrast) {
                     out[(y - top) * width + x] = true
                 }
             }
@@ -382,13 +384,12 @@ object SeamDetector {
     }
 
     /**
-     * The page's own paper: the bright end of the luminances in the two strips, sampled so it costs nothing.
+     * The page's own paper: the luminance most of the strip is, sampled so it costs nothing.
      *
-     * The module's model is dark ink on light paper, and the background is what a pixel is measured against to decide
-     * whether it is ink at all. A median over the samples answers with whatever most of the strip is: on a strip that is
-     * mostly a dark panel it answers dark, every light pixel then reads as ink, and the mask comes out inverted - the
-     * panel's paper marked and its lettering not. The bright end is the paper whatever the panel over it is doing, and on
-     * a page that is mostly paper the two answers are the same one.
+     * A median rather than a mean, because a page that is half black bubble would drag a mean into the middle of
+     * nothing. The 90th percentile was tried instead and is worse: on grey paper at 200 with a tenth of the strip at 255
+     * it answers 255, and the paper itself becomes ink. What keeps a dark strip from inverting the mask is not the
+     * estimator but the clause that uses it - ink is darker than the paper, never brighter ([mask]).
      */
     internal fun background(above: EdgeImage, below: EdgeImage): Int {
         val step = 4
@@ -404,7 +405,7 @@ object SeamDetector {
         }
         if (samples.isEmpty()) return 0
         samples.sort()
-        return samples[(samples.size * 9) / 10]
+        return samples[samples.size / 2]
     }
 
     /** The band for one pair, for the tests that measure C1 on its own. */
