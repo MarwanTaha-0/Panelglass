@@ -168,6 +168,38 @@ class SeriesFailuresTest {
         assertTrue("the unit has its line", repo.chapterIsClear(chapterId))
     }
 
+    /**
+     * A unit that lost its join is forgotten alone: the unit beside it, which kept both its pages, keeps its line.
+     *
+     * A page belongs to two units at most, so a stale unit and a healthy one share a page - and forgetting by page took
+     * the healthy one with the stale one, leaving a translation the user had already paid for gone with a page he only
+     * moved. Pages 1-2-3-4 with units on 1-2, 2-3 and 3-4, and page 2 moved away: 1-2 and 2-3 lost their join, 3-4 did
+     * not.
+     */
+    @Test fun aUnitThatKeptItsJoinSurvivesTheOneBesideIt() = runBlocking {
+        val (_, chapters) = series(chapters = 2, pages = 4, ok = (0 until 4).map { 0 to it }.toSet())
+        val chapterId = chapters[0]
+        val pages = repo.pageList(chapterId)
+        suspend fun unit(host: StudioPage, below: StudioPage, id: String) = repo.recordSeamFailure(
+            host, below, id, "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        unit(pages[0], pages[1], "seam:1-2")
+        unit(pages[1], pages[2], "seam:2-3")
+        unit(pages[2], pages[3], "seam:3-4")
+
+        // Page 2 leaves the chapter: 1-3 and 3-4 are the joins that are left.
+        repo.movePages(listOf(pages[1].id), chapters[1])
+
+        assertNull("the unit on the join that no longer exists is gone", repo.seamRow(pages[0].id, "seam:1-2"))
+        assertNull("and so is the one on the moved page", repo.seamRow(pages[1].id, "seam:2-3"))
+        assertEquals(
+            "the unit whose two pages are still neighbours kept its line",
+            "seam:3-4", repo.seamRow(pages[2].id, "seam:3-4")?.unitId,
+        )
+        assertEquals("only that one unit is left unfinished", 1, repo.unfinishedSeams(chapterId))
+    }
+
     /** Every failed page of the series is counted, chapter by chapter, in the series' order. */
     @Test fun theSeriesCountsItsFailedPagesChapterByChapter() = runBlocking {
         val (mangaId, chapters) = series(chapters = 3, pages = 2, ok = setOf(0 to 0))

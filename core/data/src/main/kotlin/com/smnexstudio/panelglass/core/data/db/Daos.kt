@@ -281,9 +281,6 @@ interface SeamDao {
     @Query("SELECT * FROM studio_seam WHERE hostPageId IN (:pageIds) OR belowPageId IN (:pageIds)")
     suspend fun forPages(pageIds: List<Long>): List<SeamRow>
 
-    @Query("DELETE FROM studio_seam WHERE hostPageId IN (:pageIds) OR belowPageId IN (:pageIds)")
-    suspend fun deleteForPages(pageIds: List<Long>): Int
-
     @Query("DELETE FROM studio_seam WHERE hostPageId = :hostPageId AND unitId = :unitId")
     suspend fun deleteUnit(hostPageId: Long, unitId: String)
 }

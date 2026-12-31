@@ -263,8 +263,17 @@ class StudioRepository @Inject constructor(
      */
     suspend fun invalidateSeams(pageIds: Collection<Long>) {
         if (pageIds.isEmpty()) return
-        val ids = pageIds.toList()
-        val rows = seamDao.forPages(ids)
+        forgetSeams(seamDao.forPages(pageIds.toList()))
+    }
+
+    /**
+     * Forgets exactly these units: their layer files first, their rows second.
+     *
+     * The units are named one by one and never by page. A page is the address of two units at most, and a unit that lost
+     * its join can be a neighbour of a unit that kept its own - pruning by page took the healthy one with the stale one,
+     * because the page both of them touch is in the list either way.
+     */
+    private suspend fun forgetSeams(rows: List<SeamRow>) {
         if (rows.isEmpty()) return
         val layers = SeamLayers(files)
         for (row in rows) {
@@ -273,7 +282,7 @@ class StudioRepository @Inject constructor(
                 dao.page(row.belowPageId)?.let { layers.remove(it.file, row.unitId) }
             }
         }
-        seamDao.deleteForPages(ids)
+        rows.forEach { seamDao.deleteUnit(it.hostPageId, it.unitId) }
     }
 
     /**
@@ -894,7 +903,7 @@ class StudioRepository @Inject constructor(
         val stale = seamDao.forChapter(chapterId).filter { next[it.hostPageId] != it.belowPageId }
         if (stale.isEmpty()) return
         RunLog.add("seam: ${stale.size} unit(s) lost their join in chapter $chapterId")
-        invalidateSeams(stale.flatMap { listOf(it.hostPageId, it.belowPageId) })
+        forgetSeams(stale)
     }
 
     /** Moves pages to the end of another chapter, in their current order; the chapters they left are renumbered. */
