@@ -313,13 +313,22 @@ class StudioRepository @Inject constructor(
      * earlier run built there. Left alone, the row and the two halves of its layer outlive the rule that made them: the
      * page draws a line the reader no longer carries, and the chapter reports a unit nothing asked for.
      */
-    suspend fun forgetSeamUnit(hostPageId: Long, belowPageId: Long, unitId: String) {
+    /**
+     * Forgets a unit a later verdict contradicts, unless he has already accepted it.
+     *
+     * An accepted unit is his answer about that join: a verdict that arrives afterwards - a re-read, a different
+     * boundary - does not overrule it, and erasing the row and both halves of its layer would take a line out of the
+     * export he had already looked at. Answers [false] when the unit was kept, so the run can say so.
+     */
+    suspend fun forgetSeamUnit(hostPageId: Long, belowPageId: Long, unitId: String): Boolean {
+        if (seamDao.unit(hostPageId, unitId)?.accepted == true) return false
         val layers = SeamLayers(files)
         runCatching {
             dao.page(hostPageId)?.let { layers.remove(it.file, unitId) }
             dao.page(belowPageId)?.let { layers.remove(it.file, unitId) }
         }
         seamDao.deleteUnit(hostPageId, unitId)
+        return true
     }
 
     suspend fun rereadSeams(pageId: Long, replanned: Set<Long>, reason: String) {

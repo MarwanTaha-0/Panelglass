@@ -662,7 +662,15 @@ class StudioTranslator @Inject constructor(
                                 // the two halves of its layer go with the verdict that contradicts them.
                                 val host = chapterPages.getOrNull(above)
                                 if (host != null) {
-                                    repo.forgetSeamUnit(host.id, page.id, seamUnitId(host, work.tight))
+                                    // An accepted unit is his answer: the verdict does not overrule it, and the run says
+                                    // so instead of taking a line he has already seen out of the export.
+                                    val forgotten = repo.forgetSeamUnit(host.id, page.id, seamUnitId(host, work.tight))
+                                    if (!forgotten) {
+                                        RunLog.add(
+                                            "seam: page ${host.index} keeps its unit: he has accepted it and the " +
+                                                "verdict does not overrule that",
+                                        )
+                                    }
                                 }
                             }
                         }
