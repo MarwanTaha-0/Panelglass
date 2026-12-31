@@ -284,6 +284,49 @@ class SeamDetectorTest {
         assertEquals(3, reads.count { it.contains(":bottom:${config.stripRows}") })
     }
 
+    /**
+     * A run's own boundaries: the ones whose two pages it reads, and no others.
+     *
+     * The caller answers for one boundary at a time, by the place of the page above it. Asking it a second time about the
+     * page below made a boundary need three pages in a row, which left the last boundary of every run unscanned and a
+     * run of two pages with no boundary at all.
+     */
+    @Test
+    fun aRunOfTwoPagesScansItsOneBoundary() {
+        val w = 200
+        val pages = (1..4).map { SeamPage(File("/tmp/page-$it.jpg"), w, 1000, "p$it") }
+        val reads = ArrayList<String>()
+        val scanner = SeamScanner(config, lines = oneLine) { page, fromBottom, rows ->
+            reads += "${page.label}:${if (fromBottom) "bottom" else "top"}"
+            val markRows = if (fromBottom) 60..63 else 0..3
+            EdgeImage(w, 64, strip(w).also { it.stroke(w, markRows, 90, 120) })
+        }
+        // The run reads pages 2 and 3: the boundary between them is its only one.
+        val seams = scanner.scan(pages, wanted = { i -> i == 1 })
+
+        assertEquals("the boundary between the two pages the run reads", 1, seams.size)
+        assertEquals("p2", seams.first().above.label)
+        assertEquals("p3", seams.first().below.label)
+        assertEquals("only those two edges were read", listOf("p2:bottom", "p3:top"), reads)
+    }
+
+    /** The last boundary of a chapter is a boundary like any other: nothing about it is special. */
+    @Test
+    fun theLastBoundaryOfARunIsScanned() {
+        val w = 200
+        val pages = (1..4).map { SeamPage(File("/tmp/page-$it.jpg"), w, 1000, "p$it") }
+        val scanner = SeamScanner(config, lines = oneLine) { _, fromBottom, _ ->
+            val markRows = if (fromBottom) 60..63 else 0..3
+            EdgeImage(w, 64, strip(w).also { it.stroke(w, markRows, 90, 120) })
+        }
+        // The last two pages of the chapter, and nothing else.
+        val seams = scanner.scan(pages, wanted = { i -> i == pages.size - 2 })
+
+        assertEquals("the last boundary of the chapter", 1, seams.size)
+        assertEquals("p3", seams.first().above.label)
+        assertEquals("p4", seams.first().below.label)
+    }
+
     /** An unset config scans nothing at all, so the app pays nothing while the thresholds are pending. */
     @Test
     fun anUnsetConfigScansNothing() {

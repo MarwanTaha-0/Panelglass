@@ -644,9 +644,10 @@ class SeamScanner(
     /**
      * Scans the boundaries of [pages] that [wanted] includes, by the place of the page above each one.
      *
-     * [wanted] is asked about both pages of a boundary and the pair is scanned only when both are in: a caller that wants
-     * a few boundaries of a chapter must not hand a shorter list, because two pages that are not neighbours would then be
-     * compared as one boundary and the scan would decide a cut that does not exist.
+     * [wanted] is asked once per boundary, by the place of the page above it, and answers whether this boundary is the
+     * caller's to scan - the caller is the one that knows both of its pages, so it is the caller that decides whether
+     * both are in. A caller that wants a few boundaries of a chapter must not hand a shorter list, because two pages that
+     * are not neighbours would then be compared as one boundary and the scan would decide a cut that does not exist.
      *
      * Each pair reads its own two strips and lets them go, so a subset of a chapter costs the strips of that subset and
      * nothing more, and a whole chapter costs the same two reads per boundary it always did.
@@ -674,7 +675,10 @@ class SeamScanner(
         val out = ArrayList<SeamCandidate>()
         var held = 0L
         for (i in 0 until pages.size - 1) {
-            if (!wanted(i) || !wanted(i + 1)) continue
+            // One question per boundary. Asking a second one about i + 1 asked the caller about the NEXT boundary and made
+            // a boundary need three pages in a row: the last boundary of a run was never scanned, and a run of two pages
+            // scanned nothing at all.
+            if (!wanted(i)) continue
             stats?.boundaries = (stats?.boundaries ?: 0) + 1
             val abovePage = pages[i]
             val belowPage = pages[i + 1]
