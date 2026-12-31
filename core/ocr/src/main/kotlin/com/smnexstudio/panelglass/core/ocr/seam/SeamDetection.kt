@@ -364,9 +364,10 @@ object SeamDetector {
         val smooth = IntArray(width * rows) { i ->
             meanAt(above, below, i % width, top + i / width, config.blurRadius, top, bottom)
         }
-        val (regions, labels) = segments(smooth, width, rows, config.contrast)
+        val step = config.contrast.toInt()
+        val (regions, labels) = segments(smooth, width, rows, step)
         mergeThin(smooth, regions, labels, width, rows)
-        return classify(regions, labels, width, top, rows, config.contrast)
+        return classify(regions, labels, width, top, rows, step)
     }
 
     /** One luminance region of the band: its pixels as band indices, and the tone the band reads it as. */
@@ -457,7 +458,7 @@ object SeamDetector {
 
     /** Which regions touch which, over the four-connected edges of the band. */
     private fun adjacency(labels: IntArray, width: Int, rows: Int, count: Int): Array<MutableSet<Int>> {
-        val out = Array(count) { HashSet<Int>() }
+        val out = Array<MutableSet<Int>>(count) { HashSet() }
         for (y in 0 until rows) {
             for (x in 0 until width) {
                 val a = labels[y * width + x]
