@@ -228,9 +228,10 @@ object SeamDetector {
      *   pages and the step correlates with itself. On the luminance rows the same four pairs score 0.911 / 0.977 /
      *   0.957 / 0.964, and the pair that is not a seam has a flat row with no profile, so it cannot pass. Do not
      *   "simplify" this onto the mask.
-     * - **C3**: a crossing component continues: at least [SeamConfig.minContinuationPx] of its ink sits within
-     *   [SeamConfig.continuationRows] rows above and the same below the seam, and the two column footprints overlap at
-     *   [SeamConfig.minFootprintOverlap] within [SeamConfig.footprintTolerancePx].
+     * - **C3**: a crossing component continues: at least [SeamConfig.minContinuationPx] of its own ink pixels sit within
+     *   [SeamConfig.continuationRows] rows above and the same below the seam, and the two column footprints share at
+     *   least [SeamConfig.minFootprintOverlap] of the shorter of them, with [SeamConfig.footprintTolerancePx] of slack
+     *   on the shared part.
      *
      * What survives those three is ink, not text. **The element the unit carries is a text line, not a component**: the
      * detector the app already runs returns lines with boxes, and a line cut by the seam is one element however many
@@ -285,13 +286,15 @@ object SeamDetector {
             if (comp.rect.left <= config.pageEdgeMarginPx && comp.rect.right >= width - config.pageEdgeMarginPx) continue
             val up = columns(labels, comp, seam - config.continuationRows until seam)
             val down = columns(labels, comp, seam until seam + config.continuationRows)
-            if (up.size < config.minContinuationPx || down.size < config.minContinuationPx) continue
-            val overlap = minOf(
-                overlapShare(up, down, config.footprintTolerancePx),
-                overlapShare(down, up, config.footprintTolerancePx),
-            )
+            // Ink, counted as ink: the floor is a number of pixels, and the columns were what was counted here. A stroke
+            // nine columns wide with eighteen pixels in it failed a floor of ten, while ten columns in a single row
+            // passed - the one case the floor exists for and the one it was letting through, the wrong way round.
+            val upInk = ink(labels, comp, seam - config.continuationRows until seam)
+            val downInk = ink(labels, comp, seam until seam + config.continuationRows)
+            if (upInk < config.minContinuationPx || downInk < config.minContinuationPx) continue
+            val overlap = footprintShare(up, down, config.footprintTolerancePx)
             if (overlap < config.minFootprintOverlap) continue
-            crossings += SeamCrossing(comp.rect, comp.area, up.size, down.size, overlap)
+            crossings += SeamCrossing(comp.rect, comp.area, upInk, downInk, overlap)
         }
 
         if (crossings.isEmpty()) return SeamVerdict.clean("c3: ${components.size} components in the band, none continues")
@@ -466,6 +469,25 @@ object SeamDetector {
         return cols.toIntArray()
     }
 
+    /**
+     * How many of the component's own pixels sit in [rows]: the ink the continuation floor is about.
+     *
+     * [columns] answers a different question - which columns the component touches - and counting those as ink let a
+     * single row of ten columns pass a floor of ten while a solid stroke narrower than the floor failed it.
+     */
+    private fun ink(labels: IntArray, comp: Comp, rows: IntRange): Int {
+        val width = comp.widthOfBand
+        var count = 0
+        for (y in rows) {
+            // The labels are band-local, so the row is shifted by the band's own top, not by the component's.
+            val local = y - comp.bandTop
+            if (local < comp.firstBandRow || local > comp.lastBandRow) continue
+            val base = local * width
+            for (x in 0 until width) if (labels[base + x] == comp.index) count++
+        }
+        return count
+    }
+
     /** The share of the shorter ink span that the two rows have in common: whether they sit in one band. */
     private fun spanOverlap(a: InkRow, b: InkRow): Float {
         val lo = maxOf(a.first, b.first)
@@ -480,18 +502,21 @@ object SeamDetector {
         a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
     /** Share of [from]'s columns that land within [tolerance] of a column of [to]. */
-    private fun overlapShare(from: IntArray, to: IntArray, tolerance: Int): Float {
-        if (from.isEmpty() || to.isEmpty()) return 0f
-        val width = maxOf(from.max(), to.max()) + tolerance + 2
-        val reach = BooleanArray(width)
-        for (x in to) {
-            val lo = (x - tolerance).coerceAtLeast(0)
-            val hi = (x + tolerance).coerceAtMost(width - 1)
-            for (i in lo..hi) reach[i] = true
-        }
-        var hit = 0
-        for (x in from) if (reach[x]) hit++
-        return hit.toFloat() / from.size
+    /**
+     * How much of the two column footprints is one footprint.
+     *
+     * The two spans are compared with [tolerance] as slack on the part they share - the two halves of a glyph can sit a
+     * pixel or two apart across a cut - and the share is taken of the shorter span, so a wide footprint cannot carry a
+     * narrow one. Read as a reach instead - every column of one within the tolerance of some column of the other - two
+     * footprints ten pixels apart scored 1.0 at a tolerance of twenty, and C3 accepted ink that does not continue at
+     * all.
+     */
+    private fun footprintShare(a: IntArray, b: IntArray, tolerance: Int): Float {
+        if (a.isEmpty() || b.isEmpty()) return 0f
+        val shared = (minOf(a.last(), b.last()) - maxOf(a.first(), b.first()) + 1 + tolerance).coerceAtLeast(0)
+        val shorter = minOf(a.last() - a.first() + 1, b.last() - b.first() + 1)
+        if (shorter <= 0) return 0f
+        return (shared.toFloat() / shorter).coerceAtMost(1f)
     }
 
     /** The band's own rows, so nothing outside it is ever looked at or kept. */
