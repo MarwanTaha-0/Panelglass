@@ -72,6 +72,32 @@ jobs:
           done
           exit 1
 
+  # Room writes the exported schema of every version into the module while it builds, and the file is part of the repo:
+  # a version whose json is not committed is a version nobody can read back. It is uploaded here so it can be taken out
+  # and committed rather than written by hand.
+  schemas:
+    needs: compile
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v4
+      - name: Export the Room schemas
+        run: |
+          set -uo pipefail
+          ./gradlew :core:data:kspDebugKotlin --no-configuration-cache \
+            -Dorg.gradle.internal.repository.max.retries=10 \
+            -Dorg.gradle.internal.repository.initial.backoff=3000
+      - uses: actions/upload-artifact@v4
+        with:
+          name: room-schemas
+          path: core/data/schemas/**
+          if-no-files-found: error
+
   apk:
     needs: compile
     runs-on: ubuntu-latest
