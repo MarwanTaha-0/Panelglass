@@ -1022,9 +1022,15 @@ class StudioRepository @Inject constructor(
     /**
      * Takes one page's failure off and puts [stage] back: a page that was unfinished for a join the chapter then found
      * nothing legible in is finished, and says so rather than staying in the unfinished pages for a unit that left.
+     *
+     * The stages and the counters are the ones a page that worked gets ([saveChapterTranslationStep]): a translation puts
+     * READ back with it, and the failures behind it go, because a page that is finished has none.
      */
     suspend fun clearPageFailure(pageId: Long, stage: StudioStage) = db.withTransaction {
-        dao.page(pageId)?.let { dao.updatePage(it.copy(failed = null, stages = it.stages + stage)) }
+        val page = dao.page(pageId) ?: return@withTransaction
+        val stages = if (stage == StudioStage.TRANSLATED) page.stages + StudioStage.TRANSLATED + StudioStage.READ
+        else page.stages + stage
+        dao.updatePage(page.copy(stages = stages, failed = null, attempts = 0))
     }
 
     /**

@@ -1636,8 +1636,7 @@ class StudioTranslator @Inject constructor(
             // The floor is the policy's own ladder, applied here because this is the pass that knows the balloons: a
             // balloon carries from one letter, lettering on the art needs four, and a crop with no letters at all carries
             // nothing either way. The unit is left on its page: nothing is sent for it, and the run says so instead of
-            // recording a unit that carries nothing. A crop the reader found nothing legible in does not reach this test
-            // at all - it has no line to refuse - and takes the page's empty answer instead.
+            // recording a unit that carries nothing.
             val floor = if (held) SEAM_MIN_LETTERS_IN_A_BALLOON else SEAM_MIN_LETTERS_OUTSIDE_BALLOON
             // A crop the reader found nothing legible in has no letters, and no letters is the bottom of the ladder: it is
             // refused like any other line under the floor, on every engine and whether or not the page has a bubble of
@@ -1906,31 +1905,11 @@ class StudioTranslator @Inject constructor(
     }
 
     /**
-     * One page's unit has no line, and that is what the page is unfinished for.
-     *
-     * The page keeps the lines it has and stops claiming to be finished, so it goes into the run's unfinished pages,
-     * where retrying it asks for the unit again and accepting it leaves the page as it is.
-     */
-    /**
      * The unit [page] hosts, ready to ride a later page's request: its own id, its box, and the crop the scan cut.
      *
      * Null when the page hosts no unit, when its box was dropped for a merge on the page below, or when there is no page
      * below it - there is nothing to carry then, and the chapter's own record already says what became of it.
      */
-    /**
-     * A carried unit the reading page refuses: it leaves the book, and the page it came from stops being unfinished for it.
-     *
-     * The host recorded a unit with no line and the chapter was held open for it. Nothing legible came off the crop on the
-     * page that carried it either, and it will not on the next page: the unit is one the chapter is owed nothing for, so
-     * its row goes and the failure the host recorded goes with it. A unit he answered for by hand stays where he put it.
-     */
-    private suspend fun dropCarriedUnit(c: SeamCarry) {
-        runCatching {
-            repo.forgetSeamUnit(c.hostPage.id, c.belowPage.id, c.unitId)
-            repo.clearPageFailure(c.hostPage.id, StudioStage.TRANSLATED)
-        }.onFailure { RunLog.add("seam: carried unit ${c.unitId} could not be dropped (${it.javaClass.simpleName})") }
-    }
-
     private fun carryOf(page: StudioPage, below: StudioPage?, seams: ChapterSeams?, place: Int): SeamCarry? {
         if (seams == null || below == null || place < 0 || place in seams.dropped) return null
         val work = seams.plan.workFor(place) ?: return null
@@ -1938,6 +1917,24 @@ class StudioTranslator @Inject constructor(
         val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
         return SeamCarry(place, page, below, id, work, crop, held = judgedInABalloon(place, seams))
     }
+
+    /**
+     * A carried unit the reading page refuses: it leaves the book, and the page it came from stops being unfinished for it.
+     *
+     * The host recorded a unit with no line and the chapter was held open for it. Nothing legible came off the crop on the
+     * page that carried it either, and it will not on the next page: the unit is one the chapter is owed nothing for, so
+     * its row goes and the failure the host recorded goes with it. A unit he answered for by hand is not deleted - it is
+     * his answer - and the host is finished either way, because the join is not work the chapter still owes.
+     */
+    private suspend fun dropCarriedUnit(c: SeamCarry) {
+        runCatching {
+            if (!repo.forgetSeamUnit(c.hostPage.id, c.belowPage.id, c.unitId)) {
+                RunLog.add("seam: carried unit ${c.unitId} was accepted, so its row stays")
+            }
+            repo.clearPageFailure(c.hostPage.id, StudioStage.TRANSLATED)
+        }.onFailure { RunLog.add("seam: carried unit ${c.unitId} could not be dropped (${it.javaClass.simpleName})") }
+    }
+
 
     /**
      * A unit this run planned and could not ask: the reason is on its row, and the chapter is not finished without it.
@@ -1970,6 +1967,12 @@ class StudioTranslator @Inject constructor(
         }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be recorded (${it.javaClass.simpleName})") }
     }
 
+    /**
+     * One page's unit has no line, and that is what the page is unfinished for.
+     *
+     * The page keeps the lines it has and stops claiming to be finished, so it goes into the run's unfinished pages,
+     * where retrying it asks for the unit again and accepting it leaves the page as it is.
+     */
     private suspend fun recordUnitMissing(
         page: StudioPage, cfg: TranslateConfig, unit: SeamPageWork?, unitId: String, sourceText: String,
         below: StudioPage?,
