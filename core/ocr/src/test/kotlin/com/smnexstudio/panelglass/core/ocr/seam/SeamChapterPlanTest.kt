@@ -112,7 +112,7 @@ class SeamChapterPlanTest {
             marginPx = 2,
         )
         val band = plan.workFor(0)!!.band
-        assertEquals("the upper half cannot be taller than its page", 40, band.seamRowInBand)
+        assertEquals(40, band.seamRowInBand, "the upper half cannot be taller than its page")
         assertEquals(104, band.rows)
         assertEquals(0, band.aboveBandTop, "a page no taller than the strip starts its band at its own row 0")
     }

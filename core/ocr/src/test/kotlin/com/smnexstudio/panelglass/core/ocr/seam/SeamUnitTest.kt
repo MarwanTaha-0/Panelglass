@@ -171,7 +171,7 @@ class SeamUnitTest {
     fun aCropOutsideItsBandIsRefused() {
         val band = SeamBandGeometry(width = 4, rows = 4, seamRowInBand = 2, abovePageHeight = 40)
         val failed = runCatching { bandCrop(IntArray(16), band, IntRect(0, 0, 5, 2)) }.isFailure
-        assertTrue("a crop that leaves its band is a bug, not a clip", failed)
+        assertTrue(failed, "a crop that leaves its band is a bug, not a clip")
     }
 
     /** Composing a patch changes pixels, never the page's shape. */
