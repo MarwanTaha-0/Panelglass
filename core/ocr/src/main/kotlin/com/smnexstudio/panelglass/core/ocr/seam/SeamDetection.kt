@@ -84,6 +84,16 @@ data class SeamConfig(
             continuationRows > 0 && footprintTolerancePx > 0 && minFootprintOverlap > 0f && maxTextCrossings > 0 &&
             pageEdgeMarginPx > 0 && maxLineHeightShare > 0f
 
+    /**
+     * What a scan cost, for the run's own line: the boundaries it looked at, how many it did not have to read, and how
+     * many strips it decoded. Counts, not milliseconds - the time is the caller's to measure around the call.
+     */
+    class Stats {
+        var boundaries = 0
+        var fromMemory = 0
+        var strips = 0
+    }
+
     companion object {
         /**
          * How much of a scan's own strips may be held for the boundaries it found: eight megabytes, about thirteen of
@@ -664,16 +674,20 @@ class SeamScanner(
         known: ((SeamPage, SeamPage) -> SeamVerdict?)? = null,
         /** Every verdict this scan reached itself, so the caller can decide the same boundary without reading it again. */
         onScanned: ((SeamPage, SeamPage, SeamVerdict) -> Unit)? = null,
+        /** Counted as it goes, for the run's own line. */
+        stats: Stats? = null,
     ): List<SeamCandidate> {
         if (!config.isSet || pages.size < 2) return emptyList()
         val out = ArrayList<SeamCandidate>()
         var held = 0L
         for (i in 0 until pages.size - 1) {
             if (!wanted(i) || !wanted(i + 1)) continue
+            stats?.boundaries = (stats?.boundaries ?: 0) + 1
             val abovePage = pages[i]
             val belowPage = pages[i + 1]
             val remembered = known?.invoke(abovePage, belowPage)
             if (remembered != null) {
+                stats?.fromMemory = (stats?.fromMemory ?: 0) + 1
                 // Decided before: the verdict stands and neither page is read. A chapter run again over the same files
                 // costs no strips for the boundaries nothing changed on.
                 if (remembered.isCut) out += SeamCandidate(abovePage, belowPage, named(abovePage, belowPage, remembered))
@@ -681,6 +695,7 @@ class SeamScanner(
             }
             val above = read(abovePage, true, config.stripRows) ?: continue
             val top = read(belowPage, false, config.stripRows) ?: continue
+            stats?.strips = (stats?.strips ?: 0) + 2
             val verdict = SeamDetector.compare(above, top, config, belowPage.height, lines)
             onScanned?.invoke(abovePage, belowPage, verdict)
             if (verdict.isCut) {

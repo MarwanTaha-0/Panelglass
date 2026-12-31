@@ -29,12 +29,21 @@ class DetectorSeamTextSource(
     private val lang: Lang,
 ) : SeamTextSource {
 
+    /** How many times this source asked the detector, and how long the asking took: one scan's worth. */
+    var calls = 0
+        private set
+    var millis = 0L
+        private set
+
     override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> {
         val band = join(above, below) ?: return emptyList()
         val bitmap = Bitmap.createBitmap(band.pixels, band.width, band.height, Bitmap.Config.ARGB_8888)
         return try {
-            runBlocking { detector.detect(bitmap, lang) }
-                .map { SeamTextLine(it.bbox, it.text) }
+            val started = System.currentTimeMillis()
+            val found = runBlocking { detector.detect(bitmap, lang) }
+            millis += System.currentTimeMillis() - started
+            calls++
+            found.map { SeamTextLine(it.bbox, it.text) }
                 .filter { it.rect.width > 0 && it.rect.height > 0 }
         } finally {
             bitmap.recycle()

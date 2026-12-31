@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.SeamPageWork
 import com.smnexstudio.panelglass.core.ocr.seam.fillColour
 import com.smnexstudio.panelglass.core.ocr.seam.planChapterSeams
 import com.smnexstudio.panelglass.core.ocr.seam.withSeamPair
+import com.smnexstudio.panelglass.core.pipeline.DetectorSeamTextSource
 import com.smnexstudio.panelglass.core.pipeline.SeamScanStage
 import com.smnexstudio.panelglass.core.engine.Reading
 import com.smnexstudio.panelglass.core.engine.SeamJob
@@ -1294,6 +1295,7 @@ class StudioTranslator @Inject constructor(
                 "${b.file.path}|${b.file.length()}|${b.file.lastModified()}"
         }
         if (seamScanCache.size > SEAM_SCAN_CACHE_MAX) seamScanCache.clear()
+        val scanStarted = System.currentTimeMillis()
         val hits = runCatching { scan.scan(seamPages, source, wanted, seamScanCache, keyOf) }.getOrElse {
             // A chapter whose strips cannot be read is a chapter with no seams, never a chapter that does not run.
             RunLog.add("seam: the scan could not read this chapter (${it.javaClass.simpleName})")
@@ -1342,7 +1344,17 @@ class StudioTranslator @Inject constructor(
             hostsOf.getOrPut(below) { mutableSetOf() } += host
             hostsOf.getOrPut(host) { mutableSetOf() } += host
         }
-        return ChapterSeams(plan, scan.crops(seamPages, plan, usable), hostsOf)
+        val crops = scan.crops(seamPages, plan, usable)
+        // One line per run, and the numbers it is read by: what the scan cost, how much of it this process already knew,
+        // and what the detector was asked. Without it a slow scan and a fast one look the same in the log.
+        val detector = source as? DetectorSeamTextSource
+        RunLog.add(
+            "seam scan: ${System.currentTimeMillis() - scanStarted}ms, $runBoundaries run boundary(ies), " +
+                "${scan.stats.fromMemory} from memory, ${hits.size} carried something, " +
+                "${scan.stats.strips} strip(s) read, " +
+                "${detector?.calls ?: 0} detector call(s) in ${detector?.millis ?: 0L}ms",
+        )
+        return ChapterSeams(plan, crops, hostsOf)
     }
 
     /** Detects and reads one page and saves its bubbles; later stages are cleared (they belonged to the old ones). */

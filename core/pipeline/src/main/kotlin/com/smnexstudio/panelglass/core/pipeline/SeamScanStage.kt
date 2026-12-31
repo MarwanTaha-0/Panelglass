@@ -43,6 +43,9 @@ class SeamScanStage(
      */
     private val kept = HashMap<SeamCandidate, Pair<EdgeImage, EdgeImage>>()
 
+    /** What the last scan and its crops cost, for the run's own line. Read it after [crops]. */
+    val stats = SeamScanner.Stats()
+
     /** One boundary that carries something across, with the ownership answer for it. */
     data class SeamHit(val candidate: SeamCandidate, val ownership: SeamOwnershipResult)
 
@@ -67,6 +70,9 @@ class SeamScanStage(
         if (pages.size < 2) return emptyList()
         val hits = ArrayList<SeamHit>()
         kept.clear()
+        stats.boundaries = 0
+        stats.fromMemory = 0
+        stats.strips = 0
         val scanner = SeamScanner(config)
         val caching = cache != null && keyOf != null
         // What the scanner asks before it reads a page: a boundary decided before is not read again. A stored empty list
@@ -83,7 +89,7 @@ class SeamScanStage(
         } else {
             null
         }
-        val candidates = scanner.scan(pages, wanted, kept, known = known, onScanned = onScanned)
+        val candidates = scanner.scan(pages, wanted, kept, known = known, onScanned = onScanned, stats = stats)
         for (candidate in candidates) {
             // Decided before, ownership and all: nothing about this boundary changed, so nothing is asked again.
             val remembered = if (caching) cache!![keyOf!!(candidate.above, candidate.below)] else null
@@ -95,6 +101,7 @@ class SeamScanStage(
             val pair = kept[candidate]
             val above = pair?.first ?: readEdge(candidate.above.file, fromBottom = true, rows = config.stripRows) ?: continue
             val below = pair?.second ?: readEdge(candidate.below.file, fromBottom = false, rows = config.stripRows) ?: continue
+            if (pair == null) stats.strips += 2
             val decided = SeamOwnership.decide(
                 candidate = candidate,
                 above = above,
@@ -131,6 +138,7 @@ class SeamScanStage(
             val pair = kept[hit.candidate]
             val above = pair?.first ?: readEdge(hit.candidate.above.file, fromBottom = true, rows = config.stripRows) ?: continue
             val below = pair?.second ?: readEdge(hit.candidate.below.file, fromBottom = false, rows = config.stripRows) ?: continue
+            if (pair == null) stats.strips += 2
             val joined = join(above, below, work.band)
             out[pageIndex] = bandCrop(joined, work.band, work.tight)
         }
