@@ -282,6 +282,15 @@ class SeamDetectorTest {
         val lower = EdgeImage(width, 4, below)
         assertEquals(200, SeamDetector.background(edge, lower), "the paper, not the brightest thing in the strip")
 
+        // More than half of the strip is a dark panel, and the paper is what is left: the panel is still ink.
+        val panelled = IntArray(width * 10) { i -> if (i / width < 7) 30 else 240 }
+        assertEquals(
+            240, SeamDetector.background(EdgeImage(width, 10, panelled), lower),
+            "the paper, though most of the strip is panel",
+        )
+        val panelMask = SeamDetector.mask(EdgeImage(width, 10, panelled), EdgeImage(width, 4, panelled), 6, 8, config)
+        assertTrue(panelMask.count { it } >= width * 2, "a dark panel crossing the seam is ink")
+
         // A bright row on grey paper is not ink; a dark stroke on it is.
         val withBrightRow = EdgeImage(width, 10, IntArray(width * 10) { y -> if (y == 4) 255 else 200 })
         val brightMask = SeamDetector.mask(withBrightRow, EdgeImage(width, 4, below), 4, 5, config)

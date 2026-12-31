@@ -384,12 +384,19 @@ object SeamDetector {
     }
 
     /**
-     * The page's own paper: the luminance most of the strip is, sampled so it costs nothing.
+     * The page's own paper: the colour most of the strip's *bright* pixels are, sampled so it costs nothing.
      *
-     * A median rather than a mean, because a page that is half black bubble would drag a mean into the middle of
-     * nothing. The 90th percentile was tried instead and is worse: on grey paper at 200 with a tenth of the strip at 255
-     * it answers 255, and the paper itself becomes ink. What keeps a dark strip from inverting the mask is not the
-     * estimator but the clause that uses it - ink is darker than the paper, never brighter ([mask]).
+     * Two estimators were tried here and each broke one of the two cases the clause in [mask] exists for. The median
+     * answers with whatever most of the strip is, so a strip that is more than half dark panel answers with the panel:
+     * nothing inside it is darker than itself, and a panel crossing the seam stopped counting as ink at its facing edge.
+     * The 90th percentile answers with the brightest thing there, so grey paper at 200 with a tenth of the strip at 255
+     * answered 255 and the paper itself became ink.
+     *
+     * The paper is a light thing - that is the module's whole model of dark ink on it - so the estimator only looks at
+     * the bright half of the samples and answers with the value most of them are. A dark panel, however much of the
+     * strip it covers, is not in that half; a brighter patch has to be most of the bright half to be mistaken for the
+     * paper. A strip with nothing bright in it falls back to the median, and nothing inverts: the clause that uses this
+     * only ever marks a pixel *darker* than it.
      */
     internal fun background(above: EdgeImage, below: EdgeImage): Int {
         val step = 4
@@ -405,8 +412,18 @@ object SeamDetector {
         }
         if (samples.isEmpty()) return 0
         samples.sort()
-        return samples[samples.size / 2]
+        val bright = samples.subList(samples.size / 2, samples.size)
+        val paper = bright.filter { it >= BRIGHT_MIN }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
+        return paper ?: samples[samples.size / 2]
     }
+
+    /**
+     * Where the bright half starts: a pixel at or above this is a candidate for the paper, below it never is.
+     *
+     * Half the range, and it is a statement about the model rather than a tuned number: the module reads a page as dark
+     * ink on light paper, so paper is on the bright side of the middle by definition.
+     */
+    private const val BRIGHT_MIN = 128
 
     /** The band for one pair, for the tests that measure C1 on its own. */
     internal fun bandOf(above: EdgeImage, below: EdgeImage, config: SeamConfig): Band {
