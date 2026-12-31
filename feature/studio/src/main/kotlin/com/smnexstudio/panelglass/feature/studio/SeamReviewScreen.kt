@@ -1,7 +1,11 @@
 package com.smnexstudio.panelglass.feature.studio
 
+import android.content.Context
+import android.graphics.Bitmap
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +26,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -43,13 +46,16 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewModelScope
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.SeamLayers
+import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.model.StudioPage
-import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import com.smnexstudio.panelglass.core.ui.Jakarta
-import com.smnexstudio.panelglass.core.ui.Tokens
 import com.smnexstudio.panelglass.core.ui.TextAction
+import com.smnexstudio.panelglass.core.ui.Tokens
+import com.smnexstudio.panelglass.feature.studio.export.PageComposer
+import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -60,8 +66,8 @@ import javax.inject.Inject
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
- * What the review screen shows about one seam unit: the two pages it joins, the row that holds its state, and the line
- * it carries when it has one.
+ * What the review screen shows about one seam unit: the two pages it joins, the row that holds its state, the line it
+ * carries, and the two pictures - the pages as they are, and the pages as the export writes them.
  */
 data class SeamReview(
     val unit: SeamRow? = null,
@@ -69,6 +75,9 @@ data class SeamReview(
     val below: StudioPage? = null,
     val source: String = "",
     val target: String = "",
+    val before: Bitmap? = null,
+    val after: Bitmap? = null,
+    val composing: Boolean = false,
     val loaded: Boolean = false,
 )
 
@@ -77,12 +86,15 @@ data class SeamReview(
  *
  * A unit is not a page - no index, no stages, no regions - so it does not open the page review screen: this is the light
  * one. It shows the element the join cut, the line it carries and the line it was translated into, which two pages it
- * joins, and its state with the reason it has no line; and it carries the same two answers the cell does.
+ * joins, and its state with the reason it has no line; and it shows the join twice, as it is and as the export writes it,
+ * because that second picture is the only honest answer to "will this line land where the bubble is".
  */
 @HiltViewModel
 class SeamReviewViewModel @Inject constructor(
     private val repo: StudioRepository,
     private val translator: StudioTranslator,
+    private val composer: PageComposer,
+    @ApplicationContext private val context: Context,
     handle: SavedStateHandle,
 ) : ViewModel() {
     private val chapterId: Long = handle.get<String>("chapterId")?.toLongOrNull() ?: 0L
@@ -104,12 +116,50 @@ class SeamReviewViewModel @Inject constructor(
                 unit = row, above = above, below = below,
                 source = layer?.source ?: row?.sourceText.orEmpty(), target = layer?.target.orEmpty(), loaded = true,
             )
+            if (row != null) pictures(row, above, below)
         }
     }
 
     fun file(rel: String): File = repo.files.file(rel)
 
-    /** The unit's own retry: one call for that unit alone, then the row reads back what came of it. */
+    /** The language the chapter is exported in, which is the language the export draws this unit's line in. */
+    private suspend fun exportLang(): Lang {
+        val chapter = runCatching { repo.getChapter(chapterId) }.getOrNull()
+        val manga = chapter?.let { runCatching { repo.getManga(it.mangaId) }.getOrNull() }
+        return chapter?.language ?: manga?.tgtLang ?: Lang.EN
+    }
+
+    /**
+     * The two pictures: the join as the pages are, and the join as the export writes it.
+     *
+     * The second is the composer's own output - the same pages, the same renderer, the same strip on each page's edge -
+     * cropped to the unit's box. It is composed off the main thread and it is the slow half of this screen, so the screen
+     * says it is working rather than showing the "before" as if it were the answer.
+     */
+    private suspend fun pictures(row: SeamRow, above: StudioPage?, below: StudioPage?) {
+        val tgt = exportLang()
+        val aboveFile = above?.let { file(it.file) }
+        val belowFile = below?.let { file(it.file) }
+        val before = withContext(Dispatchers.IO) {
+            if (aboveFile == null || belowFile == null) null else SeamThumbs.load(row, aboveFile, belowFile, REVIEW_PX)
+        }
+        _state.value = _state.value.copy(before = before, composing = true)
+        val after = withContext(Dispatchers.IO) {
+            runCatching {
+                SeamPreviews.load(
+                    row, above, below, tgt, REVIEW_PX, composer, File(context.cacheDir, "seam-preview"),
+                    aboveStamp = above?.let { stampOf(it) }.orEmpty(), belowStamp = below?.let { stampOf(it) }.orEmpty(),
+                )
+            }.getOrNull()
+        }
+        _state.value = _state.value.copy(after = after, composing = false)
+    }
+
+    /** A page as the disk has it now: a page rewritten in place is a new picture, and this is what says so. */
+    private fun stampOf(page: StudioPage): String =
+        "${page.id}@${page.file}@${runCatching { file(page.file).lastModified() }.getOrDefault(0L)}@${page.stages.size}@${page.failed}"
+
+    /** The unit's own retry: one call for that unit alone, then the row and both pictures read back what came of it. */
     fun retry() {
         val row = _state.value.unit ?: return
         viewModelScope.launch {
@@ -121,10 +171,15 @@ class SeamReviewViewModel @Inject constructor(
     private suspend fun refresh(row: SeamRow) {
         val latest = runCatching { repo.seamRow(row.hostPageId, row.unitId) }.getOrNull() ?: return
         val above = repo.getPage(latest.hostPageId)
+        val below = repo.getPage(latest.belowPageId)
         val layer = above?.let { page ->
             runCatching { SeamLayers(repo.files).read(page.file).firstOrNull { it.id == unitId } }.getOrNull()
         }
-        _state.value = _state.value.copy(unit = latest, source = layer?.source ?: latest.sourceText.orEmpty(), target = layer?.target.orEmpty())
+        _state.value = _state.value.copy(
+            unit = latest, above = above, below = below,
+            source = layer?.source ?: latest.sourceText.orEmpty(), target = layer?.target.orEmpty(),
+        )
+        pictures(latest, above, below)
     }
 
     /** He accepts the unit as it is: it leaves the unfinished list, and the export draws nothing across that join. */
@@ -135,70 +190,101 @@ class SeamReviewViewModel @Inject constructor(
             refresh(row)
         }
     }
+
+    private companion object {
+        /** The picture's width on this screen: the crop is decoded for it and no finer. */
+        const val REVIEW_PX = 1080
+    }
 }
 
 /**
- * The unit on its own screen: the element the join cut, the two lines, the pair it joins, and its state.
+ * The unit on its own screen: the join twice - as it is, and as the export writes it - then the two lines, the pair it
+ * joins, and its state with the reason it has no line.
  *
- * The picture zooms and pans under two fingers - the page canvas is bound to the page review's own model and does not
- * come apart, so this one carries its own - and everything else is one column he can read without a bar to hunt in.
+ * The picture zooms and pans under two fingers; the page canvas is bound to the page review's own model and does not come
+ * apart, so this one carries its own.
  */
 @Composable
-internal fun SeamReviewScreen(onBack: () -> Unit, vm: SeamReviewViewModel = hiltViewModel()) {
+fun SeamReviewScreen(onBack: () -> Unit, vm: SeamReviewViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
+    var showAfter by remember { mutableStateOf(true) }
     Column(Modifier.fillMaxSize().background(Tokens.Bg)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onBack) {
-                    Icon(Icons.Filled.Close, contentDescription = stringResource(UiR.string.action_cancel), tint = Tokens.Ink)
-                }
-                Text(
-                    stringResource(UiR.string.studio_seam_review_title),
-                    fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 16.sp, color = Tokens.Ink,
-                    modifier = Modifier.weight(1f),
-                )
+        Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconButton(onClick = onBack) {
+                Icon(Icons.Filled.Close, contentDescription = stringResource(UiR.string.action_cancel), tint = Tokens.Ink)
             }
-            if (!state.loaded) {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Tokens.Ink) }
-                return@Column
-            }
-            val unit = state.unit
-            if (unit == null) {
-                Text(
-                    stringResource(UiR.string.studio_seam_gone), fontSize = 13.sp, color = Tokens.InkSoft,
-                    modifier = Modifier.padding(16.dp),
-                )
-                return@Column
-            }
-            ZoomableUnit(
-                unit = unit,
-                above = state.above?.let { vm.file(it.file) },
-                below = state.below?.let { vm.file(it.file) },
-                modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 420.dp).padding(horizontal = 12.dp),
+            Text(
+                stringResource(UiR.string.studio_seam_review_title),
+                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 16.sp, color = Tokens.Ink,
+                modifier = Modifier.weight(1f),
             )
-            Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(
-                    stringResource(
-                        UiR.string.studio_seam_between, (state.above?.index ?: 0) + 1, (state.below?.index ?: 0) + 1,
-                    ),
-                    fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
-                )
-                Line(stringResource(UiR.string.studio_seam_source), state.source)
-                Line(stringResource(UiR.string.studio_seam_target), state.target.ifBlank { "—" })
-                Line(
-                    stringResource(UiR.string.studio_seam_state),
-                    when {
-                        unit.accepted -> stringResource(UiR.string.studio_seam_accepted)
-                        unit.failed != null -> unit.failed.orEmpty()
-                        else -> stringResource(UiR.string.studio_seam_ready)
-                    },
-                )
-                if (unit.failed != null && !unit.accepted) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                        TextAction(stringResource(UiR.string.action_retry), onClick = vm::retry)
-                        TextAction(stringResource(UiR.string.studio_page_ignore), Tokens.InkSoft, onClick = vm::accept)
-                    }
+        }
+        if (!state.loaded) {
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = Tokens.Ink) }
+            return@Column
+        }
+        val unit = state.unit
+        if (unit == null) {
+            Text(
+                stringResource(UiR.string.studio_seam_gone), fontSize = 13.sp, color = Tokens.InkSoft,
+                modifier = Modifier.padding(16.dp),
+            )
+            return@Column
+        }
+        // The two pictures, side by side as a choice rather than as two half-width pictures: the join is one element, and
+        // what changes between the two is whether the line is on it.
+        Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            PictureTab(stringResource(UiR.string.studio_seam_before), !showAfter) { showAfter = false }
+            PictureTab(stringResource(UiR.string.studio_seam_after), showAfter) { showAfter = true }
+        }
+        ZoomableUnit(
+            unit = unit,
+            bitmap = if (showAfter) state.after else state.before,
+            composing = showAfter && state.composing,
+            modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 420.dp).padding(12.dp),
+        )
+        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(
+                stringResource(
+                    UiR.string.studio_seam_between, (state.above?.index ?: 0) + 1, (state.below?.index ?: 0) + 1,
+                ),
+                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
+            )
+            Line(stringResource(UiR.string.studio_seam_source), state.source)
+            Line(stringResource(UiR.string.studio_seam_target), state.target.ifBlank { "—" })
+            Line(
+                stringResource(UiR.string.studio_seam_state),
+                when {
+                    unit.accepted -> stringResource(UiR.string.studio_seam_accepted)
+                    unit.failed != null -> unit.failed.orEmpty()
+                    else -> stringResource(UiR.string.studio_seam_ready)
+                },
+            )
+            if (unit.failed != null && !unit.accepted) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    TextAction(stringResource(UiR.string.action_retry), onClick = vm::retry)
+                    TextAction(stringResource(UiR.string.studio_page_ignore), Tokens.InkSoft, onClick = vm::accept)
                 }
             }
+        }
+    }
+}
+
+/** Which of the two pictures is showing: a small pill, in the unit's own cool colour. */
+@Composable
+private fun PictureTab(label: String, selected: Boolean, onClick: () -> Unit) {
+    val shape = RoundedCornerShape(8.dp)
+    Box(
+        Modifier.clip(shape)
+            .background(if (selected) Tokens.SeamTint else Tokens.Bg)
+            .border(1.dp, if (selected) Tokens.SkyDeep.copy(alpha = 0.6f) else Tokens.InkSoft.copy(alpha = 0.25f), shape)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 6.dp),
+    ) {
+        Text(
+            label, fontSize = 12.sp, fontFamily = Jakarta, fontWeight = FontWeight.W600,
+            color = if (selected) Tokens.Ink else Tokens.InkSoft,
+        )
     }
 }
 
@@ -210,16 +296,12 @@ private fun Line(label: String, value: String) {
     }
 }
 
-/** The unit's crop, under two fingers: pinch to zoom, drag to move, and a double tap to put it back. */
+/** The unit's crop, under two fingers: pinch to zoom, drag to move. The same box for both pictures, so they can be compared. */
 @Composable
-private fun ZoomableUnit(unit: SeamRow, above: File?, below: File?, modifier: Modifier = Modifier) {
+private fun ZoomableUnit(unit: SeamRow, bitmap: Bitmap?, composing: Boolean, modifier: Modifier = Modifier) {
     var scale by remember(unit.id) { mutableStateOf(1f) }
     var offsetX by remember(unit.id) { mutableStateOf(0f) }
     var offsetY by remember(unit.id) { mutableStateOf(0f) }
-    val bitmap by produceState(SeamThumbs.cached(unit, above, below), unit, above, below) {
-        value = SeamThumbs.cached(unit, above, below)
-            ?: if (above != null && below != null) withContext(Dispatchers.IO) { SeamThumbs.load(unit, above, below, 1024) } else null
-    }
     Box(
         modifier.clip(RoundedCornerShape(12.dp)).background(Tokens.SeamTint)
             .pointerInput(unit.id) {
@@ -231,13 +313,15 @@ private fun ZoomableUnit(unit: SeamRow, above: File?, below: File?, modifier: Mo
             },
         contentAlignment = Alignment.Center,
     ) {
-        bitmap?.let {
+        if (bitmap != null) {
             Image(
-                it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit,
+                bitmap.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize().graphicsLayer {
                     scaleX = scale; scaleY = scale; translationX = offsetX; translationY = offsetY
                 },
             )
-        } ?: Box(Modifier.size(0.dp))
+        } else if (composing) {
+            CircularProgressIndicator(color = Tokens.Ink, modifier = Modifier.size(28.dp))
+        }
     }
 }
