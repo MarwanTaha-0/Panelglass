@@ -1382,7 +1382,7 @@ class StudioTranslator @Inject constructor(
             // A unit whose crop had no text, on a page with nothing else, is the page's unfinished item - not a page
             // answered as it came.
             val missing = unit != null && stored == null && unitRegion == null
-            if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty())
+            if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty(), nextPage)
             return PageResult(withSeamPair(context, pair, context.size), fromCache = false, unitMissing = missing)
         }
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
@@ -1483,7 +1483,7 @@ class StudioTranslator @Inject constructor(
         // After the save, never before: saving a page's translation clears its failure, so a failure recorded first would
         // be wiped by the very save that says the page is translated. The page keeps its lines and stops claiming to be
         // finished, which is what puts it in the unfinished pages.
-        if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty())
+        if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty(), nextPage)
         val context = contextOf(saved).ifEmpty { prior }
         return PageResult(withSeamPair(context, seamPair, context.size), fromCache, unitMissing = missing)
     }
@@ -1518,12 +1518,12 @@ class StudioTranslator @Inject constructor(
 
     private suspend fun recordUnitMissing(
         page: StudioPage, cfg: TranslateConfig, unit: SeamPageWork?, unitId: String, sourceText: String,
+        below: StudioPage?,
     ) {
         repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, SEAM_NOT_READ)))
         repo.getPage(page.id)?.let { latest -> repo.updatePage(latest.copy(stages = latest.stages - StudioStage.TRANSLATED)) }
         // The unit itself, where a list can read it: which two pages, which box, and the line it was meant to carry -
         // a unit with no layer has nowhere else to keep that.
-        val below = nextPage
         if (unit != null && below != null) {
             runCatching {
                 repo.recordSeamFailure(
