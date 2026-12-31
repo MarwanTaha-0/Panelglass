@@ -358,6 +358,51 @@ class SeamPageWiringTest {
     }
 
     /**
+     * A balloon carries its lettering at any length: two characters inside one are still the unit's line.
+     *
+     * The floor that keeps a stray mark from being a unit is about a line no balloon holds, and it is applied where the
+     * balloons are known - here, in the read pass - not at the join.
+     */
+    @Test fun aBalloonCarriesTwoLetters() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        repo.addBubble(
+            Bubble(
+                pageId = first.id, order = 0, kind = RegionKind.ENCLOSED,
+                polygon = listOf(
+                    Pt(5f, 5f), Pt(65f, 5f), Pt(65f, 45f), Pt(5f, 45f),
+                ),
+                region = TextRegion(bbox = IntRect(5, 5, 65, 45), kind = RegionKind.ENCLOSED, text = ""),
+            ),
+        )
+        val stages = SeamStages(ocrText = "はい")
+
+        val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second)
+
+        val layer = SeamLayers(repo.files).read(first.file).single()
+        assertEquals("the balloon's two characters are the unit's line", "はい", layer.source)
+        assertFalse("the unit is not an unfinished item", answer.unitMissing)
+    }
+
+    /**
+     * A line no balloon holds is left on its page when it is too short to be read as one.
+     *
+     * The unit is not built, nothing is sent for it, and the run does not record it as a unit that was asked and came
+     * back empty: the page keeps its box, and the log says why.
+     */
+    @Test fun aShortLineNoBalloonHoldsIsLeftOnItsPage() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val stages = SeamStages(ocrText = "はい！")
+
+        val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second)
+
+        assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+        assertFalse("it is not an unfinished page", answer.unitMissing)
+        assertFalse("and not a unit that came back empty", answer.unitEmpty)
+    }
+
+    /**
      * A crop the OCR finds nothing in is a unit with no line, never an empty one sent to the engine.
      *
      * Nothing legible came off the crop, so there is no line to carry: the page is finished as it is, and it is not one
