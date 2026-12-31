@@ -382,10 +382,13 @@ object SeamDetector {
     }
 
     /**
-     * The page's own background: the median luminance of the two strips, sampled so it costs nothing.
+     * The page's own paper: the bright end of the luminances in the two strips, sampled so it costs nothing.
      *
-     * A median rather than a mean, because a page that is half black bubble would drag a mean into the middle of
-     * nothing and the estimate has to be one of the two colours that are actually there.
+     * The module's model is dark ink on light paper, and the background is what a pixel is measured against to decide
+     * whether it is ink at all. A median over the samples answers with whatever most of the strip is: on a strip that is
+     * mostly a dark panel it answers dark, every light pixel then reads as ink, and the mask comes out inverted - the
+     * panel's paper marked and its lettering not. The bright end is the paper whatever the panel over it is doing, and on
+     * a page that is mostly paper the two answers are the same one.
      */
     internal fun background(above: EdgeImage, below: EdgeImage): Int {
         val step = 4
@@ -401,7 +404,7 @@ object SeamDetector {
         }
         if (samples.isEmpty()) return 0
         samples.sort()
-        return samples[samples.size / 2]
+        return samples[(samples.size * 9) / 10]
     }
 
     /** The band for one pair, for the tests that measure C1 on its own. */
