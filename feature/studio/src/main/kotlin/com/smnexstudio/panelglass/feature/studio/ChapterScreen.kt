@@ -1,11 +1,13 @@
 package com.smnexstudio.panelglass.feature.studio
 
 import android.Manifest
+import android.graphics.Bitmap
 import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -51,7 +53,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -110,6 +115,7 @@ import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -533,6 +539,8 @@ fun ChapterScreen(
                         onClick = {
                             if (sel == null) onReview(c.id, pages.indexOfFirst { it.id == entry.hostPageId }.coerceAtLeast(0))
                         },
+                        aboveFile = pages.firstOrNull { it.id == entry.hostPageId }?.let { vm.file(it.file) },
+                        belowFile = pages.firstOrNull { it.id == entry.belowPageId }?.let { vm.file(it.file) },
                         onRetry = { vm.retryUnit(entry) }.takeIf { sel == null },
                         onIgnore = { vm.acceptUnit(entry) }.takeIf { sel == null },
                     )
@@ -624,6 +632,7 @@ private fun stageLabel(p: StudioPage, currentClean: Boolean): Pair<String, Boole
 @Composable
 internal fun SeamTile(
     unit: SeamRow, above: StudioPage?, below: StudioPage?, onClick: () -> Unit = {},
+    aboveFile: File? = null, belowFile: File? = null,
     onRetry: (() -> Unit)? = null, onIgnore: (() -> Unit)? = null,
 ) {
     val shape = RoundedCornerShape(10.dp)
@@ -631,6 +640,8 @@ internal fun SeamTile(
     // the cell is. The line and the frame are the theme's own cool accent, so all eight palettes keep the same reading.
     val tint = Tokens.SeamTint
     val edge = Tokens.SkyDeep
+    val targetPx = with(LocalDensity.current) { 104.dp.roundToPx() }
+    val thumb = rememberSeamThumb(unit, aboveFile, belowFile, targetPx)
     // Where the cut sits in the band: the strip on the tile is the join, not a rule drawn across the middle.
     val cut = if (unit.bandRows > 0) (unit.seamRow.toFloat() / unit.bandRows).coerceIn(0.08f, 0.92f) else 0.5f
     Column {
@@ -640,6 +651,14 @@ internal fun SeamTile(
                 .border(1.dp, edge.copy(alpha = 0.55f), shape)
                 .clickable(onClick = onClick),
         ) {
+            // The element the join cut, out of the two pages it was cut from. The tint stays behind it, so a crop that
+            // cannot be decoded leaves a cell that still reads as a unit and not as a hole.
+            thumb?.let {
+                Image(
+                    it.asImageBitmap(), contentDescription = null, contentScale = ContentScale.Crop,
+                    modifier = Modifier.matchParentSize(),
+                )
+            }
             Canvas(Modifier.fillMaxSize()) {
                 val y = size.height * cut
                 drawLine(edge, Offset(0f, y), Offset(size.width, y), strokeWidth = 2f)
@@ -677,6 +696,25 @@ internal fun SeamTile(
             }
         }
     }
+}
+
+/**
+ * The unit's crop, decoded off the main thread and kept while the cell is on screen.
+ *
+ * The cache is the one that survives scrolling: [SeamThumbs] keys a picture on the unit, its box and both files as the
+ * disk reports them, so a page replaced in place is a new picture and a cell that comes back costs nothing.
+ */
+@Composable
+private fun rememberSeamThumb(unit: SeamRow, above: File?, below: File?, targetPx: Int): Bitmap? {
+    val bmp by produceState(SeamThumbs.cached(unit, above, below), unit, above, below, targetPx) {
+        value = SeamThumbs.cached(unit, above, below)
+            ?: if (above != null && below != null) {
+                withContext(Dispatchers.IO) { SeamThumbs.load(unit, above, below, targetPx) }
+            } else {
+                null
+            }
+    }
+    return bmp
 }
 
 /**

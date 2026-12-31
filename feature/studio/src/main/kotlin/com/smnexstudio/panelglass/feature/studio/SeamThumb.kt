@@ -1,0 +1,153 @@
+package com.smnexstudio.panelglass.feature.studio
+
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.BitmapRegionDecoder
+import android.graphics.Canvas
+import android.graphics.Paint
+import android.graphics.Rect
+import android.util.LruCache
+import com.smnexstudio.panelglass.core.model.SeamRow
+import java.io.File
+import kotlin.math.max
+
+/**
+ * The picture a seam unit's cell draws: the element the join cut, cut out of the two pages it was cut from.
+ *
+ * The unit's line is one element spread across two files, so the crop is two regions - the bottom of the page above and
+ * the top of the page below - joined at the seam row and then narrowed to the unit's own box with a small margin around
+ * it. That is what makes a cell readable at a tile's size: the band's two full strips say nothing about the bubble, and
+ * the box says everything.
+ *
+ * Decoded with [BitmapRegionDecoder] so the rest of each page is never decoded, at a sample size chosen for the tile and
+ * never finer than it. Both decoders are closed before returning, and a format that refuses region decoding falls back
+ * to an ordinary downscaled decode of the page rather than drawing nothing.
+ *
+ * Cached in memory by [keyOf]: the unit's own id and box, and both files as the disk reports them, so a page replaced in
+ * place is a new picture and a cell scrolled away and back costs nothing.
+ */
+internal object SeamThumbs {
+    /** The margin around the unit's box, in band pixels: enough for the bubble's own edge, not enough to bring a neighbour. */
+    private const val MARGIN_PX = 10
+
+    private val cache = object : LruCache<String, Bitmap>(24 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount
+    }
+
+    /** The cached picture for this unit, if it is still the picture of these files. */
+    fun cached(unit: SeamRow, above: File?, below: File?): Bitmap? =
+        if (above == null || below == null) null else cache.get(keyOf(unit, above, below))
+
+    /**
+     * The unit's crop, decoded now. [targetPx] is the cell's width in pixels: the sample size is chosen for it, so a
+     * 4000-pixel-wide page costs what the cell shows and not what the file holds.
+     */
+    fun load(unit: SeamRow, above: File, below: File, targetPx: Int): Bitmap? {
+        val key = keyOf(unit, above, below)
+        cache.get(key)?.let { return it }
+        val bitmap = runCatching { decode(unit, above, below, targetPx) }.getOrNull() ?: return null
+        cache.put(key, bitmap)
+        return bitmap
+    }
+
+    /** What makes this picture this picture: the unit, its box, and both files as they are now. */
+    fun keyOf(unit: SeamRow, above: File, below: File): String =
+        "${unit.id}:${unit.unitId}:${unit.boxLeft},${unit.boxTop},${unit.boxRight},${unit.boxBottom}:" +
+            "${above.path}@${above.lastModified()}:${below.path}@${below.lastModified()}"
+
+    private fun decode(unit: SeamRow, above: File, below: File, targetPx: Int): Bitmap? {
+        if (!above.isFile || !below.isFile) return null
+        val left = (unit.boxLeft - MARGIN_PX).coerceAtLeast(0)
+        val top = (unit.boxTop - MARGIN_PX).coerceAtLeast(0)
+        val right = (unit.boxRight + MARGIN_PX).coerceAtMost(unit.bandWidth)
+        val bottom = (unit.boxBottom + MARGIN_PX).coerceAtMost(unit.bandRows)
+        if (right <= left || bottom <= top) return null
+        val seam = unit.seamRow.coerceIn(0, unit.bandRows)
+        // The box split at the seam: the rows above it are the page above's bottom, the rows below are the page below's
+        // top. Either half may be empty - a box that sits entirely on one side of the join - and the other half alone is
+        // then the picture.
+        val aboveRows = (minOf(bottom, seam) - top).coerceAtLeast(0)
+        val belowRows = (bottom - maxOf(top, seam)).coerceAtLeast(0)
+        val width = right - left
+        val out = Bitmap.createBitmap(width, aboveRows + belowRows, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(out)
+        var drew = false
+        if (aboveRows > 0) {
+            val y = unit.abovePageHeight - seam + top
+            val part = region(above, Rect(left, y, right, y + aboveRows), width, aboveRows, targetPx)
+            if (part != null) {
+                canvas.drawBitmap(part, Rect(0, 0, part.width, part.height), Rect(0, 0, width, aboveRows), Paint(Paint.FILTER_BITMAP_FLAG))
+                part.recycle()
+                drew = true
+            }
+        }
+        if (belowRows > 0) {
+            val y = maxOf(top, seam) - seam
+            val part = region(below, Rect(left, y, right, y + belowRows), width, belowRows, targetPx)
+            if (part != null) {
+                canvas.drawBitmap(
+                    part, Rect(0, 0, part.width, part.height),
+                    Rect(0, aboveRows, width, aboveRows + belowRows), Paint(Paint.FILTER_BITMAP_FLAG),
+                )
+                part.recycle()
+                drew = true
+            }
+        }
+        if (!drew) {
+            out.recycle()
+            return null
+        }
+        return out
+    }
+
+    /**
+     * One region of one page at a sample size chosen for [targetPx], or the whole page downscaled when this format will
+     * not give a region: a wrong-looking thumbnail is worse than none, and a missing one is worse than a coarse one.
+     */
+    private fun region(file: File, rect: Rect, width: Int, height: Int, targetPx: Int): Bitmap? {
+        val sample = sampleFor(width, targetPx)
+        val decoder = try {
+            @Suppress("DEPRECATION")
+            BitmapRegionDecoder.newInstance(file.absolutePath, false)
+        } catch (e: Exception) {
+            null
+        }
+        if (decoder != null) {
+            try {
+                val bounds = Rect(rect.left, rect.top, rect.right, rect.bottom)
+                if (bounds.right > decoder.width) bounds.right = decoder.width
+                if (bounds.bottom > decoder.height) bounds.bottom = decoder.height
+                if (bounds.left >= bounds.right || bounds.top >= bounds.bottom) return null
+                val options = BitmapFactory.Options().apply { inSampleSize = sample }
+                return decoder.decodeRegion(bounds, options)
+            } catch (e: Exception) {
+                // A format that will not give a region: the whole page, downscaled, and the same rect cut out of it.
+            } finally {
+                decoder.recycle()
+            }
+        }
+        val whole = runCatching {
+            BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+        }.getOrNull() ?: return null
+        val scaled = Rect(rect.left / sample, rect.top / sample, rect.right / sample, rect.bottom / sample)
+        if (scaled.left >= scaled.right || scaled.top >= scaled.bottom) {
+            whole.recycle()
+            return null
+        }
+        scaled.left = scaled.left.coerceIn(0, whole.width - 1)
+        scaled.top = scaled.top.coerceIn(0, whole.height - 1)
+        scaled.right = scaled.right.coerceIn(scaled.left + 1, whole.width)
+        scaled.bottom = scaled.bottom.coerceIn(scaled.top + 1, whole.height)
+        return runCatching { Bitmap.createBitmap(whole, scaled.left, scaled.top, scaled.width(), scaled.height()) }
+            .also { whole.recycle() }
+            .getOrNull()
+    }
+
+    /** The largest power of two that still leaves the crop at least [targetPx] wide. */
+    private fun sampleFor(width: Int, targetPx: Int): Int {
+        if (targetPx <= 0) return 1
+        var sample = 1
+        while (width / (sample * 2) >= targetPx) sample *= 2
+        return sample
+    }
+}
