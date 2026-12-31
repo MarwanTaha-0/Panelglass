@@ -35,6 +35,7 @@ import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
+import com.smnexstudio.panelglass.core.ocr.seam.SeamAmbiguity
 import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
 import com.smnexstudio.panelglass.core.ocr.seam.SeamCrossingInk
 import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
@@ -118,8 +119,17 @@ class SeamPageWiringTest {
      * One boundary's seams. [ambiguous] is a boundary with more than one crossing, whose verdict is asked after the read
      * pass; [cut] is that answer, and null is a boundary nothing answered.
      */
+    /**
+     * A chapter with one boundary, answered as the test says it was.
+     *
+     * [why] is the reason the plan recorded, and it is not optional in production: the pass reads the answer as a
+     * reason, so a boundary judged with no reason is a balloon's - the safe direction - and a test that means art has to
+     * say which reason it is modelling. [cut] alone is not enough to say it, because a cut and a balloon's lettering are
+     * both `true`.
+     */
     private fun seams(
         page: StudioPage, below: StudioPage, tight: IntRect, ambiguous: Boolean = false, cut: Boolean? = null,
+        why: SeamAmbiguity.Why? = null,
     ): StudioTranslator.ChapterSeams {
         val band = SeamBandGeometry(width = 200, rows = 40, seamRowInBand = 20, abovePageHeight = 300)
         val unit = SeamUnit(
@@ -136,7 +146,7 @@ class SeamPageWiringTest {
             ),
             ignores = mapOf(0 to listOf(tight), 1 to listOf(tight)),
         )
-        cut?.let { plan.judge(0, it) }
+        cut?.let { plan.judge(0, it, why = why) }
         return StudioTranslator.ChapterSeams(plan, mapOf(0 to IntArray(200 * 40)), mapOf(0 to setOf(0), 1 to setOf(0)))
     }
 
@@ -184,7 +194,8 @@ class SeamPageWiringTest {
         val stages = SeamStages(answer = Reading(text = "ごめん", source = "ごめん"))
 
         val answer = translator(stages).translatePage(
-            first, config(), emptyList(), seams(first, second, tight, ambiguous = true, cut = true), 0, second,
+            first, config(), emptyList(),
+            seams(first, second, tight, ambiguous = true, cut = true, why = SeamAmbiguity.Why.CONTAINER), 0, second,
         )
 
         assertEquals("the unit rode the page's own call", 1, stages.seamCalls)
@@ -396,7 +407,11 @@ class SeamPageWiringTest {
         val stages = SeamStages(ocrText = "ごめんなさい")
 
         val answer = translator(stages)
-            .translatePage(first, textConfig(), emptyList(), seams(first, second, tight, ambiguous = false, cut = false), 0, second)
+            .translatePage(
+                first, textConfig(), emptyList(),
+                seams(first, second, tight, ambiguous = false, cut = false, why = SeamAmbiguity.Why.LENGTH_SKIP),
+                0, second,
+            )
 
         val layer = SeamLayers(repo.files).read(first.file).single()
         assertEquals("the unit's line is carried", "ごめんなさい", layer.source)
@@ -424,7 +439,11 @@ class SeamPageWiringTest {
         val stages = SeamStages(ocrText = "はい！")
 
         val answer = translator(stages)
-            .translatePage(first, textConfig(), emptyList(), seams(first, second, tight, ambiguous = false, cut = false), 0, second)
+            .translatePage(
+                first, textConfig(), emptyList(),
+                seams(first, second, tight, ambiguous = false, cut = false, why = SeamAmbiguity.Why.LENGTH_SKIP),
+                0, second,
+            )
 
         assertTrue("nothing was stored for the unit", SeamLayers(repo.files).read(first.file).isEmpty())
         assertFalse("a refused unit does not hold the chapter open", answer.unitMissing)
@@ -445,7 +464,10 @@ class SeamPageWiringTest {
         val stages = SeamStages(ocrText = "はい！")
 
         val answer = translator(stages)
-            .translatePage(first, textConfig(), emptyList(), seams(first, second, tight, ambiguous = true, cut = false), 0, second)
+            .translatePage(
+                first, textConfig(), emptyList(),
+                seams(first, second, tight, ambiguous = true, cut = false, why = SeamAmbiguity.Why.LENGTH_SKIP), 0, second,
+            )
 
         assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
         assertFalse("it is not an unfinished page", answer.unitMissing)
