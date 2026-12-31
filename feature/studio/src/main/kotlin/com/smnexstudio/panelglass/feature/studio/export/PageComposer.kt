@@ -142,7 +142,10 @@ class RenderedPageComposer @Inject constructor(
             // a translation the reader did not ask for drawn over it.
             if (layer.tgt.isNotEmpty() && layer.tgt != tgt.code) continue
             // The rows of the band this page draws: up to the seam above it, from the seam below it.
-            val bandRows = layer.bandRows.coerceAtLeast(1)
+            // The band is cut out of the two pages, so it cannot be taller than both of them together: a file that says
+            // otherwise is not a band, and the bitmap it asked for was allocated at whatever size it named.
+            val tallest = maxOf(layer.abovePageHeight, pageH).coerceAtLeast(1) * 2
+            val bandRows = layer.bandRows.coerceIn(1, tallest)
             val rows = layer.rows.coerceAtLeast(0)
             if (rows <= 0) continue
             val band = Bitmap.createBitmap(pageW, bandRows, Bitmap.Config.ARGB_8888)
