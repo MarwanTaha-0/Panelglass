@@ -1632,7 +1632,7 @@ class StudioTranslator @Inject constructor(
             // changed with the engine the chapter happened to use.
             val read = readUnitText(crop, unit, cfg)
             val held = judgedInABalloon(place, seams)
-            val letters = read?.count { it.isLetterOrDigit() } ?: 0
+            val letters = read?.let { SeamAmbiguity.lettersIn(it) } ?: 0
             // A line no balloon holds is a unit only when it is long enough to be read as one. A balloon's lettering is
             // carried at any length, and the floor lives here rather than at the join because this is the pass that
             // knows the balloons. The unit is left on its page: nothing is sent for it, and the run says so instead of
@@ -1700,7 +1700,7 @@ class StudioTranslator @Inject constructor(
                 carriedRefused += c.hostPlace
                 return@mapNotNull null
             }
-            val letters = line.count { it.isLetterOrDigit() }
+            val letters = SeamAmbiguity.lettersIn(line)
             if (!c.held && letters < SEAM_MIN_LETTERS_OUTSIDE_BALLOON) {
                 RunLog.add("seam: carried unit ${c.unitId} outside a balloon reads $letters letter(s): left on its page")
                 carriedRefused += c.hostPlace
@@ -2046,8 +2046,9 @@ class StudioTranslator @Inject constructor(
             // A region the engine reads from its crop carries a filler for its text, and the filler is a word: counting
             // it would make every unread region look like lettering worth carrying. Unread is no letters at all.
             // Digits count and spaces and punctuation do not: a bubble of "42" says something, a bubble of "?!" does not.
-            val letters = if (region.unread || region.unreadable) 0 else region.text.count { it.isLetterOrDigit() }
-            SeamAmbiguity.Detected(region.kind, region.bbox, region.container, letters)
+            val unread = region.unread || region.unreadable
+            val letters = if (unread) 0 else SeamAmbiguity.lettersIn(region.text)
+            SeamAmbiguity.Detected(region.kind, region.bbox, region.container, letters, unknown = unread)
         }
     }
 

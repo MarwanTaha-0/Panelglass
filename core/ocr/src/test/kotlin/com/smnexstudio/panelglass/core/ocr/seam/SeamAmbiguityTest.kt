@@ -224,4 +224,30 @@ class SeamAmbiguityTest {
             "the middle of the crossing is inside the box",
         )
     }
+
+    /**
+     * The count is letters and digits, and nothing else: the one rule every site counts by.
+     *
+     * "CAPTAIN..." is seven - the dots are not letters - and "P!" is one, which is the whole reason a misread question
+     * mark is not a line. A count of nothing is a line of punctuation, and an unknown count is not a count of nothing.
+     */
+    @Test
+    fun theLetterCountIsLettersAndDigits() {
+        assertEquals(7, SeamAmbiguity.lettersIn("CAPTAIN..."))
+        assertEquals(1, SeamAmbiguity.lettersIn("P!"))
+        assertEquals(0, SeamAmbiguity.lettersIn("……！！……"))
+        assertEquals(4, SeamAmbiguity.lettersIn("12 34"))
+        assertEquals(3, SeamAmbiguity.lettersIn("はい！"))
+    }
+
+    /** A region the reader could not read is unknown, not empty: the boundary builds. */
+    @Test
+    fun anUnknownCountBuilds() {
+        val unknown = SeamAmbiguity.Detected(
+            RegionKind.CAPTION, IntRect(40, 186, 110, 200), null, letters = 0, unknown = true,
+        )
+        val decision = SeamAmbiguity.decide(work(SeamCrossingInk(IntRect(50, 186, 90, 200))), listOf(unknown), emptyList(), false)
+        assertTrue(decision.cut, "an unreadable region is not a region of nothing")
+        assertEquals(SeamAmbiguity.Why.LENGTH_PASS, decision.why)
+    }
 }

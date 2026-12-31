@@ -25,6 +25,14 @@ data class SeamCrossingInk(val rect: IntRect, val pixels: IntArray = IntArray(0)
 object SeamAmbiguity {
 
     /**
+     * The letters in a region's text, by the one rule the whole seam pass counts by: letters and digits, nothing else.
+     *
+     * "CAPTAIN..." is seven, "P!" is one, and a line of punctuation is nothing however long it is drawn. One definition,
+     * because the same number is asked in three places and they have to agree.
+     */
+    fun lettersIn(text: String): Int = text.count { it.isLetterOrDigit() }
+
+    /**
      * One box the page's reader found: the kind it gave it, its text box, and the balloon around that text when it found
      * one. A balloon whose text neither half could read has no text box worth the name and only its container survives,
      * so the container is what the crossing is measured against.
@@ -35,6 +43,13 @@ object SeamAmbiguity {
         val container: IntRect? = null,
         /** The letters the reader got out of it: spaces and punctuation are not letters, and a sound effect has few. */
         val letters: Int = 0,
+        /**
+         * The reader could not read this region at all, so its letter count is unknown rather than zero.
+         *
+         * Unknown is not "no letters": a region nothing could read is the case where a count of zero would refuse a line
+         * the app never had a chance to see. It builds.
+         */
+        val unknown: Boolean = false,
     ) {
         /** The space the run will letter or erase: the balloon when there is one, the text box otherwise. */
         val space: IntRect get() = container ?: box
@@ -140,7 +155,9 @@ object SeamAmbiguity {
         // The count is the largest single region's, never their sum: the seam cuts the line itself, so each page may hold
         // a fragment of the same line, and adding the two would count one line twice. Digits count, spaces and
         // punctuation do not, so a region of "?!" is a region of nothing and carries nothing outside a balloon.
-        val pass = count >= MIN_LETTERS_ON_THE_ART
+        // An unreadable region is unknown, not empty: it builds, because a count of zero from a reader that read nothing
+        // is not evidence about the line.
+        val pass = holders.any { it.unknown } || count >= MIN_LETTERS_ON_THE_ART
         return Decision(pass, if (pass) Why.LENGTH_PASS else Why.LENGTH_SKIP, count, holders.size)
     }
 
