@@ -1639,7 +1639,11 @@ class StudioTranslator @Inject constructor(
             // recording a unit that carries nothing. A crop the reader found nothing legible in does not reach this test
             // at all - it has no line to refuse - and takes the page's empty answer instead.
             val floor = if (held) SEAM_MIN_LETTERS_IN_A_BALLOON else SEAM_MIN_LETTERS_OUTSIDE_BALLOON
-            val refused = read != null && letters < floor
+            // A crop the reader found nothing legible in has no letters, and no letters is the bottom of the ladder: it is
+            // refused like any other line under the floor, on every engine and whether or not the page has a bubble of
+            // its own. Read as "no line" instead, a text engine would leave the page unfinished for a unit it never sent,
+            // and a picture engine would send the empty crop and pay for it.
+            val refused = letters < floor
             // Exposure, not a guard. The reader can turn art into a line, and a boundary whose line no balloon holds is
             // where that line would be invented. Every boundary the plan answered is recorded with the reason it was
             // answered on, the letters its crop gave back and what became of it, so a run on real pages leaves a
@@ -1701,6 +1705,7 @@ class StudioTranslator @Inject constructor(
                 // either: left in the book it would be read again on every page of the chapter and never answered.
                 RunLog.add("seam: carried unit ${c.unitId} has no legible text: it leaves the book")
                 carriedRefused += c.hostPlace
+                dropCarriedUnit(c)
                 return@mapNotNull null
             }
             val letters = SeamAmbiguity.lettersIn(line)
@@ -1708,6 +1713,7 @@ class StudioTranslator @Inject constructor(
             if (letters < floor) {
                 RunLog.add("seam: carried unit ${c.unitId} reads $letters letter(s) under a floor of $floor: left on its page")
                 carriedRefused += c.hostPlace
+                dropCarriedUnit(c)
                 return@mapNotNull null
             }
             c to line
@@ -1731,6 +1737,9 @@ class StudioTranslator @Inject constructor(
             val empty = unit != null && !refusedShort && stored == null && unitRegion == null
             return PageResult(
                 withSeamPair(context, pair, context.size), fromCache = false, unitMissing = false, unitEmpty = empty,
+                // A page with nothing of its own still carries the units of the pages before it, and one refused here is
+                // refused for the chapter: left out, the unit stays in the book and is read again on every empty page.
+                carriedRefused = carriedRefused,
             )
         }
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
@@ -1908,6 +1917,20 @@ class StudioTranslator @Inject constructor(
      * Null when the page hosts no unit, when its box was dropped for a merge on the page below, or when there is no page
      * below it - there is nothing to carry then, and the chapter's own record already says what became of it.
      */
+    /**
+     * A carried unit the reading page refuses: it leaves the book, and the page it came from stops being unfinished for it.
+     *
+     * The host recorded a unit with no line and the chapter was held open for it. Nothing legible came off the crop on the
+     * page that carried it either, and it will not on the next page: the unit is one the chapter is owed nothing for, so
+     * its row goes and the failure the host recorded goes with it. A unit he answered for by hand stays where he put it.
+     */
+    private suspend fun dropCarriedUnit(c: SeamCarry) {
+        runCatching {
+            repo.forgetSeamUnit(c.hostPage.id, c.belowPage.id, c.unitId)
+            repo.clearPageFailure(c.hostPage.id, StudioStage.TRANSLATED)
+        }.onFailure { RunLog.add("seam: carried unit ${c.unitId} could not be dropped (${it.javaClass.simpleName})") }
+    }
+
     private fun carryOf(page: StudioPage, below: StudioPage?, seams: ChapterSeams?, place: Int): SeamCarry? {
         if (seams == null || below == null || place < 0 || place in seams.dropped) return null
         val work = seams.plan.workFor(place) ?: return null

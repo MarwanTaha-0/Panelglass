@@ -1020,6 +1020,14 @@ class StudioRepository @Inject constructor(
     suspend fun recordPageFailure(pageId: Long, reason: String) = dao.markPageFailed(pageId, reason)
 
     /**
+     * Takes one page's failure off and puts [stage] back: a page that was unfinished for a join the chapter then found
+     * nothing legible in is finished, and says so rather than staying in the unfinished pages for a unit that left.
+     */
+    suspend fun clearPageFailure(pageId: Long, stage: StudioStage) = db.withTransaction {
+        dao.page(pageId)?.let { dao.updatePage(it.copy(failed = null, stages = it.stages + stage)) }
+    }
+
+    /**
      * Takes [stages] (and any failure) off every page of [chapterId] at once, in one transaction: a Translate again
      * marks the whole chapter to be done again before it starts, so a run cut short carries the redo on.
      */

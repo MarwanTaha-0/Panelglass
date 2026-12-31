@@ -115,9 +115,9 @@ object SeamOwnership {
      * written down for it to use.
      *
      * It is not the only four in the seam pass: [SeamAmbiguity.MIN_LETTERS_ON_THE_ART] is the same number for the same
-     * rule at the ambiguity judgement, and the characters are counted in three places - this constant's users, the
-     * judgement's own count, and the read pass' `count { it.isLetterOrDigit() }`. They agree by construction today and
-     * nothing enforces it; a change to one is a change to all three.
+     * rule at the ambiguity judgement. The count itself is one function, [SeamAmbiguity.lettersIn], and every place that
+     * asks how many letters a line has goes through it: the judgement, the read pass and the carried units. A change to
+     * the count is a change in one place; a change to either four is a change to both.
      */
     const val MIN_UNIT_CHARS = 4
 

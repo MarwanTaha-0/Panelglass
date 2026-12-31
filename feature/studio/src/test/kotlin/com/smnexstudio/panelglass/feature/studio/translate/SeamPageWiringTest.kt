@@ -505,10 +505,11 @@ class SeamPageWiringTest {
     }
 
     /**
-     * A crop the OCR finds nothing in is a unit with no line, never an empty one sent to the engine.
+     * A crop the OCR finds nothing in is a unit with no line: nothing is asked for it and the page is finished.
      *
-     * Nothing legible came off the crop, so there is no line to carry: the page is finished as it is, and it is not one
-     * of the run's unfinished pages for a join that has nothing to translate.
+     * It used to be read as a unit that came back with nothing. At Marwan's decision (31 December, 6:53 PM) a crop of no
+     * letters is the bottom of the ladder, which is a refusal like any other line under the floor - so it is not a unit
+     * that came back empty either, because nothing was ever asked for it.
      */
     @Test fun aCropWithNoLegibleTextLeavesThePageFinished() = runBlocking<Unit> {
         val (first, second) = chapter()
@@ -518,8 +519,60 @@ class SeamPageWiringTest {
         val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second)
 
         assertFalse("the unit is not an unfinished item", answer.unitMissing)
-        assertTrue("and the run knows it carried nothing", answer.unitEmpty)
+        assertFalse("and it is not a unit that came back with nothing: nothing was asked", answer.unitEmpty)
         assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+    /**
+     * The same empty crop on a page that has a bubble: the page finishes, and nothing is recorded against it.
+     *
+     * This is the case the floor used to miss. A page with something to translate takes the ordinary path, and there the
+     * refusal was written as "the unit never came back" - which held the whole chapter open for a join nothing was owed
+     * on. The page has a bubble of its own so the ordinary path is the one being read.
+     */
+    @Test fun aPageWithABubbleAndAnUnreadableCropIsFinished() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        repo.addBubble(
+            Bubble(
+                pageId = first.id, order = 0, kind = RegionKind.ENCLOSED,
+                polygon = listOf(Pt(5f, 5f), Pt(65f, 5f), Pt(65f, 45f), Pt(5f, 45f)),
+                region = TextRegion(bbox = IntRect(5, 5, 65, 45), kind = RegionKind.ENCLOSED, text = "ごめん"),
+            ),
+        )
+        val stages = SeamStages(ocrText = "")
+
+        val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second)
+
+        assertFalse("the page is not unfinished for a unit nothing was asked about", answer.unitMissing)
+        assertFalse("and it is not a unit that came back empty", answer.unitEmpty)
+        assertNull("the page is not a failed one", repo.getPage(first.id)!!.failed)
+        assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+    }
+
+    /**
+     * A picture engine is not sent an empty crop: the refusal comes before the branch that picks how the unit travels.
+     *
+     * The crop is read once for every engine, so the ladder is the same policy whichever engine the chapter uses. Sent as
+     * a picture, a crop of no letters would have been a call the run paid for and a unit built on nothing.
+     */
+    @Test fun anUnreadableCropIsNotSentAsAPicture() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        repo.addBubble(
+            Bubble(
+                pageId = first.id, order = 0, kind = RegionKind.ENCLOSED,
+                polygon = listOf(Pt(5f, 5f), Pt(65f, 5f), Pt(65f, 45f), Pt(5f, 45f)),
+                region = TextRegion(bbox = IntRect(5, 5, 65, 45), kind = RegionKind.ENCLOSED, text = "ごめん"),
+            ),
+        )
+        val stages = SeamStages(ocrText = "")
+
+        val answer = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second)
+
+        assertEquals("no call carried the unit as a picture", 0, stages.seamJobs)
+        assertFalse("the page is finished", answer.unitMissing)
+        assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+    }
+
         assertNull("the page is not a failed one", repo.getPage(first.id)!!.failed)
     }
 
@@ -675,6 +728,8 @@ class SeamPageWiringTest {
         /** A region the page gives up to the unit, reported where the detector reports the ones it took. */
         var taken: TextRegion? = null
         var seamCalls = 0
+        /** How many calls carried a unit as a picture: the only thing a picture engine is asked for a unit with. */
+        var seamJobs = 0
         var reads = 0
         val seamRegions = mutableListOf<Int>()
         var detects = 0
@@ -706,6 +761,7 @@ class SeamPageWiringTest {
             chapterId: Long?, seam: SeamJob?,
         ): TranslationPipeline.StudioTranslation {
             seamCalls++
+            if (seam != null) seamJobs++
             seamRegions += regions.size
             if (seam != null) {
                 // The pipeline answers the unit's own deferred when the call returns. A page the cache answered sends no
