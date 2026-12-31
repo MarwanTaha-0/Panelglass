@@ -9,7 +9,12 @@ import android.graphics.Rect
 import android.graphics.RectF
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
+import com.smnexstudio.panelglass.core.data.studio.SeamLayerRole
+import com.smnexstudio.panelglass.core.data.studio.SeamLayers
+import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Lang
+import com.smnexstudio.panelglass.core.model.Pt
+import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.render.PageCleaner
@@ -82,7 +87,10 @@ class RenderedPageComposer @Inject constructor(
                 return writeBanded(fresh, original, base, pageW, pageH, tgt, out, quality, content, accepted)
             }
             val canvas = Canvas(base)
-            if (content == ExportContent.TRANSLATED) renderer.draw(canvas, repo.bubbleList(page.id), tgt, scale, art = base)
+            if (content == ExportContent.TRANSLATED) {
+                renderer.draw(canvas, repo.bubbleList(page.id), tgt, scale, art = base)
+                drawSeamLayers(canvas, fresh, base, scale, tgt)
+            }
             // The mark goes on the written image and nowhere else: never on the source, never on the clean layer on
             // disk, and never before the lettering, so it cannot sit under a bubble it was meant to sit beside.
             if (accepted) drawAcceptedMark(canvas, base.width)
@@ -92,6 +100,48 @@ class RenderedPageComposer @Inject constructor(
             }
         } finally {
             base.recycle()
+        }
+    }
+
+    /**
+     * The seam halves this page draws: the line a unit carries, drawn once into a strip and set on the page's edge.
+     *
+     * A unit straddles the join, so the page above draws the rows up to the seam at its bottom edge and the page below
+     * draws the rest at its top edge; each page reads only the layers stored beside it, and a page with none is drawn
+     * exactly as before. The strip is transparent, so the lettering lands on the page and nothing else does.
+     *
+     * TODO(seam step 5): [writeBanded] does not draw these yet. A page over the pixel budget is written band by band and
+     * the strip belongs to its first or last band; until that is wired, a seam on such a page is not drawn on export.
+     */
+    private fun drawSeamLayers(canvas: Canvas, page: StudioPage, base: Bitmap, scale: Float, tgt: Lang) {
+        val layers = SeamLayers(repo.files).read(page.file)
+        if (layers.isEmpty()) return
+        for (layer in layers) {
+            val box = layer.stripBox() ?: continue
+            val height = (layer.rows * scale).roundToInt().coerceAtLeast(1)
+            val strip = Bitmap.createBitmap(base.width, height, Bitmap.Config.ARGB_8888)
+            try {
+                val stripScale = height.toFloat() / layer.rows.coerceAtLeast(1)
+                val left = (box.left * stripScale).coerceIn(0f, base.width.toFloat())
+                val right = (box.right * stripScale).coerceIn(left + 1f, base.width.toFloat())
+                val top = box.top * stripScale
+                val bottom = box.bottom * stripScale
+                // One region, drawn by the same renderer a bubble uses: the unit's line is lettered, fitted and coloured
+                // the way every other line of the page is.
+                val bubble = Bubble(
+                    pageId = page.id,
+                    order = 0,
+                    kind = RegionKind.FREE,
+                    polygon = listOf(Pt(left, top), Pt(right, top), Pt(right, bottom), Pt(left, bottom)),
+                    sourceText = layer.source,
+                    translatedText = layer.target,
+                )
+                renderer.draw(Canvas(strip), listOf(bubble), tgt, 1f, art = null)
+                val at = if (layer.role == SeamLayerRole.ABOVE) base.height - height else 0
+                canvas.drawBitmap(strip, 0f, at.toFloat(), null)
+            } finally {
+                strip.recycle()
+            }
         }
     }
 

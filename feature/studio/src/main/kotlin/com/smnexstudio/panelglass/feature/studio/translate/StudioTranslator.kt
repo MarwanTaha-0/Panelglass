@@ -18,6 +18,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.SeamLayer
+import com.smnexstudio.panelglass.core.data.studio.SeamLayerRole
 import com.smnexstudio.panelglass.core.data.studio.SeamLayers
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import android.graphics.Bitmap
@@ -721,7 +722,9 @@ class StudioTranslator @Inject constructor(
                 try {
                     pageWork {
                         val started = System.currentTimeMillis()
-                        val pageResult = translatePage(page, cfg, context, seams, placeOf.getValue(page.id))
+                        val pageResult = translatePage(
+                            page, cfg, context, seams, placeOf.getValue(page.id), pages.getOrNull(place + 1)?.file,
+                        )
                         translateMs += System.currentTimeMillis() - started
                         context = pageResult.first
                         if (pageResult.second) cachedPages++
@@ -1228,6 +1231,8 @@ class StudioTranslator @Inject constructor(
     private suspend fun translatePage(
         page: StudioPage, cfg: TranslateConfig, prior: List<ContextPair>,
         seams: ChapterSeams? = null, place: Int = -1,
+        /** The page after this one in the chapter: it draws the lower half of this page's unit. */
+        nextPageFile: String? = null,
     ): Pair<List<ContextPair>, Boolean> {
         val bubbles = repo.bubbleList(page.id).filter { !it.ignored && it.translationOwner == TranslationOwner.AUTO }
         if (bubbles.isEmpty()) {
@@ -1282,19 +1287,21 @@ class StudioTranslator @Inject constructor(
                 // the unit with it. A unit is written once, under its own id, so a re-run replaces it.
                 if (work != null) {
                     runCatching {
-                        SeamLayers(repo.files).write(
-                            page.file,
-                            SeamLayer(
-                                id = job.imageId,
-                                box = listOf(work.unit.line.left, work.unit.line.top, work.unit.line.right, work.unit.line.bottom),
-                                bandWidth = work.band.width,
-                                bandRows = work.band.rows,
-                                seamRow = work.band.seamRowInBand,
-                                abovePageHeight = work.band.abovePageHeight,
-                                source = reading.source.orEmpty(),
-                                target = reading.text,
-                            ),
+                        val layers = SeamLayers(repo.files)
+                        val above = SeamLayer(
+                            id = job.imageId,
+                            box = listOf(work.unit.line.left, work.unit.line.top, work.unit.line.right, work.unit.line.bottom),
+                            bandWidth = work.band.width,
+                            bandRows = work.band.rows,
+                            seamRow = work.band.seamRowInBand,
+                            abovePageHeight = work.band.abovePageHeight,
+                            source = reading.source.orEmpty(),
+                            target = reading.text,
                         )
+                        layers.write(page.file, above)
+                        // The page below draws the rest of the same line at its top edge. It is written beside that page,
+                        // so each page draws only what it owns and the exporter never has to look at another page.
+                        nextPageFile?.let { layers.write(it, above.copy(role = SeamLayerRole.BELOW)) }
                     }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be stored (${it.javaClass.simpleName})") }
                 }
                 ContextPair(reading.source.orEmpty().ifBlank { SEAM_SOURCE_UNKNOWN }, reading.text)

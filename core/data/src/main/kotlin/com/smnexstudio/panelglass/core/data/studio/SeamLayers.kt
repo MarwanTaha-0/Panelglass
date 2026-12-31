@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.data.studio
 
+import com.smnexstudio.panelglass.core.model.IntRect
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -11,6 +12,16 @@ import java.io.File
  * without a query. Nothing here is pixels: the layer the export draws is rendered from [target] at export time, which
  * keeps a font or a quality change from being baked into a file that was written under the old one.
  */
+/** Which side of the join one page draws: the unit straddles two pages, and each draws only its own half. */
+@Serializable
+enum class SeamLayerRole {
+    /** The page above the join: it draws the rows up to the seam, at its bottom edge. */
+    ABOVE,
+
+    /** The page below the join: it draws the rows from the seam on, at its top edge. */
+    BELOW,
+}
+
 @Serializable
 data class SeamLayer(
     /** The unit's own id, the one the engine's reply carried it under. */
@@ -25,12 +36,35 @@ data class SeamLayer(
     val source: String,
     /** The unit's line in the target language: what the export draws across the join. */
     val target: String,
+    /** Which page of the two this file belongs to. */
+    val role: SeamLayerRole = SeamLayerRole.ABOVE,
 ) {
     /** The page above the join draws this many of the band's rows, counted from its bottom edge. */
     val aboveRows: Int get() = seamRow
 
     /** The page below the join draws the rest, counted from its top edge. */
     val belowRows: Int get() = bandRows - seamRow
+
+    /** The rows this page draws, from its own edge. */
+    val rows: Int get() = if (role == SeamLayerRole.ABOVE) aboveRows else belowRows
+
+    /**
+     * The unit's box in the strip this page draws, or null when the box holds no row on this side.
+     *
+     * The strip is the page's own edge: for the page above, its rows are the band's rows 0..seamRow, so a band row is a
+     * strip row; for the page below, the strip starts at the seam, so a band row is one row earlier. A box that sits
+     * entirely on the other side draws nothing here, which is the common case: a seam's text usually sits on one side.
+     */
+    fun stripBox(): IntRect? {
+        val top = if (role == SeamLayerRole.ABOVE) box.getOrNull(1) ?: return null else (box.getOrNull(1) ?: return null) - seamRow
+        val bottom = if (role == SeamLayerRole.ABOVE) box.getOrNull(3) ?: return null else (box.getOrNull(3) ?: return null) - seamRow
+        val left = box.getOrNull(0) ?: return null
+        val right = box.getOrNull(2) ?: return null
+        val t = top.coerceIn(0, rows)
+        val b = bottom.coerceIn(0, rows)
+        if (t >= b) return null
+        return IntRect(left.coerceIn(0, bandWidth), t, right.coerceIn(0, bandWidth), b)
+    }
 }
 
 /**
