@@ -249,7 +249,9 @@ class SeamAmbiguityTest {
         assertEquals(1, SeamAmbiguity.lettersIn("P!"))
         assertEquals(0, SeamAmbiguity.lettersIn("……！！……"))
         assertEquals(4, SeamAmbiguity.lettersIn("12 34"))
-        assertEquals(3, SeamAmbiguity.lettersIn("はい！"))
+        // The full-width exclamation mark is punctuation like its narrow form: two letters, not three.
+        assertEquals(2, SeamAmbiguity.lettersIn("はい！"))
+        assertEquals(3, SeamAmbiguity.lettersIn("はいか"))
     }
 
     /**
@@ -264,7 +266,7 @@ class SeamAmbiguityTest {
         val unread = SeamAmbiguity.Detected(
             RegionKind.CAPTION, IntRect(40, 186, 110, 200), null, letters = 0,
         )
-        val decision = SeamAmbiguity.decide(work(SeamCrossingInk(IntRect(50, 186, 90, 200))), listOf(unread), emptyList(), false)
+        val decision = SeamAmbiguity.decide(work(ink(IntRect(50, 8, 90, 14))), listOf(unread), emptyList(), false)
         assertFalse(decision.cut, "a region nothing could read has no letters")
         assertEquals(SeamAmbiguity.Why.LENGTH_SKIP, decision.why)
     }
