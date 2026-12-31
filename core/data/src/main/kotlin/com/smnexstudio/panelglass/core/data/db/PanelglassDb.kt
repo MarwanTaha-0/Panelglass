@@ -11,6 +11,7 @@ import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.HistoryEntry
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.SeriesGlossaryBuild
+import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.model.SeriesLine
 import com.smnexstudio.panelglass.core.model.SeriesNotes
 import com.smnexstudio.panelglass.core.model.SfxCacheEntry
@@ -27,14 +28,14 @@ import com.smnexstudio.panelglass.core.model.UserFont
  */
 object DbSchema {
     /** Bump this with the annotation; everything that needs the number reads it here. */
-    const val VERSION = 17
+    const val VERSION = 18
 }
 
 @Database(
     entities = [
         Site::class, SfxCacheEntry::class, SfxKeyChapter::class, GlossaryEntry::class, HistoryEntry::class,
         Manga::class, Chapter::class, StudioPage::class, Bubble::class, UserFont::class, SeriesNotes::class,
-        TokenUsageRow::class, TokenUsageHidden::class, SeriesGlossaryBuild::class, SeriesLine::class,
+        TokenUsageRow::class, TokenUsageHidden::class, SeriesGlossaryBuild::class, SeriesLine::class, SeamRow::class,
     ],
     version = DbSchema.VERSION,
     // Room writes the schema of every version beside the entities (`core/data/schemas`) and refuses a build whose
@@ -54,6 +55,7 @@ abstract class PanelglassDb : RoomDatabase() {
     abstract fun tokenUsage(): TokenUsageDao
     abstract fun history(): HistoryDao
     abstract fun studio(): StudioDao
+    abstract fun seams(): SeamDao
     abstract fun userFonts(): UserFontDao
 
     companion object {
@@ -70,7 +72,7 @@ abstract class PanelglassDb : RoomDatabase() {
             arrayOf(
                 MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
                 MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
-                MIGRATION_16_17,
+                MIGRATION_16_17, MIGRATION_17_18,
             )
     }
 }
@@ -129,6 +131,40 @@ val MIGRATION_16_17 = object : Migration(16, 17) {
         // The counts written before this version came from the series-wide rule, not from chapters: none of them may
         // stand behind a replacement, so they go. What is stored stays, and the build that follows starts from nothing.
         db.execSQL("UPDATE `glossary` SET `targetDissent` = 0, `targetDissentValue` = NULL WHERE `targetDissent` > 0")
+    }
+}
+
+/**
+ * 17 → 18: the seam units' state table.
+ *
+ * A unit's line already lives in the file beside its page; this table is the list's view of it - which two pages, which
+ * box, what became of it. It starts empty: a unit from before this version has no row until the chapter's next run or
+ * its backfill writes one, and a unit that failed before it has no row at all (it was only ever a line in the log).
+ *
+ * Both pages are foreign keys with CASCADE, so the unit goes when either page of the join does - a unit is about two
+ * pages and is not a thing on its own. The indices are the two lookups the app makes: a page's own units, and a
+ * chapter's (through its host pages).
+ */
+val MIGRATION_17_18 = object : Migration(17, 18) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            "CREATE TABLE IF NOT EXISTS `studio_seam` (" +
+                "`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                "`unitId` TEXT NOT NULL, " +
+                "`hostPageId` INTEGER NOT NULL, " +
+                "`belowPageId` INTEGER NOT NULL, " +
+                "`boxLeft` INTEGER NOT NULL, `boxTop` INTEGER NOT NULL, " +
+                "`boxRight` INTEGER NOT NULL, `boxBottom` INTEGER NOT NULL, " +
+                "`bandWidth` INTEGER NOT NULL, `bandRows` INTEGER NOT NULL, " +
+                "`seamRow` INTEGER NOT NULL, `abovePageHeight` INTEGER NOT NULL, " +
+                "`failed` TEXT, `attempts` INTEGER NOT NULL DEFAULT 0, " +
+                "`accepted` INTEGER NOT NULL DEFAULT 0, `sourceText` TEXT, " +
+                "`at` INTEGER NOT NULL DEFAULT 0, " +
+                "FOREIGN KEY(`hostPageId`) REFERENCES `studio_page`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, " +
+                "FOREIGN KEY(`belowPageId`) REFERENCES `studio_page`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
+        )
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_studio_seam_hostPageId` ON `studio_seam` (`hostPageId`)")
+        db.execSQL("CREATE INDEX IF NOT EXISTS `index_studio_seam_belowPageId` ON `studio_seam` (`belowPageId`)")
     }
 }
 

@@ -21,7 +21,6 @@ import kotlinx.coroutines.withTimeoutOrNull
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.SeamLayer
-import com.smnexstudio.panelglass.core.data.studio.SeamLayerRole
 import com.smnexstudio.panelglass.core.data.studio.SeamLayers
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import android.graphics.Bitmap
@@ -730,7 +729,7 @@ class StudioTranslator @Inject constructor(
                     pageWork {
                         val started = System.currentTimeMillis()
                         val pageResult = translatePage(
-                            page, cfg, context, seams, placeOf.getValue(page.id), pages.getOrNull(place + 1)?.file,
+                            page, cfg, context, seams, placeOf.getValue(page.id), pages.getOrNull(place + 1),
                         )
                         translateMs += System.currentTimeMillis() - started
                         context = pageResult.context
@@ -1311,7 +1310,7 @@ class StudioTranslator @Inject constructor(
         page: StudioPage, cfg: TranslateConfig, prior: List<ContextPair>,
         seams: ChapterSeams? = null, place: Int = -1,
         /** The page after this one in the chapter: it draws the lower half of this page's unit. */
-        nextPageFile: String? = null,
+        nextPage: StudioPage? = null,
     ): PageResult {
         val bubbles = repo.bubbleList(page.id).filter { !it.ignored && it.translationOwner == TranslationOwner.AUTO }
         // The unit this page carries: its own id (the page's, the seam's box and the band it came from), so the reply
@@ -1373,7 +1372,7 @@ class StudioTranslator @Inject constructor(
             // A unit whose crop had no text, on a page with nothing else, is the page's unfinished item - not a page
             // answered as it came.
             val missing = unit != null && stored == null && unitRegion == null
-            if (missing) recordUnitMissing(page, cfg)
+            if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty())
             return PageResult(withSeamPair(context, pair, context.size), fromCache = false, unitMissing = missing)
         }
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
@@ -1430,7 +1429,7 @@ class StudioTranslator @Inject constructor(
             runCatching {
                 val layers = SeamLayers(repo.files)
                 layers.remove(page.file, id)
-                nextPageFile?.let { layers.remove(it, id) }
+                nextPage?.let { layers.remove(it.file, id) }
             }
             seamBitmap?.recycle()
         }
@@ -1444,10 +1443,12 @@ class StudioTranslator @Inject constructor(
             unitReading?.let { reading ->
                 // Kept beside the page's own layers: the export draws the unit from here, and deleting the page takes
                 // the unit with it. A unit is written once, under its own id, so a re-run replaces it.
-                if (unit != null) {
+                val below = nextPage
+                if (unit != null && below != null) {
                     runCatching {
-                        val layers = SeamLayers(repo.files)
-                        val above = SeamLayer(
+                        // The layer first, then its row: the repository owns that order, and a crash between the two
+                        // leaves a file the chapter's next open picks up rather than a unit that comes back as a failure.
+                        repo.saveSeam(page, below, SeamLayer(
                             id = unitId.orEmpty(),
                             box = listOf(unit.unit.line.left, unit.unit.line.top, unit.unit.line.right, unit.unit.line.bottom),
                             bandWidth = unit.band.width,
@@ -1458,11 +1459,7 @@ class StudioTranslator @Inject constructor(
                             target = reading.text,
                             fillColor = seamFill,
                             tgt = cfg.tgt.code,
-                        )
-                        layers.write(page.file, above)
-                        // The page below draws the rest of the same line at its top edge. It is written beside that page,
-                        // so each page draws only what it owns and the exporter never has to look at another page.
-                        nextPageFile?.let { layers.write(it, above.copy(role = SeamLayerRole.BELOW)) }
+                        ))
                     }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be stored (${it.javaClass.simpleName})") }
                 }
                 ContextPair(reading.source.orEmpty().ifBlank { SEAM_SOURCE_UNKNOWN }, reading.text)
@@ -1476,7 +1473,7 @@ class StudioTranslator @Inject constructor(
         // After the save, never before: saving a page's translation clears its failure, so a failure recorded first would
         // be wiped by the very save that says the page is translated. The page keeps its lines and stops claiming to be
         // finished, which is what puts it in the unfinished pages.
-        if (missing) recordUnitMissing(page, cfg)
+        if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty())
         val context = contextOf(saved).ifEmpty { prior }
         return PageResult(withSeamPair(context, seamPair, context.size), fromCache, unitMissing = missing)
     }
@@ -1487,9 +1484,24 @@ class StudioTranslator @Inject constructor(
      * The page keeps the lines it has and stops claiming to be finished, so it goes into the run's unfinished pages,
      * where retrying it asks for the unit again and accepting it leaves the page as it is.
      */
-    private suspend fun recordUnitMissing(page: StudioPage, cfg: TranslateConfig) {
+    private suspend fun recordUnitMissing(
+        page: StudioPage, cfg: TranslateConfig, unit: SeamPageWork?, unitId: String, sourceText: String,
+    ) {
         repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, SEAM_NOT_READ)))
         repo.getPage(page.id)?.let { latest -> repo.updatePage(latest.copy(stages = latest.stages - StudioStage.TRANSLATED)) }
+        // The unit itself, where a list can read it: which two pages, which box, and the line it was meant to carry -
+        // a unit with no layer has nowhere else to keep that.
+        val below = nextPage
+        if (unit != null && below != null) {
+            runCatching {
+                repo.recordSeamFailure(
+                    page, below, unitId, encode(EngineFailure.Unavailable(cfg.engineId, SEAM_NOT_READ)),
+                    sourceText.takeIf { it.isNotBlank() },
+                    IntRect(unit.unit.line.left, unit.unit.line.top, unit.unit.line.right, unit.unit.line.bottom),
+                    unit.band,
+                )
+            }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be recorded (${it.javaClass.simpleName})") }
+        }
         RunLog.add("seam: the unit on page ${page.index} has no line; the page is in the unfinished pages")
     }
 

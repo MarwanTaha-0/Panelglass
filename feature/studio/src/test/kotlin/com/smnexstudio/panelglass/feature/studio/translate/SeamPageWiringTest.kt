@@ -130,7 +130,7 @@ class SeamPageWiringTest {
         SeamLayers(repo.files).write(first.file, layer(first, tight, "ごめん", "sorry", Lang.EN))
         val stages = SeamStages()
 
-        val answer = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second.file)
+        val answer = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second)
 
         assertEquals("no call carried the unit", 0, stages.seamCalls)
         assertEquals("the stored line is the page's last line", "sorry", answer.context.last().translation)
@@ -143,7 +143,7 @@ class SeamPageWiringTest {
         val tight = IntRect(10, 10, 60, 40)
         val stages = SeamStages(cached = true, answer = Reading(text = "sorry", source = "ごめん"))
 
-        translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second.file)
+        translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second)
 
         // The page's own call carried the unit and came from the cache, so it answered nothing: the unit went once
         // on its own, with no region of the page's.
@@ -166,7 +166,7 @@ class SeamPageWiringTest {
         val tight = IntRect(10, 10, 60, 40)
         val stages = SeamStages(answer = null)
 
-        val answer = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second.file)
+        val answer = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second)
 
         assertTrue("the page says the unit did not complete", answer.unitMissing)
         assertEquals("the page and one call for the unit alone: nothing more", 2, stages.seamCalls)
@@ -189,7 +189,7 @@ class SeamPageWiringTest {
         val tight = IntRect(10, 10, 60, 40)
         val stages = SeamStages()
 
-        val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second.file)
+        val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second)
 
         assertEquals("one call for the page, nothing of its own", 0, stages.seamCalls)
         assertTrue("the OCR read the crop", stages.reads > 0)
@@ -205,7 +205,7 @@ class SeamPageWiringTest {
         val tight = IntRect(10, 10, 60, 40)
         val stages = SeamStages(ocrText = "")
 
-        val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second.file)
+        val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second)
 
         assertTrue("the unit did not complete", answer.unitMissing)
         assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())

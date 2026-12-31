@@ -9,6 +9,7 @@ import androidx.room.Transaction
 import androidx.room.Update
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
 import com.smnexstudio.panelglass.core.model.HistoryEntry
+import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.model.SeriesGlossaryBuild
 import com.smnexstudio.panelglass.core.model.SeriesLine
 import com.smnexstudio.panelglass.core.model.SeriesNotes
@@ -190,6 +191,50 @@ interface GlossaryDao {
  * The lines a series' finished chapters filed for its automatic glossary: the material the build reads, since the
  * chapter's own working copy is deleted once it is written out.
  */
+/**
+ * The seam units' state: which two pages a unit joins, where it sits, and what became of it.
+ *
+ * The line itself is in the layer file beside the host page; nothing here carries a translation. A chapter's units are
+ * ordered by their host page's place in the chapter and then by their box, which is the order the pages are read in -
+ * computed here, never stored, so a page that moves takes its units with it without a column to keep in step.
+ */
+@Dao
+interface SeamDao {
+    @Insert
+    suspend fun insert(row: SeamRow): Long
+
+    @Update
+    suspend fun update(row: SeamRow)
+
+    @Query("SELECT * FROM studio_seam WHERE id = :id")
+    suspend fun row(id: Long): SeamRow?
+
+    @Query("SELECT * FROM studio_seam WHERE hostPageId = :pageId AND unitId = :unitId")
+    suspend fun unit(hostPageId: Long, unitId: String): SeamRow?
+
+    @Query(
+        "SELECT s.* FROM studio_seam s JOIN studio_page p ON p.id = s.hostPageId " +
+            "WHERE p.chapterId = :chapterId ORDER BY p.`index`, s.boxTop, s.boxLeft",
+    )
+    suspend fun forChapter(chapterId: Long): List<SeamRow>
+
+    /** A chapter's units that have no line and that he has not accepted: what keeps a chapter from being finished. */
+    @Query(
+        "SELECT COUNT(*) FROM studio_seam s JOIN studio_page p ON p.id = s.hostPageId " +
+            "WHERE p.chapterId = :chapterId AND s.failed IS NOT NULL AND s.accepted = 0",
+    )
+    suspend fun unfinished(chapterId: Long): Int
+
+    @Query("SELECT * FROM studio_seam WHERE hostPageId IN (:pageIds) OR belowPageId IN (:pageIds)")
+    suspend fun forPages(pageIds: List<Long>): List<SeamRow>
+
+    @Query("DELETE FROM studio_seam WHERE hostPageId IN (:pageIds) OR belowPageId IN (:pageIds)")
+    suspend fun deleteForPages(pageIds: List<Long>): Int
+
+    @Query("DELETE FROM studio_seam WHERE hostPageId = :hostPageId AND unitId = :unitId")
+    suspend fun deleteUnit(hostPageId: Long, unitId: String)
+}
+
 @Dao
 interface SeriesLineDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)

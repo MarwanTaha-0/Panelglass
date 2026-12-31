@@ -125,6 +125,155 @@ class StudioRepository @Inject constructor(
     /** How many of the series' chapters hold a translated page right now. */
     suspend fun translatedChapters(mangaId: Long): Int = dao.translatedChapters(mangaId)
 
+    // ---- seam units: the state a list needs, beside the layer a page draws -------------------------------
+
+    /** A chapter's seam units, in reading order: its host page's place, then the box inside the join. */
+    suspend fun seamsOf(chapterId: Long): List<SeamRow> = dao.seams().forChapter(chapterId)
+
+    /** How many of a chapter's units have no line and are not accepted: what keeps it from being finished. */
+    suspend fun unfinishedSeams(chapterId: Long): Int = dao.seams().unfinished(chapterId)
+
+    /**
+     * Keeps one unit: its layer first, its row second.
+     *
+     * The order is the whole of it. A row written first and a crash before the file is a row the reconciliation reads
+     * as a unit that never finished, so a unit that was fine comes back as a failure to answer by hand. A file written
+     * first and a crash before the row is a file the backfill picks up on the chapter's next open - which is the same
+     * unit, with the same line, one open later.
+     */
+    suspend fun saveSeam(
+        hostPage: StudioPage, belowPage: StudioPage, layer: SeamLayer, now: Long = System.currentTimeMillis(),
+    ) {
+        val layers = SeamLayers(files)
+        layers.write(hostPage.file, layer)
+        layers.write(belowPage.file, layer.copy(role = SeamLayerRole.BELOW))
+        val existing = dao.seams().unit(hostPage.id, layer.id)
+        val row = SeamRow(
+            id = existing?.id ?: 0,
+            unitId = layer.id,
+            hostPageId = hostPage.id,
+            belowPageId = belowPage.id,
+            boxLeft = layer.box.getOrNull(0) ?: 0, boxTop = layer.box.getOrNull(1) ?: 0,
+            boxRight = layer.box.getOrNull(2) ?: 0, boxBottom = layer.box.getOrNull(3) ?: 0,
+            bandWidth = layer.bandWidth, bandRows = layer.bandRows,
+            seamRow = layer.seamRow, abovePageHeight = layer.abovePageHeight,
+            failed = null, attempts = existing?.attempts ?: 0, accepted = false, sourceText = null, at = now,
+        )
+        if (existing == null) dao.seams().insert(row) else dao.seams().update(row)
+    }
+
+    /**
+     * One unit has no line: it is a page's unfinished item, and the row says so where a list can read it.
+     *
+     * [sourceText] is the line it was meant to carry - the OCR's own reading, or nothing when the crop held no text.
+     * It is kept here only because a unit with no layer has nowhere else to keep it; a row that later gets its layer
+     * loses it.
+     */
+    suspend fun recordSeamFailure(
+        hostPage: StudioPage, belowPage: StudioPage, unitId: String, reason: String, sourceText: String?,
+        box: IntRect, band: SeamBandGeometry, now: Long = System.currentTimeMillis(),
+    ) {
+        val existing = dao.seams().unit(hostPage.id, unitId)
+        if (existing == null) {
+            dao.seams().insert(
+                SeamRow(
+                    unitId = unitId, hostPageId = hostPage.id, belowPageId = belowPage.id,
+                    boxLeft = box.left, boxTop = box.top, boxRight = box.right, boxBottom = box.bottom,
+                    bandWidth = band.width, bandRows = band.rows, seamRow = band.seamRowInBand,
+                    abovePageHeight = band.abovePageHeight,
+                    failed = reason, attempts = 1, accepted = false, sourceText = sourceText, at = now,
+                ),
+            )
+        } else {
+            dao.seams().update(
+                existing.copy(
+                    failed = reason, attempts = existing.attempts + 1, accepted = false,
+                    sourceText = sourceText, at = now,
+                ),
+            )
+        }
+    }
+
+    /** He answered for one unit: it leaves the unfinished list, and the export draws nothing for it. */
+    suspend fun acceptSeam(id: Long) {
+        dao.seams().row(id)?.let { dao.seams().update(it.copy(accepted = true, at = System.currentTimeMillis())) }
+    }
+
+    /**
+     * Forgets every unit that involves one of [pageIds]: a page that moved, was reordered or was deleted has no join
+     * where it was, and a unit drawn from a stale one is a line on the wrong edge.
+     *
+     * The files go first, the rows second. A crash between the two leaves a row with no file and no failure, which the
+     * reconciliation deletes - which is exactly what invalidating meant. The other order would leave a file the backfill
+     * turns into a failed unit, so a page the user simply reordered would come back as something to answer by hand.
+     */
+    suspend fun invalidateSeams(pageIds: Collection<Long>) {
+        if (pageIds.isEmpty()) return
+        val ids = pageIds.toList()
+        val rows = dao.seams().forPages(ids)
+        if (rows.isEmpty()) return
+        val layers = SeamLayers(files)
+        for (row in rows) {
+            runCatching {
+                dao.page(row.hostPageId)?.let { layers.remove(it.file, row.unitId) }
+                dao.page(row.belowPageId)?.let { layers.remove(it.file, row.unitId) }
+            }
+        }
+        dao.seams().deleteForPages(ids)
+    }
+
+    /**
+     * Brings a chapter's rows up to date with the layers already on disk: adds what has none, forgets what has no file.
+     *
+     * Idempotent and safe to call on every open. A unit's two halves are matched by their own key across two adjacent
+     * pages; a file that is not readable JSON is skipped with one line in the run's log, and a key seen twice is taken
+     * once - a unit is one line, and two rows for it would draw it twice.
+     */
+    suspend fun backfillSeams(chapterId: Long, now: Long = System.currentTimeMillis()): Int = withContext(Dispatchers.IO) {
+        val pages = pageList(chapterId)
+        if (pages.isEmpty()) return@withContext 0
+        val layers = SeamLayers(files)
+        val rows = dao.seams().forChapter(chapterId)
+        val known = rows.mapTo(HashSet()) { it.hostPageId to it.unitId }
+        var added = 0
+        val seen = HashSet<String>()
+        for ((i, page) in pages.withIndex()) {
+            val below = pages.getOrNull(i + 1) ?: continue
+            val units = runCatching { layers.read(page.file) }.getOrElse {
+                RunLog.add("seam: a unit beside page ${page.index + 1} could not be read (${it.javaClass.simpleName})")
+                continue
+            }
+            for (layer in units) {
+                if (layer.role != SeamLayerRole.ABOVE) continue
+                if (!seen.add(layer.id)) {
+                    RunLog.add("seam: the unit on page ${page.index + 1} is written twice; the first is kept")
+                    continue
+                }
+                if (!known.add(page.id to layer.id)) continue
+                dao.seams().insert(
+                    SeamRow(
+                        unitId = layer.id, hostPageId = page.id, belowPageId = below.id,
+                        boxLeft = layer.box.getOrNull(0) ?: 0, boxTop = layer.box.getOrNull(1) ?: 0,
+                        boxRight = layer.box.getOrNull(2) ?: 0, boxBottom = layer.box.getOrNull(3) ?: 0,
+                        bandWidth = layer.bandWidth, bandRows = layer.bandRows,
+                        seamRow = layer.seamRow, abovePageHeight = layer.abovePageHeight,
+                        failed = null, accepted = false, sourceText = null, at = now,
+                    ),
+                )
+                added++
+            }
+        }
+        // A row with no failure and no file is a unit that no longer exists - a page re-read, a chapter edited. A row
+        // that failed keeps its place: the failure is what the list is for, and a missing file is its symptom.
+        val byPage = pages.associateBy { it.id }
+        for (row in rows) {
+            if (row.failed != null || row.accepted) continue
+            val host = byPage[row.hostPageId] ?: continue
+            if (layers.read(host.file).none { it.id == row.unitId }) dao.seams().deleteUnit(row.hostPageId, row.unitId)
+        }
+        added
+    }
+
     /**
      * Files one finished chapter's translated lines under its series, for the automatic glossary.
      *
