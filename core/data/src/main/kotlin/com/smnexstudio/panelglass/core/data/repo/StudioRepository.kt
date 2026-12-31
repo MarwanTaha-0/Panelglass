@@ -252,7 +252,9 @@ class StudioRepository @Inject constructor(
      */
     suspend fun clearSeamFailure(hostPageId: Long, unitId: String) {
         val row = seamDao.unit(hostPageId, unitId) ?: return
-        seamDao.update(row.copy(failed = null, attempts = 0, at = System.currentTimeMillis()))
+        // The source line goes with the failure: a unit that has its line keeps it in the layer beside the page, and a
+        // copy left here would be shown by the list as the unit's current text for as long as the row lives.
+        seamDao.update(row.copy(failed = null, attempts = 0, sourceText = null, at = System.currentTimeMillis()))
     }
 
     /** He answered for one unit: it leaves the unfinished list, and the export draws nothing for it. */
