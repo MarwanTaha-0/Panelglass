@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
 import com.smnexstudio.panelglass.core.ocr.seam.SeamConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
+import com.smnexstudio.panelglass.core.ocr.seam.SeamAmbiguity
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPageWork
 import com.smnexstudio.panelglass.core.ocr.seam.fillColour
 import com.smnexstudio.panelglass.core.ocr.seam.fillColourInArgb
@@ -1493,7 +1494,12 @@ class StudioTranslator @Inject constructor(
         // cannot be confused with one of the page's own items. The bitmap is the crop the scan cut, nothing re-read.
         val work = seams?.plan?.workFor(place)
         val crop = seams?.crops?.get(place)
-        val unit = work?.takeIf { crop != null && place !in (seams?.dropped ?: emptySet<Int>()) }
+        // A boundary with more than one crossing is a cut only when one of them sits inside a bubble the reader found on
+        // one of the two pages; art crossing a join belongs to its page. Asked here rather than at the scan because the
+        // pages' own bubbles are known only after they have been read.
+        val crossingsAreArt = work != null && work.ambiguous &&
+            !SeamAmbiguity.isCut(work, detectedBoxes(page, RegionKind.ENCLOSED), nextPage?.let { detectedBoxes(it, RegionKind.ENCLOSED) }.orEmpty())
+        val unit = work?.takeIf { crop != null && place !in (seams?.dropped ?: emptySet<Int>()) && !crossingsAreArt }
         val unitId = unit?.let {
             "${SEAM_ITEM_ID}${page.id}:${it.tight.left},${it.tight.top},${it.tight.width}x${it.tight.height}"
         }
@@ -1867,6 +1873,10 @@ class StudioTranslator @Inject constructor(
      * it can translate. Nothing is returned when the crop holds no legible text, and the unit is then unfinished rather
      * than sent empty.
      */
+    /** The boxes one kind of region the page's own reader found: what an ambiguous crossing is measured against. */
+    private suspend fun detectedBoxes(page: StudioPage, kind: RegionKind): List<IntRect> =
+        repo.bubbleList(page.id).filter { !it.ignored && it.kind == kind }.mapNotNull { it.region?.bbox }
+
     private suspend fun readUnitText(crop: IntArray, work: SeamPageWork, cfg: TranslateConfig): String? {
         val width = work.tight.width
         val height = work.tight.height
