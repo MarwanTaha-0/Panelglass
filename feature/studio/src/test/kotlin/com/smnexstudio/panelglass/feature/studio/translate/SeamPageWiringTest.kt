@@ -626,6 +626,43 @@ class SeamPageWiringTest {
     }
 
     /**
+     * A refused carry does not finish a page that failed for its own reason.
+     *
+     * A host can fail on its own bubbles and still lend its unit: the run records the page's failure and builds the carry
+     * in the next statement, and the run carries on. The unit's row leaves when the carrying page refuses it, but the
+     * page's own failure is not the unit's to answer - left cleared, the page would come back as translated with a line
+     * nobody ever got, and the next run would skip it as done.
+     */
+    @Test fun aRefusedCarryDoesNotFinishAPageThatFailedOnItsOwn() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val plan = seams(first, second, tight)
+        repo.recordPageFailure(first.id, "the engine said no to this page")
+        repo.updatePage(repo.getPage(first.id)!!.copy(stages = repo.getPage(first.id)!!.stages - StudioStage.TRANSLATED))
+        repo.recordSeamFailure(
+            first, second, unitId(first, tight), "seam: the unit has no line", "ごめん", tight, 200, 40, 20, 300,
+        )
+
+        val carry = StudioTranslator.SeamCarry(
+            hostPlace = 0, hostPage = first, belowPage = second, unitId = unitId(first, tight),
+            work = plan.plan.workFor(0)!!, crop = IntArray(200 * 40),
+        )
+        val answer = translator(SeamStages(ocrText = ""))
+            .translatePage(second, textConfig(), emptyList(), null, 1, null, listOf(carry))
+
+        assertTrue("the carrier refuses it", 0 in answer.carriedRefused)
+        assertNull("its row leaves the book", repo.seamRow(first.id, unitId(first, tight)))
+        assertEquals(
+            "and the page keeps the failure that was its own",
+            "the engine said no to this page", repo.getPage(first.id)!!.failed,
+        )
+        assertFalse(
+            "and it is not translated for a line nobody got",
+            StudioStage.TRANSLATED in repo.getPage(first.id)!!.stages,
+        )
+    }
+
+    /**
      * The exposure counts each kind of unit separately and says the total, on a known input.
      *
      * One page run twice: the first pass builds the unit and sends it, the second finds it already stored. The summary is

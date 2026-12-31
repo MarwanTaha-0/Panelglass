@@ -1947,7 +1947,13 @@ class StudioTranslator @Inject constructor(
             if (!repo.forgetSeamUnit(c.hostPage.id, c.belowPage.id, c.unitId)) {
                 RunLog.add("seam: carried unit ${c.unitId} was accepted, so its row stays")
             }
-            repo.clearPageFailure(c.hostPage.id, StudioStage.TRANSLATED)
+            // The unit's refusal answers the failure the unit itself left on its host, and nothing else. A host page can
+            // fail for its own reason and still lend its unit on (:925 builds the carry right after the page's own
+            // failure, and the run carries on): that failure is the page's, the next run has to read the page again, and
+            // finishing it here would put it in the translated pages with a line nobody ever got.
+            val reason = (repo.getPage(c.hostPage.id)?.failed?.let { decode(it) } as? EngineFailure.Unavailable)?.reason
+            val missingUnit = reason != null && (reason.startsWith(SEAM_NOT_READ) || reason.startsWith(SEAM_NOT_JUDGED))
+            if (missingUnit) repo.clearPageFailure(c.hostPage.id, StudioStage.TRANSLATED)
         }.onFailure { RunLog.add("seam: carried unit ${c.unitId} could not be dropped (${it.javaClass.simpleName})") }
     }
 
