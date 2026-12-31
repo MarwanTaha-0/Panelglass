@@ -277,9 +277,11 @@ class SeamDetectorTest {
         assertEquals(3, seams.size, "one seam between each pair of four pages")
         assertEquals(listOf("p1", "p2", "p3"), seams.map { it.above.label })
         assertEquals(listOf("p2", "p3", "p4"), seams.map { it.below.label })
-        // Four pages: three top reads (the first page has nothing above it) and four bottom reads, plus the pre-checks.
+        // Four pages, three boundaries: the bottom of p1, p2 and p3 and the top of p2, p3 and p4. No edge is read twice
+        // and no page is read for a boundary it is not part of - the first page has nothing above it and the last nothing
+        // below, which is what keeps a chapter's strips out of memory.
         assertEquals(3, reads.count { it.contains(":top:") })
-        assertEquals(4, reads.count { it.contains(":bottom:${config.stripRows}") })
+        assertEquals(3, reads.count { it.contains(":bottom:${config.stripRows}") })
     }
 
     /** An unset config scans nothing at all, so the app pays nothing while the thresholds are pending. */
