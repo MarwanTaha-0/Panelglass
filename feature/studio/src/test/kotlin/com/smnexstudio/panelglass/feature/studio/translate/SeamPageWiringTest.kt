@@ -180,7 +180,8 @@ class SeamPageWiringTest {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
 
-        val cutStages = SeamStages()
+        // An engine that answers for the unit: what this pins is whether the unit rode at all, not what came back.
+        val cutStages = SeamStages(answer = Reading(text = "ごめん", source = "ごめん"))
         val cut = translator(cutStages).translatePage(
             first, config(), emptyList(), seams(first, second, tight, ambiguous = true, cut = true), 0, second,
         )
@@ -188,7 +189,7 @@ class SeamPageWiringTest {
         assertFalse("and the page is finished", cut.unitMissing)
 
         // A boundary nothing answered builds the unit: an extra unit costs one item, a wrong CLEAN loses the element.
-        val quietStages = SeamStages()
+        val quietStages = SeamStages(answer = Reading(text = "ごめん", source = "ごめん"))
         val quiet = translator(quietStages).translatePage(
             first, config(), emptyList(), seams(first, second, tight, ambiguous = true, cut = null), 0, second,
         )
