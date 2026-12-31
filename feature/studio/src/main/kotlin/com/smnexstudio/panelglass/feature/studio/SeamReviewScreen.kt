@@ -276,12 +276,13 @@ internal fun SeamReviewContent(
             Line(stringResource(UiR.string.studio_seam_target), state.target.ifBlank { "—" })
             Line(
                 stringResource(UiR.string.studio_seam_state),
-                when {
-                    unit.accepted -> stringResource(UiR.string.studio_seam_accepted)
-                    // The stored reason is an encoded failure, not a sentence: the tile decodes it the same way, so the
-                    // screen says "the engine could not be used" rather than printing the JSON at him.
-                    unit.failed != null -> pageFailureLabel(unit.failed)
-                    else -> stringResource(UiR.string.studio_seam_ready)
+                // The stored reason is an encoded failure, not a sentence: the tile decodes it the same way, so the
+                // screen says "the engine could not be used" rather than printing the JSON at him. Read through the
+                // property rather than a smart cast - `failed` is another module's, and Kotlin will not narrow it.
+                if (unit.accepted) {
+                    stringResource(UiR.string.studio_seam_accepted)
+                } else {
+                    unit.failed?.let { pageFailureLabel(it) } ?: stringResource(UiR.string.studio_seam_ready)
                 },
             )
             if (unit.failed != null && !unit.accepted) {
