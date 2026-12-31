@@ -62,6 +62,7 @@ class SeriesFailuresTest {
     private lateinit var root: File
     private val settings = SettingsRepository(MemoryDataStore())
     private lateinit var runner: StudioBatchRunner
+    private lateinit var translator: StudioTranslator
     private lateinit var actions: SeriesFailureActions
 
     /** What a press asked the batch for: the chapters in order, and the pages per chapter when it was a selection. */
@@ -72,8 +73,11 @@ class SeriesFailuresTest {
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         root = File(context.filesDir, "series-failures-test").apply { deleteRecursively(); mkdirs() }
         repo = StudioRepository(db, StudioFiles(File(root, "studio")))
-        runner = StudioBatchRunner(StudioTranslator(repo, NoStages, NoLoader, NoResolver, settings), repo, settings, ChapterWriter.None, ChapterCopier.None)
-        actions = SeriesFailureActions(repo, settings, runner).apply { startBatch = { chapters, pages -> asked += chapters to pages } }
+        translator = StudioTranslator(repo, NoStages, NoLoader, NoResolver, settings)
+        runner = StudioBatchRunner(translator, repo, settings, ChapterWriter.None, ChapterCopier.None)
+        // The actions take the translator too: a unit's retry is its own solo call, and this is where it would go.
+        actions = SeriesFailureActions(repo, settings, runner, translator)
+            .apply { startBatch = { chapters, pages -> asked += chapters to pages } }
     }
 
     @After fun tearDown() {

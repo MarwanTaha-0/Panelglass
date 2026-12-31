@@ -34,7 +34,7 @@ class SeriesFailuresUnitsTest {
 
     @Test
     fun aUnitOnAnAcceptedPageIsAnsweredToo() {
-        val ignored = StudioIgnoredPages(mapOf(7L to setOf(1L)))
+        val ignored = StudioIgnoredPages(mapOf(7L to listOf(1L)))
         val failures = seriesFailures(listOf(page(1, 7, 0)), listOf(unit(1, 7)), ignored)
 
         assertTrue("the page he accepted answers the join it hosts", failures.isEmpty)
