@@ -34,7 +34,7 @@ class LlmContractOptionalTest {
     fun aMissingSeamItemDoesNotInvalidateThePage() {
         val raw = """[{"i":0,"text":"Hello"},{"i":1,"text":"BOOM"}]"""
         val out = LlmContract.parse(EngineId.GEMINI, raw, withSeam, optional = setOf(2))
-        assertEquals("the page's own two items are the answer", listOf(0, 1), out.map { it.i })
+        assertEquals(listOf(0, 1), out.map { it.i }, "the page's own two items are the answer")
     }
 
     @Test
@@ -42,7 +42,7 @@ class LlmContractOptionalTest {
         val raw = """[{"i":0,"text":"Hello"},{"i":1,"text":"BOOM"},{"i":2,"text":"first"},{"i":2,"text":"second"}]"""
         val out = LlmContract.parse(EngineId.GEMINI, raw, withSeam, optional = setOf(2))
         assertEquals(listOf(0, 1, 2), out.map { it.i })
-        assertEquals("the first answer is the one kept", "first", out.last().text)
+        assertEquals("first", out.last().text, "the first answer is the one kept")
     }
 
     @Test
