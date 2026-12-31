@@ -285,12 +285,12 @@ class SeamDetectorTest {
         // A bright row on grey paper is not ink; a dark stroke on it is.
         val withBrightRow = EdgeImage(width, 10, IntArray(width * 10) { y -> if (y == 4) 255 else 200 })
         val brightMask = SeamDetector.mask(withBrightRow, EdgeImage(width, 4, below), 4, 5, config)
-        assertTrue("a brighter row is not ink", brightMask.none { it })
+        assertTrue(brightMask.none { it }, "a brighter row is not ink")
         val withStroke = EdgeImage(width, 10, IntArray(width * 10) { i ->
             if (i / width == 4 && i % width in 40..60) 20 else 200
         })
         val strokeMask = SeamDetector.mask(withStroke, EdgeImage(width, 4, below), 4, 5, config)
-        assertTrue("a dark stroke is ink", strokeMask.count { it } >= 10)
+        assertTrue(strokeMask.count { it } >= 10, "a dark stroke is ink")
     }
 
     /**
@@ -301,10 +301,10 @@ class SeamDetectorTest {
      */
     @Test
     fun aComponentThatStopsShortOfTheEdgeIsNotABand() {
-        assertTrue("ink to the last column is a band", SeamDetector.reachesBothEdges(IntRect(0, 0, 200, 10), 200, 3))
+        assertTrue(SeamDetector.reachesBothEdges(IntRect(0, 0, 200, 10), 200, 3), "ink to the last column is a band")
         assertFalse(
-            "ink five columns short of the paper is not the join",
             SeamDetector.reachesBothEdges(IntRect(0, 0, 195, 10), 200, 3),
+            "ink five columns short of the paper is not the join",
         )
     }
 
@@ -322,12 +322,12 @@ class SeamDetectorTest {
         val tolerance = config.footprintTolerancePx
 
         assertTrue(
-            "a continuation is one footprint: ${SeamDetector.footprintShare(above, continuing, tolerance)}",
             SeamDetector.footprintShare(above, continuing, tolerance) >= config.minFootprintOverlap,
+            "a continuation is one footprint: ${SeamDetector.footprintShare(above, continuing, tolerance)}",
         )
         assertTrue(
-            "four columns of thirty is not a footprint: ${SeamDetector.footprintShare(above, apart, tolerance)}",
             SeamDetector.footprintShare(above, apart, tolerance) < config.minFootprintOverlap,
+            "four columns of thirty is not a footprint: ${SeamDetector.footprintShare(above, apart, tolerance)}",
         )
     }
 
