@@ -385,6 +385,44 @@ class SeamPageWiringTest {
     }
 
     /**
+     * A boundary with one crossing keeps its unit even when the balloon answer says art: the answer is not a verdict.
+     *
+     * Only a boundary with more than one crossing is dropped on that answer - that is the one where "which element does
+     * the join carry" has no answer. A single crossing is a unit, and the answer is used for the short-line floor alone.
+     */
+    @Test fun aCutBoundaryJudgedAsArtKeepsItsUnit() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val stages = SeamStages(ocrText = "ごめんなさい")
+
+        val answer = translator(stages)
+            .translatePage(first, textConfig(), emptyList(), seams(first, second, tight, ambiguous = false, cut = false), 0, second)
+
+        val layer = SeamLayers(repo.files).read(first.file).single()
+        assertEquals("the unit's line is carried", "ごめんなさい", layer.source)
+        assertFalse("and the page is not unfinished for it", answer.unitMissing)
+    }
+
+    /**
+     * The same boundary with a line under the floor owns nothing: a line no balloon holds has to be worth reading.
+     *
+     * The unit is left on its page - nothing is sent, nothing is drawn, and it is not recorded as a unit that came back
+     * empty - which is the floor doing its work now that a boundary with one crossing is answered too.
+     */
+    @Test fun aCutBoundaryJudgedAsArtLosesAShortLine() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val stages = SeamStages(ocrText = "はい！")
+
+        val answer = translator(stages)
+            .translatePage(first, textConfig(), emptyList(), seams(first, second, tight, ambiguous = false, cut = false), 0, second)
+
+        assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+        assertFalse("it is not an unfinished page", answer.unitMissing)
+        assertFalse("and not a unit that came back empty", answer.unitEmpty)
+    }
+
+    /**
      * A boundary the plan judged as art outside a balloon owns nothing, whatever its line would have been.
      *
      * The floor on a short line and the balloon judgement are one rule, and the judgement is the stronger one: a unit no

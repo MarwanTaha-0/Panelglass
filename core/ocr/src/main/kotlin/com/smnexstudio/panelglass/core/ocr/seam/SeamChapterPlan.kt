@@ -53,7 +53,11 @@ class SeamChapterPlan(private val work: Map<Int, SeamPageWork>, private val igno
      * why and on what numbers, so a row can carry the decision rather than only its outcome.
      */
     fun judge(pageIndex: Int, cut: Boolean, record: String = "") {
-        if (work[pageIndex]?.ambiguous != true) return
+        // Every boundary is answered, not only the ambiguous ones: whether a crossing sits in a balloon is the question
+        // the short-line floor asks too, and a boundary with one crossing has an answer to it like any other. What the
+        // answer is *used* for is the caller's business - an ambiguous boundary is dropped on it, a single-crossing one
+        // keeps its unit and only lends the answer to the floor.
+        if (work[pageIndex] == null) return
         judged[pageIndex] = cut
         if (record.isNotEmpty()) records[pageIndex] = record
     }

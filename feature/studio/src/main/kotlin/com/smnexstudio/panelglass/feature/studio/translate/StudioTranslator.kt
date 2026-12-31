@@ -627,7 +627,10 @@ class StudioTranslator @Inject constructor(
                     // The boundary above this page is answered now, with both pages read: this page is the one below it.
                     val above = place - 1
                     val work = s.plan.workFor(above)
-                    if (work != null && work.ambiguous && s.plan.judgedCut(above) == null) {
+                    // Asked for every boundary: a boundary with one crossing is never dropped on the answer, but the
+                    // answer is what says whether its ink sits in a balloon - and that is the question the short-line
+                    // floor asks.
+                    if (work != null && s.plan.judgedCut(above) == null) {
                         val aboveRead = s.boxes[above]
                         if (aboveRead != null) {
                             val decision = SeamAmbiguity.decide(
@@ -647,7 +650,12 @@ class StudioTranslator @Inject constructor(
                             // Not a cut: the unit is not carried, so the boxes it took go back to their pages, in the
                             // order the reader gave them. The read pass finishes before any page's request, so the
                             // page's own call still sees its whole list.
-                            if (!cut) {
+                            //
+                            // This is the art guard, and it belongs to a boundary with more than one crossing: that is
+                            // the boundary where "which element does the join carry" has no answer, and where art that
+                            // belongs to its own page was being carried as one. A boundary with one crossing keeps its
+                            // unit whatever the answer says - the answer is used for the balloon, not as a verdict.
+                            if (work.ambiguous && !cut) {
                                 restoreBoxes(chapterPages[above], aboveRead, cfg)
                                 restoreBoxes(page, read, cfg)
                                 // A unit an earlier run built here belongs to a rule that no longer holds: its row and
