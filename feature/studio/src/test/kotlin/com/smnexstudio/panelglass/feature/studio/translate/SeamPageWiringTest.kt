@@ -625,6 +625,38 @@ class SeamPageWiringTest {
     }
 
     /**
+     * A carried unit the page refuses leaves the book, and the page it came from stops being unfinished for it.
+     *
+     * The host recorded a unit with no line and the chapter was held open for it. The crop gives nothing legible on the
+     * page that carries it either, and it will not on the next page: the unit is one the chapter is owed nothing for, so
+     * its row goes and the failure the host recorded goes with it. Left behind, the row would be read again on every page
+     * of the chapter and the host would stay unfinished for a join nothing is owed on.
+     */
+    @Test fun aRefusedCarriedUnitLeavesItsHostFinished() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val plan = seams(first, second, tight)
+        // The host is read first and its unit never comes back: that is the row and the failure the carrier finds.
+        val hostAnswer = translator(SeamStages(answer = null))
+            .translatePage(first, textConfig(), emptyList(), plan, 0, second)
+        assertTrue("the host is unfinished for its unit", hostAnswer.unitMissing)
+        assertNotNull("and the unit has a row", repo.seamRow(first.id, unitId(first, tight)))
+        assertNotNull("and the page carries a failure", repo.getPage(first.id)!!.failed)
+
+        val carry = StudioTranslator.SeamCarry(
+            hostPlace = 0, hostPage = first, belowPage = second, unitId = unitId(first, tight),
+            work = plan.plan.workFor(0)!!, crop = IntArray(200 * 40),
+        )
+        val answer = translator(SeamStages(ocrText = ""))
+            .translatePage(second, textConfig(), emptyList(), null, 1, null, listOf(carry))
+
+        assertTrue("the carrier refuses it", 0 in answer.carriedRefused)
+        assertNull("its row leaves the book", repo.seamRow(first.id, unitId(first, tight)))
+        assertNull("and the host is not left unfinished for it", repo.getPage(first.id)!!.failed)
+        assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+    }
+
+    /**
      * Two units riding one page, with that page's own line: three items in one request, each answer in its own place.
      *
      * The reply comes back in the request's order, so what maps an answer to its unit is the index the request gave it,
