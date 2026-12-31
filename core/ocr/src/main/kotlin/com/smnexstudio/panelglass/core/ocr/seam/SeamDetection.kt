@@ -763,6 +763,14 @@ class SeamScanner(
          * over one seam, which no single unit can carry - never happened on a device.
          */
         textSource: SeamTextSource? = null,
+        /**
+         * The lines this scan found for a boundary, handed to the caller for the same boundary's ownership answer.
+         *
+         * The scan has to ask for them to decide the boundary, and ownership needs the same lines a moment later on the
+         * same two strips. Handing them over is what keeps the detector to one pass per boundary without keeping every
+         * strip of the chapter in memory to do it.
+         */
+        onLines: ((SeamCandidate, List<SeamTextLine>) -> Unit)? = null,
     ): List<SeamCandidate> {
         if (!config.isSet || pages.size < 2) return emptyList()
         val out = ArrayList<SeamCandidate>()
@@ -786,11 +794,24 @@ class SeamScanner(
             val above = read(abovePage, true, config.stripRows) ?: continue
             val top = read(belowPage, false, config.stripRows) ?: continue
             stats?.strips = (stats?.strips ?: 0) + 2
-            val verdict = SeamDetector.compare(above, top, config, belowPage.height, mapperFor(textSource, above, top))
+            // The lines this boundary's own strips gave, kept for the ownership answer about the same boundary.
+            val found = ArrayList<SeamTextLine>()
+            val mapper = if (textSource == null) {
+                lines
+            } else {
+                SeamLineMapper { _ ->
+                    textSource.lines(above, top).also {
+                        found.clear()
+                        found += it
+                    }
+                }
+            }
+            val verdict = SeamDetector.compare(above, top, config, belowPage.height, mapper)
             onScanned?.invoke(abovePage, belowPage, verdict)
             if (verdict.isCut) {
                 val candidate = SeamCandidate(abovePage, belowPage, named(abovePage, belowPage, verdict))
                 out += candidate
+                if (textSource != null) onLines?.invoke(candidate, found)
                 if (kept != null) {
                     val bytes = 4L * (above.pixels.size + top.pixels.size)
                     if (held + bytes <= keepBytes) {
@@ -812,10 +833,6 @@ class SeamScanner(
         var fromMemory = 0
         var strips = 0
     }
-
-    /** The lines of one boundary: the app's own detector over these two strips, or the fixed mapper a test hands in. */
-    private fun mapperFor(source: SeamTextSource?, above: EdgeImage, below: EdgeImage): SeamLineMapper =
-        if (source == null) lines else SeamLineMapper { source.lines(above, below) }
 
     /** An ambiguous verdict names the two pages it was reached on, so a line about it can be read. */
     private fun named(above: SeamPage, below: SeamPage, verdict: SeamVerdict): SeamVerdict =

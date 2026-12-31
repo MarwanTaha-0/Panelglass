@@ -118,6 +118,14 @@ object SeamOwnership {
         below: EdgeImage,
         config: SeamOwnershipConfig,
         source: SeamTextSource,
+        /**
+         * The lines the scan already found on these two strips, when the caller has them.
+         *
+         * The scan asks the text source to decide the boundary, and ownership needs the same lines a moment later. Handed
+         * over, they are one detector pass per boundary and nothing kept between boundaries; without them the source is
+         * asked here, which is what a caller that decided the boundary elsewhere does.
+         */
+        knownLines: List<SeamTextLine>? = null,
     ): SeamOwnershipResult {
         val verdict = candidate.verdict
         if (!config.isSet) return SeamOwnershipResult(null, "ownership thresholds unset")
@@ -126,7 +134,7 @@ object SeamOwnership {
         }
         val seam = above.height
         val margin = config.seamMarginPx
-        val lines = source.lines(above, below)
+        val lines = knownLines ?: source.lines(above, below)
 
         // Every way this boundary can own a unit, taken together and ordered by how close each one sits to the seam row:
         // a line whose box reaches the seam, two recognised lines against the row on either side, and a line whose own
