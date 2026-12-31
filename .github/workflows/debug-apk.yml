@@ -63,7 +63,7 @@ jobs:
               exit 0
             fi
             cat "$log"
-            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 6 ]; then
+            if grep -qiE "status code 429|http error 429|too many requests|rate limit|rate-limit" "$log" && [ "$attempt" -lt 6 ]; then
               echo "a dependency or plugin could not be fetched; asking again ($attempt of 6) after a pause"
               sleep $((attempt * 30))
               continue
@@ -133,7 +133,7 @@ jobs:
               exit 0
             fi
             cat "$log"
-            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 6 ]; then
+            if grep -qiE "status code 429|http error 429|too many requests|rate limit|rate-limit" "$log" && [ "$attempt" -lt 6 ]; then
               echo "a dependency or plugin could not be fetched; asking again ($attempt of 6) after a pause"
               sleep $((attempt * 30))
               continue
@@ -390,10 +390,9 @@ jobs:
               exit 0
             fi
             cat "$log"
-            # A 429 can land at configuration time too: run 235 lost this job to a plugin that "was not found in any of
-            # the following sources" while the same plugin had just been fetched by the apk job beside it. Both shapes
-            # are a fetch that failed, not a commit that is wrong.
-            if ! grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log"; then
+            # A 429 can land at configuration time too. Anything else - a plugin that "was not found", a 503, a reset -
+            # is now the verdict: only a rate limit is worth another attempt (Marwan, 31 Dec).
+            if ! grep -qiE "status code 429|http error 429|too many requests|rate limit|rate-limit" "$log"; then
               exit 1
             fi
             if [ "$attempt" -ge 8 ]; then
@@ -625,7 +624,7 @@ jobs:
             cat "$log"
             # The tests job's rule, here too: a fetch that failed is retried, a screen that failed is reported. Retrying
             # a real red six times costs nine minutes and hides the verdict.
-            if ! grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log"; then
+            if ! grep -qiE "status code 429|http error 429|too many requests|rate limit|rate-limit" "$log"; then
               exit 1
             fi
             # Maven Central answers 429 to this job's download of the Robolectric runtime jar, and a rate limit that
@@ -696,10 +695,9 @@ jobs:
             if run tools/fonts/build_catalogue.py --verify && run tools/fonts/check_previews.py; then
               exit 0
             fi
-            # "HTTP Error 429" is what urllib raises when a download is rate-limited: the list named the 5xx form and
-            # "status code 429" but not this one, so a rate-limited run failed on its first attempt instead of asking
-            # again (run 52543685645).
-            if ! grep -qiE "URLError|Temporary failure|Connection reset|timed out|status code 429|HTTP Error 429|Remote end closed|SSL|HTTP Error 50[23]|Bad Gateway|Backend[.]max_conn" /tmp/fonts.log; then
+            # "HTTP Error 429" is what urllib raises when a download is rate-limited, and it is in the list: the list is
+            # the rate limit and nothing else (Marwan, 31 Dec), so a 5xx or a reset ends the job here.
+            if ! grep -qiE "status code 429|http error 429|too many requests|rate limit|rate-limit" /tmp/fonts.log; then
               exit 1
             fi
             echo "attempt $attempt lost a fetch, not a preview: asking again"

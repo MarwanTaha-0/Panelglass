@@ -55,8 +55,9 @@ jobs:
               exit 0
             fi
             cat "$log"
-            # A fetch that failed is not a verdict on the commit: the same list the other workflows retry on.
-            if ! grep -qiE "Could not resolve|Could not download|Connection timed out|status code 429|HTTP Error 429|Could not GET|Read timed out" "$log"; then
+            # Only a rate limit earns another attempt: a compile error fails the same way six times, and Marwan
+            # wants the red now rather than five attempts later (31 Dec). Same list in every workflow.
+            if ! grep -qiE "status code 429|http error 429|too many requests|rate limit|rate-limit" "$log"; then
               exit 1
             fi
             echo "attempt $attempt lost a fetch, not a compile: asking again"

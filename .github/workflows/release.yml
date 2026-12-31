@@ -65,7 +65,7 @@ jobs:
               exit 0
             fi
             cat "$log"
-            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 6 ]; then
+            if grep -qiE "status code 429|http error 429|too many requests|rate limit|rate-limit" "$log" && [ "$attempt" -lt 6 ]; then
               echo "a dependency or plugin could not be fetched; asking again ($attempt of 6) after a pause"
               sleep $((attempt * 30))
               continue
@@ -103,7 +103,7 @@ jobs:
               exit 0
             fi
             cat "$log"
-            if grep -qE "status code 429|Could not (resolve|download|GET)|was not found in any of the following sources|could not resolve plugin artifact" "$log" && [ "$attempt" -lt 6 ]; then
+            if grep -qiE "status code 429|http error 429|too many requests|rate limit|rate-limit" "$log" && [ "$attempt" -lt 6 ]; then
               echo "a dependency or plugin could not be fetched; asking again ($attempt of 6) after a pause"
               sleep $((attempt * 30))
               continue
