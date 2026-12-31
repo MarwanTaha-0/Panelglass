@@ -179,6 +179,12 @@ object SeamOwnership {
      * What it must not be is somebody else's mark: a neighbouring drawing or another bubble's lettering is in other
      * columns, and that is what [gap] forgives.
      */
-    private fun withinLine(crossing: IntRect, line: IntRect, gap: Int): Boolean =
-        crossing.left >= line.left - gap && crossing.right <= line.right + gap
+    private fun withinLine(crossing: IntRect, line: IntRect, gap: Int): Boolean {
+        if (crossing.left < line.left - gap || crossing.right > line.right + gap) return false
+        // Vertically it may hang out of the box - that is the descender case this rule exists for - but it has to be
+        // this line's own ink and not a mark a page further down in the same columns: one glyph height of slack is the
+        // limit, which is about as far as a tail or a comma reaches.
+        val slack = maxOf(gap, line.height)
+        return crossing.top >= line.top - slack && crossing.bottom <= line.bottom + slack
+    }
 }

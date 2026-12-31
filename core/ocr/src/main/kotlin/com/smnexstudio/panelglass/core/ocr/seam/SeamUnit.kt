@@ -339,3 +339,32 @@ fun planSeamRetry(seamDone: Boolean, seamFailedOnce: Boolean, pageCacheHit: Bool
     pageCacheHit -> SeamRetry.RUN_SEAM_ONLY
     else -> SeamRetry.RUN
 }
+
+/**
+ * The colour the unit's own lettering sits on, sampled from the crop's border.
+ *
+ * The page's own text is not a region any more - the detector is told to ignore the unit's box - so the original
+ * lettering is still in the art under the line the export draws. The line is drawn on a strip, and the strip is filled
+ * with this colour first: the same trick the cleaner uses on a balloon, and the reason a seam's line does not sit on top
+ * of the source text it replaced.
+ *
+ * The border is what is sampled because the middle is the lettering: the most common border colour is the paper. A crop
+ * too small to have a border is filled with the one pixel it has.
+ */
+fun fillColour(pixels: IntArray, width: Int, height: Int): Int {
+    if (width <= 0 || height <= 0 || pixels.isEmpty()) return 0
+    val counts = HashMap<Int, Int>()
+    fun note(x: Int, y: Int) {
+        val p = pixels[y * width + x]
+        counts[p] = (counts[p] ?: 0) + 1
+    }
+    for (x in 0 until width) {
+        note(x, 0)
+        if (height > 1) note(x, height - 1)
+    }
+    for (y in 1 until height - 1) {
+        note(0, y)
+        if (width > 1) note(width - 1, y)
+    }
+    return counts.maxByOrNull { it.value }?.key ?: pixels[0]
+}

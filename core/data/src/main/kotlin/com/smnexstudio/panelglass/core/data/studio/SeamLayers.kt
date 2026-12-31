@@ -38,6 +38,17 @@ data class SeamLayer(
     val target: String,
     /** Which page of the two this file belongs to. */
     val role: SeamLayerRole = SeamLayerRole.ABOVE,
+    /**
+     * The colour the unit's lettering sat on, ARGB. The export fills the strip with it before lettering, so the source
+     * text the page gave up is covered rather than showing through under its translation. 0 draws nothing under the text.
+     */
+    val fillColor: Int = 0,
+    /**
+     * The language this line was translated into. A line drawn for another language is not this export's line, so a
+     * layer whose target does not match the export is not drawn at all - the page is exported as it is rather than with
+     * a line in the wrong language over it.
+     */
+    val tgt: String = "",
 ) {
     /** The page above the join draws this many of the band's rows, counted from its bottom edge. */
     val aboveRows: Int get() = seamRow

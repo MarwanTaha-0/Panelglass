@@ -174,6 +174,21 @@ class SeamUnitTest {
         assertTrue(failed, "a crop that leaves its band is a bug, not a clip")
     }
 
+    /** The line is drawn on the colour the lettering sat on, so the source text underneath it is covered. */
+    @Test
+    fun theFillIsTheColourAroundTheLettering() {
+        // A 5x5 crop: white paper, one dark stroke through the middle.
+        val width = 5
+        val pixels = IntArray(25) { 0xFFFFFFFF.toInt() }
+        for (x in 0 until width) pixels[2 * width + x] = 0xFF101010.toInt()
+        assertEquals(0xFFFFFFFF.toInt(), fillColour(pixels, width, 5))
+    }
+
+    @Test
+    fun aCropOfOnePixelIsItsOwnFill() {
+        assertEquals(0xFF203040.toInt(), fillColour(intArrayOf(0xFF203040.toInt()), 1, 1))
+    }
+
     /** Composing a patch changes pixels, never the page's shape. */
     @Test
     fun composingAPatchKeepsThePageShape() {

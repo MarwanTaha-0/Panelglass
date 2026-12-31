@@ -520,6 +520,18 @@ class TranslationPipeline @Inject constructor(
             .map { group -> group.filterNot { regions[it].tooShortToAsk() } }
             .filter { it.isNotEmpty() }
         val translated = arrayOfNulls<String>(regions.size)
+        // Every region was too short to be worth a request, and the unit is not: it goes on its own, because a line of
+        // the chapter that is never sent is a hole at the join. This is the one case where the unit is the whole call.
+        if (groups.isEmpty() && seam != null) {
+            val alone = TranslateJob(
+                pageId, cfg, emptyList(), emptyMap(), priorContext, immediate = true, chapterId = chapterId, seam = seam,
+            )
+            gates.translate(cfg.engineId).withPermit {
+                awaitWarm(cfg)
+                watchdog(Stage.TRANSLATE, cfg.engineId, timeoutMs) { translator.translateReading(alone) }
+            }
+            return GroupsOutcome(translated, elapsed(started), 0L, 1, priorContext)
+        }
         var context = priorContext
         var translateStart = -1L; var translateMs = 0L
         for ((groupIndex, group) in groups.withIndex()) {
@@ -654,7 +666,9 @@ class TranslationPipeline @Inject constructor(
          */
         seam: SeamJob? = null,
     ): StudioTranslation = withContext(Dispatchers.Default) {
-        if (regions.isEmpty()) return@withContext StudioTranslation(emptyList(), emptyList(), priorContext)
+        // A page with no regions and no unit has nothing to ask: it is answered as it came. A page that carries a unit
+        // still asks, because the unit is a line of the chapter that nothing else will read.
+        if (regions.isEmpty() && seam == null) return@withContext StudioTranslation(emptyList(), emptyList(), priorContext)
         val src = PageSource.of(bitmap)
         val work = regions.toMutableList()
         // One key for the lookup and for the write below, so a page this run keeps is a page the next run finds.
@@ -665,6 +679,9 @@ class TranslationPipeline @Inject constructor(
         readingsAt(cacheKey, work)?.let { texts ->
             val pairs = work.mapIndexedNotNull { i, r -> texts[i]?.let { ContextPair(r.text, it) } }
             val chain = pairs.ifEmpty { priorContext }
+            // The cache answered the page, so nothing is asked of the engine: the unit's deferred is completed here or the
+            // caller waits for an answer that no call will ever bring.
+            seam?.result?.complete(null)
             return@withContext StudioTranslation(work, texts, withSeamPair(chain, seamPair, chain.size), fromCache = true)
         }
         val crops = HashMap<Int, Bitmap>()

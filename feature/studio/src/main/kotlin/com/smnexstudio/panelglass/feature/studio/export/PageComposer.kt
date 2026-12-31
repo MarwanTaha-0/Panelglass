@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.data.studio.SeamLayerRole
 import com.smnexstudio.panelglass.core.data.studio.SeamLayers
 import com.smnexstudio.panelglass.core.model.Bubble
+import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
@@ -117,6 +118,9 @@ class RenderedPageComposer @Inject constructor(
         val layers = SeamLayers(repo.files).read(page.file)
         if (layers.isEmpty()) return
         for (layer in layers) {
+            // A line drawn for another language is not this export's line: the page goes out as it is rather than with
+            // a translation the reader did not ask for drawn over it.
+            if (layer.tgt.isNotEmpty() && layer.tgt != tgt.code) continue
             val box = layer.stripBox() ?: continue
             val height = (layer.rows * scale).roundToInt().coerceAtLeast(1)
             val strip = Bitmap.createBitmap(base.width, height, Bitmap.Config.ARGB_8888)
@@ -135,6 +139,9 @@ class RenderedPageComposer @Inject constructor(
                     polygon = listOf(Pt(left, top), Pt(right, top), Pt(right, bottom), Pt(left, bottom)),
                     sourceText = layer.source,
                     translatedText = layer.target,
+                    // The page gave the unit's box up, so the source lettering is still in the art under this strip: the
+                    // fill covers it before the line is drawn, the way the cleaner covers a balloon.
+                    style = BubbleStyle(fillColor = layer.fillColor),
                 )
                 renderer.draw(Canvas(strip), listOf(bubble), tgt, 1f, art = null)
                 val at = if (layer.role == SeamLayerRole.ABOVE) base.height - height else 0
