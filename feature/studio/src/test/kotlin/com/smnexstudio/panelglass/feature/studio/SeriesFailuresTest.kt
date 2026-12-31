@@ -137,6 +137,37 @@ class SeriesFailuresTest {
         assertNull("nor its reason", repo.getPage(page.id)?.failed)
     }
 
+    /**
+     * A chapter is clear when nothing in it is left to answer: no failed page and no unit without a line.
+     *
+     * This is the question a unit's own retry asks before the chapter is written. Answering it with "yes" while a page is
+     * still failed would have the batch write a chapter with an unfinished page in it; answering "no" after the last item
+     * was answered would leave a finished chapter in the Studio, unwritten.
+     */
+    @Test fun aChapterIsClearOnlyWhenNothingIsLeftToAnswer() = runBlocking {
+        val (_, chapters) = series(chapters = 1, pages = 2, ok = setOf(0 to 0, 0 to 1))
+        val chapterId = chapters[0]
+        assertTrue("both pages worked", repo.chapterIsClear(chapterId))
+
+        val page = repo.pageList(chapterId).first()
+        repo.recordPageFailure(page.id, "{}")
+        assertFalse("a failed page is something left to answer", repo.chapterIsClear(chapterId))
+
+        repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, emptyList())
+        assertTrue("the page worked again", repo.chapterIsClear(chapterId))
+
+        // A unit with no line is the other half, and it is answered by its own row rather than by a page.
+        val host = repo.pageList(chapterId).first()
+        val below = repo.pageList(chapterId).last()
+        repo.recordSeamFailure(
+            host, below, "seam:test", "{}", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        assertFalse("a unit without a line is something left to answer", repo.chapterIsClear(chapterId))
+        repo.clearSeamFailure(host.id, "seam:test")
+        assertTrue("the unit has its line", repo.chapterIsClear(chapterId))
+    }
+
     /** Every failed page of the series is counted, chapter by chapter, in the series' order. */
     @Test fun theSeriesCountsItsFailedPagesChapterByChapter() = runBlocking {
         val (mangaId, chapters) = series(chapters = 3, pages = 2, ok = setOf(0 to 0))

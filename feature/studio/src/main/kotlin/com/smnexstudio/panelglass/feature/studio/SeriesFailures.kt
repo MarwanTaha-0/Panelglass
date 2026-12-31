@@ -210,7 +210,13 @@ class SeriesFailureActions @Inject constructor(
      */
     suspend fun retryUnit(seam: UnfinishedSeam): Boolean {
         RunLog.add("series retry unit: ${seam.unitId}")
-        return translator.retryUnit(seam.hostPageId, seam.unitId)
+        val line = translator.retryUnit(seam.hostPageId, seam.unitId)
+        // The chapter it belongs to is written once nothing else in it is unfinished: the unit's line is an answer about
+        // that chapter, and a chapter left in the Studio unwritten is one he cannot read.
+        if (line && repo.chapterIsClear(seam.chapterId) && needsRunAfterIgnore(chapterRunning(seam.chapterId))) {
+            startBatch(listOf(seam.chapterId), emptyMap())
+        }
+        return line
     }
 
     /** He accepts one unit as it is: it leaves the list and the export draws nothing across that join. */

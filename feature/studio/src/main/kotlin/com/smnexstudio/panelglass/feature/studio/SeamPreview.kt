@@ -26,7 +26,10 @@ import java.io.FileOutputStream
 internal object SeamPreviews {
     /** What makes this picture this picture: the unit, both pages' rows, and the language the line is drawn for. */
     fun keyOf(unit: SeamRow, above: String, below: String, tgt: Lang): String =
-        "${unit.id}:${unit.unitId}:${unit.boxLeft},${unit.boxTop},${unit.boxRight},${unit.boxBottom}:$above:$below:${tgt.code}"
+        // The row's own timestamp is in the key because the pages are not what changes when a unit gains its line: the
+        // layer file beside the page does, and the row is what says it happened. Without it a unit retried successfully
+        // went on showing the picture taken before the line.
+        "${unit.id}:${unit.unitId}:${unit.boxLeft},${unit.boxTop},${unit.boxRight},${unit.boxBottom}:${unit.at}:$above:$below:${tgt.code}"
 
     private val cache = object : LruCache<String, Bitmap>(16 * 1024 * 1024) {
         override fun sizeOf(key: String, value: Bitmap) = value.allocationByteCount

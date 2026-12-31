@@ -159,7 +159,17 @@ class ChapterViewModel @Inject constructor(
      * The unit's row stops being unfinished when the line comes back; nothing else in the chapter is asked again.
      */
     fun retryUnit(unit: SeamRow) {
-        viewModelScope.launch { translator.retryUnit(unit.hostPageId, unit.unitId) }
+        viewModelScope.launch {
+            val line = translator.retryUnit(unit.hostPageId, unit.unitId)
+            // A unit with a line is not what holds the chapter back any more. When it was the last thing unfinished the
+            // chapter is written, by the batch that owns it - the same answer an accepted page gets, and for the same
+            // reason: a chapter finished in the Studio and never written is a chapter he cannot read.
+            if (line && needsRunAfterIgnore(translator.runs.value[chapterId]?.active == true) &&
+                repo.chapterIsClear(chapterId)
+            ) {
+                runner.retry(listOf(chapterId), now = true)
+            }
+        }
     }
 
     /** He accepts the unit as it is: it leaves the unfinished list, and the export draws nothing across that join. */

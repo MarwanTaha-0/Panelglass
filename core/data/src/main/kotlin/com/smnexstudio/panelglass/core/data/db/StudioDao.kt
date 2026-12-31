@@ -177,6 +177,10 @@ interface StudioDao {
     @Query("UPDATE studio_page SET failed = :reason, attempts = attempts + 1 WHERE id = :id")
     suspend fun markPageFailed(id: Long, reason: String)
 
+    /** How many of a chapter's pages a run left failed: the other half of what keeps it from being written. */
+    @Query("SELECT COUNT(*) FROM studio_page WHERE chapterId = :chapterId AND failed IS NOT NULL")
+    suspend fun failedPageCount(chapterId: Long): Int
+
     @Query("SELECT * FROM studio_chapter WHERE id = :id")
     fun observeChapter(id: Long): Flow<Chapter?>
 
