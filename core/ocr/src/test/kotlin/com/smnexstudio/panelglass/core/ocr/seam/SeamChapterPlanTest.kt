@@ -1,10 +1,10 @@
 package com.smnexstudio.panelglass.core.ocr.seam
 
 import com.smnexstudio.panelglass.core.model.IntRect
-import org.junit.Assert.assertEquals
-import org.junit.Assert.assertNull
-import org.junit.Assert.assertTrue
-import org.junit.Test
+import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertNull
+import org.junit.jupiter.api.Assertions.assertTrue
+import org.junit.jupiter.api.Test
 import java.io.File
 
 /**
@@ -40,12 +40,12 @@ class SeamChapterPlanTest {
         )
 
         val work = plan.workFor(0)!!
-        assertEquals("the host page is the one above the join", unit, work.unit)
+        assertEquals(unit, work.unit, "the host page is the one above the join")
         assertEquals(128, work.band.rows)
         assertEquals(64, work.band.seamRowInBand)
         assertEquals(1000, work.band.abovePageHeight)
-        assertEquals("the crop is the element plus its margin", IntRect(96, 56, 304, 74), work.tight)
-        assertNull("the page below carries nothing", plan.workFor(1))
+        assertEquals(IntRect(96, 56, 304, 74), work.tight, "the crop is the element plus its margin")
+        assertNull(plan.workFor(1), "the page below carries nothing")
 
         // The upper page ignores its own last rows; the lower page ignores the rows at its top.
         assertEquals(listOf(IntRect(100, 996, 300, 1000)), plan.ignoreFor(0))
@@ -62,7 +62,7 @@ class SeamChapterPlanTest {
             stripRows = strip,
             marginPx = 4,
         )
-        assertTrue("art owns nothing, so nothing rides and no page changes", plan.isEmpty)
+        assertTrue(plan.isEmpty, "art owns nothing, so nothing rides and no page changes")
         assertEquals(emptyList<IntRect>(), plan.ignoreFor(0))
         assertNull(plan.workFor(0))
     }
