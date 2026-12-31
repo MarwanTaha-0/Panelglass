@@ -385,17 +385,19 @@ class SeamPageWiringTest {
     }
 
     /**
-     * A line no balloon holds is left on its page when it is too short to be read as one.
+     * A boundary the plan judged as art outside a balloon owns nothing, whatever its line would have been.
      *
-     * The unit is not built, nothing is sent for it, and the run does not record it as a unit that was asked and came
-     * back empty: the page keeps its box, and the log says why.
+     * The floor on a short line and the balloon judgement are one rule, and the judgement is the stronger one: a unit no
+     * balloon holds is refused whole, so nothing is left for a length test to refuse. What the pass does not do is read
+     * a boundary the plan never judged as art - that would refuse the balloon's own lettering.
      */
-    @Test fun aShortLineNoBalloonHoldsIsLeftOnItsPage() = runBlocking<Unit> {
+    @Test fun aBoundaryJudgedAsArtOutsideABalloonOwnsNothing() = runBlocking<Unit> {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
         val stages = SeamStages(ocrText = "はい！")
 
-        val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second)
+        val answer = translator(stages)
+            .translatePage(first, textConfig(), emptyList(), seams(first, second, tight, ambiguous = true, cut = false), 0, second)
 
         assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
         assertFalse("it is not an unfinished page", answer.unitMissing)

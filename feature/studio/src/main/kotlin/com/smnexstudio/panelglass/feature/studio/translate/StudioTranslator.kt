@@ -1290,6 +1290,13 @@ class StudioTranslator @Inject constructor(
         val unitId: String,
         val work: SeamPageWork,
         val crop: IntArray,
+        /**
+         * Whether the host page's crossing sits in a balloon, decided where that page's balloons were in hand.
+         *
+         * The page that carries the unit has its own balloons, not the host's: asking again there answers about the
+         * wrong page, so the answer travels with the unit.
+         */
+        val held: Boolean = true,
         var misses: Int = 0,
     )
 
@@ -1590,47 +1597,47 @@ class StudioTranslator @Inject constructor(
         var refusedShort = false
         if (unit != null && crop != null && stored == null) {
             seamFill = fillColour(crop, unit.tight.width, unit.tight.height)
-            if (cfg.readsCrops) {
+            // The crop is read once, for every engine, before the branch that decides how the unit travels: the floor
+            // and the exposure count are the same policy whether the engine is sent a picture or the text the app read
+            // for it. Read inside the branch, a picture engine would have had neither, and the policy would have
+            // changed with the engine the chapter happened to use.
+            val read = readUnitText(crop, unit, cfg)
+            val held = judgedInABalloon(place, seams)
+            val letters = read?.count { it.isLetterOrDigit() } ?: 0
+            // A line no balloon holds is a unit only when it is long enough to be read as one. A balloon's lettering is
+            // carried at any length, and the floor lives here rather than at the join because this is the pass that
+            // knows the balloons. The unit is left on its page: nothing is sent for it, and the run says so instead of
+            // recording a unit that carries nothing.
+            val refused = read != null && !held && letters < SEAM_MIN_LETTERS_OUTSIDE_BALLOON
+            if (refused) {
+                RunLog.add("seam: page ${page.index} unit outside a balloon reads $letters letter(s): left on its page")
+                refusedShort = true
+            } else if (read != null && !held && letters >= SEAM_EXPOSURE_MIN_LETTERS) {
+                // Exposure, not a guard. The reader can turn art into a line, and a unit no balloon holds is where that
+                // line would be invented. Nothing here refuses the unit - the number, the text and the box are recorded
+                // so a run on real pages leaves a denominator behind, and a line invented over a drawing is read as the
+                // drawing it was drawn over rather than as a rule that went wrong.
+                val ink = work.crossings.joinToString(",") { "x${it.rect.left}..${it.rect.right}" }
+                RunLog.add(
+                    "seam: exposure page ${page.index} unit outside a balloon read $letters letter(s) " +
+                        "\"${read.take(SEAM_EXPOSURE_TEXT_MAX)}\" over ink at $ink, " +
+                        "box ${unit.tight.left},${unit.tight.top},${unit.tight.right},${unit.tight.bottom}",
+                )
+            }
+            if (refused) {
+                // Nothing is sent and nothing is drawn for it.
+            } else if (cfg.readsCrops) {
                 seamBitmap = Bitmap.createBitmap(
                     luminanceToArgb(crop), unit.tight.width, unit.tight.height, Bitmap.Config.ARGB_8888,
                 )
                 seamJob = SeamJob(unitId.orEmpty(), seamBitmap)
                 RunLog.add("seam: page ${page.index} unit sent as a picture")
             } else {
-                unitText = readUnitText(crop, unit, cfg)
+                unitText = read
                 RunLog.add(
                     if (unitText == null) "seam: page ${page.index} unit sent as text, but the OCR found nothing"
                     else "seam: page ${page.index} unit sent as text (${unitText.length} chars)",
                 )
-                // Exposure, not a guard. The reader can turn art into a line, and a unit whose box no balloon holds is
-                // where that line would be invented: the crop is the crossing itself, so there is no balloon to say the
-                // ink was lettering. Nothing here refuses the unit - the number, the text and the box are recorded so a
-                // run on real pages leaves a denominator behind, and a line invented over a drawing is read as the
-                // drawing it was drawn over rather than as a rule that went wrong.
-                val held = insideABalloon(unit.tight, bubbles)
-                // A line no balloon holds is a unit only when it is long enough to be read as one. A balloon's lettering
-                // is carried at any length, and the floor lives here rather than at the join because this is the pass
-                // that knows the page's balloons. The unit is left on its page: nothing is sent for it, and the run
-                // says so instead of recording a unit that carries nothing.
-                if (unitText != null && !held && unitText.count { it.isLetterOrDigit() } < SEAM_MIN_LETTERS_OUTSIDE_BALLOON) {
-                    RunLog.add(
-                        "seam: page ${page.index} unit outside a balloon reads " +
-                            "${unitText.count { it.isLetterOrDigit() }} letter(s): left on its page",
-                    )
-                    unitText = null
-                    refusedShort = true
-                }
-                if (unitText != null && !held) {
-                    val letters = unitText.count { it.isLetterOrDigit() }
-                    if (letters >= SEAM_EXPOSURE_MIN_LETTERS) {
-                        val ink = work.crossings.joinToString(",") { "x${it.rect.left}..${it.rect.right}" }
-                        RunLog.add(
-                            "seam: exposure page ${page.index} unit outside a balloon read $letters letter(s) " +
-                                "\"${unitText.take(SEAM_EXPOSURE_TEXT_MAX)}\" over ink at $ink, " +
-                                "box ${unit.tight.left},${unit.tight.top},${unit.tight.right},${unit.tight.bottom}",
-                        )
-                    }
-                }
             }
         }
         // The line the OCR read off the crop, when there is one: a val of its own, because the request below is built in
@@ -1650,7 +1657,17 @@ class StudioTranslator @Inject constructor(
         // marked with its own line and its own box, and each is stored under the page that hosts it - never under this
         // one. The line is read here, by the same reader every bubble goes through, so a carried unit costs the request
         // its tokens and costs the run no call of its own.
-        val carriedLines = carry.mapNotNull { c -> readUnitText(c.crop, c.work, cfg)?.let { c to it } }
+        // The same floor the host page would have applied, answered where its own balloons were: a short line no balloon
+        // holds is not a unit, and a carried unit is not a way around that.
+        val carriedLines = carry.mapNotNull { c ->
+            val line = readUnitText(c.crop, c.work, cfg) ?: return@mapNotNull null
+            val letters = line.count { it.isLetterOrDigit() }
+            if (!c.held && letters < SEAM_MIN_LETTERS_OUTSIDE_BALLOON) {
+                RunLog.add("seam: carried unit ${c.unitId} outside a balloon reads $letters letter(s): left on its page")
+                return@mapNotNull null
+            }
+            c to line
+        }
         val carriedRegions = carriedLines.map { (c, line) ->
             TextRegion(
                 bbox = IntRect(c.work.tight.left, c.work.tight.top, c.work.tight.right, c.work.tight.bottom),
@@ -1848,7 +1865,7 @@ class StudioTranslator @Inject constructor(
         val work = seams.plan.workFor(place) ?: return null
         val crop = seams.crops[place] ?: return null
         val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
-        return SeamCarry(place, page, below, id, work, crop)
+        return SeamCarry(place, page, below, id, work, crop, held = seams.plan.judgedCut(place) != false)
     }
 
     /**
@@ -2026,11 +2043,16 @@ class StudioTranslator @Inject constructor(
      * it can translate. Nothing is returned when the crop holds no legible text, and the unit is then unfinished rather
      * than sent empty.
      */
-    /** Whether a balloon the reader found holds the whole box: the case where a line read off it is the balloon's own. */
-    private fun insideABalloon(box: IntRect, bubbles: List<Bubble>): Boolean = bubbles.any { b ->
-        val r = b.region?.bbox ?: return@any false
-        r.left <= box.left && r.top <= box.top && r.right >= box.right && r.bottom >= box.bottom
-    }
+    /**
+     * Whether the crossing this page hosts sits in a balloon: the plan's own answer, asked once, after both pages were
+     * read.
+     *
+     * A boundary the plan never judged is not refused here. Only an ambiguous boundary is judged, and an unanswered one
+     * is the run's business to report, not this pass' to read as art: refusing on a missing answer would refuse the
+     * balloon's own lettering, which is the one thing this rule must never do.
+     */
+    private fun judgedInABalloon(place: Int, seams: StudioTranslator.ChapterSeams?): Boolean =
+        seams?.plan?.judgedCut(place) != false
 
     private suspend fun readUnitText(crop: IntArray, work: SeamPageWork, cfg: TranslateConfig): String? {
         val width = work.tight.width
