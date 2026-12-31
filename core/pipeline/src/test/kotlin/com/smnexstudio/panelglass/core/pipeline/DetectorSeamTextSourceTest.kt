@@ -32,6 +32,9 @@ class DetectorSeamTextSourceTest {
             height = bitmap.height
             return listOf(TextLine(line, "とぎれた"))
         }
+
+        override suspend fun warmUp(lang: Lang) = Unit
+        override fun close() = Unit
     }
 
     @Test
