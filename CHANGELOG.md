@@ -5,6 +5,26 @@ versions follow [Semantic Versioning](https://semver.org/). A pull request adds 
 release time a maintainer renames that heading to the version and date (see CONTRIBUTING › Releases). The release
 workflow publishes the version's section as the GitHub Release notes.
 
+## [0.10.0] - 2026-12-31
+
+### Added
+
+- **A page cut in two is read as one page at the join** (Studio, the reader): some chapters arrive as slices of a single picture, so a balloon, a line of dialogue or a drawing sits half on one page and half on the next. Every pass used to work on each slice alone: the bubble was read with half its line, cleaned with half its ink, and the strip of ink left on the other page was never touched. The app now finds the joins, and a join that carries something across it becomes a unit of its own - one element that is cropped from the join, read once, translated once, cleaned across the boundary on both pages, and drawn back over the join with the line set once and cut between the two pages. The boundary is found by the ink that actually crosses it, not by the shape of the page, and a join through a drawing is a join too.
+- **The seam switch, in both places it is needed** (Settings › Studio, Studio › a batch): the pass is off until it is switched on. The switch is one stored setting and a batch can carry its own answer, so a batch that reads a chapter of slices can have the pass without changing the setting for everything else. It is labelled in every language the app speaks.
+- **A unit has a cell of its own, and a screen of its own** (Studio › a chapter): the unit is drawn apart from the page's own bubbles - its own colour, its own cell in the chapter's grid - and pressing it opens a light screen that shows the crop the join was cut from, its source and its translation. It carries its own retry, five chances of its own, and a unit the engine keeps dropping stops the chapter from paying for it again.
+- **The line a join carried reaches the series** (Studio › a series › glossary): a line read at a join is a line of the chapter like any other, so it is filed in the reading order where the join sits and it reaches the series' glossary with the rest.
+
+### Changed
+
+- **Arabic is drawn with more air between its lines** (the reader, Studio › the export): Arabic is set at 1.15 line spacing and every other language at 0.95, wherever a line is drawn - the reader's overlay and the export both go through the same fit, including the outline layout that has to break its lines exactly as the fill does. The fit itself is untouched; the spacing is the only difference.
+- **A unit with no line finishes the chapter** (Studio › a chapter): a join whose crop has nothing legible in it is a unit with nothing to carry, not a failed page - the chapter finishes and is written, and the unit is listed as one that came back with nothing rather than as work still owed.
+- **A boundary nothing could answer is said, not guessed** (Studio › a chapter): a join whose two pages were not both read in the run is reported in the chapter's own log line instead of being read as art, and a join answered once is not asked again in the same run.
+
+### Fixed
+
+- **Two letters one comic font draws wrongly, in English only** (every engine): a question mark that comes back as a P, and a U drawn with a stem on the right that comes back as L or LI. Both are repaired in the part of the prompt that is the same for every series, and both are guarded so a page in another language, or the text a series description arrives in, is left alone.
+- **A page whose unit never came back is not read a second time** (Studio › a chapter): a page that was asked and did not answer for its unit used to be read again from the start, which paid for the page twice and could not have answered for the unit either. It is an unfinished page of the chapter, and the run says which one.
+
 ## [0.9.7] - 2026-12-30
 
 ### Added
