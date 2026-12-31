@@ -264,6 +264,29 @@ class SeamDetectorTest {
         assertEquals(SeamVerdict.Kind.AMBIGUOUS, seams.single().verdict.kind, seams.single().verdict.reason)
     }
 
+    /**
+     * The footprint share is the real overlap, and the tolerance shifts the spans rather than adding overlap of its own.
+     *
+     * Two footprints that continue one another pass; two that sit ten pixels apart with four columns in common - a
+     * glyph's tail and the next glyph's shoulder - do not, whatever the tolerance is.
+     */
+    @Test
+    fun theFootprintShareIsTheRealOverlap() {
+        val above = (0..29).toList().toIntArray()
+        val continuing = (2..31).toList().toIntArray()
+        val apart = (26..55).toList().toIntArray()
+        val tolerance = config.footprintTolerancePx
+
+        assertTrue(
+            "a continuation is one footprint: ${SeamDetector.footprintShare(above, continuing, tolerance)}",
+            SeamDetector.footprintShare(above, continuing, tolerance) >= config.minFootprintOverlap,
+        )
+        assertTrue(
+            "four columns of thirty is not a footprint: ${SeamDetector.footprintShare(above, apart, tolerance)}",
+            SeamDetector.footprintShare(above, apart, tolerance) < config.minFootprintOverlap,
+        )
+    }
+
     /** A mark that stops above the boundary is that page's own: nothing crosses. */
     @Test
     fun aMarkThatStopsShortOfTheBoundaryIsClean() {

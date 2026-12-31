@@ -511,19 +511,26 @@ object SeamDetector {
 
     /** Share of [from]'s columns that land within [tolerance] of a column of [to]. */
     /**
-     * How much of the two column footprints is one footprint.
+     * How much of the two column footprints is one footprint: the real overlap, with the tolerance as a shift allowance.
      *
-     * The two spans are compared with [tolerance] as slack on the part they share - the two halves of a glyph can sit a
-     * pixel or two apart across a cut - and the share is taken of the shorter span, so a wide footprint cannot carry a
-     * narrow one. Read as a reach instead - every column of one within the tolerance of some column of the other - two
-     * footprints ten pixels apart scored 1.0 at a tolerance of twenty, and C3 accepted ink that does not continue at
-     * all.
+     * Each span is widened by half the tolerance on each side - the two halves of a glyph can sit a pixel or two apart
+     * across a cut, and a shift of that much should not break the pair - and the two widened spans are intersected. The
+     * share is taken of the shorter widened span, so a wide footprint cannot carry a narrow one.
+     *
+     * The tolerance is not overlap of its own. Added to the intersection it was: footprints of 0..29 and 26..55 share
+     * four columns of thirty, which is thirteen percent, and the sum read 0.8 and passed - any glyph narrower than twice
+     * the tolerance went through with almost nothing in common.
      */
-    private fun footprintShare(a: IntArray, b: IntArray, tolerance: Int): Float {
+    internal fun footprintShare(a: IntArray, b: IntArray, tolerance: Int): Float {
         if (a.isEmpty() || b.isEmpty()) return 0f
-        val shared = (minOf(a.last(), b.last()) - maxOf(a.first(), b.first()) + 1 + tolerance).coerceAtLeast(0)
-        val shorter = minOf(a.last() - a.first() + 1, b.last() - b.first() + 1)
-        if (shorter <= 0) return 0f
+        val pad = (tolerance / 2).coerceAtLeast(0)
+        val aLo = a.first() - pad
+        val aHi = a.last() + pad
+        val bLo = b.first() - pad
+        val bHi = b.last() + pad
+        val shared = (minOf(aHi, bHi) - maxOf(aLo, bLo) + 1).coerceAtLeast(0)
+        val shorter = minOf(aHi - aLo + 1, bHi - bLo + 1)
+        if (shared <= 0 || shorter <= 0) return 0f
         return (shared.toFloat() / shorter).coerceAtMost(1f)
     }
 
