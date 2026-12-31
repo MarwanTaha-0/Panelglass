@@ -10,6 +10,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPageWork
 import com.smnexstudio.panelglass.core.ocr.seam.fillColour
+import com.smnexstudio.panelglass.core.ocr.seam.fillColourInArgb
 import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
 import com.smnexstudio.panelglass.core.ocr.seam.planChapterSeams
 import com.smnexstudio.panelglass.core.ocr.seam.withSeamPair
@@ -1811,7 +1812,7 @@ class StudioTranslator @Inject constructor(
                 id = unitId, box = listOf(box.left, box.top, box.right, box.bottom),
                 bandWidth = band.width, bandRows = band.height, seamRow = row.seamRow,
                 abovePageHeight = row.abovePageHeight, source = line, target = target,
-                fillColor = fillColour(pixels, box.width, box.height), tgt = cfg.tgt.code,
+                fillColor = fillColourInArgb(pixels, band.width, box), tgt = cfg.tgt.code,
             ))
             repo.clearSeamFailure(hostPageId, unitId)
             RunLog.add("seam: the unit of page ${host.index} was asked on its own and has a line")

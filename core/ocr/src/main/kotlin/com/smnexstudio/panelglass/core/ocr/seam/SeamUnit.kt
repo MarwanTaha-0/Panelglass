@@ -351,6 +351,32 @@ fun planSeamRetry(seamDone: Boolean, seamFailedOnce: Boolean, pageCacheHit: Bool
  * The border is what is sampled because the middle is the lettering: the most common border colour is the paper. A crop
  * too small to have a border is filled with the one pixel it has.
  */
+/**
+ * The colour the unit's lettering sat on, ARGB, taken from the border of [box] inside a page's own pixels.
+ *
+ * The other way round from [fillColour]: these are colours already - a decoded page, not a strip - so nothing is packed
+ * and only the box's own rows and columns are read. Sampling the band's first `box.width` columns with `box.height` rows
+ * read a different part of the page, and packing what came back took the blue channel of a colour as if it were a
+ * luminance.
+ */
+fun fillColourInArgb(pixels: IntArray, width: Int, box: IntRect): Int {
+    if (width <= 0 || box.width <= 0 || box.height <= 0) return 0
+    val counts = HashMap<Int, Int>()
+    fun note(x: Int, y: Int) {
+        val index = y * width + x
+        if (index in pixels.indices) counts[pixels[index]] = (counts[pixels[index]] ?: 0) + 1
+    }
+    for (x in box.left until box.right) {
+        note(x, box.top)
+        if (box.height > 1) note(x, box.bottom - 1)
+    }
+    for (y in box.top + 1 until box.bottom - 1) {
+        note(box.left, y)
+        if (box.width > 1) note(box.right - 1, y)
+    }
+    return counts.maxByOrNull { it.value }?.key ?: 0
+}
+
 fun fillColour(pixels: IntArray, width: Int, height: Int): Int {
     if (width <= 0 || height <= 0 || pixels.isEmpty()) return 0
     val counts = HashMap<Int, Int>()

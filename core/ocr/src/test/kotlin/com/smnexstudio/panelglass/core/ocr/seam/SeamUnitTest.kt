@@ -191,6 +191,25 @@ class SeamUnitTest {
         assertEquals(0xFFFAFAFA.toInt(), fillColour(intArrayOf(250), 1, 1))
     }
 
+    /**
+     * A colour sampled from a page is a colour, and it comes from the box it was asked about.
+     *
+     * The band's first columns were read instead of the box's, and what came back was packed as if it were a luminance:
+     * the blue channel of a colour became the grey of the fill. Here the second row carries a different colour, so a
+     * sample taken from the wrong rows is a different answer.
+     */
+    @Test
+    fun aPagesOwnColoursAreSampledFromTheBoxAndLeftAlone() {
+        val width = 4
+        val pixels = IntArray(width * 6) { 0xFF101010.toInt() }
+        for (x in 0 until width) pixels[4 * width + x] = 0xFF203040.toInt()
+
+        val box = IntRect(0, 4, 4, 6)
+
+        assertEquals(0xFF203040.toInt(), fillColourInArgb(pixels, width, box), "the box's own rows, as they are")
+        assertEquals(0xFF101010.toInt(), fillColourInArgb(pixels, width, IntRect(0, 0, 4, 2)), "and the rows above it")
+    }
+
     /** Composing a patch changes pixels, never the page's shape. */
     @Test
     fun composingAPatchKeepsThePageShape() {
