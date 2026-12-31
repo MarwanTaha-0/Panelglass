@@ -11,6 +11,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipResult
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamScanner
+import com.smnexstudio.panelglass.core.ocr.seam.SeamTextLine
 import com.smnexstudio.panelglass.core.ocr.seam.SeamTextSource
 import com.smnexstudio.panelglass.core.ocr.seam.SeamVerdict
 import com.smnexstudio.panelglass.core.ocr.seam.readEdge
@@ -70,6 +71,9 @@ class SeamScanStage(
         stats.boundaries = 0
         stats.fromMemory = 0
         stats.strips = 0
+        // The scan asks the text source about a boundary's strips, and ownership asks about the same strips again when the
+        // boundary carried something: one detector pass per boundary, not two, and the second answer is the first one's.
+        val asked = Remembering(textSource)
         val scanner = SeamScanner(config)
         val caching = cache != null && keyOf != null
         // What the scanner asks before it reads a page: a boundary decided before is not read again. A stored empty list
@@ -96,7 +100,7 @@ class SeamScanStage(
             null
         }
         val candidates = scanner.scan(
-            pages, wanted, kept, known = known, onScanned = onScanned, stats = stats, textSource = textSource,
+            pages, wanted, kept, known = known, onScanned = onScanned, stats = stats, textSource = asked,
         )
         for (candidate in candidates) {
             // Decided before, ownership and all: nothing about this boundary changed, so nothing is asked again.
@@ -115,7 +119,7 @@ class SeamScanStage(
                 above = above,
                 below = below,
                 config = ownership,
-                source = textSource ?: NO_TEXT,
+                source = if (textSource == null) NO_TEXT else asked,
             )
             val hit = SeamHit(candidate, decided)
             hits += hit
@@ -170,6 +174,24 @@ class SeamScanStage(
             for (x in 0 until band.width) out[dst + x] = below.pixels[src + x]
         }
         return out
+    }
+
+    /**
+     * One text source, one answer per pair of strips.
+     *
+     * A scan asks about a boundary to decide it, and ownership asks about the same two strips again when it carried
+     * something: the same detector pass, on the same picture. The strips are the identity here - the scan keeps the very
+     * instances it read - so the second ask is the first one's answer.
+     */
+    private class Remembering(private val inner: SeamTextSource?) : SeamTextSource {
+        private val lines = HashMap<Pair<EdgeImage, EdgeImage>, List<SeamTextLine>>()
+        private val missed = HashMap<Pair<EdgeImage, EdgeImage>, List<SeamTextLine>>()
+
+        override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> =
+            lines.getOrPut(above to below) { inner?.lines(above, below).orEmpty() }
+
+        override fun missedLettering(above: EdgeImage, below: EdgeImage): List<SeamTextLine> =
+            missed.getOrPut(above to below) { inner?.missedLettering(above, below).orEmpty() }
     }
 
     /** A scan with no text source at all: nothing is text, so every crossing reads as art and no unit is produced. */
