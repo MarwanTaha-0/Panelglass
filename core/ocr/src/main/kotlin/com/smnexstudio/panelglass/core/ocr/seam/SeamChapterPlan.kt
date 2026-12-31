@@ -36,6 +36,26 @@ data class SeamPageWork(
  */
 class SeamChapterPlan(private val work: Map<Int, SeamPageWork>, private val ignores: Map<Int, List<IntRect>>) {
 
+    /**
+     * The answer to each ambiguous boundary, once both of its pages have been read.
+     *
+     * The verdict is asked after the scan and after the read pass, because it is asked about the balloons the reader
+     * found on the two pages - and those are known only once both pages have been read. A boundary nothing answered
+     * (the page below was never read this run) is absent, and the caller says so rather than reading absence as "art".
+     */
+    private val judged = HashMap<Int, Boolean>()
+
+    /** Records the answer for one host page: true when a crossing sits in a balloon the reader found. */
+    fun judge(pageIndex: Int, cut: Boolean) {
+        if (work[pageIndex]?.ambiguous == true) judged[pageIndex] = cut
+    }
+
+    /** The answer for one host page, or null when its boundary was never judged. */
+    fun judgedCut(pageIndex: Int): Boolean? = judged[pageIndex]
+
+    /** The host pages whose boundary is ambiguous and still unanswered: what a run reports and leaves as it is. */
+    fun unjudged(): List<Int> = work.filterValues { it.ambiguous }.keys.filter { it !in judged }.sorted()
+
     /** The boxes the page's detector must ignore, in the page's own rows. */
     fun ignoreFor(pageIndex: Int): List<IntRect> = ignores[pageIndex].orEmpty()
 

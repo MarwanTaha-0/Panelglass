@@ -618,6 +618,11 @@ class TranslationPipeline @Inject constructor(
          * that boundary, so the same line is never sent with the page and with the unit.
          */
         seamBailedOut: MutableList<IntRect>? = null,
+        /**
+         * Where the boxes the page gave up are reported: the regions the unit carries. A boundary's verdict is asked
+         * against everything the reader found, and the balloon that crosses the join is one of the boxes the unit took.
+         */
+        seamOwned: MutableList<IntRect>? = null,
     ): List<TextRegion> = withContext(Dispatchers.Default) {
         val src = PageSource.of(bitmap)
         if (src.width < MIN_EDGE || src.height < MIN_EDGE) return@withContext emptyList()
@@ -627,9 +632,9 @@ class TranslationPipeline @Inject constructor(
         gates.detect.withPermit {
             coroutineContext.ensureActive()
             if (TileDetection.isTall(src.width, src.height)) {
-                detection.detectTiled(src, cfg.src, read, ignore, seamBailedOut)
+                detection.detectTiled(src, cfg.src, read, ignore, seamBailedOut, seamOwned)
             } else {
-                detection.detectAll(src, cfg.src, read = read, ignore = ignore, seamBailedOut = seamBailedOut)
+                detection.detectAll(src, cfg.src, read = read, ignore = ignore, seamBailedOut = seamBailedOut, seamOwned = seamOwned)
             }
         }.filter { it.text.isNotBlank() && it.bbox.area >= 16 }
     }

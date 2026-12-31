@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.ocr.seam
 
 import com.smnexstudio.panelglass.core.model.IntRect
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -124,5 +125,47 @@ class SeamChapterPlanTest {
         assertTrue(
             planChapterSeams(listOf(hit(a, b, unitOn(a, b, IntRect(100, 60, 300, 70)))), { 0 }, stripRows = 0, marginPx = 4).isEmpty,
         )
+    }
+
+    /**
+     * The verdict on an ambiguous boundary is recorded once, and only for a boundary that has one to record.
+     *
+     * It is asked after the read pass, when both pages' balloons are known, so the plan is the place the answer waits
+     * between the pass that knows it and the page request that uses it.
+     */
+    @Test
+    fun theVerdictIsKeptForAnAmbiguousBoundaryOnly() {
+        val a = page(1)
+        val b = page(2)
+        val plan = planChapterSeams(
+            listOf(hit(a, b, unitOn(a, b, IntRect(100, 60, 300, 70)))),
+            pageIndex = { p -> when (p) { a -> 0; b -> 1; else -> null } },
+            stripRows = strip,
+            marginPx = 4,
+        )
+        assertNull(plan.judgedCut(0), "nothing has answered this boundary yet")
+        assertTrue(plan.unjudged().isEmpty(), "a boundary with one crossing is not ambiguous: nothing is left to answer")
+        plan.judge(0, cut = true)
+        assertNull(plan.judgedCut(0), "a boundary that was not ambiguous takes no verdict")
+    }
+
+    @Test
+    fun anAmbiguousBoundaryIsAnsweredOnceAndListedUntilThen() {
+        val a = page(1)
+        val b = page(2)
+        val ambiguous = SeamCandidate(a, b, SeamVerdict(SeamVerdict.Kind.AMBIGUOUS)) to SeamOwnershipResult(
+            unitOn(a, b, IntRect(100, 60, 300, 70)), "line_box",
+        )
+        val plan = planChapterSeams(
+            listOf(ambiguous),
+            pageIndex = { p -> when (p) { a -> 0; b -> 1; else -> null } },
+            stripRows = strip,
+            marginPx = 4,
+        )
+        assertTrue(plan.workFor(0)!!.ambiguous, "the boundary carries more than one crossing")
+        assertEquals(listOf(0), plan.unjudged(), "and it is unanswered until the page below has been read")
+        plan.judge(0, cut = false)
+        assertEquals(false, plan.judgedCut(0))
+        assertFalse(0 in plan.unjudged(), "an answered boundary is not listed again")
     }
 }

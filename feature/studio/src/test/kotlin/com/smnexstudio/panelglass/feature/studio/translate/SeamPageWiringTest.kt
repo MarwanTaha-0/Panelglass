@@ -112,7 +112,13 @@ class SeamPageWiringTest {
     /** The unit's id as the translator builds it: the page it is hosted on, and the box of the crop it sends. */
     private fun unitId(page: StudioPage, tight: IntRect) = "seam:${page.id}:${tight.left},${tight.top},${tight.width}x${tight.height}"
 
-    private fun seams(page: StudioPage, below: StudioPage, tight: IntRect): StudioTranslator.ChapterSeams {
+    /**
+     * One boundary's seams. [ambiguous] is a boundary with more than one crossing, whose verdict is asked after the read
+     * pass; [cut] is that answer, and null is a boundary nothing answered.
+     */
+    private fun seams(
+        page: StudioPage, below: StudioPage, tight: IntRect, ambiguous: Boolean = false, cut: Boolean? = null,
+    ): StudioTranslator.ChapterSeams {
         val band = SeamBandGeometry(width = 200, rows = 40, seamRowInBand = 20, abovePageHeight = 300)
         val unit = SeamUnit(
             above = SeamPage(repo.files.file(page.file), 200, 300, page.file),
@@ -121,9 +127,12 @@ class SeamPageWiringTest {
             source = SeamUnitSource.LINE_BOX,
         )
         val plan = SeamChapterPlan(
-            work = mapOf(0 to SeamPageWork(band = band, tight = tight, unit = unit)),
+            work = mapOf(
+                0 to SeamPageWork(band = band, tight = tight, unit = unit, crossings = listOf(tight), ambiguous = ambiguous),
+            ),
             ignores = mapOf(0 to listOf(tight), 1 to listOf(tight)),
         )
+        cut?.let { plan.judge(0, it) }
         return StudioTranslator.ChapterSeams(plan, mapOf(0 to IntArray(200 * 40)), mapOf(0 to setOf(0), 1 to setOf(0)))
     }
 
@@ -135,6 +144,77 @@ class SeamPageWiringTest {
 
     private fun translator(stages: StudioStages) =
         StudioTranslator(repo, stages, Loader, NoResolver, settings)
+
+    /**
+     * The box a seam unit takes is still in the page's snapshot, so a boundary can be asked about its own balloon.
+     *
+     * The page gives the unit's box up, and the store no longer holds it: the snapshot the read pass keeps is the only
+     * place a verdict can find the balloon that crosses the join.
+     */
+    @Test fun aBoxTheUnitTookIsStillInThePagesSnapshot() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val balloon = IntRect(0, 0, 200, 120)
+        val stages = SeamStages().apply { taken = TextRegion(bbox = balloon, kind = RegionKind.ENCLOSED, text = "…") }
+
+        val boxes = translator(stages).readPage(first, config(), read = true, seams = seams(first, second, tight), place = 0)
+
+        assertNotNull("the read pass answers with what the reader found", boxes)
+        assertTrue(
+            "the box the unit took is in it, with the kind the reader gave it",
+            boxes!!.any { it.box == balloon && it.kind == RegionKind.ENCLOSED },
+        )
+    }
+
+    /**
+     * An ambiguous boundary a balloon was found on carries its unit; one nothing answered keeps the behaviour it has
+     * today and carries none.
+     *
+     * The verdict is asked after the read pass, so the page request reads it rather than asking again: a boundary with a
+     * balloon in it is the case the whole pass exists for, and a boundary nothing answered is not silently called art.
+     */
+    @Test fun anAmbiguousBoundaryCarriesItsUnitOnlyWhenItWasAnswered() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+
+        val cutStages = SeamStages()
+        val cut = translator(cutStages).translatePage(
+            first, config(), emptyList(), seams(first, second, tight, ambiguous = true, cut = true), 0, second,
+        )
+        assertEquals("the unit rode the page's own call", 1, cutStages.seamCalls)
+        assertFalse("and the page is finished", cut.unitMissing)
+
+        val quietStages = SeamStages()
+        val quiet = translator(quietStages).translatePage(
+            first, config(), emptyList(), seams(first, second, tight, ambiguous = true, cut = null), 0, second,
+        )
+        assertEquals("nothing answered the boundary, so no unit is carried", 0, quietStages.seamCalls)
+        assertFalse("the page is finished as it is", quiet.unitMissing)
+        assertTrue("and nothing was stored for a unit", SeamLayers(repo.files).read(first.file).isEmpty())
+    }
+
+    /**
+     * A run that reads one page says so about the boundary it could not judge.
+     *
+     * The verdict needs both pages' balloons, and a page this run did not read has none to give: the boundary keeps the
+     * behaviour it has today, and the run writes the reason instead of reporting a boundary nobody looked at as art.
+     */
+    @Test fun aBoundaryNothingCouldJudgeIsSaidInTheRunLog() = runBlocking<Unit> {
+        val pages = chapter(count = 3)
+        val plan = SeamChapterPlan(
+            work = mapOf(0 to seams(pages[0], pages[1], IntRect(10, 10, 60, 40), ambiguous = true).plan.workFor(0)!!),
+            ignores = emptyMap(),
+        )
+
+        val lines = translator(SeamStages()).unjudgedSeamLines(plan, pages)
+
+        assertEquals("one unanswered boundary, one line", 1, lines.size)
+        assertTrue(
+            "the line names both pages and says what the run does",
+            lines.single().contains("boundary 0/1") && lines.single().contains("not judged") &&
+                lines.single().contains("dropped as it is today"),
+        )
+    }
 
     /** A page whose unit is already stored in this language is not asked for it again. */
     @Test fun aStoredUnitIsNotAskedAgain() = runBlocking<Unit> {
@@ -382,6 +462,8 @@ class SeamPageWiringTest {
         /** What the local OCR answers for the unit's crop; empty is a crop it can read nothing in. */
         private val ocrText: String = "ごめん",
     ) : StudioStages {
+        /** A region the page gives up to the unit, reported where the detector reports the ones it took. */
+        var taken: TextRegion? = null
         var seamCalls = 0
         var reads = 0
         val seamRegions = mutableListOf<Int>()
@@ -392,6 +474,14 @@ class SeamPageWiringTest {
             detects++
             val box = IntRect(10, 10, 90, 60)
             return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめん"))
+        }
+
+        override suspend fun detectWithSeam(
+            bitmap: Bitmap, cfg: TranslateConfig, ignore: List<IntRect>, seamBailedOut: MutableList<IntRect>?,
+            seamOwned: MutableList<IntRect>?,
+        ): List<TextRegion> {
+            taken?.let { seamOwned?.add(it.bbox) }
+            return detect(bitmap, cfg)
         }
 
         override suspend fun translate(
