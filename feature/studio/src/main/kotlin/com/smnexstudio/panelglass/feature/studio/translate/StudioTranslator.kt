@@ -4,7 +4,17 @@ import com.smnexstudio.panelglass.core.render.BalloonFit
 import com.smnexstudio.panelglass.core.render.CleanTiming
 import com.smnexstudio.panelglass.core.render.PageCleaner
 import com.smnexstudio.panelglass.core.ocr.UnreadableCrops
+import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
+import com.smnexstudio.panelglass.core.ocr.seam.SeamConfig
+import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
+import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
+import com.smnexstudio.panelglass.core.ocr.seam.planChapterSeams
+import com.smnexstudio.panelglass.core.ocr.seam.withSeamPair
+import com.smnexstudio.panelglass.core.pipeline.SeamScanStage
+import com.smnexstudio.panelglass.core.engine.SeamJob
+import android.graphics.BitmapFactory
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
@@ -573,6 +583,9 @@ class StudioTranslator @Inject constructor(
         // Where each page sits in the chapter. The three passes walk the same chapter, so a page keeps its place across
         // all of them, which is what makes the breather's count the chapter's own and not one pass's.
         val placeOf = chapterPages.withIndex().associate { (i, page) -> page.id to i }
+        // The chapter's seams, planned once before any page is read: a page's detection has to know which boxes it gives
+        // up, and the plan is the same for every page of the chapter.
+        val seams = chapterSeams(chapterPages, cfg)
         for ((i, page) in toRead.withIndex()) {
             ready(ChapterRun(chapterId, RunPhase.READING, i, toRead.size), at = placeOf.getValue(page.id))
             pageWork {
@@ -580,7 +593,7 @@ class StudioTranslator @Inject constructor(
                 // moved that clock would change the number it is measuring.
                 val started = System.currentTimeMillis()
                 if (StudioStage.DETECTED in page.stages) readExistingRegions(page, cfg)
-                else readPage(page, cfg, read)
+                else readPage(page, cfg, read, seams, placeOf.getValue(page.id))
                 readMs += System.currentTimeMillis() - started
             }
         }
@@ -706,7 +719,7 @@ class StudioTranslator @Inject constructor(
                 try {
                     pageWork {
                         val started = System.currentTimeMillis()
-                        val pageResult = translatePage(page, cfg, context)
+                        val pageResult = translatePage(page, cfg, context, seams, placeOf.getValue(page.id))
                         translateMs += System.currentTimeMillis() - started
                         context = pageResult.first
                         if (pageResult.second) cachedPages++
@@ -1074,15 +1087,91 @@ class StudioTranslator @Inject constructor(
         null
     }
 
+    /**
+     * The chapter's seams: which page carries a unit, and the crop that page sends.
+     *
+     * [dropped] holds the pages whose unit must not be sent after all - the detector merged the seam's text into a
+     * neighbouring region there, so the page keeps that region and the unit would be the same line twice.
+     */
+    private class ChapterSeams(val plan: SeamChapterPlan, val crops: Map<Int, IntArray>) {
+        val dropped = HashSet<Int>()
+    }
+
+    /**
+     * A page as the seam scan needs it: its file and its pixel size.
+     *
+     * The size is the one the import recorded, so a page is not decoded to learn it; a row that never got one is read
+     * from the file's header alone.
+     */
+    private fun seamPageOf(page: StudioPage): SeamPage? {
+        val file = repo.files.file(page.file)
+        if (!file.isFile) return null
+        var width = page.width
+        var height = page.height
+        if (width <= 0 || height <= 0) {
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            runCatching { BitmapFactory.decodeFile(file.absolutePath, bounds) }
+            width = bounds.outWidth
+            height = bounds.outHeight
+        }
+        if (width <= 0 || height <= 0) return null
+        return SeamPage(file, width, height, page.file)
+    }
+
+    /**
+     * Scans the chapter's pages for seams and binds each one to its page, or null when the switch is off.
+     *
+     * Nothing is read when the switch is off, and nothing is read when the scan finds no unit, which is the app as it
+     * behaves today. The scan costs one strip read per page and runs before the read pass, so a page's own detection
+     * knows which boxes to give up.
+     */
+    private suspend fun chapterSeams(pages: List<StudioPage>, cfg: TranslateConfig): ChapterSeams? {
+        if (!settings.current().seamsEnabled) return null
+        val seamPages = ArrayList<SeamPage>()
+        val indexOf = HashMap<SeamPage, Int>()
+        for ((i, page) in pages.withIndex()) {
+            val seamPage = seamPageOf(page) ?: continue
+            seamPages += seamPage
+            indexOf[seamPage] = i
+        }
+        if (seamPages.size < 2) return null
+        val source = stages.seamTextSource(cfg.src) ?: return null
+        val scan = SeamScanStage(SeamConfig.PROVISIONAL, SeamOwnershipConfig.PROVISIONAL)
+        val hits = runCatching { scan.scan(seamPages, source) }.getOrElse {
+            // A chapter whose strips cannot be read is a chapter with no seams, never a chapter that does not run.
+            RunLog.add("seam: the scan could not read this chapter (${it.javaClass.simpleName})")
+            return null
+        }
+        if (hits.isEmpty()) return null
+        val plan = planChapterSeams(
+            hits.map { it.candidate to it.ownership },
+            pageIndex = { indexOf[it] },
+            stripRows = SeamConfig.PROVISIONAL.stripRows,
+            marginPx = SEAM_CROP_MARGIN_PX,
+        )
+        if (plan.isEmpty) return null
+        return ChapterSeams(plan, scan.crops(seamPages, plan, hits))
+    }
+
     /** Detects and reads one page and saves its bubbles; later stages are cleared (they belonged to the old ones). */
-    private suspend fun readPage(page: StudioPage, cfg: TranslateConfig, read: Boolean) {
+    private suspend fun readPage(
+        page: StudioPage, cfg: TranslateConfig, read: Boolean,
+        seams: ChapterSeams? = null, place: Int = -1,
+    ) {
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
         if (loaded == null) {
             repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE)))
             return
         }
+        // A page that carries a seam gives up the boxes the unit owns, and says so when the detector merged the unit's
+        // text into a neighbouring region: the page keeps that region and the unit is dropped for this boundary.
+        val ignore = seams?.plan?.ignoreFor(place).orEmpty()
+        val merged = ArrayList<IntRect>()
         val regions = try {
-            stages.detect(loaded.bitmap, cfg).map { RegionScale.scale(it, 1f / loaded.scale) }
+            val found = if (ignore.isEmpty()) stages.detect(loaded.bitmap, cfg)
+            else stages.detectWithSeam(loaded.bitmap, cfg, ignore, merged)
+            if (merged.isNotEmpty()) seams?.dropped?.add(place)
+            found.map { RegionScale.scale(it, 1f / loaded.scale) }
         } catch (e: UnreadableCrops) {
             // A page whose text could not be read at all fails as a page, the same way one that cannot be decoded does,
             // and the run's own three-in-a-row rule decides whether that is this page or this engine. It used to come
@@ -1134,7 +1223,10 @@ class StudioTranslator @Inject constructor(
 
     /** Translates one page's automatic text; the saved rows, in page order, supply continuity to the next page. */
     /** A translated page: the lines the next page continues from, and whether the cache answered instead of the engine. */
-    private suspend fun translatePage(page: StudioPage, cfg: TranslateConfig, prior: List<ContextPair>): Pair<List<ContextPair>, Boolean> {
+    private suspend fun translatePage(
+        page: StudioPage, cfg: TranslateConfig, prior: List<ContextPair>,
+        seams: ChapterSeams? = null, place: Int = -1,
+    ): Pair<List<ContextPair>, Boolean> {
         val bubbles = repo.bubbleList(page.id).filter { !it.ignored && it.translationOwner == TranslationOwner.AUTO }
         if (bubbles.isEmpty()) {
             val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, emptyList())
@@ -1145,6 +1237,19 @@ class StudioTranslator @Inject constructor(
         // Whether the cache answered instead of the engine. Read inside the block: the translation itself does not
         // outlive it, so the flag is kept here.
         var fromCache = false
+        // The unit this page carries: its own id (the page's, the seam's box and the band it came from), so the reply
+        // cannot be confused with one of the page's own items. The bitmap is the crop the scan cut, nothing re-read.
+        val work = seams?.plan?.workFor(place)
+        val crop = seams?.crops?.get(place)
+        var seamJob: SeamJob? = null
+        var seamBitmap: Bitmap? = null
+        if (work != null && crop != null && place !in (seams?.dropped ?: emptySet<Int>())) {
+            seamBitmap = Bitmap.createBitmap(crop, work.tight.width, work.tight.height, Bitmap.Config.ARGB_8888)
+            seamJob = SeamJob(
+                "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}",
+                seamBitmap,
+            )
+        }
         val updated = try {
             val input = bubbles.map { bubble ->
                 if (!cfg.readsCrops && bubble.region?.let { it.unread || bubble.sourceFromCrop } == true) {
@@ -1152,14 +1257,32 @@ class StudioTranslator @Inject constructor(
                 } else bubble
             }
             val regions = input.map { RegionScale.scale(regionOf(it), loaded.scale) }
-            val out = stages.translate(loaded.bitmap, regions, cfg, prior, chapterId = page.chapterId)
+            val out = if (seamJob == null) {
+                stages.translate(loaded.bitmap, regions, cfg, prior, chapterId = page.chapterId)
+            } else {
+                stages.translateWithSeam(loaded.bitmap, regions, cfg, prior, page.chapterId, seamJob)
+            }
             fromCache = out.fromCache
             input.mapIndexed { i, bubble -> bubbles[i] to applied(bubble, out, i, loaded.scale) }
         } finally {
             loaded.bitmap.recycle()
         }
+        // The unit's line, read once by the engine and never by the page: it joins this page's context at its end, which
+        // is where the line sits in the chapter, so the next page reads it as continuity. A seam that came back with
+        // nothing legible adds nothing, and the page's own text is unaffected either way.
+        val seamPair = seamJob?.let { job ->
+            val reading = withTimeoutOrNull(SEAM_WAIT_MS) { job.result.await() }
+            if (reading == null) {
+                RunLog.add("seam: no answer for the unit on page ${page.index}")
+                null
+            } else {
+                ContextPair(reading.source.orEmpty().ifBlank { SEAM_SOURCE_UNKNOWN }, reading.text)
+            }
+        }
+        seamBitmap?.recycle()
         val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, updated)
-        return contextOf(saved).ifEmpty { prior } to fromCache
+        val context = contextOf(saved).ifEmpty { prior }
+        return withSeamPair(context, seamPair, context.size) to fromCache
     }
 
     /**
@@ -1192,6 +1315,14 @@ class StudioTranslator @Inject constructor(
         /** A re-read replaces the bubbles, so what was made from the old ones goes too. */
         private val CLEARED_BY_READING = setOf(StudioStage.DETECTED, StudioStage.READ, StudioStage.TRANSLATED, StudioStage.CLEANED, StudioStage.REVIEWED)
         const val BUBBLE_EDIT_CHANGED = "Bubble changed while translating"
+        /** The id a seam item carries, so the engine sees an item that is not the page's and the reply cannot be mixed up. */
+        private const val SEAM_ITEM_ID = "seam:"
+        /** How long a page waits for its unit's line before carrying on without it. The unit rides with the page's call. */
+        private const val SEAM_WAIT_MS = 30_000L
+        /** What a unit's context pair says when the engine read the lettering but did not say what it read. */
+        private const val SEAM_SOURCE_UNKNOWN = "…"
+        /** The margin the unit's crop keeps around the element, so a glyph's edge is not cut off. */
+        private const val SEAM_CROP_MARGIN_PX = 8
         const val CLEAN_INPUT_CHANGED = "Sound effect changed while cleaning"
         const val NO_BUBBLE_TRANSLATION = "No replacement translation returned"
         const val UNREADABLE_PAGE = "Unreadable page"
