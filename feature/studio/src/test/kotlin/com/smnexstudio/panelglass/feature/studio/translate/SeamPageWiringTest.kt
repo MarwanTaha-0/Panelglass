@@ -722,6 +722,47 @@ class SeamPageWiringTest {
     }
 
     /**
+     * A retry holds the unit's line to the same ladder the pass does, answered from the row.
+     *
+     * The pass decides whether a crossing sits in a balloon when both pages' balloons are in hand, and the row carries
+     * that answer because a retry has neither the plan nor the read pass to ask again. So the four cases are the ladder's:
+     * a blank read and a line of no letters build nothing anywhere, one to three letters build only inside a balloon, and
+     * four build anywhere. The three-letter line here is "はいか".
+     */
+    @Test fun aRetryHoldsTheLineToTheSameLadder() = runBlocking<Unit> {
+        val pages = chapter(8, pictures = true)
+        val tight = IntRect(10, 10, 60, 40)
+        suspend fun rowOf(n: Int, held: Boolean): StudioPage {
+            val host = pages[n]
+            val below = pages[n + 1]
+            repo.recordSeamFailure(
+                host, below, unitId(host, tight), "seam: no line", null, tight, 200, 40, 20, 300, held = held,
+            )
+            return host
+        }
+        suspend fun retry(host: StudioPage, ocr: String): Boolean {
+            val stages = SeamStages(ocrText = ocr)
+            return StudioTranslator(repo, stages, Loader, WorkingResolver, settings).retryUnit(host.id, unitId(host, tight))
+        }
+
+        val blank = rowOf(0, held = true)
+        assertFalse("a crop the reader finds nothing in is not a unit", retry(blank, ""))
+
+        val lettersNone = rowOf(2, held = true)
+        assertFalse("a line of no letters is not a unit, in a balloon either", retry(lettersNone, "……！！"))
+
+        val art = rowOf(4, held = false)
+        assertFalse("three letters on the art are not a word", retry(art, "はいか"))
+
+        val balloon = rowOf(6, held = true)
+        assertTrue("and the same three letters in a balloon are the unit's line", retry(balloon, "はいか"))
+        assertEquals(
+            "the line is stored beside the page that hosts it",
+            "はいか", SeamLayers(repo.files).read(balloon.file).single().source,
+        )
+    }
+
+    /**
      * Two units riding one page, with that page's own line: three items in one request, each answer in its own place.
      *
      * The reply comes back in the request's order, so what maps an answer to its unit is the index the request gave it,

@@ -203,6 +203,8 @@ class StudioRepository @Inject constructor(
         box: IntRect, bandWidth: Int, bandRows: Int, seamRow: Int, abovePageHeight: Int,
         /** The replies that came back without the line, when the caller counted them; one otherwise. */
         attempts: Int? = null,
+        /** Whether the crossing sits in a balloon; see [SeamRow.held]. True when the caller does not know. */
+        held: Boolean = true,
         now: Long = System.currentTimeMillis(),
     ) {
         val existing = seamDao.unit(hostPage.id, unitId)
@@ -213,13 +215,14 @@ class StudioRepository @Inject constructor(
                     boxLeft = box.left, boxTop = box.top, boxRight = box.right, boxBottom = box.bottom,
                     bandWidth = bandWidth, bandRows = bandRows, seamRow = seamRow,
                     abovePageHeight = abovePageHeight,
-                    failed = reason, attempts = attempts ?: 1, accepted = false, sourceText = sourceText, at = now,
+                    failed = reason, attempts = attempts ?: 1, accepted = false, held = held, sourceText = sourceText,
+                    at = now,
                 ),
             )
         } else {
             seamDao.update(
                 existing.copy(
-                    failed = reason, attempts = attempts ?: (existing.attempts + 1), accepted = false,
+                    failed = reason, attempts = attempts ?: (existing.attempts + 1), accepted = false, held = held,
                     sourceText = sourceText, at = now,
                 ),
             )

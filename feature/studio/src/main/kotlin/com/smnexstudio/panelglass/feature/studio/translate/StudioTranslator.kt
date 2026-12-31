@@ -1908,7 +1908,9 @@ class StudioTranslator @Inject constructor(
         // finished, which is what puts it in the unfinished pages.
         val notJudged = work != null && work.ambiguous && seams?.plan?.judgedCut(place) == null
         val record = if (work != null && work.ambiguous) seams?.plan?.judgedRecord(place).orEmpty() else ""
-        if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty(), nextPage, notJudged, record)
+        if (missing) {
+            recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty(), nextPage, notJudged, record, held)
+        }
         val context = contextOf(saved).ifEmpty { prior }
         val carriedFirst = if (carriedPairs.isEmpty()) context else carriedPairs + context
         return PageResult(
@@ -1994,6 +1996,8 @@ class StudioTranslator @Inject constructor(
         notJudged: Boolean = false,
         /** Why the boundary was built, and on what numbers: the row carries the decision, not only its outcome. */
         record: String = "",
+        /** Whether the crossing sits in a balloon: the floor a retry holds the unit's line to depends on it. */
+        held: Boolean = true,
     ) {
         val base = if (notJudged) SEAM_NOT_JUDGED else SEAM_NOT_READ
         val why = if (record.isEmpty()) base else "$base ($record)"
@@ -2007,6 +2011,7 @@ class StudioTranslator @Inject constructor(
                     page, below, unitId, encode(EngineFailure.Unavailable(cfg.engineId, why)),
                     sourceText.takeIf { it.isNotBlank() },
                     unit.unit.line, unit.band.width, unit.band.rows, unit.band.seamRowInBand, unit.band.abovePageHeight,
+                    held = held,
                 )
             }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be recorded (${it.javaClass.simpleName})") }
         }
@@ -2036,6 +2041,15 @@ class StudioTranslator @Inject constructor(
             if (box.width <= 0 || box.height <= 0) return@withLock false
             val line = stages.read(band, box, cfg, RegionKind.ENCLOSED).text.trim().ifBlank { null }
                 ?: return@withLock false
+            // The same ladder the read pass holds a unit's line to, answered from the row: the pass decided whether this
+            // crossing sits in a balloon when both pages' balloons were in hand, and a retry has neither of them to ask
+            // again. No letters builds nothing anywhere, one to three only inside a balloon, four anywhere.
+            val letters = SeamAmbiguity.lettersIn(line)
+            val floor = if (row.held) SEAM_MIN_LETTERS_IN_A_BALLOON else SEAM_MIN_LETTERS_OUTSIDE_BALLOON
+            if (letters < floor) {
+                RunLog.add("seam: the unit of page ${host.index} reads $letters letter(s) under a floor of $floor: not asked")
+                return@withLock false
+            }
             val region = TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = line, seam = true)
             val out = stages.translate(band, listOf(region), cfg, emptyList(), chapterId = host.chapterId)
             val target = out.translations.firstOrNull()?.takeIf { it.isNotBlank() } ?: return@withLock false

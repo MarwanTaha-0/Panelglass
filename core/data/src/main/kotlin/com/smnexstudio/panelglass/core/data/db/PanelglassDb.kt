@@ -28,7 +28,7 @@ import com.smnexstudio.panelglass.core.model.UserFont
  */
 object DbSchema {
     /** Bump this with the annotation; everything that needs the number reads it here. */
-    const val VERSION = 18
+    const val VERSION = 19
 }
 
 @Database(
@@ -72,7 +72,7 @@ abstract class PanelglassDb : RoomDatabase() {
             arrayOf(
                 MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6, MIGRATION_6_7, MIGRATION_7_8, MIGRATION_8_9, MIGRATION_9_10,
                 MIGRATION_10_11, MIGRATION_11_12, MIGRATION_12_13, MIGRATION_13_14, MIGRATION_14_15, MIGRATION_15_16,
-                MIGRATION_16_17, MIGRATION_17_18,
+                MIGRATION_16_17, MIGRATION_17_18, MIGRATION_18_19,
             )
     }
 }
@@ -169,6 +169,20 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
                 "ON `studio_seam` (`hostPageId`, `unitId`)",
         )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_studio_seam_belowPageId` ON `studio_seam` (`belowPageId`)")
+    }
+}
+
+/**
+ * The unit's row learns whether its crossing sits in a balloon.
+ *
+ * A retry asks the reader for the unit's line again, and the floor that line is held to depends on that answer: one
+ * letter inside a balloon, four on the art. The answer was decided by the run that recorded the row, where both pages'
+ * balloons were in hand, and a retry has neither the plan nor the read pass to ask again. Rows written before this
+ * version take the default, true, which is the same direction the pass takes for a boundary nothing judged.
+ */
+val MIGRATION_18_19 = object : Migration(18, 19) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE `studio_seam` ADD COLUMN `held` INTEGER NOT NULL DEFAULT 1")
     }
 }
 

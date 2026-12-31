@@ -1,5 +1,6 @@
 package com.smnexstudio.panelglass.core.model
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.ForeignKey
 import androidx.room.Index
@@ -68,6 +69,15 @@ data class SeamRow(
     val attempts: Int = 0,
     /** He answered for this unit: it is not an unfinished item and the export draws nothing for it. */
     val accepted: Boolean = false,
+    /**
+     * Whether the crossing sits in a balloon, decided once where both pages' balloons were in hand.
+     *
+     * It travels with the row because a retry has no plan and no read pass: the floor a unit's line is held to is one
+     * letter inside a balloon and four on the art, and the page's own reader would have to be run again over both pages
+     * to answer it a second time. A row written before this column existed answers true - the same safe direction the
+     * pass takes for a boundary nothing judged.
+     */
+    @ColumnInfo(defaultValue = "1") val held: Boolean = true,
     /** The line the unit was supposed to carry, kept only while it has no layer file to keep it. */
     val sourceText: String? = null,
     /** When the row last changed, so a list can order by what is newest when it needs to. */
