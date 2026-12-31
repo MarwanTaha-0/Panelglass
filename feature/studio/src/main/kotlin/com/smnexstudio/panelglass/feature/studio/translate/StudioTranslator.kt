@@ -1558,6 +1558,10 @@ class StudioTranslator @Inject constructor(
         // The carried units this request answered, and the ones its reply came back without.
         val carriedAnswered = HashSet<Int>()
         val carriedMissed = HashSet<Int>()
+        // What the carried units' lines say, in the chapter's order: they belong to pages this run has already passed,
+        // so they come before this page's own lines and the page after this one reads them as continuity. Without them
+        // the line a join carried was stored and then invisible to everything that reads the chapter in order.
+        val carriedPairs = ArrayList<ContextPair>()
         val updated = try {
             val input = bubbles.map { bubble ->
                 if (!cfg.readsCrops && bubble.region?.let { it.unread || bubble.sourceFromCrop } == true) {
@@ -1623,6 +1627,7 @@ class StudioTranslator @Inject constructor(
                     }.onFailure {
                         RunLog.add("seam: the unit of page ${c.hostPage.index} could not be stored (${it.javaClass.simpleName})")
                     }
+                    carriedPairs += ContextPair(line, translated)
                     RunLog.add("seam: the unit of page ${c.hostPage.index} answered by page ${page.index}")
                 } else if (!fromCache) {
                     carriedMissed += c.hostPlace
@@ -1685,8 +1690,9 @@ class StudioTranslator @Inject constructor(
         // finished, which is what puts it in the unfinished pages.
         if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty(), nextPage)
         val context = contextOf(saved).ifEmpty { prior }
+        val carriedFirst = if (carriedPairs.isEmpty()) context else carriedPairs + context
         return PageResult(
-            withSeamPair(context, seamPair, context.size), fromCache, unitMissing = missing,
+            withSeamPair(carriedFirst, seamPair, carriedFirst.size), fromCache, unitMissing = missing,
             carriedAnswered = carriedAnswered, carriedMissed = carriedMissed,
         )
     }
