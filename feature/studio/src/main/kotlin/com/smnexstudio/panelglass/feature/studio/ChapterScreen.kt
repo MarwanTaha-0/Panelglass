@@ -183,9 +183,20 @@ class ChapterViewModel @Inject constructor(
         }
     }
 
-    /** He accepts the unit as it is: it leaves the unfinished list, and the export draws nothing across that join. */
+    /**
+     * He accepts the unit as it is: it leaves the unfinished list, and the export draws nothing across that join.
+     *
+     * The last item answered is the chapter finished, and a finished chapter is written - the same answer a unit's retry
+     * and an accepted page get, for the same reason: a chapter finished in the Studio and never written is a chapter he
+     * cannot read.
+     */
     fun acceptUnit(unit: SeamRow) {
-        viewModelScope.launch { repo.acceptSeam(unit.id) }
+        viewModelScope.launch {
+            repo.acceptSeam(unit.id)
+            if (needsRunAfterIgnore(translator.runs.value[chapterId]?.active == true) && repo.chapterIsClear(chapterId)) {
+                runner.retry(listOf(chapterId), now = true)
+            }
+        }
     }
 
     val selected = MutableStateFlow<Set<Long>?>(null)

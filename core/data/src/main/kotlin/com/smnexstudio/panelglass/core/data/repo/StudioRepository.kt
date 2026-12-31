@@ -148,9 +148,16 @@ class StudioRepository @Inject constructor(
      * This is the question a chapter that has just been answered asks before it is written - the unit's own retry and a
      * page's acceptance both end with "and now the chapter is written", and neither should start a run for a chapter that
      * still has something unfinished in it.
+     *
+     * A page he accepted as it is has no answer left to give: its failure stays in the row, and it is not something the
+     * chapter is waiting for. Counting it kept a chapter whose only remaining page was an accepted one from ever being
+     * written, however many of its units came back.
      */
-    suspend fun chapterIsClear(chapterId: Long): Boolean =
-        unfinishedSeams(chapterId) == 0 && dao.failedPageCount(chapterId) == 0
+    suspend fun chapterIsClear(chapterId: Long): Boolean {
+        if (unfinishedSeams(chapterId) != 0) return false
+        val ignored = settings?.studioIgnoredPages()?.of(chapterId).orEmpty()
+        return dao.failedPageIds(chapterId).none { it !in ignored }
+    }
 
     /** A series' unfinished units as they change, for the list that says what is left to do in it. */
     fun unfinishedSeamsOf(mangaId: Long): Flow<List<UnfinishedSeamRow>> = seamDao.observeUnfinished(mangaId)

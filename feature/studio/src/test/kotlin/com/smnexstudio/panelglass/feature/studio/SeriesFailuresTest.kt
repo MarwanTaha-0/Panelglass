@@ -72,7 +72,8 @@ class SeriesFailuresTest {
         RunLog.clear()
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         root = File(context.filesDir, "series-failures-test").apply { deleteRecursively(); mkdirs() }
-        repo = StudioRepository(db, StudioFiles(File(root, "studio")))
+        // The settings go in: what he accepted as it is decides whether a chapter is still waiting for a page.
+        repo = StudioRepository(db, StudioFiles(File(root, "studio")), settings)
         translator = StudioTranslator(repo, NoStages, NoLoader, NoResolver, settings)
         runner = StudioBatchRunner(translator, repo, settings, ChapterWriter.None, ChapterCopier.None)
         // The actions take the translator too: a unit's retry is its own solo call, and this is where it would go.
@@ -166,6 +167,47 @@ class SeriesFailuresTest {
         assertFalse("a unit without a line is something left to answer", repo.chapterIsClear(chapterId))
         repo.clearSeamFailure(host.id, "seam:test")
         assertTrue("the unit has its line", repo.chapterIsClear(chapterId))
+    }
+
+    /**
+     * A page he accepted as it is has no answer left to give, so it is not a page the chapter waits for.
+     *
+     * The row keeps its failure - that is what the page is - and the chapter's own question is about what is left to
+     * answer rather than about what failed once. Counting it kept a chapter whose only remaining page was accepted from
+     * ever being written, however many of its units came back.
+     */
+    @Test fun anAcceptedPageIsNotAPageTheChapterWaitsFor() = runBlocking {
+        val (_, chapters) = series(chapters = 1, pages = 2, ok = setOf(0 to 0))
+        val chapterId = chapters[0]
+        val accepted = repo.pageList(chapterId).last()
+        assertFalse("a page the run left failed is something left to answer", repo.chapterIsClear(chapterId))
+
+        settings.ignoreStudioPages(chapterId, listOf(accepted.id))
+
+        assertTrue("a page he accepted is not a page the chapter is waiting for", repo.chapterIsClear(chapterId))
+    }
+
+    /**
+     * Accepting the last unfinished unit writes the chapter: an accepted unit is answered, and an answered chapter is
+     * one he can read.
+     *
+     * The unit is the only thing left in this chapter - both its pages worked - so its own press is what has to send the
+     * chapter to be written. Closing the row and stopping left a finished chapter in the Studio, unwritten.
+     */
+    @Test fun acceptingTheLastUnitWritesTheChapter() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 1, pages = 2, ok = setOf(0 to 0, 0 to 1))
+        val chapterId = chapters[0]
+        val (host, below) = repo.pageList(chapterId)
+        repo.recordSeamFailure(
+            host, below, "seam:test", "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        assertFalse("the unit is something left to answer", repo.chapterIsClear(chapterId))
+
+        actions.acceptUnit(actions.failures(mangaId).first().units.single())
+
+        assertEquals("the accepted unit is not unfinished any more", 0, repo.unfinishedSeams(chapterId))
+        assertTrue("the chapter was written once its last item was answered", asked.any { it.first == listOf(chapterId) })
     }
 
     /**

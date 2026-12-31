@@ -235,11 +235,19 @@ class SeriesFailureActions @Inject constructor(
         return line
     }
 
-    /** He accepts one unit as it is: it leaves the list and the export draws nothing across that join. */
+    /**
+     * He accepts one unit as it is: it leaves the list and the export draws nothing across that join.
+     *
+     * When it was the last thing unfinished in its chapter, the chapter is written - the same call the unit's own retry
+     * makes here, and the same one an accepted page gets.
+     */
     suspend fun acceptUnit(seam: UnfinishedSeam) {
         val row = repo.seamRow(seam.hostPageId, seam.unitId) ?: return
         repo.acceptSeam(row.id)
         RunLog.add("series ignore unit: ${seam.unitId}")
+        if (repo.chapterIsClear(seam.chapterId) && needsRunAfterIgnore(chapterRunning(seam.chapterId))) {
+            startBatch(listOf(seam.chapterId), emptyMap())
+        }
     }
 
     /**
