@@ -1498,7 +1498,7 @@ class StudioTranslator @Inject constructor(
         // one of the two pages; art crossing a join belongs to its page. Asked here rather than at the scan because the
         // pages' own bubbles are known only after they have been read.
         val crossingsAreArt = work != null && work.ambiguous &&
-            !SeamAmbiguity.isCut(work, detectedBoxes(page, RegionKind.ENCLOSED), nextPage?.let { detectedBoxes(it, RegionKind.ENCLOSED) }.orEmpty())
+            !SeamAmbiguity.isCut(work, detectedBoxes(page), nextPage?.let { detectedBoxes(it) }.orEmpty())
         val unit = work?.takeIf { crop != null && place !in (seams?.dropped ?: emptySet<Int>()) && !crossingsAreArt }
         val unitId = unit?.let {
             "${SEAM_ITEM_ID}${page.id}:${it.tight.left},${it.tight.top},${it.tight.width}x${it.tight.height}"
@@ -1873,9 +1873,14 @@ class StudioTranslator @Inject constructor(
      * it can translate. Nothing is returned when the crop holds no legible text, and the unit is then unfinished rather
      * than sent empty.
      */
-    /** The boxes one kind of region the page's own reader found: what an ambiguous crossing is measured against. */
-    private suspend fun detectedBoxes(page: StudioPage, kind: RegionKind): List<IntRect> =
-        repo.bubbleList(page.id).filter { !it.ignored && it.kind == kind }.mapNotNull { it.region?.bbox }
+    /**
+     * Every box the page's own reader found, with the kind it gave it: what an ambiguous crossing is measured against.
+     *
+     * Every kind travels, because which kinds count as a balloon is the rule's decision and it is tested there.
+     */
+    private suspend fun detectedBoxes(page: StudioPage): List<SeamAmbiguity.Detected> =
+        repo.bubbleList(page.id).filter { !it.ignored }
+            .mapNotNull { b -> b.region?.bbox?.let { SeamAmbiguity.Detected(b.kind, it) } }
 
     private suspend fun readUnitText(crop: IntArray, work: SeamPageWork, cfg: TranslateConfig): String? {
         val width = work.tight.width
