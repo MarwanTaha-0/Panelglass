@@ -633,6 +633,10 @@ class StudioTranslator @Inject constructor(
         // Pages that failed one after another, with none translated in between: an engine that has stopped answering
         // properly fails every page the same way, and a batch would pay for each one and a repair call behind it.
         var inARow = 0
+        // How this chapter's engine has been treating the unit that rides with each page: a page's unit is a free item
+        // in the page's own call, but a unit the engine drops costs a call of its own, and an engine that drops it does
+        // so on every page. The guard stops paying that call for the rest of the chapter and says so once.
+        val seamGuard = SeamGuard()
         // Where the run goes when the model it is on has stopped working: the model **before** the one that failed first
         // on his order, and if that one fails too the first model he has that has not been tried at all. False when every
         // model has been tried. The direction is his rule, and it is not "down": a step back is what a model that has
@@ -726,6 +730,7 @@ class StudioTranslator @Inject constructor(
                         val started = System.currentTimeMillis()
                         val pageResult = translatePage(
                             page, cfg, context, seams, placeOf.getValue(page.id), pages.getOrNull(place + 1)?.file,
+                            seamGuard,
                         )
                         translateMs += System.currentTimeMillis() - started
                         context = pageResult.first
@@ -869,6 +874,14 @@ class StudioTranslator @Inject constructor(
         Log.i(TAG, chapterLine)
         // And where the settings screen can reach it: this is the line a run is read by.
         RunLog.add(chapterLine)
+        // What the guard did, in one line: an engine that drops the unit is a seam the chapter went without, and a run
+        // that silently skipped it would look like a chapter with no seams in it.
+        if (seamGuard.skipped > 0) {
+            val engine = seamGuard.droppedBy ?: cfg.engineId
+            val line = "seam: ${engine.name} did not answer the unit; it was skipped on ${seamGuard.skipped} page(s) of this chapter"
+            Log.i(TAG, line)
+            RunLog.add(line)
+        }
         // A chapter is not finished over a page it could not translate: it stays out of the library, and the pages it
         // failed on go with the run so the row can name them by number. What changed is that the chapter is not run
         // again by itself - a failed chapter is not where [BatchQueue.resumeIndex] starts - and a retry asks only for
@@ -1265,6 +1278,8 @@ class StudioTranslator @Inject constructor(
         seams: ChapterSeams? = null, place: Int = -1,
         /** The page after this one in the chapter: it draws the lower half of this page's unit. */
         nextPageFile: String? = null,
+        /** What this chapter's engine has done with the unit so far: the guard against paying for a dropped one. */
+        guard: SeamGuard = SeamGuard(),
     ): Pair<List<ContextPair>, Boolean> {
         val bubbles = repo.bubbleList(page.id).filter { !it.ignored && it.translationOwner == TranslationOwner.AUTO }
         // The unit this page carries: its own id (the page's, the seam's box and the band it came from), so the reply
@@ -1322,7 +1337,15 @@ class StudioTranslator @Inject constructor(
             val job = seamJob
             if (job != null && (fromCache || cfg.readsCrops)) {
                 val answered = if (fromCache) null else withTimeoutOrNull(SEAM_WAIT_MS) { job.result.await() }
-                unitReading = answered ?: readUnitAlone(page, loaded, cfg, prior, job.imageId, job.crop)
+                unitReading = answered ?: if (guard.asks) {
+                    readUnitAlone(page, loaded, cfg, prior, job.imageId, job.crop)
+                } else {
+                    // The engine has dropped the unit on every page of this chapter so far: the line is left to the
+                    // chapter's own answer rather than paid for page by page.
+                    guard.skipped()
+                    null
+                }
+                guard.record(unitReading != null, cfg.engineId)
             }
             input.mapIndexed { i, bubble -> bubbles[i] to applied(bubble, out, i, loaded.scale) }
         } finally {
@@ -1360,7 +1383,7 @@ class StudioTranslator @Inject constructor(
                     }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be stored (${it.javaClass.simpleName})") }
                 }
                 ContextPair(reading.source.orEmpty().ifBlank { SEAM_SOURCE_UNKNOWN }, reading.text)
-            }.also { pair -> if (pair == null && unit != null) RunLog.add("seam: no answer for the unit on page ${page.index}") }
+            }.also { pair -> if (pair == null && unit != null && guard.asks) RunLog.add("seam: no answer for the unit on page ${page.index}") }
         }
         // Only after the unit's own answer is in: a call that was still encoding its crop would be handed a recycled
         // bitmap. A bitmap that was never answered is left to the collector rather than risk that.
@@ -1567,6 +1590,67 @@ class StudioTranslator @Inject constructor(
             .filter { !it.ignored && it.sourceText.isNotBlank() && it.translatedText.isNotBlank() }
             .map { ContextPair(it.sourceText, it.translatedText) }
             .takeLast(2)
+    }
+
+
+}
+
+/**
+ * Whether a chapter's engine is dropping the unit that rides with each page.
+ *
+ * The unit is the page's last item, sent inside the page's own call, so a page that carries one costs nothing
+ * extra. An engine may drop it, and then the unit is sent once on its own, which is a call per page: an engine that
+ * drops it on the first two pages of a chapter is an engine that drops it, and paying that call on every page of
+ * the chapter buys nothing. The retry stops for the rest of the chapter and one line says so; a unit that does
+ * come back clears the count, so an engine that was merely slow to answer is not treated as one that drops.
+ */
+internal class SeamGuard {
+    private var missed = 0
+    /** The engine that stopped answering the unit, once the chapter has stopped asking. */
+    var dropped: EngineId? = null
+        private set
+    /** The engine that first made the chapter stop asking, kept for the chapter's own line. */
+    var droppedBy: EngineId? = null
+        private set
+    /** Pages this chapter went without their unit because the engine had dropped it. */
+    var skipped = 0
+        private set
+    private var announced = false
+
+    /** Whether the unit may still be sent on its own in this chapter. */
+    val asks: Boolean get() = dropped == null
+
+    /** A page the unit was not sent on, because the guard had already given up on this engine. */
+    fun skipped() {
+        skipped++
+    }
+
+    /** One page's outcome: whether the unit came back. A unit that came back is an engine that answers it. */
+    fun record(answered: Boolean, engine: EngineId) {
+        if (answered) {
+            missed = 0
+            dropped = null
+            return
+        }
+        if (dropped != null) return
+        missed++
+        if (missed >= DROPPED_IN_A_ROW) {
+            dropped = engine
+            if (droppedBy == null) droppedBy = engine
+            // Said once a chapter: a guard that trips again after a unit came back is the same engine behaving the same
+            // way, and a line for each time would bury the chapter's own line.
+            if (!announced) {
+                announced = true
+                val line = "seam: ${engine.name} dropped the unit on $missed pages in a row; it is not sent on its own again in this chapter"
+                Log.i(TAG, line)
+                RunLog.add(line)
+            }
+        }
+    }
+
+    private companion object {
+        /** Two pages in a row is a pattern: one is a page the engine read badly. */
+        const val DROPPED_IN_A_ROW = 2
     }
 }
 
