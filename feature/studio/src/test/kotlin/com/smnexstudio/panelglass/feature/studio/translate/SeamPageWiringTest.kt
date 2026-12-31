@@ -737,8 +737,12 @@ class SeamPageWiringTest {
         val plan = seams(first, second, tight)
         // The state a host is left in when its unit never came back: the row the carrier finds, and the page failure
         // that keeps the chapter unfinished. Written here rather than reached through a translation, because what this
-        // test is about is what the carrier does to them.
-        repo.recordPageFailure(first.id, "seam: the unit has no line")
+        // test is about is what the carrier does to them - and written with the reason the pass writes, because that is
+        // what the carrier reads to know the failure is the unit's and not the page's own.
+        repo.recordPageFailure(
+            first.id,
+            StudioTranslator.encode(EngineFailure.Unavailable(EngineId.GEMINI, StudioTranslator.SEAM_NOT_READ)),
+        )
         repo.recordSeamFailure(
             first, second, unitId(first, tight), "seam: the unit has no line", "ごめん", tight, 200, 40, 20, 300,
         )
