@@ -29,9 +29,18 @@ object SeamAmbiguity {
      * one. A balloon whose text neither half could read has no text box worth the name and only its container survives,
      * so the container is what the crossing is measured against.
      */
-    data class Detected(val kind: RegionKind, val box: IntRect, val container: IntRect? = null) {
+    data class Detected(
+        val kind: RegionKind,
+        val box: IntRect,
+        val container: IntRect? = null,
+        /** The letters the reader got out of it: spaces and punctuation are not letters, and a sound effect has few. */
+        val letters: Int = 0,
+    ) {
         /** The space the run will letter or erase: the balloon when there is one, the text box otherwise. */
         val space: IntRect get() = container ?: box
+
+        /** The reader found a balloon around this text, and a balloon is a line worth carrying however short it is. */
+        val ballooned: Boolean get() = container != null
     }
 
     /**
@@ -57,6 +66,7 @@ object SeamAmbiguity {
         // balloon, and a crossing box that merely overlaps one would take it.
         if (crossing.pixels.isEmpty()) return middleInside(band, crossing.rect, above, below, sfxTranslated)
         var inside = 0
+        val holders = LinkedHashSet<Detected>()
         for (pixel in crossing.pixels) {
             val x = pixel % band.width
             val row = pixel / band.width
@@ -65,9 +75,18 @@ object SeamAmbiguity {
             } else {
                 below to row - band.seamRowInBand
             }
-            if (side.any { content(it, sfxTranslated) && it.space.contains(x, pageRow) }) inside++
+            val here = side.filter { content(it, sfxTranslated) && it.space.contains(x, pageRow) }
+            if (here.isNotEmpty()) {
+                inside++
+                holders.addAll(here)
+            }
         }
-        return inside * 2 > crossing.pixels.size
+        if (inside * 2 <= crossing.pixels.size) return false
+        // The ink is in something this run will letter. Inside a balloon that is a line to carry whatever it says - a
+        // balloon of one character is a balloon. Outside one it is lettering on the art, and there the count decides:
+        // four letters is a word, three is what the reader makes of a sound effect it misread.
+        if (holders.any { it.ballooned }) return true
+        return holders.sumOf { it.letters } >= MIN_LETTERS_ON_THE_ART
     }
 
     /**
@@ -93,6 +112,15 @@ object SeamAmbiguity {
         }
         return side.any { content(it, sfxTranslated) && it.space.contains(x, pageRow) }
     }
+
+    /**
+     * How many letters lettering on the art needs before it is worth a unit.
+     *
+     * His rule, and it is about what the reader does with a sound effect: English lettering on the art comes back as one
+     * or two characters, and a word does not. A balloon is not held to it - a balloon of one character is still a
+     * balloon - and nothing unreadable reaches it, because nothing unreadable has a letter in it.
+     */
+    private const val MIN_LETTERS_ON_THE_ART = 4
 
     /** Whether the run will translate or erase a box of this kind. */
     private fun content(box: Detected, sfxTranslated: Boolean): Boolean = when (box.kind) {

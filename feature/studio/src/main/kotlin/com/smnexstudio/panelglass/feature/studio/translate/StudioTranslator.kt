@@ -1935,7 +1935,7 @@ class StudioTranslator @Inject constructor(
     internal class ReadBoxes(val kept: List<TextRegion>, val all: List<TextRegion>) {
         /** The boxes a boundary's verdict is asked about, with the kind and the balloon the reader gave each. */
         fun detected(): List<SeamAmbiguity.Detected> =
-            all.map { SeamAmbiguity.Detected(it.kind, it.bbox, it.container) }
+            all.map { SeamAmbiguity.Detected(it.kind, it.bbox, it.container, it.text.count(Char::isLetter)) }
     }
 
     /**

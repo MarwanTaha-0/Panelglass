@@ -13,17 +13,23 @@ import org.junit.jupiter.api.Test
  * will translate or erase. A balloon cut by the join is the case the pass exists for, and it does not matter what the
  * reader called it - a bright balloon is ENCLOSED, a flat dark one CAPTION, dialogue with no balloon at all FREE, and all
  * three are lettered. A sound effect counts only when the run's own setting replaces them.
+ *
+ * Inside a balloon the line is carried whatever it says, because a balloon of one character is still a balloon. Outside
+ * one it is lettering on the art, and his rule holds it to a count: four letters is a word, three is what the reader makes
+ * of a sound effect it misread, and nothing readable at all carries nothing.
  */
 class SeamAmbiguityTest {
 
     /** A band of the two 200-row pages: rows 0..15 are the page above's last rows, 16..31 the page below's first. */
     private val band = SeamBandGeometry(width = 300, rows = 32, seamRowInBand = 16, abovePageHeight = 200)
 
-    private fun box(left: Int, top: Int, right: Int, bottom: Int, kind: RegionKind = RegionKind.ENCLOSED) =
-        SeamAmbiguity.Detected(kind, IntRect(left, top, right, bottom))
+    /** A region with no balloon around it: lettering on the art, held to the letter count. */
+    private fun box(left: Int, top: Int, right: Int, bottom: Int, kind: RegionKind = RegionKind.FREE, letters: Int = 0) =
+        SeamAmbiguity.Detected(kind, IntRect(left, top, right, bottom), null, letters)
 
-    private fun balloon(left: Int, top: Int, right: Int, bottom: Int, kind: RegionKind = RegionKind.ENCLOSED) =
-        SeamAmbiguity.Detected(kind, IntRect(left, top, right, bottom), IntRect(left, top, right, bottom))
+    /** A region inside a balloon: a line to carry whatever it says. */
+    private fun balloon(left: Int, top: Int, right: Int, bottom: Int, kind: RegionKind = RegionKind.ENCLOSED, letters: Int = 1) =
+        SeamAmbiguity.Detected(kind, IntRect(left, top, right, bottom), IntRect(left, top, right, bottom), letters)
 
     /** The ink of a box, as the scan keeps it: band indices, row-major at the band's width. */
     private fun ink(rect: IntRect): SeamCrossingInk {
@@ -48,7 +54,7 @@ class SeamAmbiguityTest {
         // Band rows 8..13 of the upper page are its rows 192..197, inside a balloon that reaches the join.
         val work = work(ink(IntRect(50, 8, 90, 14)), ink(IntRect(150, 18, 200, 24)))
         val bubbleAbove = SeamAmbiguity.Detected(
-            RegionKind.ENCLOSED, IntRect(40, 186, 110, 200), IntRect(30, 170, 120, 200),
+            RegionKind.ENCLOSED, IntRect(40, 186, 110, 200), IntRect(30, 170, 120, 200), letters = 1,
         )
         assertTrue(SeamAmbiguity.isCut(work, listOf(bubbleAbove), emptyList(), sfxTranslated = false), "the ink is in a balloon")
     }
@@ -56,30 +62,66 @@ class SeamAmbiguityTest {
     @Test
     fun aDarkBalloonIsABalloon() {
         val work = work(ink(IntRect(50, 8, 90, 14)))
-        val dark = SeamAmbiguity.Detected(RegionKind.CAPTION, IntRect(40, 186, 110, 200), IntRect(30, 170, 120, 200))
+        val dark = SeamAmbiguity.Detected(RegionKind.CAPTION, IntRect(40, 186, 110, 200), IntRect(30, 170, 120, 200), 1)
         assertTrue(SeamAmbiguity.isCut(work, listOf(dark), emptyList(), sfxTranslated = false), "a caption box is lettered")
     }
 
     @Test
     fun freeDialogueCrossingIsACut() {
-        // Dialogue drawn straight on the art has no balloon and is translated and cleaned like any bubble.
+        // Dialogue drawn straight on the art has no balloon and is translated and cleaned like any bubble: a word is a
+        // word.
         val work = work(ink(IntRect(50, 8, 90, 14)))
-        val free = box(40, 186, 110, 200, RegionKind.FREE)
+        val free = box(40, 186, 110, 200, RegionKind.FREE, letters = 7)
         assertTrue(SeamAmbiguity.isCut(work, listOf(free), emptyList(), sfxTranslated = false), "free dialogue is content")
+    }
+
+    @Test
+    fun aShortLineOnTheArtIsNotACut() {
+        // Three letters on the art is what the reader makes of a sound effect it misread, and the join is left alone.
+        val work = work(ink(IntRect(50, 8, 90, 14)))
+        assertFalse(
+            SeamAmbiguity.isCut(work, listOf(box(40, 186, 110, 200, letters = 3)), emptyList(), sfxTranslated = false),
+            "three letters on the art is not a word",
+        )
+        assertTrue(
+            SeamAmbiguity.isCut(work, listOf(box(40, 186, 110, 200, letters = 4)), emptyList(), sfxTranslated = false),
+            "four letters is",
+        )
+    }
+
+    @Test
+    fun aBalloonOfOneCharacterIsStillABalloon() {
+        // The count is for lettering on the art. A balloon of one character is a line the reader put in a balloon, and
+        // the join is cut through it just the same.
+        val work = work(ink(IntRect(50, 8, 90, 14)))
+        assertTrue(
+            SeamAmbiguity.isCut(work, listOf(balloon(40, 186, 110, 200, letters = 1)), emptyList(), sfxTranslated = false),
+            "one character in a balloon is a balloon",
+        )
+    }
+
+    @Test
+    fun artWithNoTextIsNotACut() {
+        // Nothing readable on the crossing at all: nothing to carry, and the join belongs to the page.
+        val work = work(ink(IntRect(50, 8, 90, 14)))
+        assertFalse(
+            SeamAmbiguity.isCut(work, listOf(box(40, 186, 110, 200, letters = 0)), emptyList(), sfxTranslated = false),
+            "no letters, no unit",
+        )
     }
 
     @Test
     fun anEmptyContainerCrossingIsACut() {
         // A balloon whose text neither half could read keeps only its container: that is still the element to carry.
         val work = work(ink(IntRect(50, 8, 90, 14)))
-        val empty = SeamAmbiguity.Detected(RegionKind.CAPTION, IntRect(0, 0, 1, 1), IntRect(35, 180, 120, 200))
+        val empty = SeamAmbiguity.Detected(RegionKind.CAPTION, IntRect(0, 0, 1, 1), IntRect(35, 180, 120, 200), 0)
         assertTrue(SeamAmbiguity.isCut(work, listOf(empty), emptyList(), sfxTranslated = false), "the container is the element")
     }
 
     @Test
     fun aSoundEffectCountsOnlyWhenTheRunReplacesIt() {
         val work = work(ink(IntRect(50, 8, 90, 14)))
-        val sfx = SeamAmbiguity.Detected(RegionKind.SFX, IntRect(40, 186, 110, 200), IntRect(35, 180, 120, 200))
+        val sfx = SeamAmbiguity.Detected(RegionKind.SFX, IntRect(40, 186, 110, 200), IntRect(35, 180, 120, 200), 1)
         assertFalse(SeamAmbiguity.isCut(work, listOf(sfx), emptyList(), sfxTranslated = false), "left alone, an effect is not carried")
         assertTrue(SeamAmbiguity.isCut(work, listOf(sfx), emptyList(), sfxTranslated = true), "replaced, it is")
     }
@@ -88,7 +130,7 @@ class SeamAmbiguityTest {
     fun aBalloonThatDoesNotHoldTheInkIsNotThisCrossings() {
         // The box overlaps the crossing's box, and none of its ink: a balloon beside the boundary is not this element.
         val work = work(ink(IntRect(50, 8, 90, 14)))
-        val elsewhere = SeamAmbiguity.Detected(RegionKind.ENCLOSED, IntRect(0, 180, 60, 200), IntRect(0, 175, 60, 200))
+        val elsewhere = SeamAmbiguity.Detected(RegionKind.ENCLOSED, IntRect(0, 180, 60, 200), IntRect(0, 175, 60, 200), 9)
         assertFalse(SeamAmbiguity.isCut(work, listOf(elsewhere), emptyList(), sfxTranslated = false), "the ink is not inside it")
     }
 
@@ -101,7 +143,7 @@ class SeamAmbiguityTest {
     @Test
     fun theBelowPageCountsToo() {
         val work = work(ink(IntRect(150, 18, 200, 24)))
-        val below = SeamAmbiguity.Detected(RegionKind.ENCLOSED, IntRect(140, 0, 210, 10), IntRect(135, 0, 215, 12))
+        val below = SeamAmbiguity.Detected(RegionKind.ENCLOSED, IntRect(140, 0, 210, 10), IntRect(135, 0, 215, 12), 5)
         assertTrue(SeamAmbiguity.isCut(work, emptyList(), listOf(below), sfxTranslated = false), "a balloon on the page below is a balloon")
     }
 
@@ -110,7 +152,7 @@ class SeamAmbiguityTest {
         // Band row 0 is the upper page's row 200 - 16 = 184, so ink at band row 4 is page row 188.
         val work = work(ink(IntRect(50, 4, 90, 6)))
         assertTrue(
-            SeamAmbiguity.isCut(work, listOf(box(40, 185, 110, 195)), emptyList(), sfxTranslated = false),
+            SeamAmbiguity.isCut(work, listOf(balloon(40, 185, 110, 195)), emptyList(), sfxTranslated = false),
             "band rows above the seam are the upper page's last rows",
         )
         assertFalse(
@@ -125,7 +167,7 @@ class SeamAmbiguityTest {
         // can still answer.
         val work = work(SeamCrossingInk(IntRect(50, 8, 90, 14)))
         assertTrue(
-            SeamAmbiguity.isCut(work, listOf(box(40, 186, 110, 200)), emptyList(), sfxTranslated = false),
+            SeamAmbiguity.isCut(work, listOf(balloon(40, 186, 110, 200)), emptyList(), sfxTranslated = false),
             "the middle of the crossing is inside the box",
         )
     }
