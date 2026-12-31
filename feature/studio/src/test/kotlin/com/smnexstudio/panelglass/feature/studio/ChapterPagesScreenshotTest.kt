@@ -92,6 +92,17 @@ class ChapterPagesScreenshotTest {
             }
         }
         compose.waitForIdle()
+        // The cell's crop is decoded off the main thread: the picture is the one the screen draws only once it is in the
+        // cache. Not waited for at the cost of the capture - a decode that never lands still leaves a picture to look at.
+        runCatching {
+            compose.waitUntil(5_000) {
+                SeamThumbs.cached(
+                    ChapterPagesGrid.seam(),
+                    File(root, ChapterPagesGrid.pages()[1].file),
+                    File(root, ChapterPagesGrid.pages()[2].file),
+                ) != null
+            }
+        }
 
         ChapterPagesGrid.save("chapter-pages-ar", compose.activity.window.decorView)
     }
@@ -154,6 +165,15 @@ class ChapterPagesEnglishScreenshotTest {
             }
         }
         compose.waitForIdle()
+        runCatching {
+            compose.waitUntil(5_000) {
+                SeamThumbs.cached(
+                    ChapterPagesGrid.seam(),
+                    File(root, ChapterPagesGrid.pages()[1].file),
+                    File(root, ChapterPagesGrid.pages()[2].file),
+                ) != null
+            }
+        }
 
         ChapterPagesGrid.save("chapter-pages-en", compose.activity.window.decorView)
     }
