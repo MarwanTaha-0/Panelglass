@@ -31,7 +31,12 @@ import androidx.room.PrimaryKey
             onDelete = ForeignKey.CASCADE,
         ),
     ],
-    indices = [Index("hostPageId"), Index("belowPageId")],
+    indices = [
+        // One row per unit: the id is the unit's own, and the host page is part of it, so a second row for the same unit
+        // is a bug that would put two lines on one join - the database refuses it rather than letting the export draw both.
+        Index(value = ["hostPageId", "unitId"], unique = true),
+        Index("belowPageId"),
+    ],
 )
 data class SeamRow(
     @PrimaryKey(autoGenerate = true) val id: Long = 0,

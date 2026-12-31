@@ -224,7 +224,8 @@ data class UnfinishedSeamRow(
 
 @Dao
 interface SeamDao {
-    @Insert
+    /** REPLACE, not INSERT: the unit's own id and its host page are unique, so writing the same unit again is the same row. */
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insert(row: SeamRow): Long
 
     @Update

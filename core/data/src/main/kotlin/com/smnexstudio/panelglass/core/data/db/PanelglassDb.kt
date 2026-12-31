@@ -163,7 +163,11 @@ val MIGRATION_17_18 = object : Migration(17, 18) {
                 "FOREIGN KEY(`hostPageId`) REFERENCES `studio_page`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE, " +
                 "FOREIGN KEY(`belowPageId`) REFERENCES `studio_page`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE)",
         )
-        db.execSQL("CREATE INDEX IF NOT EXISTS `index_studio_seam_hostPageId` ON `studio_seam` (`hostPageId`)")
+        // The host page and the unit's own id are one row: the unique index is what keeps a unit from being stored twice.
+        db.execSQL(
+            "CREATE UNIQUE INDEX IF NOT EXISTS `index_studio_seam_hostPageId_unitId` " +
+                "ON `studio_seam` (`hostPageId`, `unitId`)",
+        )
         db.execSQL("CREATE INDEX IF NOT EXISTS `index_studio_seam_belowPageId` ON `studio_seam` (`belowPageId`)")
     }
 }
