@@ -47,8 +47,116 @@ import org.robolectric.annotation.GraphicsMode
 class ChapterPagesScreenshotTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
 
+    @Test
+    fun theChapterPageGridInArabic() {
+        val root = ChapterPagesGrid.pagesOnDisk(File(compose.activity.cacheDir, "chapter-pages-ar"))
+        val accepted = setOf(6L)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    val entries: List<Any> = ChapterPagesGrid.pages().flatMap { p ->
+                        if (p.id == 2L) listOf<Any>(p, ChapterPagesGrid.seam()) else listOf(p)
+                    }
+                    LazyVerticalGrid(
+                        GridCells.Adaptive(104.dp),
+                        modifier = Modifier.fillMaxSize().background(Color.White),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        // Counted rather than listed, as the screen does it: a unit takes a cell of its own, the size
+                        // of a page's, and the picture is what the chapter screen shows.
+                        items(
+                            count = entries.size,
+                            key = { i -> (entries[i] as? StudioPage)?.id ?: "seam-" + (entries[i] as SeamRow).id },
+                        ) { i ->
+                            when (val entry = entries[i]) {
+                                is SeamRow -> SeamTile(entry, ChapterPagesGrid.pages()[1], ChapterPagesGrid.pages()[2])
+                                is StudioPage -> PageTile(
+                                    entry, File(root, entry.file),
+                                    currentClean = StudioStage.CLEANED in entry.stages && entry.id == 3L,
+                                    selected = null,
+                                    ignored = entry.id in accepted,
+                                    onClick = {},
+                                    onRetry = {},
+                                    onIgnore = {},
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        ChapterPagesGrid.save("chapter-pages-ar", compose.activity.window.decorView)
+    }
+}
+
+/**
+ * The same grid in English, left to right.
+ *
+ * A locale is a class-level configuration, so the same picture in another language is another class - and the unit's
+ * cell is the part that has to look right in both: Arabic writes the page pair right to left, English left to right, and
+ * the tint, the strip and the badge are the same in both because they come from the theme and not from the language.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "en-rUS-ldltr-w411dp-h900dp-xxhdpi")
+class ChapterPagesEnglishScreenshotTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun theChapterPageGridInEnglish() {
+        val root = ChapterPagesGrid.pagesOnDisk(File(compose.activity.cacheDir, "chapter-pages-en"))
+        val accepted = setOf(6L)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    val entries: List<Any> = ChapterPagesGrid.pages().flatMap { p ->
+                        if (p.id == 2L) listOf<Any>(p, ChapterPagesGrid.seam()) else listOf(p)
+                    }
+                    LazyVerticalGrid(
+                        GridCells.Adaptive(104.dp),
+                        modifier = Modifier.fillMaxSize().background(Color.White),
+                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        items(
+                            count = entries.size,
+                            key = { i -> (entries[i] as? StudioPage)?.id ?: "seam-" + (entries[i] as SeamRow).id },
+                        ) { i ->
+                            when (val entry = entries[i]) {
+                                is SeamRow -> SeamTile(
+                                    entry, ChapterPagesGrid.pages()[1], ChapterPagesGrid.pages()[2],
+                                    onClick = {},
+                                )
+                                is StudioPage -> PageTile(
+                                    entry, File(root, entry.file),
+                                    currentClean = StudioStage.CLEANED in entry.stages && entry.id == 3L,
+                                    selected = null,
+                                    ignored = entry.id in accepted,
+                                    onClick = {},
+                                    onRetry = {},
+                                    onIgnore = {},
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+
+        ChapterPagesGrid.save("chapter-pages-en", compose.activity.window.decorView)
+    }
+}
+
+/** The pages, the unit and the files both captures draw: one picture per locale, the same content. */
+internal object ChapterPagesGrid {
     /** Seven pages: translated, cleaned, failed with its reason, and one accepted as it is. */
-    private fun pages() = listOf(
+    fun pages() = listOf(
         StudioPage(id = 1, chapterId = 7, index = 0, file = "pages/a/original.png", width = 800, height = 1200, stages = setOf(StudioStage.TRANSLATED)),
         StudioPage(id = 2, chapterId = 7, index = 1, file = "pages/b/original.png", width = 800, height = 1200, stages = setOf(StudioStage.TRANSLATED, StudioStage.REVIEWED)),
         StudioPage(id = 3, chapterId = 7, index = 2, file = "pages/c/original.png", width = 800, height = 1200, stages = setOf(StudioStage.CLEANED)),
@@ -67,8 +175,8 @@ class ChapterPagesScreenshotTest {
     )
 
     /** Real page images: a grey box would say nothing about what a tile looks like, and the thumb has its own states. */
-    private fun pagesOnDisk(): File {
-        val root = File(compose.activity.cacheDir, "chapter-pages").apply { deleteRecursively(); mkdirs() }
+    fun pagesOnDisk(root: File): File {
+        root.apply { deleteRecursively(); mkdirs() }
         pages().forEachIndexed { i, page ->
             val f = File(root, page.file).apply { parentFile?.mkdirs() }
             val bmp = Bitmap.createBitmap(240, 360, Bitmap.Config.ARGB_8888)
@@ -84,7 +192,7 @@ class ChapterPagesScreenshotTest {
         return root
     }
 
-    private fun save(name: String, view: View) {
+    fun save(name: String, view: View) {
         val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
         view.draw(Canvas(bitmap))
         File("build/screenshots").apply { mkdirs() }.resolve("$name.png").outputStream()
@@ -92,56 +200,11 @@ class ChapterPagesScreenshotTest {
     }
 
     /** The unit between pages 2 and 3: a line the join carries, stored by a run that read it. */
-    private fun seam() = SeamRow(
+    fun seam() = SeamRow(
         id = 1, unitId = "seam:2:40,1180,320,32", hostPageId = 2, belowPageId = 3,
         boxLeft = 40, boxTop = 1180, boxRight = 360, boxBottom = 1212,
         bandWidth = 800, bandRows = 64, seamRow = 32, abovePageHeight = 1200,
         failed = null, attempts = 1, accepted = false, sourceText = "ماذا تفعل هنا؟", at = 0,
     )
-
-    @Test
-    fun theChapterPageGridInArabic() {
-        val root = pagesOnDisk()
-        val accepted = setOf(6L)
-        compose.setContent {
-            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
-                PanelglassTheme(AppTheme.DEFAULT) {
-                    val entries: List<Any> = pages().flatMap { p ->
-                        if (p.id == 2L) listOf<Any>(p, seam()) else listOf(p)
-                    }
-                    LazyVerticalGrid(
-                        GridCells.Adaptive(104.dp),
-                        modifier = Modifier.fillMaxSize().background(Color.White),
-                        contentPadding = PaddingValues(start = 12.dp, end = 12.dp, bottom = 24.dp),
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        // Counted rather than listed, as the screen does it: a unit between two pages takes the whole
-                        // width, and the picture is what the chapter screen shows.
-                        items(
-                            count = entries.size,
-                            key = { i -> (entries[i] as? StudioPage)?.id ?: "seam-" + (entries[i] as SeamRow).id },
-                            span = { i -> if (entries[i] is SeamRow) GridItemSpan(maxLineSpan) else GridItemSpan(1) },
-                        ) { i ->
-                            when (val entry = entries[i]) {
-                                is SeamRow -> SeamTile(entry, pages()[1], pages()[2])
-                                is StudioPage -> PageTile(
-                                    entry, File(root, entry.file),
-                                    currentClean = StudioStage.CLEANED in entry.stages && entry.id == 3L,
-                                    selected = null,
-                                    ignored = entry.id in accepted,
-                                    onClick = {},
-                                    onRetry = {},
-                                    onIgnore = {},
-                                )
-                            }
-                        }
-                    }
-                }
-            }
-        }
-        compose.waitForIdle()
-
-        save("chapter-pages-ar", compose.activity.window.decorView)
-    }
 }
+
