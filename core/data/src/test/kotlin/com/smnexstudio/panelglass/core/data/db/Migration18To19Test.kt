@@ -53,7 +53,7 @@ class Migration18To19Test {
         )
         for (id in 1..2) {
             db.execSQL(
-                "INSERT INTO studio_page (id, chapterId, index, file, width, height, stages, failed, attempts)" +
+                "INSERT INTO studio_page (id, chapterId, `index`, file, width, height, stages, failed, attempts)" +
                     " VALUES ($id, 1, ${id - 1}, 'p$id.png', 200, 300, 0, NULL, 0)",
             )
         }
