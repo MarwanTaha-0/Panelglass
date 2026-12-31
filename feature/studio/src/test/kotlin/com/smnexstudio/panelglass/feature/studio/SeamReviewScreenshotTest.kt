@@ -117,7 +117,10 @@ internal object SeamReviewFixture {
         val after = picture(File(root, "after.png"), translated = true)
         return SeamReview(
             unit = unit(failed), above = pages[0], below = pages[1],
-            source = "ماذا تفعل هنا؟", target = "What are you doing here?",
+            // The way round a manhwa is read: the page is English and the line the screen shows under "translation" is
+            // the Arabic one. Written the other way round, the capture showed an Arabic original and an English
+            // translation, which is not a case this screen ever draws.
+            source = "What are you doing here?", target = "ماذا تفعل هنا؟",
             before = before, after = after, composing = false, loaded = true,
         )
     }
@@ -140,20 +143,17 @@ internal object SeamReviewFixture {
         val stroke = android.graphics.Paint(ink).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 3f }
         canvas.drawOval(android.graphics.RectF(60f, 10f, 340f, 120f), stroke)
         canvas.drawOval(android.graphics.RectF(60f, 120f, 340f, 230f), stroke)
+        val text = android.graphics.Paint(ink).apply {
+            textSize = 30f
+            textAlign = android.graphics.Paint.Align.CENTER
+        }
+        // Before: the page as printed, in English. After: the line the export draws across the join, in Arabic.
         if (translated) {
-            val text = android.graphics.Paint(ink).apply {
-                textSize = 30f
-                textAlign = android.graphics.Paint.Align.CENTER
-            }
-            canvas.drawText("What are you", w / 2f, 88f, text)
-            canvas.drawText("doing here?", w / 2f, 178f, text)
-        } else {
-            val text = android.graphics.Paint(ink).apply {
-                textSize = 30f
-                textAlign = android.graphics.Paint.Align.CENTER
-            }
             canvas.drawText("ماذا تفعل", w / 2f, 88f, text)
             canvas.drawText("هنا؟", w / 2f, 178f, text)
+        } else {
+            canvas.drawText("What are you", w / 2f, 88f, text)
+            canvas.drawText("doing here?", w / 2f, 178f, text)
         }
         file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
         return bmp
