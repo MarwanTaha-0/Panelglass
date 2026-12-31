@@ -912,7 +912,7 @@
     <string name="set_auto_glossary_note">يبني قاموس السلسلة لوحده بعد كل شابتر يخلص. إطفاؤه مايمسحش أي مصطلح متخزّن، والبناء اليدوي من الاستوديو شغال زي ما هو.</string>
     <string name="set_seams">تنسيق الفقاعات المقطوعة بين صفحتين</string>
     <string name="set_seams_note">بيلاقي الحدود اللي اتقطعت فيها صفحة واحدة نصين، وبيشيل السطر المقطوع على الحدّ كعنصر لوحده. إطفاؤه هو السلوك القديم بالحرف: مفيش فحص ومفيش قراءات زيادة. نفس المفتاح موجود في نافذة بدء الباتش.</string>
-    <string name="studio_seam_between">الصفحتان %1$d و%2$d</string>
+    <string name="studio_seam_between">الصفحتان %1$s و%2$s</string>
     <string name="studio_seam_ready">السطر جاهز</string>
     <string name="studio_seam_no_line">بلا سطر</string>
     <string name="studio_seam_accepted">مقبولة كما هي</string>

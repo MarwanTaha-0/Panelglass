@@ -863,7 +863,7 @@
     <string name="set_auto_glossary_note">Сам создаёт глоссарий серии после завершённой главы. Выключение ничего не удаляет: сохранённые термины остаются, а ручное создание в Studio работает как прежде.</string>
     <string name="set_seams">Реплики, разрезанные между страницами</string>
     <string name="set_seams_note">Находит стыки, где страница была разрезана на две, и ведёт строку, разрезанную по стыку, как отдельный элемент. Выключено даёт ровно прежнее поведение: без проверки и без лишних запросов. Тот же переключатель есть в окне, где запускается пакет.</string>
-    <string name="studio_seam_between">Страницы %1$d и %2$d</string>
+    <string name="studio_seam_between">Страницы %1$s и %2$s</string>
     <string name="studio_seam_ready">Строка готова</string>
     <string name="studio_seam_no_line">Нет строки</string>
     <string name="studio_seam_accepted">Принято как есть</string>

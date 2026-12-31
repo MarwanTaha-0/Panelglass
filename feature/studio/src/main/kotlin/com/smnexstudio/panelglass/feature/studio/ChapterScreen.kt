@@ -722,7 +722,7 @@ private fun rememberSeamThumb(unit: SeamRow, above: File?, below: File?, targetP
  * one case left: a page written before the reason was stored, or a failure the run recorded without one.
  */
 @Composable
-private fun pageFailureLabel(stored: String): String =
+internal fun pageFailureLabel(stored: String): String =
     StudioTranslator.decode(stored)?.let { failureText(it) } ?: stringResource(UiR.string.studio_stage_failed)
 
 @Composable

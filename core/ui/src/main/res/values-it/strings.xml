@@ -831,7 +831,7 @@
     <string name="set_auto_glossary_note">Crea da solo il glossario di ogni serie a capitolo finito. Spegnerlo non cancella nulla: i termini salvati restano, e la creazione manuale nello Studio funziona ancora.</string>
     <string name="set_seams">Nuvolette divise tra pagine</string>
     <string name="set_seams_note">Trova le giunture dove una pagina è stata tagliata in due e tratta una riga tagliata dalla giuntura come voce a sé. Spento è esattamente il comportamento di prima: nessuna scansione e nessuna lettura in più. Lo stesso interruttore è nella finestra da cui parte un gruppo.</string>
-    <string name="studio_seam_between">Pagine %1$d e %2$d</string>
+    <string name="studio_seam_between">Pagine %1$s e %2$s</string>
     <string name="studio_seam_ready">Riga pronta</string>
     <string name="studio_seam_no_line">Nessuna riga</string>
     <string name="studio_seam_accepted">Accettata così com\'è</string>

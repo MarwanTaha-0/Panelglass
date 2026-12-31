@@ -831,7 +831,7 @@
     <string name="set_auto_glossary_note">Cria o glossário de cada série sozinho ao terminar um capítulo. Desligar não apaga nada: os termos guardados ficam, e a criação manual no Studio continua a funcionar.</string>
     <string name="set_seams">Balões partidos entre páginas</string>
     <string name="set_seams_note">Encontra as junções onde uma página foi cortada em duas e trata uma linha cortada pela junção como um item próprio. Desligado é exatamente o comportamento antigo: sem varrimento e sem leituras extra. O mesmo interruptor está na janela onde um lote começa.</string>
-    <string name="studio_seam_between">Páginas %1$d e %2$d</string>
+    <string name="studio_seam_between">Páginas %1$s e %2$s</string>
     <string name="studio_seam_ready">Linha pronta</string>
     <string name="studio_seam_no_line">Sem linha</string>
     <string name="studio_seam_accepted">Aceita como está</string>

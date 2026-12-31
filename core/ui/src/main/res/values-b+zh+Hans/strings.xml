@@ -815,7 +815,7 @@
     <string name="set_auto_glossary_note">每章完成后自动建立该系列的术语表。关闭不会删除任何已保存的词条，Studio 里的手动建立照常可用。</string>
     <string name="set_seams">跨页气泡拆分</string>
     <string name="set_seams_note">找出把一页切成两半的接缝，并把跨接缝被切断的一行文字单独作为一项。关闭就是原来的行为：不扫描，也不多读。批量任务开始的窗口里也有同一个开关。</string>
-    <string name="studio_seam_between">第 %1$d 页与第 %2$d 页</string>
+    <string name="studio_seam_between">第 %1$s 页与第 %2$s 页</string>
     <string name="studio_seam_ready">线条已就绪</string>
     <string name="studio_seam_no_line">无文字</string>
     <string name="studio_seam_accepted">已按原样接受</string>

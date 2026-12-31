@@ -831,7 +831,7 @@
     <string name="set_auto_glossary_note">हर अध्याय पूरा होने पर सीरीज़ की शब्दावली अपने आप बनती है। बंद करने पर कुछ भी नहीं मिटता: सहेजे गए शब्द बने रहते हैं, और Studio में हाथ से बनाना काम करता रहता है।</string>
     <string name="set_seams">पेजों के बीच कटे बबल अलग करें</string>
     <string name="set_seams_note">उन जोड़ों को ढूँढता है जहाँ एक पेज दो हिस्सों में काटा गया है, और जोड़ पर कटी पंक्ति को अपना अलग आइटम मानता है। बंद होने पर बिल्कुल पुराना व्यवहार रहता है: कोई स्कैन नहीं, कोई अतिरिक्त रीड नहीं। वही स्विच उस विंडो में भी है जहाँ से बैच शुरू होता है।</string>
-    <string name="studio_seam_between">पेज %1$d और %2$d</string>
+    <string name="studio_seam_between">पेज %1$s और %2$s</string>
     <string name="studio_seam_ready">पंक्ति तैयार</string>
     <string name="studio_seam_no_line">कोई पंक्ति नहीं</string>
     <string name="studio_seam_accepted">जैसी है वैसी स्वीकार</string>

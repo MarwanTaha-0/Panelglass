@@ -815,7 +815,7 @@
     <string name="set_auto_glossary_note">สร้างอภิธานศัพท์ของแต่ละซีรีส์ให้เองเมื่อจบบท ปิดแล้วจะไม่ลบอะไร ทั้งคำที่บันทึกไว้และการสร้างเองใน Studio ยังใช้ได้ตามปกติ</string>
     <string name="set_seams">แยกบอลลูนที่คาบสองหน้า</string>
     <string name="set_seams_note">หาจุดต่อที่หน้าเดียวถูกตัดออกเป็นสอง และนับบรรทัดที่ถูกตัดผ่านจุดต่อนั้นเป็นรายการของตัวเอง ปิดคือพฤติกรรมเดิมทุกอย่าง ไม่มีการสแกนและไม่มีการอ่านเพิ่ม สวิตช์เดียวกันอยู่ในหน้าต่างที่เริ่มชุดงาน</string>
-    <string name="studio_seam_between">หน้า %1$d และ %2$d</string>
+    <string name="studio_seam_between">หน้า %1$s และ %2$s</string>
     <string name="studio_seam_ready">บรรทัดพร้อม</string>
     <string name="studio_seam_no_line">ไม่มีบรรทัด</string>
     <string name="studio_seam_accepted">ยอมรับตามเดิม</string>

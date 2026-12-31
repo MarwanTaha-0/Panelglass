@@ -263,8 +263,12 @@ internal fun SeamReviewContent(
         )
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text(
+                // Western digits, like the cell's own "2 ↔ 3": a page number is a label, not a quantity, and the
+                // Arabic-Indic forms a %d would give it here do not match the number on the page.
                 stringResource(
-                    UiR.string.studio_seam_between, (state.above?.index ?: 0) + 1, (state.below?.index ?: 0) + 1,
+                    UiR.string.studio_seam_between,
+                    ((state.above?.index ?: 0) + 1).toString(),
+                    ((state.below?.index ?: 0) + 1).toString(),
                 ),
                 fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
             )
@@ -274,7 +278,9 @@ internal fun SeamReviewContent(
                 stringResource(UiR.string.studio_seam_state),
                 when {
                     unit.accepted -> stringResource(UiR.string.studio_seam_accepted)
-                    unit.failed != null -> unit.failed.orEmpty()
+                    // The stored reason is an encoded failure, not a sentence: the tile decodes it the same way, so the
+                    // screen says "the engine could not be used" rather than printing the JSON at him.
+                    unit.failed != null -> pageFailureLabel(unit.failed)
                     else -> stringResource(UiR.string.studio_seam_ready)
                 },
             )

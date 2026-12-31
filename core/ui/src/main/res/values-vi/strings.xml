@@ -815,7 +815,7 @@
     <string name="set_auto_glossary_note">Tự tạo bảng thuật ngữ của mỗi bộ truyện sau khi hết một chương. Tắt đi không xoá gì: các mục đã lưu vẫn còn, và cách tạo thủ công trong Studio vẫn dùng được.</string>
     <string name="set_seams">Tách bong bóng giữa hai trang</string>
     <string name="set_seams_note">Tìm các mối nối nơi một trang bị cắt làm đôi và xử lý dòng chữ bị cắt qua mối nối thành một mục riêng. Tắt là đúng như cách cũ: không quét, không đọc thêm. Công tắc này cũng có trong cửa sổ bắt đầu một lô.</string>
-    <string name="studio_seam_between">Trang %1$d và %2$d</string>
+    <string name="studio_seam_between">Trang %1$s và %2$s</string>
     <string name="studio_seam_ready">Dòng đã sẵn sàng</string>
     <string name="studio_seam_no_line">Không có dòng</string>
     <string name="studio_seam_accepted">Chấp nhận nguyên bản</string>

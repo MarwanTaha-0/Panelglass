@@ -815,7 +815,7 @@
     <string name="set_auto_glossary_note">Membuat glosarium tiap seri sendiri setelah bab selesai. Mematikannya tidak menghapus apa pun: istilah yang tersimpan tetap ada, dan pembuatan manual di Studio tetap berjalan.</string>
     <string name="set_seams">Pisahkan balon antarhalaman</string>
     <string name="set_seams_note">Menemukan sambungan tempat satu halaman dipotong jadi dua, dan menghitung baris yang terpotong di sambungan itu sebagai butir tersendiri. Dimatikan berarti persis perilaku lama: tanpa pemindaian dan tanpa pembacaan tambahan. Sakelar yang sama ada di jendela tempat pemrosesan dimulai.</string>
-    <string name="studio_seam_between">Halaman %1$d dan %2$d</string>
+    <string name="studio_seam_between">Halaman %1$s dan %2$s</string>
     <string name="studio_seam_ready">Baris siap</string>
     <string name="studio_seam_no_line">Tidak ada baris</string>
     <string name="studio_seam_accepted">Diterima apa adanya</string>

@@ -831,7 +831,7 @@
     <string name="set_auto_glossary_note">Baut das Glossar jeder Serie nach einem fertigen Kapitel von selbst auf. Ausschalten löscht nichts: gespeicherte Begriffe bleiben, und der Aufbau im Studio funktioniert weiter.</string>
     <string name="set_seams">Über Seitengrenzen geteilte Blasen</string>
     <string name="set_seams_note">Findet die Nahtstellen, an denen eine Seite zweigeteilt wurde, und führt eine über die Naht geschnittene Zeile als eigenen Eintrag. Aus ist genau das alte Verhalten: kein Prüflauf, keine zusätzlichen Abrufe. Derselbe Schalter steht im Fenster, in dem ein Stapel startet.</string>
-    <string name="studio_seam_between">Seiten %1$d und %2$d</string>
+    <string name="studio_seam_between">Seiten %1$s und %2$s</string>
     <string name="studio_seam_ready">Zeile bereit</string>
     <string name="studio_seam_no_line">Keine Zeile</string>
     <string name="studio_seam_accepted">So übernommen</string>
