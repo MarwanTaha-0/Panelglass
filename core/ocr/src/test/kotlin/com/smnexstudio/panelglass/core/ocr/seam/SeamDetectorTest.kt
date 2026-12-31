@@ -188,6 +188,39 @@ class SeamDetectorTest {
         assertTrue(tones.last() > 200, "and the paper is the other: $tones")
     }
 
+    /**
+     * The solidity gate separates on both sides: a holder with a small hole is a surface, a holder whose hole fills most
+     * of it is not.
+     *
+     * A surface supports what leans on it, and a region that is mostly hole is an outline around its hole rather than
+     * something anything can sit on. The gate is inert on the corpus (0.60 and 0.75 move nothing over the 451
+     * boundaries), so this is the only place the two sides are pinned: a change to how a region's components are counted
+     * would move one of these two bands and nothing else would notice.
+     */
+    @Test
+    fun aHoleThatFillsItsHolderLeavesItNoSurface() {
+        val w = 200
+        // A bright ground with a dark hole in the middle of it: a quarter of it, then two thirds of it.
+        fun bandsWithHole(holeLeft: Int, holeRight: Int) =
+            SeamDetector.bandsOf(
+                EdgeImage(w, 64, strip(w).also { for (y in 56..63) for (x in holeLeft until holeRight) it[y * w + x] = 20 }),
+                EdgeImage(w, 64, strip(w).also { for (y in 0..7) for (x in holeLeft until holeRight) it[y * w + x] = 20 }),
+                config,
+            )
+        val smallHole = bandsWithHole(80, 120)
+        val bigHole = bandsWithHole(20, 180)
+        val small = smallHole.regions.filter { it.pixels.isNotEmpty() }
+        val big = bigHole.regions.filter { it.pixels.isNotEmpty() }
+        assertTrue(
+            smallHole.background.any { i -> small.first { it.index == i }.median > 200 },
+            "a small hole leaves the paper a surface: ${smallHole.background.size} background region(s)",
+        )
+        assertTrue(
+            bigHole.background.none { i -> big.first { it.index == i }.median > 200 },
+            "a hole that fills most of the ground leaves it no surface: ${bigHole.background.size} background region(s)",
+        )
+    }
+
     /** Lettering drawn on the panel is the element, whichever polarity it is. */
     @Test
     fun letteringOnAPanelCrossesTheSeam() {
