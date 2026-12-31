@@ -32,6 +32,7 @@ import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.ocr.TextDetector
 import com.smnexstudio.panelglass.core.ocr.raster.Gray
+import com.smnexstudio.panelglass.core.ocr.seam.withSeamPair
 import com.smnexstudio.panelglass.core.render.RegionRenderer
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
@@ -616,6 +617,13 @@ class TranslationPipeline @Inject constructor(
         bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, priorContext: List<ContextPair> = emptyList(),
         /** The chapter this page belongs to, so the sound-effect keys this page caches are recorded against it. */
         chapterId: Long? = null,
+        /**
+         * The line a seam unit carries off this page's bottom edge, already translated, with the text the engine read.
+         * It joins this page's context pairs at the end, which is where the line sits in the chapter: the next page reads
+         * it as continuity, and the glossary files it once, between this page's lines and the next page's. Null for a
+         * page with no seam, which is every page today.
+         */
+        seamPair: ContextPair? = null,
     ): StudioTranslation = withContext(Dispatchers.Default) {
         if (regions.isEmpty()) return@withContext StudioTranslation(emptyList(), emptyList(), priorContext)
         val src = PageSource.of(bitmap)
@@ -627,7 +635,8 @@ class TranslationPipeline @Inject constructor(
         // pair, this glossary and notes state, these fonts and these render flags; anything else pays as before.
         readingsAt(cacheKey, work)?.let { texts ->
             val pairs = work.mapIndexedNotNull { i, r -> texts[i]?.let { ContextPair(r.text, it) } }
-            return@withContext StudioTranslation(work, texts, pairs.ifEmpty { priorContext }, fromCache = true)
+            val chain = pairs.ifEmpty { priorContext }
+            return@withContext StudioTranslation(work, texts, withSeamPair(chain, seamPair, chain.size), fromCache = true)
         }
         val crops = HashMap<Int, Bitmap>()
         try {
@@ -663,7 +672,7 @@ class TranslationPipeline @Inject constructor(
                 writesInFlight += job
                 job.start()
             }
-            StudioTranslation(work, texts, out.context)
+            StudioTranslation(work, texts, withSeamPair(out.context, seamPair, out.context.size))
         } finally {
             crops.values.forEach { it.recycle() }
         }

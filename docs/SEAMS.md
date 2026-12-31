@@ -113,3 +113,19 @@ Two region sources are not wired yet, and neither changes what a batch sends tod
 - the reader's viewport. Its bitmap is a window onto the page and the unit's box is in the page's own rows, so the box
   cannot be placed until the viewport carries its page offset;
 - a box the user draws in the Studio. That box is what the user asked to read, so a seam's claim does not override it.
+
+## The line is one line of the chapter
+
+A unit's line is translated once, with its host page, and it belongs to the chapter in the place the chapter has it:
+after every region of that page that ends above the join (`seamReadingSlot`). `withSeamPair` puts the pair into that slot
+of the page's context pairs, so the next page reads it once as continuity and the automatic glossary files it once,
+between the host page's own lines and the next page's. A seam that came back with nothing legible adds no pair: an empty
+line would read as a sentence the page does not have.
+
+The unit's reading never enters the page cache: `SeamJob.result` carries it, the page's own list and its cached entry hold
+the page's regions only, so a cache hit for the page can never serve the seam's line twice or serve a stale one.
+
+Still to wire (step 4, second half): the glossary's filing. `StudioRepository.captureLines` reads the chapter's bubbles
+from the database in page and reading order, and a seam's line is not a bubble, so it needs its own stored row (keyed by
+the unit key and its page and slot) that the capture merges in at the same slot. Until then a chapter's filed lines are
+the page's own, exactly as today.
