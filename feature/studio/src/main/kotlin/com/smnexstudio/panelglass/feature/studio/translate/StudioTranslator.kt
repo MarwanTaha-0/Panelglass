@@ -17,6 +17,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.studio.SeamLayer
+import com.smnexstudio.panelglass.core.data.studio.SeamLayers
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import android.graphics.Bitmap
 import android.util.Log
@@ -1276,6 +1278,25 @@ class StudioTranslator @Inject constructor(
                 RunLog.add("seam: no answer for the unit on page ${page.index}")
                 null
             } else {
+                // Kept beside the page's own layers: the export draws the unit from here, and deleting the page takes
+                // the unit with it. A unit is written once, under its own id, so a re-run replaces it.
+                if (work != null) {
+                    runCatching {
+                        SeamLayers(repo.files).write(
+                            page.file,
+                            SeamLayer(
+                                id = job.imageId,
+                                box = listOf(work.unit.line.left, work.unit.line.top, work.unit.line.right, work.unit.line.bottom),
+                                bandWidth = work.band.width,
+                                bandRows = work.band.rows,
+                                seamRow = work.band.seamRowInBand,
+                                abovePageHeight = work.band.abovePageHeight,
+                                source = reading.source.orEmpty(),
+                                target = reading.text,
+                            ),
+                        )
+                    }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be stored (${it.javaClass.simpleName})") }
+                }
                 ContextPair(reading.source.orEmpty().ifBlank { SEAM_SOURCE_UNKNOWN }, reading.text)
             }
         }
