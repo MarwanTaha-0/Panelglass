@@ -1642,13 +1642,15 @@ internal class SeamGuard {
             if (!announced) {
                 announced = true
                 val line = "seam: ${engine.name} dropped the unit on $missed pages in a row; it is not sent on its own again in this chapter"
-                Log.i(TAG, line)
+                Log.i(SEAM_TAG, line)
                 RunLog.add(line)
             }
         }
     }
 
     private companion object {
+        /** The same log tag the translator writes its own seam lines under: one run, one place to read it. */
+        const val SEAM_TAG = "StudioTranslator"
         /** Two pages in a row is a pattern: one is a page the engine read badly. */
         const val DROPPED_IN_A_ROW = 2
     }
