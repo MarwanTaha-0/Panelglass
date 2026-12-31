@@ -33,6 +33,8 @@ data class UnfinishedPage(
      * the sheet says under its name.
      */
     val attempts: Int = 0,
+    /** The chapter's place in the series: the order a list of chapters follows, units included. */
+    val chapterSort: Int = 0,
 ) {
     /** The chapter as the sheet names it: its number when it has one, its title otherwise. */
     val chapterLabel: String get() = chapterNumber?.let { com.smnexstudio.panelglass.core.model.Chapter.formatNumber(it) } ?: chapterTitle
@@ -56,6 +58,8 @@ data class UnfinishedSeam(
     val file: String = "",
     /** How many runs have left this unit without a line: two or more is a unit that failed again after a retry. */
     val attempts: Int = 0,
+    /** The chapter's place in the series: the order a list of chapters follows, units included. */
+    val chapterSort: Int = 0,
 ) {
     /** The chapter as the list names it: its number when it has one, its title otherwise. */
     val chapterLabel: String get() = chapterNumber?.let { com.smnexstudio.panelglass.core.model.Chapter.formatNumber(it) } ?: chapterTitle
@@ -110,6 +114,17 @@ data class SeriesFailures(
     /** The units grouped by chapter, in the order they arrive: what the list shows under each chapter's name. */
     val unitsByChapter: List<Pair<Long, List<UnfinishedSeam>>> get() = units.groupBy { it.chapterId }.toList()
 
+    /**
+     * Every chapter with something unfinished, in the series' own order - pages and units alike.
+     *
+     * A chapter whose only unfinished item is a unit is still a chapter in this list. Reading the chapters off the pages
+     * alone left that chapter out of the sheet entirely, so a unit with no line could keep a chapter back and never be
+     * shown as the reason.
+     */
+    val chapterOrder: List<Long> get() = (
+        pages.map { it.chapterId to it.chapterSort } + units.map { it.chapterId to it.chapterSort }
+        ).distinctBy { it.first }.sortedBy { it.second }.map { it.first }
+
     /** The pages of [chapterId], which is what a batch about that chapter is given when only some are wanted. */
     fun of(chapterId: Long): Set<Long> = pages.filter { it.chapterId == chapterId }.mapTo(linkedSetOf()) { it.pageId }
 
@@ -137,6 +152,7 @@ fun seriesFailures(
         UnfinishedPage(
             chapterId = row.chapterId, pageId = row.pageId, chapterNumber = row.chapterNumber,
             chapterTitle = row.chapterTitle, index = row.pageIndex, file = row.file, attempts = row.attempts,
+            chapterSort = row.chapterSort,
         )
     }
     // A unit on a page he accepted is answered with the page: the page will not be read again, so the unit can never get
@@ -146,7 +162,7 @@ fun seriesFailures(
         UnfinishedSeam(
             chapterId = row.chapterId, hostPageId = row.hostPageId, unitId = row.unitId, chapterNumber = row.chapterNumber,
             chapterTitle = row.chapterTitle, aboveIndex = row.hostIndex, belowIndex = row.belowIndex,
-            file = row.hostFile, attempts = row.attempts,
+            file = row.hostFile, attempts = row.attempts, chapterSort = row.chapterSort,
         )
     }
     return SeriesFailures(pages, units)

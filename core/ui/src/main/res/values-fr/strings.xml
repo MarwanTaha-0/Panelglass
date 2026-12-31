@@ -395,6 +395,7 @@
     <string name="studio_translated_count">%1$d/%2$d traduites</string>
     <string name="studio_pages_failed">Pages non traduites : %1$d. Touchez Continuer pour réessayer.</string>
     <string name="studio_series_failed">Pages inachevées : %1$d</string>
+    <string name="studio_series_failed_both">%1$s pages et %2$s jointures inachevées</string>
     <string name="studio_series_failed_none">Aucune page inachevée dans cette série</string>
     <string name="studio_series_retry_failed">Réessayer</string>
     <string name="studio_series_ignore_failed">Ignorer</string>

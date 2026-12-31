@@ -388,6 +388,7 @@
     <string name="studio_translated_count">Đã dịch %1$d/%2$d</string>
     <string name="studio_pages_failed">Số trang chưa dịch: %1$d. Chạm Tiếp tục để thử lại.</string>
     <string name="studio_series_failed">Trang chưa hoàn tất: %1$d</string>
+    <string name="studio_series_failed_both">%1$s trang và %2$s mối nối chưa xong</string>
     <string name="studio_series_failed_none">Không còn trang chưa hoàn tất trong bộ truyện này</string>
     <string name="studio_series_retry_failed">Thử lại</string>
     <string name="studio_series_ignore_failed">Bỏ qua</string>

@@ -113,7 +113,16 @@ internal fun UnfinishedPagesSheetBody(
                     fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 17.sp, color = Tokens.Ink,
                 )
                 Text(
-                    numberedString(UiR.string.studio_series_failed, failures.count),
+                    // A page and a join are two different things to answer, so a list that holds both says both: one
+                    // number under a word that says "pages" counted a failed join as a failed page.
+                    if (failures.units.isEmpty()) {
+                        numberedString(UiR.string.studio_series_failed, failures.pages.size)
+                    } else {
+                        stringResource(
+                            UiR.string.studio_series_failed_both,
+                            failures.pages.size.toString(), failures.units.size.toString(),
+                        )
+                    },
                     fontFamily = Jakarta, fontWeight = FontWeight.W600, fontSize = 13.sp, color = Tokens.InkSoft,
                 )
             }
@@ -130,10 +139,16 @@ internal fun UnfinishedPagesSheetBody(
             Modifier.fillMaxWidth().weight(1f, fill = false).heightIn(max = 420.dp), state = listState,
             contentPadding = PaddingValues(bottom = 8.dp),
         ) {
-            failures.byChapter.forEach { (chapterId, pages) ->
+            // Every chapter with something unfinished, in the series' order: a chapter whose only unfinished item is a
+            // unit is a chapter in this list too, and reading the chapters off the pages left it out.
+            failures.chapterOrder.forEach { chapterId ->
+                val pages = failures.byChapter.firstOrNull { it.first == chapterId }?.second.orEmpty()
+                val chapterLabel = pages.firstOrNull()?.chapterLabel
+                    ?: failures.unitsByChapter.firstOrNull { it.first == chapterId }?.second?.firstOrNull()?.chapterLabel
+                    ?: ""
                 item(key = "chapter-$chapterId") {
                     Text(
-                        stringResource(UiR.string.studio_chapter_short, pages.first().chapterLabel),
+                        stringResource(UiR.string.studio_chapter_short, chapterLabel),
                         fontFamily = Jakarta, fontWeight = FontWeight.W800, fontSize = 13.sp, color = Tokens.Ink,
                         modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 10.dp, bottom = 4.dp),
                     )

@@ -218,6 +218,8 @@ data class UnfinishedSeamRow(
     /** The host page's image, relative to the Studio root, for the row's thumbnail. */
     val hostFile: String = "",
     val attempts: Int = 0,
+    /** The chapter's place in the series, so a chapter that holds only units keeps its place in a list. */
+    val chapterSort: Int = 0,
 )
 
 @Dao
@@ -264,7 +266,7 @@ interface SeamDao {
         """
         SELECT s.id AS id, s.unitId AS unitId, p.chapterId AS chapterId, p.id AS hostPageId,
           c.number AS chapterNumber, c.title AS chapterTitle, p.`index` AS hostIndex, b.`index` AS belowIndex,
-          p.file AS hostFile, s.attempts AS attempts
+          p.file AS hostFile, s.attempts AS attempts, c.sortOrder AS chapterSort
         FROM studio_seam s
           JOIN studio_page p ON p.id = s.hostPageId
           JOIN studio_page b ON b.id = s.belowPageId

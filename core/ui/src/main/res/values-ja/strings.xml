@@ -388,6 +388,7 @@
     <string name="studio_translated_count">%1$d/%2$d 翻訳済み</string>
     <string name="studio_pages_failed">翻訳できなかったページ: %1$d。「続ける」をタップすると再試行します。</string>
     <string name="studio_series_failed">未完了のページ: %1$d</string>
+    <string name="studio_series_failed_both">未完了のページ %1$s、継ぎ目 %2$s</string>
     <string name="studio_series_failed_none">このシリーズに未完了のページはありません</string>
     <string name="studio_series_retry_failed">再試行</string>
     <string name="studio_series_ignore_failed">無視</string>

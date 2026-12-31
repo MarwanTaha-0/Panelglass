@@ -59,6 +59,8 @@ data class FailedPageRow(
     val file: String = "",
     /** How many runs have left this page failed: two or more is a page that failed again after a retry. */
     val attempts: Int = 0,
+    /** The chapter's place in the series: what puts a chapter that holds only units in its own place in a list. */
+    val chapterSort: Int = 0,
 )
 
 /** A chapter with its progress (`12/20 reviewed`) and first page. */
@@ -160,7 +162,7 @@ interface StudioDao {
     @Query(
         """
         SELECT p.chapterId AS chapterId, p.id AS pageId, c.number AS chapterNumber, c.title AS chapterTitle,
-          p.`index` AS pageIndex, p.file AS file, p.attempts AS attempts
+          p.`index` AS pageIndex, p.file AS file, p.attempts AS attempts, c.sortOrder AS chapterSort
         FROM studio_page p JOIN studio_chapter c ON p.chapterId = c.id
         WHERE c.mangaId = :mangaId AND p.failed IS NOT NULL
         ORDER BY c.sortOrder, c.id, p.`index`

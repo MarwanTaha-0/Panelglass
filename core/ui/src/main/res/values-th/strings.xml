@@ -388,6 +388,7 @@
     <string name="studio_translated_count">แปลแล้ว %1$d/%2$d</string>
     <string name="studio_pages_failed">หน้าที่ยังไม่ได้แปล: %1$d แตะ ทำต่อ เพื่อลองอีกครั้ง</string>
     <string name="studio_series_failed">หน้าที่ไม่เสร็จ: %1$d</string>
+    <string name="studio_series_failed_both">หน้า %1$s และรอยต่อ %2$s ที่ยังไม่เสร็จ</string>
     <string name="studio_series_failed_none">ไม่มีหน้าที่ค้างในซีรีส์นี้</string>
     <string name="studio_series_retry_failed">ลองใหม่</string>
     <string name="studio_series_ignore_failed">ไม่สนใจ</string>

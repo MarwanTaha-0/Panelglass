@@ -395,6 +395,7 @@
     <string name="studio_translated_count">%1$d/%2$d traducidas</string>
     <string name="studio_pages_failed">Páginas sin traducir: %1$d. Toca Continuar para intentarlo de nuevo.</string>
     <string name="studio_series_failed">Páginas sin terminar: %1$d</string>
+    <string name="studio_series_failed_both">%1$s páginas y %2$s uniones sin terminar</string>
     <string name="studio_series_failed_none">No quedan páginas sin terminar en esta serie</string>
     <string name="studio_series_retry_failed">Reintentar</string>
     <string name="studio_series_ignore_failed">Ignorar</string>

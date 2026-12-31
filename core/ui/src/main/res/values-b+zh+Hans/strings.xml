@@ -388,6 +388,7 @@
     <string name="studio_translated_count">已翻译 %1$d/%2$d</string>
     <string name="studio_pages_failed">未翻译的页面：%1$d。点“继续”重试。</string>
     <string name="studio_series_failed">未完成的页面：%1$d</string>
+    <string name="studio_series_failed_both">%1$s 页和 %2$s 处接缝未完成</string>
     <string name="studio_series_failed_none">本系列没有未完成的页面</string>
     <string name="studio_series_retry_failed">重试</string>
     <string name="studio_series_ignore_failed">忽略</string>
