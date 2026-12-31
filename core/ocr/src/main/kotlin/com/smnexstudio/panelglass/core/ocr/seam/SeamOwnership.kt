@@ -128,7 +128,9 @@ object SeamOwnership {
         for (a in aboveRow) {
             for (b in belowRow) {
                 val columns = minOf(a.rect.right, b.rect.right) - maxOf(a.rect.left, b.rect.left)
-                if (columns > shared) {
+                // Overlap is what makes the two one line rather than two: the columns they share, and the widest share
+                // wins. Asking it here rather than through the subtraction alone is the rule the comment above states.
+                if (horizontallyOverlaps(a.rect, b.rect) && columns > shared) {
                     shared = columns
                     pairAbove = a
                     pairBelow = b
