@@ -617,6 +617,13 @@ class StudioTranslator @Inject constructor(
                 readMs += System.currentTimeMillis() - started
             }
         }
+        // A unit this run planned and never asked is a line the chapter is missing, and it has to be in the unfinished
+        // list rather than nowhere: its box was merged into a neighbouring region on one of its pages, or its crop could
+        // not be cut. Both leave the ignore applied to the pages - the box is given up - so a chapter that finishes
+        // without a row for it would be written with that line simply gone from the export and from the list.
+        for (place in chapterPages.indices) {
+            recordUnitNotAsked(chapterPages, place, chapterPages[place], cfg, seams)
+        }
 
         // ---- translate: in page order, each page carrying the end of the one before --------------------------
         // One read of the chapter for both the translating and the cleaning that follows: the stages the read pass
@@ -1282,11 +1289,13 @@ class StudioTranslator @Inject constructor(
         // The page each seam page came from: a page with no file is left out of the scan, so the scan's own places are
         // not the chapter's, and the boundaries this run may scan are read off these.
         val seamIds = ArrayList<Long>()
+        val seamPlaces = ArrayList<Int>()
         val indexOf = HashMap<SeamPage, Int>()
         for ((i, page) in pages.withIndex()) {
             val seamPage = seamPageOf(page) ?: continue
             seamPages += seamPage
             seamIds += page.id
+            seamPlaces += i
             indexOf[seamPage] = i
         }
         if (seamPages.size < 2) return null
@@ -1295,7 +1304,14 @@ class StudioTranslator @Inject constructor(
         // Only the boundaries whose two pages this run reads: a pair the run does not read cannot carry a unit it would
         // send, and the scan's own answer about it would cost strips and a detector pass for nothing. The list itself is
         // never shortened - two pages that are not neighbours must not be compared as one boundary.
-        val wanted = { i: Int -> seamIds[i] in reading && seamIds.getOrNull(i + 1)?.let { it in reading } == true }
+        //
+        // Neighbours in the scan are not neighbours in the chapter: a page with no file is left out of the scan, and the
+        // pages on either side of it then sit next to each other in the list. A boundary is this run's only when the two
+        // scan pages it joins were neighbours in the chapter as well.
+        val wanted = { i: Int ->
+            val next = seamPlaces.getOrNull(i + 1) ?: -1
+            next == seamPlaces[i] + 1 && seamIds[i] in reading && seamIds[i + 1] in reading
+        }
         val runBoundaries = (0 until (seamPages.size - 1).coerceAtLeast(0)).count { wanted(it) }
         // What this process already knows about a boundary, by the things that can change its answer.
         val scope = "${SeamConfig.PROVISIONAL}|${SeamOwnershipConfig.PROVISIONAL}|${cfg.src.code}"
@@ -1712,6 +1728,32 @@ class StudioTranslator @Inject constructor(
         }.onFailure { RunLog.add("seam: the unit of page ${c.hostPage.index} could not be recorded (${it.javaClass.simpleName})") }
     }
 
+    /**
+     * A unit this run planned and could not ask: the reason is on its row, and the chapter is not finished without it.
+     *
+     * A merge on either of its pages takes the box away from the unit - the page keeps the region, the unit carries
+     * nothing - and a crop that could not be cut leaves nothing to send. Neither is a page failure: the page has its own
+     * lines and is translated. What is missing is the line across the join, and that is what the row says.
+     */
+    private suspend fun recordUnitNotAsked(
+        pages: List<StudioPage>, place: Int, page: StudioPage, cfg: TranslateConfig, seams: ChapterSeams?,
+    ) {
+        if (seams == null) return
+        val work = seams.plan.workFor(place) ?: return
+        val below = pages.getOrNull(place + 1) ?: return
+        val merged = place in seams.dropped
+        val noCrop = seams.crops[place] == null
+        if (!merged && !noCrop) return
+        val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
+        val reason = encode(EngineFailure.Unavailable(cfg.engineId, if (merged) SEAM_MERGED else SEAM_NO_CROP))
+        runCatching {
+            repo.recordSeamFailure(
+                page, below, id, reason, null, work.tight,
+                work.band.width, work.band.rows, work.band.seamRowInBand, work.band.abovePageHeight,
+            )
+        }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be recorded (${it.javaClass.simpleName})") }
+    }
+
     private suspend fun recordUnitMissing(
         page: StudioPage, cfg: TranslateConfig, unit: SeamPageWork?, unitId: String, sourceText: String,
         below: StudioPage?,
@@ -1899,6 +1941,12 @@ class StudioTranslator @Inject constructor(
 
         /** The page beside the unit was read again and this run did not ask the unit, so its line is not this reading's. */
         const val SEAM_READ_AGAIN = "The page beside it was read again, so the line across the join is not in this reading"
+
+        /** The line was merged with a neighbouring one by the detector, so the page keeps it and the join carries nothing. */
+        const val SEAM_MERGED = "The line at the page join was read as part of a neighbouring line and stayed on its page"
+
+        /** The join's crop could not be cut out of the two pages, so there was nothing to send. */
+        const val SEAM_NO_CROP = "The join's own crop could not be cut out of its two pages"
 
         /**
          * Why a run refuses to start: its source and target are the same language. A reason the UI words
