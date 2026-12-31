@@ -114,6 +114,32 @@ class SeamOwnershipTest {
         assertEquals(IntRect(80, 50, 130, 78), result.unit!!.line)
     }
 
+    /**
+     * A short line does not refuse the boundary while a longer one is beside it.
+     *
+     * The floor is about the line the unit carries, not about whichever line the source reported first: a marks-only box
+     * sitting on the seam refused the whole unit with a full line of text right next to it.
+     */
+    @Test
+    fun aShortLineDoesNotRefuseALongerOneBesideIt() {
+        val (above, below, candidate) = crossingSeam()
+        val marks = IntRect(10, 60, 30, 63)
+        val line = IntRect(80, 30, 130, 58)
+        val texts = mapOf(marks to "!!", line to LONG)
+        val source = object : SeamTextSource {
+            override fun lines(above: EdgeImage, below: EdgeImage) =
+                texts.map { (rect, text) -> SeamTextLine(rect, text) }
+
+            override fun missedLettering(above: EdgeImage, below: EdgeImage) = emptyList<SeamTextLine>()
+        }
+
+        val result = SeamOwnership.decide(candidate, above, below, own, source)
+
+        assertEquals("the short box did not refuse the unit", false, result.shortLine, result.reason)
+        assertNotNull("the line beside it carries the join", result.unit)
+        assertEquals(line, result.unit!!.line)
+    }
+
     /** A descender: the box stops well above the seam, but the line's own ink crosses it. */
     @Test
     fun aDescenderWhoseBoxStopsAboveTheSeamOwnsIt() {
