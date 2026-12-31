@@ -84,15 +84,8 @@ data class SeamConfig(
             continuationRows > 0 && footprintTolerancePx > 0 && minFootprintOverlap > 0f && maxTextCrossings > 0 &&
             pageEdgeMarginPx > 0 && maxLineHeightShare > 0f
 
-    /**
-     * What a scan cost, for the run's own line: the boundaries it looked at, how many it did not have to read, and how
-     * many strips it decoded. Counts, not milliseconds - the time is the caller's to measure around the call.
-     */
-    class Stats {
-        var boundaries = 0
-        var fromMemory = 0
-        var strips = 0
-    }
+
+
 
     companion object {
         /**
@@ -711,6 +704,16 @@ class SeamScanner(
             }
         }
         return out
+    }
+
+    /**
+     * What a scan cost, for the run's own line: the boundaries it looked at, how many it did not have to read, and how
+     * many strips it decoded. Counts, not milliseconds - the time is the caller's to measure around the call.
+     */
+    class Stats {
+        var boundaries = 0
+        var fromMemory = 0
+        var strips = 0
     }
 
     /** An ambiguous verdict names the two pages it was reached on, so a line about it can be read. */
