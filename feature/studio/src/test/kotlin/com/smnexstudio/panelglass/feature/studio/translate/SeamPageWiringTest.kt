@@ -685,11 +685,11 @@ class SeamPageWiringTest {
         assertEquals("and met again is not a second unit", 0, counting.exposure.count(SeamExposure.Kind.STORED))
         assertEquals("nothing was removed", 0, counting.exposure.count(SeamExposure.Kind.ART_REMOVED))
         assertEquals("nothing was carried", 0, counting.exposure.count(SeamExposure.Kind.CARRIED))
-        assertEquals("nothing was retried", 0, counting.exposure.count(SeamExposure.Kind.RETRY))
+        assertEquals("nothing was merged", 0, counting.exposure.count(SeamExposure.Kind.MERGED))
         assertEquals("one unit", 1, counting.exposure.total)
         assertEquals(
-            "and the line names every part of it",
-            "seam: exposure units not-stored=1 art-removed=0 stored=0 carried=0 retry=0 total=1",
+            "and the line names every part of it, in the scope it counts",
+            "seam: exposure units this pass met not-stored=1 art-removed=0 merged=0 stored=0 carried=0 total=1",
             counting.exposure.summary(),
         )
     }
@@ -726,12 +726,13 @@ class SeamPageWiringTest {
     }
 
     /**
-     * A retry is his press outside any pass, and it survives to the summary.
+     * A retry is his press outside any pass, so it is written where it happens and it is not in the pass' count.
      *
-     * The pass clears the units it meets at its start; the retries are not cleared there, because a retry happens between
-     * passes and a summary that never saw one would report a zero that means nothing.
+     * In the count it was two problems in one: a unit retried and then met again by the next pass counted twice, and
+     * nothing tied a retry to its chapter, so one chapter's press could appear in another chapter's summary. The line
+     * names the unit and the page that hosts it, and the summary goes on saying what the pass met.
      */
-    @Test fun aRetryShowsInTheSummary() = runBlocking<Unit> {
+    @Test fun aRetryIsWrittenWhenItHappensAndIsNotInTheChapterTotal() = runBlocking<Unit> {
         val pages = chapter(2, pictures = true)
         val first = pages[0]
         val second = pages[1]
@@ -741,13 +742,47 @@ class SeamPageWiringTest {
         )
         val retrying = StudioTranslator(repo, SeamStages(), Loader, WorkingResolver, settings)
 
+        RunLog.clear()
         assertTrue("the retry answered", retrying.retryUnit(first.id, unitId(first, tight)))
-        assertEquals("and it is counted", 1, retrying.exposure.count(SeamExposure.Kind.RETRY))
+        assertTrue(
+            "the retry is a line of its own, with its unit and its host page: ${RunLog.snapshot()}",
+            RunLog.snapshot().any {
+                it.contains("seam: exposure retry") &&
+                    it.contains(unitId(first, tight)) &&
+                    it.contains("host page ${first.index}")
+            },
+        )
+        assertEquals("and it is not a unit this pass met", 0, retrying.exposure.total)
         assertEquals(
-            "and the summary says so",
-            "seam: exposure units not-stored=0 art-removed=0 stored=0 carried=0 retry=1 total=1",
+            "so the chapter's line counts the pass only",
+            "seam: exposure units this pass met not-stored=0 art-removed=0 merged=0 stored=0 carried=0 total=0",
             retrying.exposure.summary(),
         )
+    }
+
+    /**
+     * A merge and a verdict are two different answers about a unit, and the count keeps them apart.
+     *
+     * The detector merges a unit's text into a neighbouring region and the page gives the box up; the reader judges a
+     * crossing art and the page keeps it. Both leave nothing built for the unit, and both are recorded - but a merge
+     * called art would say the reader threw the line away when it was the detector that took it.
+     */
+    @Test fun aMergedUnitIsCountedApartFromArt() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val merging = seams(first, second, tight)
+        merging.dropped.add(0)
+        val counting = translator(SeamStages())
+        counting.translatePage(first, textConfig(), emptyList(), merging, 0, second)
+        assertEquals("a merge is a merge", 1, counting.exposure.count(SeamExposure.Kind.MERGED))
+        assertEquals("and not art", 0, counting.exposure.count(SeamExposure.Kind.ART_REMOVED))
+
+        val (third, fourth) = chapter()
+        val judging = seams(third, fourth, tight, ambiguous = true, cut = false, why = SeamAmbiguity.Why.NO_CROSSING)
+        val art = translator(SeamStages())
+        art.translatePage(third, textConfig(), emptyList(), judging, 0, fourth)
+        assertEquals("a verdict is art", 1, art.exposure.count(SeamExposure.Kind.ART_REMOVED))
+        assertEquals("and not a merge", 0, art.exposure.count(SeamExposure.Kind.MERGED))
     }
 
     /**

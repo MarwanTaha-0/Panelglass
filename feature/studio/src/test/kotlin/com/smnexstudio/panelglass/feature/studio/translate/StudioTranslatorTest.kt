@@ -455,6 +455,27 @@ class StudioTranslatorTest {
     }
 
     /**
+     * The other way a run stops: three pages failing in a row with nowhere to move the batch. That branch publishes and
+     * leaves before the pass' end, so the chapter's count has to be written there too - a stop is the case a reader most
+     * needs the denominator in.
+     */
+    @Test fun aRunThatStopsOnARunOfFailuresStillWritesItsSummary() = runBlocking {
+        val ch = chapter(4)
+        for (i in 1..4) stages.failOn["p$i"] = EngineFailure.Malformed(EngineId.GOOGLE)
+        RunLog.clear()
+        val t = translator()
+        t.run(ch)
+        assertEquals(
+            "the run stopped on a run of failures",
+            RunPhase.FAILED, t.runs.value.getValue(ch).phase,
+        )
+        assertTrue(
+            "the chapter's count is written on the way out: ${RunLog.snapshot().takeLast(3)}",
+            RunLog.snapshot().any { it.contains("seam: exposure units") },
+        )
+    }
+
+    /**
      * A page the custom engine could not shape is that page's failure. The batch carried on to the next page, and only
      * three pages failing one after another stop it - one odd page must not cost a series.
      */

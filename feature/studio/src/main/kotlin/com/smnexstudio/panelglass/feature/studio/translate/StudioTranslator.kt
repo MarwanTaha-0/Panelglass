@@ -965,6 +965,9 @@ class StudioTranslator @Inject constructor(
                                 tooManyPagesFailed(cfg.engineId, inARow), failedPages,
                             ),
                         )
+                        // This stop is a stop like the other one: the units the pass met before it are still its count.
+                        RunLog.add(exposure.summary())
+                        exposure.nextChapter()
                         return
                     }
                     break
@@ -1619,11 +1622,17 @@ class StudioTranslator @Inject constructor(
         // today and the run says so in its log.
         val crossingsAreArt = work != null && work.ambiguous && seams?.plan?.judgedCut(place) == false
         val unit = work?.takeIf { crop != null && place !in (seams?.dropped ?: emptySet<Int>()) && !crossingsAreArt }
-        // A unit the verdict called art, or one whose box the scan dropped, is a unit this pass took out before building
-        // anything. A boundary with no crop is not that: it is a unit that could not be cut, and it has its own row.
-        val takenOut = crossingsAreArt || place in (seams?.dropped ?: emptySet<Int>())
-        if (work != null && unit == null && takenOut) {
-            exposure.record(SeamExposure.Kind.ART_REMOVED, seamUnitId(page, work.tight), page.index)
+        // A unit the pass took out before building anything, for one of two reasons. A boundary with no crop is neither:
+        // it is a unit that could not be cut, and it has its own row.
+        // A merge and a verdict are two different answers: the detector gave the unit's box to a neighbouring region, or
+        // the reader judged the crossing art and the page keeps it. Both leave nothing built here, and the count keeps
+        // them apart because they mean different things about the page.
+        val merged = place in (seams?.dropped ?: emptySet<Int>())
+        if (work != null && unit == null) {
+            when {
+                merged -> exposure.record(SeamExposure.Kind.MERGED, seamUnitId(page, work.tight), page.index)
+                crossingsAreArt -> exposure.record(SeamExposure.Kind.ART_REMOVED, seamUnitId(page, work.tight), page.index)
+            }
         }
         val unitId = unit?.let { seamUnitId(page, it.tight) }
         // A unit this page already carries, in the language being read, is not read again: a retry of a page is a retry
@@ -2058,7 +2067,7 @@ class StudioTranslator @Inject constructor(
         // A chapter whose engine cannot be resolved has nothing to ask with, and that is not a crash on his press.
         val cfg = (runCatching { setup(host.chapterId) }.getOrNull() as? Setup.Ready)?.cfg ?: return@withLock false
         val band = bandBitmap(host, below, row) ?: return@withLock false
-        exposure.record(SeamExposure.Kind.RETRY, unitId, host.index)
+        exposure.retried(unitId, host.index)
         try {
             val box = IntRect(row.boxLeft, row.boxTop, row.boxRight, row.boxBottom).clamp(band.width, band.height)
             if (box.width <= 0 || box.height <= 0) return@withLock false
