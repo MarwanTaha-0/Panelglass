@@ -12,6 +12,8 @@ import com.smnexstudio.panelglass.core.data.db.DatabaseGate
 import com.smnexstudio.panelglass.core.data.db.DatabaseHealth
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.studio.SeamLayerRole
+import com.smnexstudio.panelglass.core.data.studio.SeamLayers
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.data.studio.StudioTrash
 import com.smnexstudio.panelglass.core.data.studio.TrashEntry
@@ -133,7 +135,7 @@ class StudioRepository @Inject constructor(
     suspend fun captureLines(chapterId: Long): Int {
         val chapter = getChapter(chapterId) ?: return 0
         val seriesKey = GlossaryEntry.studioKey(chapter.mangaId)
-        val pairs = dao.chapterPairs(chapterId)
+        val pairs = chapterLinesInReadingOrder(chapterId)
         if (pairs.isEmpty()) return 0
         val at = System.currentTimeMillis()
         db.withTransaction {
@@ -153,6 +155,35 @@ class StudioRepository @Inject constructor(
             db.seriesLines().trim(seriesKey, AutoGlossary.MAX_LINES, AutoGlossary.MAX_OPENING_LINES)
         }
         return pairs.size
+    }
+
+    /**
+     * One chapter's translated lines in reading order, with the line each page carries across a join.
+     *
+     * A unit's line is not a bubble: the page gave its box up, the line is stored beside the page as the layer the export
+     * draws, and it sits at the end of that page's lines because that is where it sits in the chapter. Filed there, the
+     * cast the join introduced is met at the place the reader met it, and a page whose only line is its unit's still
+     * files that line. Only the half the page above the join owns is read: the page below carries a copy of the same
+     * line for drawing, and filing it twice would double it in the glossary.
+     */
+    private suspend fun chapterLinesInReadingOrder(chapterId: Long): List<GlossaryPair> {
+        val lines = dao.chapterLines(chapterId)
+        val pages = pageList(chapterId)
+        val layers = SeamLayers(files)
+        val seams = pages.mapNotNull { page ->
+            val unit = layers.read(page.file).firstOrNull {
+                it.role == SeamLayerRole.ABOVE && it.source.isNotBlank() && it.target.isNotBlank()
+            }
+            unit?.let { page.id to GlossaryPair(it.source.trim(), it.target.trim()) }
+        }.toMap()
+        if (seams.isEmpty()) return lines.map { GlossaryPair(it.source, it.target) }
+        val byPage = lines.groupBy { it.pageId }
+        val out = ArrayList<GlossaryPair>(lines.size + seams.size)
+        for (page in pages) {
+            byPage[page.id]?.forEach { out += GlossaryPair(it.source, it.target) }
+            seams[page.id]?.let { out += it }
+        }
+        return out
     }
 
     /**

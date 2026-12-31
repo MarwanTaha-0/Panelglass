@@ -289,13 +289,18 @@ interface StudioDao {
     )
     suspend fun translatedPairs(mangaId: Long, limit: Int): List<GlossaryPair>
 
-    /** One chapter's translated bubbles, for the series' glossary: what [captureLines] files before the copy is dropped. */
+    /**
+     * One chapter's translated bubbles, for the series' glossary: what [captureLines] files before the copy is dropped.
+     *
+     * Each line carries the page it sits on, so the caller can file a seam unit's line where it sits in the chapter: a
+     * unit is not a bubble and has no order of its own, and its place is the end of its page.
+     */
     @Query(
-        "SELECT b.sourceText AS source, b.translatedText AS target FROM studio_bubble b " +
+        "SELECT b.pageId AS pageId, b.sourceText AS source, b.translatedText AS target FROM studio_bubble b " +
             "JOIN studio_page p ON b.pageId = p.id WHERE p.chapterId = :chapterId AND b.ignored = 0 " +
             "AND b.sourceText <> '' AND b.translatedText <> '' ORDER BY p.`index`, b.`order`, b.id",
     )
-    suspend fun chapterPairs(chapterId: Long): List<GlossaryPair>
+    suspend fun chapterLines(chapterId: Long): List<ChapterLine>
 
     /** How many of the series' chapters hold a translated page: the build runs once per chapter that adds one. */
     @Query(
@@ -307,6 +312,9 @@ interface StudioDao {
 
 /** One bubble's original text and the translation the app made of it. */
 data class GlossaryPair(val source: String, val target: String)
+
+/** One translated line of a chapter and the page it sits on: what [StudioDao.chapterLines] answers. */
+data class ChapterLine(val pageId: Long, val source: String, val target: String)
 
 @Dao
 interface UserFontDao {
