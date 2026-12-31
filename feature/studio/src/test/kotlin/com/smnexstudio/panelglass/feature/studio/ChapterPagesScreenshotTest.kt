@@ -71,7 +71,11 @@ class ChapterPagesScreenshotTest {
                             key = { i -> (entries[i] as? StudioPage)?.id ?: "seam-" + (entries[i] as SeamRow).id },
                         ) { i ->
                             when (val entry = entries[i]) {
-                                is SeamRow -> SeamTile(entry, ChapterPagesGrid.pages()[1], ChapterPagesGrid.pages()[2])
+                                is SeamRow -> SeamTile(
+                                    entry, ChapterPagesGrid.pages()[1], ChapterPagesGrid.pages()[2],
+                                    aboveFile = File(root, ChapterPagesGrid.pages()[1].file),
+                                    belowFile = File(root, ChapterPagesGrid.pages()[2].file),
+                                )
                                 is StudioPage -> PageTile(
                                     entry, File(root, entry.file),
                                     currentClean = StudioStage.CLEANED in entry.stages && entry.id == 3L,
@@ -130,6 +134,8 @@ class ChapterPagesEnglishScreenshotTest {
                             when (val entry = entries[i]) {
                                 is SeamRow -> SeamTile(
                                     entry, ChapterPagesGrid.pages()[1], ChapterPagesGrid.pages()[2],
+                                    aboveFile = File(root, ChapterPagesGrid.pages()[1].file),
+                                    belowFile = File(root, ChapterPagesGrid.pages()[2].file),
                                     onClick = {},
                                 )
                                 is StudioPage -> PageTile(
@@ -199,11 +205,16 @@ internal object ChapterPagesGrid {
             .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
     }
 
-    /** The unit between pages 2 and 3: a line the join carries, stored by a run that read it. */
+    /**
+     * The unit between pages 2 and 3: a line the join carries, stored by a run that read it.
+     *
+     * Its band is the size of the pages this fixture writes (240x360, a 40-row band split 20/20), so the cell's crop is
+     * cut from the same picture the tiles show and the capture is what the screen draws.
+     */
     fun seam() = SeamRow(
-        id = 1, unitId = "seam:2:40,1180,320,32", hostPageId = 2, belowPageId = 3,
-        boxLeft = 40, boxTop = 1180, boxRight = 360, boxBottom = 1212,
-        bandWidth = 800, bandRows = 64, seamRow = 32, abovePageHeight = 1200,
+        id = 1, unitId = "seam:2:20,14,200,26", hostPageId = 2, belowPageId = 3,
+        boxLeft = 20, boxTop = 14, boxRight = 220, boxBottom = 26,
+        bandWidth = 240, bandRows = 40, seamRow = 20, abovePageHeight = 360,
         failed = null, attempts = 1, accepted = false, sourceText = "ماذا تفعل هنا؟", at = 0,
     )
 }
