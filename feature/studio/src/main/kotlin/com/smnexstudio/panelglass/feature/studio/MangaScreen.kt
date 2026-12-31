@@ -732,7 +732,8 @@ fun MangaScreen(
             // those two are about getting chapters in and out and these are about the work already in it.
             item(key = "failed") {
                 SeriesFailuresBar(
-                    count = failed.count,
+                    pages = failed.pages.size,
+                    units = failed.units.size,
                     onOpen = { unfinishedPicked = emptySet(); unfinishedOpen = true },
                     onRetry = { vm.retryFailed() },
                     onIgnore = { vm.ignoreFailed() },
@@ -1247,8 +1248,10 @@ private fun BigButton(text: String, icon: ImageVector, filled: Boolean, modifier
  * list under his thumb.
  */
 @Composable
-internal fun SeriesFailuresBar(count: Int, onOpen: () -> Unit, onRetry: () -> Unit, onIgnore: () -> Unit) {
-    val any = count > 0
+internal fun SeriesFailuresBar(pages: Int, units: Int, onOpen: () -> Unit, onRetry: () -> Unit, onIgnore: () -> Unit) {
+    // A page and a join are two different things to answer, so a bar that holds both says both: one number under a word
+    // that says "pages" counted a failed join as a failed page.
+    val any = pages + units > 0
     val shape = RoundedCornerShape(Radii.card)
     Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp)) {
         Row(
@@ -1261,7 +1264,13 @@ internal fun SeriesFailuresBar(count: Int, onOpen: () -> Unit, onRetry: () -> Un
         ) {
             Text(
                 if (any) {
-                    numberedString(UiR.string.studio_series_failed, count)
+                    if (units == 0) {
+                        numberedString(UiR.string.studio_series_failed, pages)
+                    } else {
+                        stringResource(
+                            UiR.string.studio_series_failed_both, pages.toString(), units.toString(),
+                        )
+                    }
                 } else {
                     stringResource(UiR.string.studio_series_failed_none)
                 },

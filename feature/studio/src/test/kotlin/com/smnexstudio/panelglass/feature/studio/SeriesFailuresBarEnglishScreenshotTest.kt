@@ -47,7 +47,7 @@ class SeriesFailuresBarEnglishScreenshotTest {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 PanelglassTheme(AppTheme.DEFAULT) {
                     Column(Modifier.fillMaxWidth().background(Color.White)) {
-                        SeriesFailuresBar(count = 12, onOpen = {}, onRetry = {}, onIgnore = {})
+                        SeriesFailuresBar(pages = 12, units = 0, onOpen = {}, onRetry = {}, onIgnore = {})
                     }
                 }
             }
