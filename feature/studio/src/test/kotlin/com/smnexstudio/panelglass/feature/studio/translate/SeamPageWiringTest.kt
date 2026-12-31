@@ -220,6 +220,28 @@ class SeamPageWiringTest {
         )
     }
 
+    /**
+     * A verdict that contradicts a stored unit takes it out, on both pages and in the rows.
+     *
+     * The verdict is asked again on every read, so a boundary an earlier run built a unit for can come back "not a cut".
+     * Left behind, the row and both halves of the layer outlive the rule that made them: the page draws a line nothing
+     * carries and the chapter reports a unit nothing asked for.
+     */
+    @Test fun aUnitTheVerdictContradictsIsForgotten() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val id = unitId(first, tight)
+        repo.saveSeam(first, second, layer(first, tight, "ごめん", "sorry", Lang.EN))
+        assertTrue("the unit starts stored on both pages", SeamLayers(repo.files).read(first.file).isNotEmpty() &&
+            SeamLayers(repo.files).read(second.file).isNotEmpty())
+
+        repo.forgetSeamUnit(first.id, second.id, id)
+
+        assertTrue("its half is gone from the page that hosts it", SeamLayers(repo.files).read(first.file).isEmpty())
+        assertTrue("and from the page below it", SeamLayers(repo.files).read(second.file).isEmpty())
+        assertNull("and its row is gone with them", repo.seamRow(first.id, id))
+    }
+
     /** A page whose unit is already stored in this language is not asked for it again. */
     @Test fun aStoredUnitIsNotAskedAgain() = runBlocking<Unit> {
         val (first, second) = chapter()

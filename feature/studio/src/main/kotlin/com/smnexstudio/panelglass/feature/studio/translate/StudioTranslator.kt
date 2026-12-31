@@ -639,6 +639,12 @@ class StudioTranslator @Inject constructor(
                             if (!cut) {
                                 restoreBoxes(chapterPages[above], aboveRead, cfg)
                                 restoreBoxes(page, read, cfg)
+                                // A unit an earlier run built here belongs to a rule that no longer holds: its row and
+                                // the two halves of its layer go with the verdict that contradicts them.
+                                val host = chapterPages.getOrNull(above)
+                                if (host != null) {
+                                    repo.forgetSeamUnit(host.id, page.id, seamUnitId(host, work.tight))
+                                }
                             }
                         }
                     }
@@ -1554,9 +1560,7 @@ class StudioTranslator @Inject constructor(
         // today and the run says so in its log.
         val crossingsAreArt = work != null && work.ambiguous && seams?.plan?.judgedCut(place) == false
         val unit = work?.takeIf { crop != null && place !in (seams?.dropped ?: emptySet<Int>()) && !crossingsAreArt }
-        val unitId = unit?.let {
-            "${SEAM_ITEM_ID}${page.id}:${it.tight.left},${it.tight.top},${it.tight.width}x${it.tight.height}"
-        }
+        val unitId = unit?.let { seamUnitId(page, it.tight) }
         // A unit this page already carries, in the language being read, is not read again: a retry of a page is a retry
         // of the page's own work, and a line already at the join is a line already answered.
         val stored = unitId?.let { id ->
@@ -1918,6 +1922,10 @@ class StudioTranslator @Inject constructor(
             under.recycle()
         }
     }
+
+    /** The id a unit's row and its layer are filed under: the page it is hosted on and the box of the crop it sends. */
+    private fun seamUnitId(page: StudioPage, tight: IntRect): String =
+        "${SEAM_ITEM_ID}${page.id}:${tight.left},${tight.top},${tight.width}x${tight.height}"
 
     /** What one page's reading found: what it kept, and every box it found before the unit's were taken out. */
     internal class ReadBoxes(val kept: List<TextRegion>, val all: List<TextRegion>) {

@@ -306,6 +306,22 @@ class StudioRepository @Inject constructor(
      * with one half is half a line the export would draw, and half a line looks finished where a row in the unfinished
      * list can be asked again.
      */
+    /**
+     * Forgets one seam unit: both halves of its layer and its row.
+     *
+     * A boundary's verdict is asked again on every read, and a verdict that says "not a cut" contradicts a unit an
+     * earlier run built there. Left alone, the row and the two halves of its layer outlive the rule that made them: the
+     * page draws a line the reader no longer carries, and the chapter reports a unit nothing asked for.
+     */
+    suspend fun forgetSeamUnit(hostPageId: Long, belowPageId: Long, unitId: String) {
+        val layers = SeamLayers(files)
+        runCatching {
+            dao.page(hostPageId)?.let { layers.remove(it.file, unitId) }
+            dao.page(belowPageId)?.let { layers.remove(it.file, unitId) }
+        }
+        seamDao.deleteUnit(hostPageId, unitId)
+    }
+
     suspend fun rereadSeams(pageId: Long, replanned: Set<Long>, reason: String) {
         val rows = seamDao.forPages(listOf(pageId))
         if (rows.isEmpty()) return
