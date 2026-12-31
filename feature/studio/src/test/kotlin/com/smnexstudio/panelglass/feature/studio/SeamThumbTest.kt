@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.feature.studio
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -29,7 +30,7 @@ import java.io.File
  */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "w411dp-h900dp-xxhdpi")
 class SeamThumbTest {
     private lateinit var root: File
 
@@ -64,13 +65,24 @@ class SeamThumbTest {
         val below = page("below.png", top = Color.WHITE, bottom = Color.WHITE)
         val crop = SeamThumbs.load(unit(), above, below, WIDTH)
 
+        // The pages themselves first: a blank page on disk would make the crop's own colours say nothing about the crop,
+        // and a picture drawn on a runtime without pixels is the fixture's fault, not the decoder's.
+        val abovePixel = BitmapFactory.decodeFile(above.path)?.getPixel(0, HEIGHT - 1)
+        val belowPixel = BitmapFactory.decodeFile(below.path)?.getPixel(0, 0)
+        assertEquals("the page above is black where the join cuts it", Color.BLACK, abovePixel)
+        assertEquals("the page below is white where the join cuts it", Color.WHITE, belowPixel)
+
         assertNotNull("the unit's crop is cut", crop)
         // The box is 10..50 across and 15..25 down; with the margin it is the full width and thirty rows, split at the
         // seam row: the fifteen rows above it are the page above's, the fifteen below are the page below's.
         assertEquals("the margin brings the crop to the band's width", WIDTH, crop!!.width)
         assertEquals("and to the rows around the box", 30, crop.height)
-        assertEquals("the upper half is the page above's", Color.BLACK, crop.getPixel(0, 0))
-        assertEquals("the lower half is the page below's", Color.WHITE, crop.getPixel(0, 29))
+        assertEquals(
+            "the upper half is the page above's (got 0x%08X)".format(crop.getPixel(0, 0)), Color.BLACK, crop.getPixel(0, 0),
+        )
+        assertEquals(
+            "the lower half is the page below's (got 0x%08X)".format(crop.getPixel(0, 29)), Color.WHITE, crop.getPixel(0, 29),
+        )
     }
 
     @Test fun aCropIsDecodedOnceAndThenRemembered() {
