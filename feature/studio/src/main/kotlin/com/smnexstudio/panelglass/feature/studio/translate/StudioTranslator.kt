@@ -1635,14 +1635,15 @@ class StudioTranslator @Inject constructor(
             // answered on, the letters its crop gave back and what became of it, so a run on real pages leaves a
             // denominator behind: how many lines came off art, and how many of them the floor kept out.
             val why = seams?.plan?.judgedWhy(place)
-            if (why != null) {
-                val ink = work.crossings.joinToString(",") { "x${it.rect.left}..${it.rect.right}" }
-                RunLog.add(
-                    "seam: exposure page ${page.index} why=$why letters=$letters " +
-                        "result=${if (refused) "refused" else "kept"} over ink at $ink, " +
-                        "text \"${read.orEmpty().take(SEAM_EXPOSURE_TEXT_MAX)}\"",
-                )
-            }
+            val ink = work.crossings.joinToString(",") { "x${it.rect.left}..${it.rect.right}" }
+            RunLog.add(
+                // An unanswered boundary is recorded as unanswered rather than left out: a boundary nothing judged
+                // carries a unit on its own, and a counter that skipped it would report a denominator that is smaller
+                // than the number of units it is a denominator for.
+                "seam: exposure page ${page.index} why=${why ?: "unjudged"} letters=$letters " +
+                    "result=${if (refused) "refused" else "kept"} over ink at $ink, " +
+                    "text \"${read.orEmpty().take(SEAM_EXPOSURE_TEXT_MAX)}\"",
+            )
             if (refused) {
                 RunLog.add("seam: page ${page.index} unit outside a balloon reads $letters letter(s): left on its page")
                 refusedShort = true
