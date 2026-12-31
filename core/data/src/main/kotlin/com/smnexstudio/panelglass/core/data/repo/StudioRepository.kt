@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.data.repo
 
 import androidx.room.withTransaction
+import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.StageRules
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.data.db.ChapterProgress
@@ -171,7 +172,8 @@ class StudioRepository @Inject constructor(
      */
     suspend fun recordSeamFailure(
         hostPage: StudioPage, belowPage: StudioPage, unitId: String, reason: String, sourceText: String?,
-        box: IntRect, band: SeamBandGeometry, now: Long = System.currentTimeMillis(),
+        box: IntRect, bandWidth: Int, bandRows: Int, seamRow: Int, abovePageHeight: Int,
+        now: Long = System.currentTimeMillis(),
     ) {
         val existing = dao.seams().unit(hostPage.id, unitId)
         if (existing == null) {
@@ -179,8 +181,8 @@ class StudioRepository @Inject constructor(
                 SeamRow(
                     unitId = unitId, hostPageId = hostPage.id, belowPageId = belowPage.id,
                     boxLeft = box.left, boxTop = box.top, boxRight = box.right, boxBottom = box.bottom,
-                    bandWidth = band.width, bandRows = band.rows, seamRow = band.seamRowInBand,
-                    abovePageHeight = band.abovePageHeight,
+                    bandWidth = bandWidth, bandRows = bandRows, seamRow = seamRow,
+                    abovePageHeight = abovePageHeight,
                     failed = reason, attempts = 1, accepted = false, sourceText = sourceText, at = now,
                 ),
             )

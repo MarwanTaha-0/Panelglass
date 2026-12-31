@@ -209,7 +209,7 @@ interface SeamDao {
     @Query("SELECT * FROM studio_seam WHERE id = :id")
     suspend fun row(id: Long): SeamRow?
 
-    @Query("SELECT * FROM studio_seam WHERE hostPageId = :pageId AND unitId = :unitId")
+    @Query("SELECT * FROM studio_seam WHERE hostPageId = :hostPageId AND unitId = :unitId")
     suspend fun unit(hostPageId: Long, unitId: String): SeamRow?
 
     @Query(

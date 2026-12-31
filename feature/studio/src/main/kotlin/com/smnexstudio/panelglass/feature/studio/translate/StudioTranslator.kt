@@ -1497,8 +1497,7 @@ class StudioTranslator @Inject constructor(
                 repo.recordSeamFailure(
                     page, below, unitId, encode(EngineFailure.Unavailable(cfg.engineId, SEAM_NOT_READ)),
                     sourceText.takeIf { it.isNotBlank() },
-                    IntRect(unit.unit.line.left, unit.unit.line.top, unit.unit.line.right, unit.unit.line.bottom),
-                    unit.band,
+                    unit.unit.line, unit.band.width, unit.band.rows, unit.band.seamRowInBand, unit.band.abovePageHeight,
                 )
             }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be recorded (${it.javaClass.simpleName})") }
         }
