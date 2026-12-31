@@ -256,7 +256,18 @@ class SeamPageWiringTest {
         val third = pages[2]
         val tightA = IntRect(10, 10, 60, 40)
         val tightB = IntRect(20, 50, 80, 90)
-        repo.addBubble(third.id, IntRect(5, 100, 100, 140), RegionKind.ENCLOSED)
+        // The carrier's own line: an ordinary bubble, which is what the request has to keep in its own place.
+        val box = IntRect(5, 100, 100, 140)
+        repo.addBubble(
+            Bubble(
+                pageId = third.id, order = 0, kind = RegionKind.ENCLOSED,
+                polygon = listOf(
+                    Pt(box.left.toFloat(), box.top.toFloat()), Pt(box.right.toFloat(), box.top.toFloat()),
+                    Pt(box.right.toFloat(), box.bottom.toFloat()), Pt(box.left.toFloat(), box.bottom.toFloat()),
+                ),
+                region = TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめん"),
+            ),
+        )
         val stages = SeamStages()
         val workA = seams(first, second, tightA).plan.workFor(0)!!
         val workB = seams(second, third, tightB).plan.workFor(0)!!
