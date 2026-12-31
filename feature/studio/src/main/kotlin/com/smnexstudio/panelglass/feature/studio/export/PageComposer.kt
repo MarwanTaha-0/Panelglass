@@ -90,7 +90,7 @@ class RenderedPageComposer @Inject constructor(
             val canvas = Canvas(base)
             if (content == ExportContent.TRANSLATED) {
                 renderer.draw(canvas, repo.bubbleList(page.id), tgt, scale, art = base)
-                drawSeamLayers(canvas, fresh, base, scale, tgt)
+                drawSeamLayers(canvas, fresh, base.width, base.height, tgt)
             }
             // The mark goes on the written image and nowhere else: never on the source, never on the clean layer on
             // disk, and never before the lettering, so it cannot sit under a bubble it was meant to sit beside.
@@ -111,10 +111,11 @@ class RenderedPageComposer @Inject constructor(
      * draws the rest at its top edge; each page reads only the layers stored beside it, and a page with none is drawn
      * exactly as before. The strip is transparent, so the lettering lands on the page and nothing else does.
      *
-     * TODO(seam step 5): [writeBanded] does not draw these yet. A page over the pixel budget is written band by band and
-     * the strip belongs to its first or last band; until that is wired, a seam on such a page is not drawn on export.
+     * It is called by both ways a page is written: whole, and band by band for a page over the pixel budget. The banded
+     * path draws it in page coordinates and lets the band's own canvas clip it, so the strip lands on the band it belongs
+     * to and on no other.
      */
-    private fun drawSeamLayers(canvas: Canvas, page: StudioPage, base: Bitmap, scale: Float, tgt: Lang) {
+    private fun drawSeamLayers(canvas: Canvas, page: StudioPage, pageW: Int, pageH: Int, tgt: Lang) {
         val layers = SeamLayers(repo.files).read(page.file)
         if (layers.isEmpty()) return
         for (layer in layers) {
@@ -122,14 +123,13 @@ class RenderedPageComposer @Inject constructor(
             // a translation the reader did not ask for drawn over it.
             if (layer.tgt.isNotEmpty() && layer.tgt != tgt.code) continue
             val box = layer.stripBox() ?: continue
-            val height = (layer.rows * scale).roundToInt().coerceAtLeast(1)
-            val strip = Bitmap.createBitmap(base.width, height, Bitmap.Config.ARGB_8888)
+            val height = layer.rows.coerceAtLeast(1)
+            val strip = Bitmap.createBitmap(pageW, height, Bitmap.Config.ARGB_8888)
             try {
-                val stripScale = height.toFloat() / layer.rows.coerceAtLeast(1)
-                val left = (box.left * stripScale).coerceIn(0f, base.width.toFloat())
-                val right = (box.right * stripScale).coerceIn(left + 1f, base.width.toFloat())
-                val top = box.top * stripScale
-                val bottom = box.bottom * stripScale
+                val left = box.left.coerceIn(0, pageW).toFloat()
+                val right = box.right.coerceIn(box.left + 1, pageW).toFloat()
+                val top = box.top.toFloat()
+                val bottom = box.bottom.toFloat()
                 // One region, drawn by the same renderer a bubble uses: the unit's line is lettered, fitted and coloured
                 // the way every other line of the page is.
                 val bubble = Bubble(
@@ -144,7 +144,7 @@ class RenderedPageComposer @Inject constructor(
                     style = BubbleStyle(fillColor = layer.fillColor),
                 )
                 renderer.draw(Canvas(strip), listOf(bubble), tgt, 1f, art = null)
-                val at = if (layer.role == SeamLayerRole.ABOVE) base.height - height else 0
+                val at = if (layer.role == SeamLayerRole.ABOVE) pageH - height else 0
                 canvas.drawBitmap(strip, 0f, at.toFloat(), null)
             } finally {
                 strip.recycle()
@@ -231,6 +231,14 @@ class RenderedPageComposer @Inject constructor(
                         canvas.save()
                         canvas.translate(0f, -top.toFloat())
                         renderer.drawBoxed(canvas, bubbles, tgt, 1f, boxes)
+                        canvas.restore()
+                    }
+                    // The unit's halves are page-sized: the band canvas is in page coordinates here, so the same call
+                    // that draws them on a whole page draws them across the bands, and the canvas clips the rest.
+                    if (content == ExportContent.TRANSLATED) {
+                        canvas.save()
+                        canvas.translate(0f, -top.toFloat())
+                        drawSeamLayers(canvas, fresh, pageW, pageH, tgt)
                         canvas.restore()
                     }
                     if (accepted && top + height >= pageH) drawAcceptedMark(canvas, pageW)
