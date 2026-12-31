@@ -1,0 +1,128 @@
+package com.smnexstudio.panelglass.core.ocr.seam
+
+import com.smnexstudio.panelglass.core.model.IntRect
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+
+/**
+ * The scan finds a seam; the plan says which page carries it and which page gives up which rows. This is the join between
+ * the two walks - the scan's over the files and the translation's over the chapter - so it is checked on its own.
+ */
+class SeamChapterPlanTest {
+
+    private val width = 800
+    private val height = 1000
+    private val strip = 64
+
+    private fun page(n: Int) = SeamPage(File("/tmp/ch/$n.png"), width, height, "%03d".format(n))
+
+    private fun hit(above: SeamPage, below: SeamPage, unit: SeamUnit?): Pair<SeamCandidate, SeamOwnershipResult> {
+        val verdict = SeamVerdict(SeamVerdict.Kind.CUT)
+        return SeamCandidate(above, below, verdict) to SeamOwnershipResult(unit, if (unit == null) "art" else "line_box")
+    }
+
+    private fun unitOn(above: SeamPage, below: SeamPage, box: IntRect) = SeamUnit(above, below, box, SeamUnitSource.LINE_BOX)
+
+    @Test
+    fun thePageAboveCarriesTheUnitAndBothPagesGiveUpTheirHalf() {
+        val a = page(1)
+        val b = page(2)
+        // The element crosses the seam: band rows 60..70 of a 128 row band whose seam row is 64.
+        val unit = unitOn(a, b, IntRect(100, 60, 300, 70))
+        val plan = planChapterSeams(
+            listOf(hit(a, b, unit)),
+            pageIndex = { p -> when (p) { a -> 0; b -> 1; else -> null } },
+            stripRows = strip,
+            marginPx = 4,
+        )
+
+        val work = plan.workFor(0)!!
+        assertEquals("the host page is the one above the join", unit, work.unit)
+        assertEquals(128, work.band.rows)
+        assertEquals(64, work.band.seamRowInBand)
+        assertEquals(1000, work.band.abovePageHeight)
+        assertEquals("the crop is the element plus its margin", IntRect(96, 56, 304, 74), work.tight)
+        assertNull("the page below carries nothing", plan.workFor(1))
+
+        // The upper page ignores its own last rows; the lower page ignores the rows at its top.
+        assertEquals(listOf(IntRect(100, 996, 300, 1000)), plan.ignoreFor(0))
+        assertEquals(listOf(IntRect(100, 0, 300, 6)), plan.ignoreFor(1))
+    }
+
+    @Test
+    fun aBoundaryWithNoUnitIsNotInThePlan() {
+        val a = page(1)
+        val b = page(2)
+        val plan = planChapterSeams(
+            listOf(hit(a, b, null)),
+            pageIndex = { p -> when (p) { a -> 0; b -> 1; else -> null } },
+            stripRows = strip,
+            marginPx = 4,
+        )
+        assertTrue("art owns nothing, so nothing rides and no page changes", plan.isEmpty)
+        assertEquals(emptyList<IntRect>(), plan.ignoreFor(0))
+        assertNull(plan.workFor(0))
+    }
+
+    @Test
+    fun aPageTheChapterNoLongerHoldsIsSkipped() {
+        val a = page(1)
+        val gone = page(2)
+        val plan = planChapterSeams(
+            listOf(hit(a, gone, unitOn(a, gone, IntRect(100, 60, 300, 70)))),
+            pageIndex = { p -> if (p === a) 0 else null },
+            stripRows = strip,
+            marginPx = 4,
+        )
+        assertTrue(plan.isEmpty)
+    }
+
+    @Test
+    fun onePageCanGiveUpTwoHalvesAndCarryOneUnit() {
+        val a = page(1)
+        val b = page(2)
+        val c = page(3)
+        val plan = planChapterSeams(
+            listOf(
+                hit(a, b, unitOn(a, b, IntRect(100, 60, 300, 70))),
+                hit(b, c, unitOn(b, c, IntRect(400, 40, 600, 66))),
+            ),
+            pageIndex = { p -> when (p) { a -> 0; b -> 1; c -> 2; else -> null } },
+            stripRows = strip,
+            marginPx = 4,
+        )
+        // Page 1 carries the second unit and gives up the bottom half of the first one as well.
+        assertEquals(2, plan.ignoreFor(1).size)
+        assertEquals(listOf(IntRect(100, 0, 300, 6), IntRect(400, 976, 600, 1000)), plan.ignoreFor(1))
+        assertEquals(400, plan.workFor(1)!!.unit.line.left)
+        assertEquals(listOf(IntRect(400, 0, 600, 2)), plan.ignoreFor(2))
+    }
+
+    @Test
+    fun aStripTallerThanThePageIsClampedToIt() {
+        val shortPage = SeamPage(File("/tmp/ch/short.png"), width, 40, "short")
+        val next = page(2)
+        val plan = planChapterSeams(
+            listOf(hit(shortPage, next, unitOn(shortPage, next, IntRect(100, 30, 300, 36)))),
+            pageIndex = { p -> when (p) { shortPage -> 0; next -> 1; else -> null } },
+            stripRows = strip,
+            marginPx = 2,
+        )
+        val band = plan.workFor(0)!!.band
+        assertEquals("the upper half cannot be taller than its page", 40, band.seamRowInBand)
+        assertEquals(104, band.rows)
+        assertEquals(0, band.aboveBandTop, "a page no taller than the strip starts its band at its own row 0")
+    }
+
+    @Test
+    fun noStripMeansNoPlan() {
+        val a = page(1)
+        val b = page(2)
+        assertTrue(
+            planChapterSeams(listOf(hit(a, b, unitOn(a, b, IntRect(100, 60, 300, 70)))), { 0 }, stripRows = 0, marginPx = 4).isEmpty,
+        )
+    }
+}
