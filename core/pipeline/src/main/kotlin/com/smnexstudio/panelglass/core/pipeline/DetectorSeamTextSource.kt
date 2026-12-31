@@ -37,7 +37,7 @@ class DetectorSeamTextSource(
 
     override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> {
         val band = join(above, below) ?: return emptyList()
-        val bitmap = Bitmap.createBitmap(band.pixels, band.width, band.height, Bitmap.Config.ARGB_8888)
+        val bitmap = Bitmap.createBitmap(band.argb(), band.width, band.height, Bitmap.Config.ARGB_8888)
         return try {
             val started = System.currentTimeMillis()
             val found = runBlocking { detector.detect(bitmap, lang) }

@@ -10,6 +10,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPageWork
 import com.smnexstudio.panelglass.core.ocr.seam.fillColour
+import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
 import com.smnexstudio.panelglass.core.ocr.seam.planChapterSeams
 import com.smnexstudio.panelglass.core.ocr.seam.withSeamPair
 import com.smnexstudio.panelglass.core.pipeline.DetectorSeamTextSource
@@ -1480,7 +1481,9 @@ class StudioTranslator @Inject constructor(
         if (unit != null && crop != null && stored == null) {
             seamFill = fillColour(crop, unit.tight.width, unit.tight.height)
             if (cfg.readsCrops) {
-                seamBitmap = Bitmap.createBitmap(crop, unit.tight.width, unit.tight.height, Bitmap.Config.ARGB_8888)
+                seamBitmap = Bitmap.createBitmap(
+                    luminanceToArgb(crop), unit.tight.width, unit.tight.height, Bitmap.Config.ARGB_8888,
+                )
                 seamJob = SeamJob(unitId.orEmpty(), seamBitmap)
                 RunLog.add("seam: page ${page.index} unit sent as a picture")
             } else {
@@ -1807,7 +1810,7 @@ class StudioTranslator @Inject constructor(
         val width = work.tight.width
         val height = work.tight.height
         if (width <= 0 || height <= 0 || crop.size < width * height) return null
-        val band = Bitmap.createBitmap(crop, width, height, Bitmap.Config.ARGB_8888)
+        val band = Bitmap.createBitmap(luminanceToArgb(crop), width, height, Bitmap.Config.ARGB_8888)
         return try {
             stages.read(band, IntRect(0, 0, width, height), cfg, RegionKind.ENCLOSED).text.trim().ifBlank { null }
         } finally {

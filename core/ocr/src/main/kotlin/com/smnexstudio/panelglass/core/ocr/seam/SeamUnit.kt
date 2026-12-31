@@ -366,5 +366,7 @@ fun fillColour(pixels: IntArray, width: Int, height: Int): Int {
         note(0, y)
         if (width > 1) note(width - 1, y)
     }
-    return counts.maxByOrNull { it.value }?.key ?: pixels[0]
+    // The fill is drawn as a colour, and what was counted here is a luminance: packed as it is, a bright strip came out
+    // fully transparent and the source lettering stayed visible under the line.
+    return luminanceToArgb(intArrayOf(counts.maxByOrNull { it.value }?.key ?: pixels[0]))[0]
 }

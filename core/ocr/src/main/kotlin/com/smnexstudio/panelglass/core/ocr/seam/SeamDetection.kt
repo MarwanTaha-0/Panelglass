@@ -132,6 +132,27 @@ class EdgeImage(val width: Int, val height: Int, val pixels: IntArray) {
     }
 
     fun luminance(x: Int, y: Int): Int = pixels[y * width + x]
+
+    /** These rows as a bitmap's pixels: the page's ink, opaque, ready for anything that wants a picture. */
+    fun argb(): IntArray = luminanceToArgb(pixels)
+}
+
+/**
+ * Luminance as a bitmap's pixels.
+ *
+ * The seam module reads a page as one number per pixel ([toEdge]), and everything it hands those rows to - the app's
+ * text detector, an engine that reads crops, the app's own OCR - wants a picture. A luminance is not a colour: an int of
+ * 0..255 written into an ARGB_8888 bitmap is a pixel with no alpha at all, so the band those three were shown was blank
+ * and the lettering the module had just measured was invisible to them. Every path that turns luminance into a picture
+ * comes through here, so there is one place for it to be right.
+ */
+fun luminanceToArgb(pixels: IntArray): IntArray {
+    val out = IntArray(pixels.size)
+    for (i in pixels.indices) {
+        val v = pixels[i] and 0xFF
+        out[i] = (0xFF shl 24) or (v shl 16) or (v shl 8) or v
+    }
+    return out
 }
 
 /**
