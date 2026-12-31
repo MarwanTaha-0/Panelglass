@@ -8,6 +8,9 @@ import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 import java.io.File
 
+/** A line long enough to own a unit: the floor is [SeamOwnership.MIN_UNIT_CHARS], and this is seven characters. */
+private const val LONG = "こんにちは世界"
+
 /**
  * The ownership pass: which detected seams own a unit of their own.
  *
@@ -37,9 +40,34 @@ class SeamOwnershipTest {
     }
 
     /** A source that reports [lines] and nothing else. */
-    private fun source(vararg lines: IntRect, missed: List<IntRect> = emptyList()) = object : SeamTextSource {
-        override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = lines.map { SeamTextLine(it) }
-        override fun missedLettering(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = missed.map { SeamTextLine(it) }
+    private fun source(
+        vararg lines: IntRect, missed: List<IntRect> = emptyList(), text: String = LONG,
+    ) = object : SeamTextSource {
+        override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = lines.map { SeamTextLine(it, text) }
+        override fun missedLettering(above: EdgeImage, below: EdgeImage): List<SeamTextLine> =
+            missed.map { SeamTextLine(it, text) }
+    }
+
+    /**
+     * A line under the floor owns nothing at all: the join carries nothing worth a unit, and the two pages keep their
+     * boxes as ordinary bubbles.
+     *
+     * The count is of characters, after the width is folded and the whitespace, the punctuation and the symbols are
+     * dropped - so marks alone are nothing, however many of them a page draws.
+     */
+    @Test
+    fun aLineUnderTheFloorOwnsNothing() {
+        val (above, below, candidate) = crossingSeam()
+        val line = IntRect(85, 60, 125, 70)
+        val two = SeamOwnership.decide(candidate, above, below, own, source(line, text = "おい！"))
+        assertNull(two.unit, "two characters is not a line to carry: ${two.reason}")
+        assertTrue(two.shortLine, two.reason)
+        val marks = SeamOwnership.decide(candidate, above, below, own, source(line, text = "……！！……！！"))
+        assertNull(marks.unit, "punctuation is not a line: ${marks.reason}")
+        assertTrue(marks.shortLine, marks.reason)
+        val atFloor = SeamOwnership.decide(candidate, above, below, own, source(line, text = "おはようござ"))
+        assertNotNull(atFloor.unit, "six characters is the floor: ${atFloor.reason}")
+        assertEquals(false, atFloor.shortLine, atFloor.reason)
     }
 
     @Test

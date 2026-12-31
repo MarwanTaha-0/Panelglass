@@ -34,7 +34,7 @@ class DetectorSeamTextSource(
         val bitmap = Bitmap.createBitmap(band.pixels, band.width, band.height, Bitmap.Config.ARGB_8888)
         return try {
             runBlocking { detector.detect(bitmap, lang) }
-                .map { SeamTextLine(it.bbox) }
+                .map { SeamTextLine(it.bbox, it.text) }
                 .filter { it.rect.width > 0 && it.rect.height > 0 }
         } finally {
             bitmap.recycle()

@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.ocr.seam
 
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.TextNorm
 
 /**
  * What the app's own detection found on the two strips of one seam.
@@ -60,8 +61,14 @@ enum class SeamUnitSource {
 /** One seam unit: the line that crosses, and the two pages it belongs to. */
 data class SeamUnit(val above: SeamPage, val below: SeamPage, val line: IntRect, val source: SeamUnitSource)
 
-/** The pass's answer: a unit, or why there is none. */
-data class SeamOwnershipResult(val unit: SeamUnit?, val reason: String)
+/**
+ * The pass's answer: a unit, or why there is none.
+ *
+ * [shortLine] is the one refusal that is not about ownership: the line did cross the seam, and it is too short to be
+ * worth a unit of its own. The chapter's log counts them, because a chapter where a dozen were refused is a chapter
+ * whose joins were mostly punctuation.
+ */
+data class SeamOwnershipResult(val unit: SeamUnit?, val reason: String, val shortLine: Boolean = false)
 
 /**
  * Decides whether a detected seam owns a unit of its own.
@@ -81,8 +88,18 @@ data class SeamOwnershipResult(val unit: SeamUnit?, val reason: String)
  * Doubt resolves the other way here than it does in detection. Detection doubt means not cut, because a false cut costs
  * a whole element. Ownership doubt means unit, because a false unit costs one small item while a false single owner
  * reproduces the broken line this work exists to fix.
+ *
+ * One answer overrides all of them: a line under [MIN_UNIT_CHARS] characters owns nothing, whatever rule found it. The
+ * line is too short to be worth an item of its own, so the two pages keep their boxes as ordinary bubbles and the join
+ * carries nothing. It is the only refusal that is not about ownership, which is why the result says so separately.
  */
 object SeamOwnership {
+
+    /**
+     * The shortest line that owns a unit: six characters, counted after the width is folded and the punctuation, the
+     * whitespace and the symbols are dropped. One number, one place - a line under it stays a bubble on its own page.
+     */
+    const val MIN_UNIT_CHARS = 6
 
     fun decide(
         candidate: SeamCandidate,
@@ -127,13 +144,13 @@ object SeamOwnership {
                 maxOf(lastAbove.rect.right, firstBelow.rect.right),
                 firstBelow.rect.bottom,
             )
-            return unit(box, SeamUnitSource.SPLIT_TEXT, candidate)
+            return unit(box, SeamUnitSource.SPLIT_TEXT, candidate, lastAbove.text + firstBelow.text)
         }
 
         // A line box that reaches the seam row, with the margin as slack.
         val crossing = lines.firstOrNull { reaches(it.rect, seam, margin) }
         if (crossing != null) {
-            return unit(crossing.rect, SeamUnitSource.LINE_BOX, candidate)
+            return unit(crossing.rect, SeamUnitSource.LINE_BOX, candidate, crossing.text)
         }
 
         // A descender or a punctuation mark: the line's own ink crosses although its box stops short. Only a component
@@ -143,13 +160,13 @@ object SeamOwnership {
             val ink = verdict.components
                 .filter { withinLine(it.rect, line.rect, margin) }
                 .sumOf { it.inkAbove + it.inkBelow }
-            if (ink >= config.minGlyphInkPx) return unit(line.rect, SeamUnitSource.GLYPH_INK, candidate)
+            if (ink >= config.minGlyphInkPx) return unit(line.rect, SeamUnitSource.GLYPH_INK, candidate, line.text)
         }
 
         // Sound effects: artwork unless they are carried, and then only when the missed-text pass found them.
         if (config.sfxUnits) {
             val missed = source.missedLettering(above, below).firstOrNull { reaches(it.rect, seam, margin) }
-            if (missed != null) return unit(missed.rect, SeamUnitSource.MISSED_LETTERING, candidate)
+            if (missed != null) return unit(missed.rect, SeamUnitSource.MISSED_LETTERING, candidate, missed.text)
         }
 
         return SeamOwnershipResult(
@@ -162,8 +179,25 @@ object SeamOwnership {
         )
     }
 
-    private fun unit(box: IntRect, source: SeamUnitSource, candidate: SeamCandidate): SeamOwnershipResult =
-        SeamOwnershipResult(SeamUnit(candidate.above, candidate.below, box, source), source.name.lowercase())
+    /**
+     * The unit, or the refusal of a line too short to be one.
+     *
+     * A line under [MIN_UNIT_CHARS] characters - counted after [TextNorm.sfxKey] folds the width and drops the
+     * whitespace, the punctuation and the symbols - is not a unit at all: the join carries nothing worth a call, and the
+     * two pages keep their boxes as ordinary bubbles. The rule lives here, where a unit is decided, rather than at the
+     * request: a unit that is made and then not sent leaves the page's box given up for a line nothing draws.
+     */
+    private fun unit(
+        box: IntRect, source: SeamUnitSource, candidate: SeamCandidate, text: String,
+    ): SeamOwnershipResult {
+        val characters = TextNorm.sfxKey(text).length
+        if (characters < MIN_UNIT_CHARS) {
+            return SeamOwnershipResult(
+                null, "short: the line is $characters character(s) once punctuation is dropped", shortLine = true,
+            )
+        }
+        return SeamOwnershipResult(SeamUnit(candidate.above, candidate.below, box, source), source.name.lowercase())
+    }
 
     /** Whether the box comes within [margin] rows of the seam row. */
     private fun reaches(box: IntRect, seam: Int, margin: Int): Boolean =

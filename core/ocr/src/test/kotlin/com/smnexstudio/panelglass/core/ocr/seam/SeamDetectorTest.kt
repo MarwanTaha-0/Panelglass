@@ -17,7 +17,7 @@ internal fun union(crossings: List<SeamCrossing>): IntRect = IntRect(
 
 /** One line across all the crossing ink, and nothing when there is none. */
 internal val oneLine = SeamLineMapper { crossings ->
-    if (crossings.isEmpty()) emptyList() else listOf(SeamTextLine(union(crossings)))
+    if (crossings.isEmpty()) emptyList() else listOf(SeamTextLine(union(crossings), LONG))
 }
 
 /** Two lines, split at the middle of the crossing ink: the bail-out case. */
@@ -28,8 +28,8 @@ internal val twoLines = SeamLineMapper { crossings ->
         val box = union(crossings)
         val mid = (box.left + box.right) / 2
         listOf(
-            SeamTextLine(IntRect(box.left, box.top, mid, box.bottom)),
-            SeamTextLine(IntRect(mid, box.top, box.right, box.bottom)),
+            SeamTextLine(IntRect(box.left, box.top, mid, box.bottom), LONG),
+            SeamTextLine(IntRect(mid, box.top, box.right, box.bottom), LONG),
         )
     }
 }
@@ -45,6 +45,10 @@ internal val twoLines = SeamLineMapper { crossings ->
  * and is not what a stroke looks like. A two-row stroke at the boundary is the same shape the detector sees where a seam
  * cuts a letter's horizontal stroke.
  */
+
+/** A line long enough to own a unit: the floor is six characters and this is seven. */
+private const val LONG = "こんにちは世界"
+
 class SeamDetectorTest {
 
     private val config = SeamConfig.PROVISIONAL
@@ -66,7 +70,7 @@ class SeamDetectorTest {
     @Test
     fun oneLineCutByTheBoundaryIsOneCut() {
         val (above, below) = crossingPair(200, 90, 120)
-        val line = SeamTextLine(IntRect(85, 60, 125, 70))
+        val line = SeamTextLine(IntRect(85, 60, 125, 70), LONG)
         val verdict = SeamDetector.compare(above, below, config) { listOf(line) }
         assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "one line cut by the boundary: ${verdict.reason}")
         assertEquals(listOf(line.rect), verdict.crossings, "the box carried is the line, not the glyph component")
@@ -91,7 +95,7 @@ class SeamDetectorTest {
             it.stroke(w, 0..1, 60, 70)
             it.stroke(w, 0..1, 80, 90)
         }
-        val line = SeamTextLine(IntRect(35, 60, 95, 70))
+        val line = SeamTextLine(IntRect(35, 60, 95, 70), LONG)
         val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config) { listOf(line) }
         assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "three glyphs under one line: ${verdict.crossings}")
         assertEquals(listOf(line.rect), verdict.crossings)
@@ -178,12 +182,12 @@ class SeamDetectorTest {
     @Test
     fun aLineTallerThanTheComputeGuardLeavesTheBoundaryAlone() {
         val (above, below) = crossingPair(200, 90, 120)
-        val tall = SeamTextLine(IntRect(85, -500, 125, 900))
+        val tall = SeamTextLine(IntRect(85, -500, 125, 900), LONG)
         val verdict = SeamDetector.compare(above, below, config, pageHeight = 1600) { listOf(tall) }
         assertEquals(SeamVerdict.Kind.CLEAN, verdict.kind, "a 1400px box over a 1600px page is not an element")
         assertTrue(verdict.reason.orEmpty().contains("compute guard"), verdict.reason)
 
-        val ordinary = SeamTextLine(IntRect(85, 60, 125, 70))
+        val ordinary = SeamTextLine(IntRect(85, 60, 125, 70), LONG)
         val cut = SeamDetector.compare(above, below, config, pageHeight = 1600) { listOf(ordinary) }
         assertEquals(SeamVerdict.Kind.CUT, cut.kind, "an ordinary line is not touched by the guard")
     }

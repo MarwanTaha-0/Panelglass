@@ -597,7 +597,7 @@ fun interface SeamLineMapper {
 }
 
 /** One text line, as a box in the joined strip. */
-data class SeamTextLine(val rect: IntRect)
+data class SeamTextLine(val rect: IntRect, val text: String = "")
 
 /** One component that continues across the seam, with what C3 measured about it. */
 data class SeamCrossing(
