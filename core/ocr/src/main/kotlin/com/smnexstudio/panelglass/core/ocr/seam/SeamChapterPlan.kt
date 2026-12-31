@@ -44,6 +44,7 @@ class SeamChapterPlan(private val work: Map<Int, SeamPageWork>, private val igno
      * (the page below was never read this run) is absent, and the caller says so rather than reading absence as "art".
      */
     private val judged = HashMap<Int, Boolean>()
+    private val reasons = HashMap<Int, SeamAmbiguity.Why>()
 
     /** Why each judged boundary was judged the way it was: the reason, the count and the detector's own numbers. */
     private val records = HashMap<Int, String>()
@@ -52,15 +53,26 @@ class SeamChapterPlan(private val work: Map<Int, SeamPageWork>, private val igno
      * Records the answer for one host page: true when a crossing sits in a balloon the reader found, and the record of
      * why and on what numbers, so a row can carry the decision rather than only its outcome.
      */
-    fun judge(pageIndex: Int, cut: Boolean, record: String = "") {
+    fun judge(pageIndex: Int, cut: Boolean, record: String = "", why: SeamAmbiguity.Why? = null) {
         // Every boundary is answered, not only the ambiguous ones: whether a crossing sits in a balloon is the question
         // the short-line floor asks too, and a boundary with one crossing has an answer to it like any other. What the
         // answer is *used* for is the caller's business - an ambiguous boundary is dropped on it, a single-crossing one
         // keeps its unit and only lends the answer to the floor.
         if (work[pageIndex] == null) return
         judged[pageIndex] = cut
+        if (why != null) reasons[pageIndex] = why
         if (record.isNotEmpty()) records[pageIndex] = record
     }
+
+    /**
+     * Why the boundary was answered the way it was: a balloon holds the ink, the line was long enough, it was not, the
+     * run does not carry sound effects, or nothing crossed.
+     *
+     * Kept beside the answer because the answer is one bit and the reasons are not: a boundary that owns a unit because
+     * a balloon holds it and a boundary that owns one because its line was long enough are the same `true`, and only the
+     * second one is a line the reader could have invented.
+     */
+    fun judgedWhy(pageIndex: Int): SeamAmbiguity.Why? = reasons[pageIndex]
 
     /** What the verdict was made on, for the page that hosts the unit; empty when nothing was recorded. */
     fun judgedRecord(pageIndex: Int): String = records[pageIndex].orEmpty()

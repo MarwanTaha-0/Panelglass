@@ -638,7 +638,7 @@ class StudioTranslator @Inject constructor(
                             )
                             val record = "policy=${decision.why} count=${decision.count} regions=${decision.regions} " +
                                 "crossings=${decision.components} height=%.2f".format(decision.height)
-                            s.plan.judge(above, decision.cut, record)
+                            s.plan.judge(above, decision.cut, record, decision.why)
                             val hostPage = chapterPages.getOrNull(above)
                             if (hostPage != null) {
                                 RunLog.add(
@@ -1630,20 +1630,22 @@ class StudioTranslator @Inject constructor(
             // knows the balloons. The unit is left on its page: nothing is sent for it, and the run says so instead of
             // recording a unit that carries nothing.
             val refused = read != null && !held && letters < SEAM_MIN_LETTERS_OUTSIDE_BALLOON
+            // Exposure, not a guard. The reader can turn art into a line, and a boundary whose line no balloon holds is
+            // where that line would be invented. Every boundary the plan answered is recorded with the reason it was
+            // answered on, the letters its crop gave back and what became of it, so a run on real pages leaves a
+            // denominator behind: how many lines came off art, and how many of them the floor kept out.
+            val why = seams?.plan?.judgedWhy(place)
+            if (why != null) {
+                val ink = work.crossings.joinToString(",") { "x${it.rect.left}..${it.rect.right}" }
+                RunLog.add(
+                    "seam: exposure page ${page.index} why=$why letters=$letters " +
+                        "result=${if (refused) "refused" else "kept"} over ink at $ink, " +
+                        "text \"${read.orEmpty().take(SEAM_EXPOSURE_TEXT_MAX)}\"",
+                )
+            }
             if (refused) {
                 RunLog.add("seam: page ${page.index} unit outside a balloon reads $letters letter(s): left on its page")
                 refusedShort = true
-            } else if (read != null && !held && letters >= SEAM_EXPOSURE_MIN_LETTERS) {
-                // Exposure, not a guard. The reader can turn art into a line, and a unit no balloon holds is where that
-                // line would be invented. Nothing here refuses the unit - the number, the text and the box are recorded
-                // so a run on real pages leaves a denominator behind, and a line invented over a drawing is read as the
-                // drawing it was drawn over rather than as a rule that went wrong.
-                val ink = work.crossings.joinToString(",") { "x${it.rect.left}..${it.rect.right}" }
-                RunLog.add(
-                    "seam: exposure page ${page.index} unit outside a balloon read $letters letter(s) " +
-                        "\"${read.take(SEAM_EXPOSURE_TEXT_MAX)}\" over ink at $ink, " +
-                        "box ${unit.tight.left},${unit.tight.top},${unit.tight.right},${unit.tight.bottom}",
-                )
             }
             if (refused) {
                 // Nothing is sent and nothing is drawn for it.
@@ -1891,7 +1893,7 @@ class StudioTranslator @Inject constructor(
         val work = seams.plan.workFor(place) ?: return null
         val crop = seams.crops[place] ?: return null
         val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
-        return SeamCarry(place, page, below, id, work, crop, held = seams.plan.judgedCut(place) != false)
+        return SeamCarry(place, page, below, id, work, crop, held = judgedInABalloon(place, seams))
     }
 
     /**
@@ -2073,12 +2075,19 @@ class StudioTranslator @Inject constructor(
      * Whether the crossing this page hosts sits in a balloon: the plan's own answer, asked once, after both pages were
      * read.
      *
-     * A boundary the plan never judged is not refused here. Only an ambiguous boundary is judged, and an unanswered one
-     * is the run's business to report, not this pass' to read as art: refusing on a missing answer would refuse the
-     * balloon's own lettering, which is the one thing this rule must never do.
+     * The answer is the reason, not the verdict. A boundary is a cut for two different reasons - a balloon holds its
+     * ink, or its line was long enough on its own - and only the first says anything about a balloon. Read as the
+     * verdict, every long line on bare art would pass as ballooned and the short-line floor would never see the art it
+     * exists for.
+     *
+     * A boundary the plan never judged is not refused here: an unanswered boundary is the run's business to report, not
+     * this pass' to read as art, and refusing on a missing answer would refuse the balloon's own lettering.
      */
     private fun judgedInABalloon(place: Int, seams: StudioTranslator.ChapterSeams?): Boolean =
-        seams?.plan?.judgedCut(place) != false
+        when (seams?.plan?.judgedWhy(place)) {
+            null, SeamAmbiguity.Why.CONTAINER -> true
+            else -> false
+        }
 
     private suspend fun readUnitText(crop: IntArray, work: SeamPageWork, cfg: TranslateConfig): String? {
         val width = work.tight.width
@@ -2150,11 +2159,10 @@ class StudioTranslator @Inject constructor(
          */
         private const val SEAM_MIN_LETTERS_OUTSIDE_BALLOON = SeamOwnership.MIN_UNIT_CHARS
 
-        /** The letters that make a recorded exposure worth reading: the same floor, for the same reason. */
-        private const val SEAM_EXPOSURE_MIN_LETTERS = SeamOwnership.MIN_UNIT_CHARS
-
-        /** How much of an invented line the run records: enough to recognise it, short of copying a page into a log. */
+        /** How much of a line an exposure line quotes: enough to recognise it, short of copying a page into a log. */
         private const val SEAM_EXPOSURE_TEXT_MAX = 60
+
+
         const val CLEAN_INPUT_CHANGED = "Sound effect changed while cleaning"
         const val NO_BUBBLE_TRANSLATION = "No replacement translation returned"
         const val UNREADABLE_PAGE = "Unreadable page"
