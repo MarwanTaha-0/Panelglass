@@ -45,13 +45,13 @@ class SeamGuardTest {
         assertTrue("one page after an answer is not a pattern", guard.asks)
     }
 
-    /** The chapter's line says how many pages went without their unit, which is the number the guard exists to bound. */
-    @Test fun theChapterCountsThePagesItWentWithout() {
+    /** The chapter's line says how many pages it changed, which is what the guard exists to report. */
+    @Test fun theChapterCountsThePagesWhoseBoxWentBack() {
         val guard = SeamGuard()
         guard.record(answered = false, engine = EngineId.GOOGLE)
         guard.record(answered = false, engine = EngineId.GOOGLE)
-        repeat(3) { guard.skipped() }
-        assertEquals(3, guard.skipped)
+        repeat(3) { guard.pageReturned() }
+        assertEquals(3, guard.returned)
         assertEquals("the engine that made it stop is named for the chapter's line", EngineId.GOOGLE, guard.droppedBy)
     }
 }

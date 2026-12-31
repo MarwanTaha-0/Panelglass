@@ -876,9 +876,9 @@ class StudioTranslator @Inject constructor(
         RunLog.add(chapterLine)
         // What the guard did, in one line: an engine that drops the unit is a seam the chapter went without, and a run
         // that silently skipped it would look like a chapter with no seams in it.
-        if (seamGuard.skipped > 0) {
-            val engine = seamGuard.droppedBy ?: cfg.engineId
-            val line = "seam: ${engine.name} did not answer the unit; it was skipped on ${seamGuard.skipped} page(s) of this chapter"
+        seamGuard.droppedBy?.let { engine ->
+            val line = "seam: ${engine.name} keeps dropping the unit; ignoring is off for the rest of this chapter " +
+                "(${seamGuard.returned} page(s))"
             Log.i(TAG, line)
             RunLog.add(line)
         }
@@ -1319,19 +1319,38 @@ class StudioTranslator @Inject constructor(
         val stored = unitId?.let { id ->
             SeamLayers(repo.files).read(page.file).firstOrNull { it.id == id && it.tgt == cfg.tgt.code }
         }
+        // The engine has dropped the unit on page after page, so the chapter stops asking for it. The box the page gave
+        // up comes back to it as an ordinary line, translated inside the page's own call: nothing is read again, nothing
+        // is called twice, and the join is a page line again - which is what the page had before the feature.
+        val givenBack = unit != null && stored == null && !guard.asks
+        if (givenBack) guard.pageReturned()
+        val pageBubbles = if (givenBack) {
+            bubbles + seams?.plan?.ignoreFor(place).orEmpty().mapIndexed { i, box ->
+                Bubble(
+                    pageId = page.id, order = bubbles.size + i, kind = RegionKind.ENCLOSED,
+                    polygon = listOf(
+                        Pt(box.left.toFloat(), box.top.toFloat()), Pt(box.right.toFloat(), box.top.toFloat()),
+                        Pt(box.right.toFloat(), box.bottom.toFloat()), Pt(box.left.toFloat(), box.bottom.toFloat()),
+                    ),
+                    sourceText = "", translatedText = "", region = TextRegion.unread(box, RegionKind.ENCLOSED),
+                )
+            }
+        } else {
+            bubbles
+        }
         var seamJob: SeamJob? = null
         var seamBitmap: Bitmap? = null
         // The paper colour the unit's line is lettered on, sampled from the crop's own border here, where the crop is
         // known to be there. The layer is built inside a lambda that cannot see that, so the colour travels with it.
         var seamFill = 0
-        if (unit != null && crop != null && stored == null) {
+        if (unit != null && crop != null && stored == null && !givenBack) {
             seamBitmap = Bitmap.createBitmap(crop, unit.tight.width, unit.tight.height, Bitmap.Config.ARGB_8888)
             seamFill = fillColour(crop, unit.tight.width, unit.tight.height)
             seamJob = SeamJob(unitId.orEmpty(), seamBitmap)
         }
         // A page with nothing to translate and no unit is answered as it came. A page that carries a unit still asks,
         // because the unit is a line of the chapter that no other page will read.
-        if (bubbles.isEmpty() && seamJob == null) {
+        if (pageBubbles.isEmpty() && seamJob == null) {
             val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, emptyList())
             val context = contextOf(saved).ifEmpty { prior }
             // A unit already stored is still this page's last line: a page with nothing else to translate does not take
@@ -1347,7 +1366,7 @@ class StudioTranslator @Inject constructor(
         // What the unit's own line came back as: from the page's call, from a call of its own, or not at all.
         var unitReading: Reading? = null
         val updated = try {
-            val input = bubbles.map { bubble ->
+            val input = pageBubbles.map { bubble ->
                 if (!cfg.readsCrops && bubble.region?.let { it.unread || bubble.sourceFromCrop } == true) {
                     ocrRegion(bubble, loaded, cfg)
                 } else bubble
@@ -1368,17 +1387,12 @@ class StudioTranslator @Inject constructor(
                 // came from the cache and no call was made - so waiting here is never a wait for a call that is not
                 // coming.
                 val answered = withTimeoutOrNull(SEAM_WAIT_MS) { job.result.await() }
-                unitReading = answered ?: if (guard.asks) {
-                    readUnitAlone(page, loaded, cfg, prior, job.imageId, job.crop)
-                } else {
-                    // The engine has dropped the unit on every page of this chapter so far: the line is left to the
-                    // chapter's own answer rather than paid for page by page.
-                    guard.skipped()
-                    null
-                }
+                // A page that gets this far is one the chapter is still asking for: a guard that has given up never
+                // made a job for it, so its box went back to the page instead.
+                unitReading = answered ?: readUnitAlone(page, loaded, cfg, prior, job.imageId, job.crop)
                 guard.record(unitReading != null, cfg.engineId)
             }
-            input.mapIndexed { i, bubble -> bubbles[i] to applied(bubble, out, i, loaded.scale) }
+            input.mapIndexed { i, bubble -> pageBubbles[i] to applied(bubble, out, i, loaded.scale) }
         } finally {
             loaded.bitmap.recycle()
         }
@@ -1398,7 +1412,7 @@ class StudioTranslator @Inject constructor(
             }
             seamBitmap?.recycle()
         }
-        if (unit != null && unitReading == null && stored == null && gaveUp) {
+        if (unit != null && unitReading == null && stored == null && gaveUp && !givenBack) {
             RunLog.add("seam: the unit on page ${page.index} never came back; the page is read again without it")
             readPage(page, cfg, read = false, seams = null, place = -1, clearSeams = false)
             val again = repo.getPage(page.id)
@@ -1665,17 +1679,16 @@ internal class SeamGuard {
     /** The engine that first made the chapter stop asking, kept for the chapter's own line. */
     var droppedBy: EngineId? = null
         private set
-    /** Pages this chapter went without their unit because the engine had dropped it. */
-    var skipped = 0
+    /** Pages whose box went back to the page as an ordinary line, once the chapter stopped asking for the unit. */
+    var returned = 0
         private set
-    private var announced = false
 
     /** Whether the unit may still be sent on its own in this chapter. */
     val asks: Boolean get() = dropped == null
 
-    /** A page the unit was not sent on, because the guard had already given up on this engine. */
-    fun skipped() {
-        skipped++
+    /** A page whose box went back to it as an ordinary line: the chapter's count of what the guard changed. */
+    fun pageReturned() {
+        returned++
     }
 
     /** One page's outcome: whether the unit came back. A unit that came back is an engine that answers it. */
@@ -1692,12 +1705,9 @@ internal class SeamGuard {
             if (droppedBy == null) droppedBy = engine
             // Said once a chapter: a guard that trips again after a unit came back is the same engine behaving the same
             // way, and a line for each time would bury the chapter's own line.
-            if (!announced) {
-                announced = true
-                val line = "seam: ${engine.name} dropped the unit on $missed pages in a row; it is not sent on its own again in this chapter"
-                Log.i(SEAM_TAG, line)
-                RunLog.add(line)
-            }
+            // The chapter's own line is written once, at its end, with the number of pages it changed: a line here as
+            // well would say the same thing twice.
+            Log.i(SEAM_TAG, "seam: ${engine.name} dropped the unit on $missed pages in a row")
         }
     }
 
