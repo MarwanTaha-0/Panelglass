@@ -4,6 +4,7 @@ import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextDirectionHeuristics
 import android.text.TextPaint
+import com.smnexstudio.panelglass.core.model.Lang
 
 /**
  * Text fitting shared by the reader's [RegionRenderer] and the Studio's [StudioRenderer]: the largest size at which the
@@ -14,24 +15,35 @@ import android.text.TextPaint
 internal object TextFit {
     const val LINE_SPACING = 0.95f
 
+    /**
+     * The line spacing a target language is drawn with: Arabic gets more air between its lines, every other language
+     * keeps what it has always had.
+     *
+     * Arabic's lettering carries its marks above and below the line, and at the spacing that suits Latin and Japanese
+     * they crowd the line under them. His number: 1.15 for Arabic, 0.95 for everything else. Nothing about the fit
+     * itself changes; this is the multiplier and only the multiplier.
+     */
+    fun lineSpacingFor(lang: Lang): Float = if (lang == Lang.AR) 1.15f else LINE_SPACING
+
     /** Largest text size whose wrapped layout fits [w]×[h] with every word whole on its line; falls back to [minSize]. */
     fun fit(
         text: String, w: Int, h: Int, tp: TextPaint, maxSize: Float, minSize: Float, why: StringBuilder? = null,
         alignment: Layout.Alignment = Layout.Alignment.ALIGN_CENTER, rtl: Boolean = false,
+        spacing: Float = LINE_SPACING,
     ): StaticLayout {
         var lo = minSize; var hi = maxSize
         var best: StaticLayout? = null
         repeat(8) {
             val mid = (lo + hi) / 2f
             tp.textSize = mid
-            val l = layout(text, w, tp, alignment, rtl)
+            val l = layout(text, w, tp, alignment, rtl, spacing)
             val tall = l.height > h
             val wide = longestWord(text, tp) > w
             val fits = !tall && !wide
             why?.append(" ")?.append(mid.toInt())?.append(if (fits) "ok" else (if (tall) "T" else "") + (if (wide) "W" else ""))
             if (fits) { best = l; lo = mid } else hi = mid
         }
-        if (best == null) { tp.textSize = minSize; best = layout(text, w, tp, alignment, rtl) } else tp.textSize = lo
+        if (best == null) { tp.textSize = minSize; best = layout(text, w, tp, alignment, rtl, spacing) } else tp.textSize = lo
         return best!!
     }
 
@@ -44,10 +56,11 @@ internal object TextFit {
 
     fun layout(
         text: String, w: Int, tp: TextPaint, alignment: Layout.Alignment = Layout.Alignment.ALIGN_CENTER, rtl: Boolean = false,
+        spacing: Float = LINE_SPACING,
     ): StaticLayout =
         StaticLayout.Builder.obtain(text, 0, text.length, tp, w.coerceAtLeast(1))
             .setAlignment(alignment)
-            .setLineSpacing(0f, LINE_SPACING)
+            .setLineSpacing(0f, spacing)
             .setIncludePad(false)
             .setHyphenationFrequency(Layout.HYPHENATION_FREQUENCY_NONE)
             .setTextDirection(if (rtl) TextDirectionHeuristics.FIRSTSTRONG_RTL else TextDirectionHeuristics.FIRSTSTRONG_LTR)

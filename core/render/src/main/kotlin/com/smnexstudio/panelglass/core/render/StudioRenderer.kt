@@ -165,13 +165,15 @@ class StudioRenderer @Inject constructor() {
         tp.letterSpacing = style.letterSpacing
         tp.color = style.textColor ?: inkFor(b)
         val rtl = tgt == Lang.AR
+        // The spacing the target language is drawn with: Arabic gets more air between its lines, the rest keep 0.95.
+        val spacing = TextFit.lineSpacingFor(tgt)
         val layout = if (style.sizePx != null) {
             tp.textSize = (style.sizePx!! * scale).coerceAtLeast(1f)
-            TextFit.layout(text, w, tp, rtl = rtl)
+            TextFit.layout(text, w, tp, rtl = rtl, spacing = spacing)
         } else {
             val glyph = b.region?.fontSizePx ?: (min(box.width, box.height) / 4f)
             val maxSize = (glyph * MAX_OF_SOURCE).coerceIn(MIN_MAX_PX, MAX_PX) * scale
-            TextFit.fit(text, w, h, tp, maxSize, min(MIN_PX * scale, maxSize), rtl = rtl)
+            TextFit.fit(text, w, h, tp, maxSize, min(MIN_PX * scale, maxSize), rtl = rtl, spacing = spacing)
         }
         val x = box.left * scale + (w - layout.width) / 2f
         val y = box.top * scale + (h - layout.height) / 2f
@@ -184,7 +186,7 @@ class StudioRenderer @Inject constructor() {
             sp.strokeWidth = outline * scale * 2f // the stroke is centred on the glyph edge: half of it shows
             sp.color = style.outlineColor ?: if (Raster.lum(tp.color) < 128) Color.WHITE else Color.BLACK
             StaticLayout.Builder.obtain(text, 0, text.length, sp, layout.width)
-                .setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, TextFit.LINE_SPACING).setIncludePad(false)
+                .setAlignment(Layout.Alignment.ALIGN_CENTER).setLineSpacing(0f, spacing).setIncludePad(false)
                 .build().draw(canvas)
         }
         layout.draw(canvas)
