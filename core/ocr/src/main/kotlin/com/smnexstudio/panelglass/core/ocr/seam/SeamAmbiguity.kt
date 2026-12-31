@@ -41,15 +41,13 @@ object SeamAmbiguity {
         val kind: RegionKind,
         val box: IntRect,
         val container: IntRect? = null,
-        /** The letters the reader got out of it: spaces and punctuation are not letters, and a sound effect has few. */
-        val letters: Int = 0,
         /**
-         * The reader could not read this region at all, so its letter count is unknown rather than zero.
+         * The letters the reader got out of it: spaces and punctuation are not letters, and a sound effect has few.
          *
-         * Unknown is not "no letters": a region nothing could read is the case where a count of zero would refuse a line
-         * the app never had a chance to see. It builds.
+         * A region the reader could not read has none. A failure is not evidence of a line, so it takes the bottom step
+         * of the ladder with every other line of nothing, rather than passing for want of a count.
          */
-        val unknown: Boolean = false,
+        val letters: Int = 0,
     ) {
         /** The space the run will letter or erase: the balloon when there is one, the text box otherwise. */
         val space: IntRect get() = container ?: box
@@ -58,7 +56,13 @@ object SeamAmbiguity {
         val ballooned: Boolean get() = container != null
     }
 
-    /** Why a boundary was or was not built, in one word a row can hold. */
+    /**
+     * Why a boundary was or was not built, in one word a row can hold.
+     *
+     * [CONTAINER] is about where the ink is, not about what came of it: a balloon whose own region held no letters answers
+     * [CONTAINER] and still builds nothing, because a unit with no line in it is a unit the run would pay for and could
+     * not letter.
+     */
     enum class Why { CONTAINER, LENGTH_PASS, LENGTH_SKIP, CONFIG_VETO, NO_CROSSING }
 
     /**
@@ -147,17 +151,20 @@ object SeamAmbiguity {
             }
         }
         if (inside * 2 <= crossing.pixels.size) return Decision(false, Why.NO_CROSSING)
+        // The count is the largest single region's, never their sum: the seam cuts the line itself, so each page may
+        // hold a fragment of the same line, and adding the two would count one line twice. Digits count, spaces and
+        // punctuation do not, so a region of "?!" is a region of nothing.
         val count = if (holders.isEmpty()) 0 else holders.maxOf { it.letters }
+        val ballooned = holders.any { it.ballooned }
+        // The ladder, and it starts below the balloon question: nothing is carried for a line of no letters at all, in a
+        // balloon or out. A unit whose line is nothing is a unit the run pays for and cannot letter, and a balloon is
+        // exempt from the floor rather than from this.
+        if (count == 0) return Decision(false, if (ballooned) Why.CONTAINER else Why.LENGTH_SKIP, count, holders.size)
         // The ink is in something this run will letter. Inside a balloon that is a line to carry whatever it says - a
         // balloon of one character is a balloon. Outside one it is lettering on the art, and there the count decides:
         // four letters is a word, three is what the reader makes of a sound effect it misread.
-        if (holders.any { it.ballooned }) return Decision(true, Why.CONTAINER, count, holders.size)
-        // The count is the largest single region's, never their sum: the seam cuts the line itself, so each page may hold
-        // a fragment of the same line, and adding the two would count one line twice. Digits count, spaces and
-        // punctuation do not, so a region of "?!" is a region of nothing and carries nothing outside a balloon.
-        // An unreadable region is unknown, not empty: it builds, because a count of zero from a reader that read nothing
-        // is not evidence about the line.
-        val pass = holders.any { it.unknown } || count >= MIN_LETTERS_ON_THE_ART
+        if (ballooned) return Decision(true, Why.CONTAINER, count, holders.size)
+        val pass = count >= MIN_LETTERS_ON_THE_ART
         return Decision(pass, if (pass) Why.LENGTH_PASS else Why.LENGTH_SKIP, count, holders.size)
     }
 
@@ -190,7 +197,8 @@ object SeamAmbiguity {
      *
      * His rule, and it is about what the reader does with a sound effect: English lettering on the art comes back as one
      * or two characters, and a word does not. A balloon is not held to it - a balloon of one character is still a
-     * balloon - and nothing unreadable reaches it, because nothing unreadable has a letter in it.
+     * balloon - but a balloon of no letters is not a line, and that is the step below this one rather than an exception
+     * to it.
      */
     private const val MIN_LETTERS_ON_THE_ART = 4
 

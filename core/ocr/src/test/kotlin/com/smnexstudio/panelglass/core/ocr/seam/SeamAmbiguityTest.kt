@@ -15,9 +15,10 @@ import org.junit.jupiter.api.Test
  * reader called it - a bright balloon is ENCLOSED, a flat dark one CAPTION, dialogue with no balloon at all FREE, and all
  * three are lettered. A sound effect counts only when the run's own setting replaces them.
  *
- * Inside a balloon the line is carried whatever it says, because a balloon of one character is still a balloon. Outside
- * one it is lettering on the art, and his rule holds it to a count: four letters is a word, three is what the reader makes
- * of a sound effect it misread, and nothing readable at all carries nothing.
+ * What is carried is a ladder of three steps, and the count is the one rule that decides it: no letters carries nothing
+ * anywhere, one to three carry only inside a balloon, and four carry anywhere. Inside a balloon a balloon of one
+ * character is still a balloon; outside one the count separates a word from what the reader makes of a sound effect it
+ * misread. A region the reader could not read has no letters, so a failure lands on the bottom step.
  */
 class SeamAmbiguityTest {
 
@@ -100,8 +101,10 @@ class SeamAmbiguityTest {
     fun thePolicyIsOneTable() {
         data class Case(val balloon: Boolean, val letters: Int, val expected: Boolean, val why: String)
         val cases = listOf(
-            Case(balloon = true, letters = 0, expected = true, why = "a balloon with nothing readable is still a balloon"),
+            Case(balloon = true, letters = 0, expected = false, why = "a balloon with no letters carries nothing"),
             Case(balloon = true, letters = 1, expected = true, why = "one character in a balloon"),
+            Case(balloon = true, letters = 2, expected = true, why = "two characters in a balloon"),
+            Case(balloon = true, letters = 3, expected = true, why = "three characters in a balloon"),
             Case(balloon = true, letters = 40, expected = true, why = "a long line in a balloon"),
             Case(balloon = false, letters = 0, expected = false, why = "nothing readable on the art"),
             Case(balloon = false, letters = 1, expected = false, why = "one letter on the art"),
@@ -163,12 +166,21 @@ class SeamAmbiguityTest {
         )
     }
 
+    /**
+     * A balloon whose text neither half could read is a balloon with no letters in it, and it builds nothing.
+     *
+     * Marwan's rule (31 December, 6:53 PM): "لو صفر حرف ميعملش وحدة" - a unit whose line is nothing is a unit the run
+     * pays for and cannot letter. The container is still where the ink is, which is why the answer is [Why.CONTAINER]
+     * with a cut of false rather than "not a balloon": the pass reads that word to know which floor to apply, and a
+     * letterless balloon is the one place the floor itself is what refuses it.
+     */
     @Test
-    fun anEmptyContainerCrossingIsACut() {
-        // A balloon whose text neither half could read keeps only its container: that is still the element to carry.
+    fun anEmptyContainerBuildsNothing() {
         val work = work(ink(IntRect(50, 8, 90, 14)))
         val empty = SeamAmbiguity.Detected(RegionKind.CAPTION, IntRect(0, 0, 1, 1), IntRect(35, 180, 120, 200), 0)
-        assertTrue(SeamAmbiguity.isCut(work, listOf(empty), emptyList(), sfxTranslated = false), "the container is the element")
+        val decision = SeamAmbiguity.decide(work, listOf(empty), emptyList(), sfxTranslated = false)
+        assertFalse(decision.cut, "a balloon with no letters in it carries nothing")
+        assertEquals(SeamAmbiguity.Why.CONTAINER, decision.why, "the ink is still in a balloon")
     }
 
     @Test
@@ -229,7 +241,7 @@ class SeamAmbiguityTest {
      * The count is letters and digits, and nothing else: the one rule every site counts by.
      *
      * "CAPTAIN..." is seven - the dots are not letters - and "P!" is one, which is the whole reason a misread question
-     * mark is not a line. A count of nothing is a line of punctuation, and an unknown count is not a count of nothing.
+     * mark is not a line. A count of nothing is a line of punctuation, and a region nothing could read counts nothing.
      */
     @Test
     fun theLetterCountIsLettersAndDigits() {
@@ -240,14 +252,20 @@ class SeamAmbiguityTest {
         assertEquals(3, SeamAmbiguity.lettersIn("はい！"))
     }
 
-    /** A region the reader could not read is unknown, not empty: the boundary builds. */
+    /**
+     * A region the reader could not read builds nothing: a failure is not evidence of a line.
+     *
+     * This replaces the rule it was written against, at Marwan's decision (31 December, 6:53 PM): "لو صفر حرف ميعملش
+     * وحدة" - zero letters builds nothing, and a failed read is zero letters. Reading a failure as "unknown, so build"
+     * spent a call on every unread box and drew a translation over art nothing had ever read.
+     */
     @Test
-    fun anUnknownCountBuilds() {
-        val unknown = SeamAmbiguity.Detected(
-            RegionKind.CAPTION, IntRect(40, 186, 110, 200), null, letters = 0, unknown = true,
+    fun anUnreadableRegionBuildsNothing() {
+        val unread = SeamAmbiguity.Detected(
+            RegionKind.CAPTION, IntRect(40, 186, 110, 200), null, letters = 0,
         )
-        val decision = SeamAmbiguity.decide(work(SeamCrossingInk(IntRect(50, 186, 90, 200))), listOf(unknown), emptyList(), false)
-        assertTrue(decision.cut, "an unreadable region is not a region of nothing")
-        assertEquals(SeamAmbiguity.Why.LENGTH_PASS, decision.why)
+        val decision = SeamAmbiguity.decide(work(SeamCrossingInk(IntRect(50, 186, 90, 200))), listOf(unread), emptyList(), false)
+        assertFalse(decision.cut, "a region nothing could read has no letters")
+        assertEquals(SeamAmbiguity.Why.LENGTH_SKIP, decision.why)
     }
 }

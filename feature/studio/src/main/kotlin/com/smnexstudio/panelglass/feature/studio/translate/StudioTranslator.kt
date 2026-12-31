@@ -2044,11 +2044,12 @@ class StudioTranslator @Inject constructor(
         /** The boxes a boundary's verdict is asked about, with the kind and the balloon the reader gave each. */
         fun detected(): List<SeamAmbiguity.Detected> = all.map { region ->
             // A region the engine reads from its crop carries a filler for its text, and the filler is a word: counting
-            // it would make every unread region look like lettering worth carrying. Unread is no letters at all.
+            // it would make every unread region look like lettering worth carrying. Unread is no letters at all, and no
+            // letters builds nothing - the region keeps its box and the boundary is not built for it.
             // Digits count and spaces and punctuation do not: a bubble of "42" says something, a bubble of "?!" does not.
             val unread = region.unread || region.unreadable
             val letters = if (unread) 0 else SeamAmbiguity.lettersIn(region.text)
-            SeamAmbiguity.Detected(region.kind, region.bbox, region.container, letters, unknown = unread)
+            SeamAmbiguity.Detected(region.kind, region.bbox, region.container, letters)
         }
     }
 
