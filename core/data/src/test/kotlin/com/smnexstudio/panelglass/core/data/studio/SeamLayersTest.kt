@@ -66,7 +66,7 @@ class SeamLayersTest {
         val dir = File(root, page).parentFile
         val names = dir.listFiles().orEmpty().map { it.name }
         assertTrue(names.any { it.startsWith("seam-") && it.endsWith(".json") }, "found: $names")
-        assertTrue("no temporary file is left behind", names.none { it.endsWith(".tmp") })
+        assertTrue(names.none { it.endsWith(".tmp") }, "no temporary file is left behind")
     }
 
     @Test
