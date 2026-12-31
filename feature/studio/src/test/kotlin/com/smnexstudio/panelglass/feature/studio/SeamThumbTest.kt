@@ -10,6 +10,7 @@ import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.SeamRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -154,6 +155,38 @@ class SeamThumbTest {
         val below = unit().copy(boxTop = 30, boxBottom = 38, seamRow = 20)
         assertEquals("a box below the join carries the line at its edge", 0f, SeamThumbs.cutFraction(below), 0.001f)
     }
+
+    /**
+     * The line the cell draws lands where the picture puts the join, not where the cell's height does.
+     *
+     * The cell is one shape (0.7) and the crop another, so the picture is scaled to cover the cell and centred. A cell of
+     * a page's shape keeps the crop's own fraction; a spread - twice as wide as it is tall - is drawn at the cell's width
+     * and keeps it too, because its rows are the ones that fill the cell's height; a narrow crop is drawn at the cell's
+     * height and is taller than the cell, so its fraction is measured from a picture that starts above the cell.
+     */
+    @Test fun theCutIsPlacedInTheCellThroughTheScaleTheCellApplies() {
+        val quarter = quarter()
+        // A page-shaped crop in a page-shaped cell: 700x1000 into 70x100 is one scale, and the fraction is the answer.
+        assertEquals(
+            "a page's own shape keeps the crop's fraction",
+            25f, SeamThumbs.cutInCell(quarter, 700, 1000, 70f, 100f) ?: -1f, 0.001f,
+        )
+        // A spread, 2:1: it covers the cell's height and is cut off at both sides, so its rows are the cell's rows.
+        assertEquals(
+            "a spread's rows fill the cell, so its fraction is the cell's too",
+            25f, SeamThumbs.cutInCell(quarter, 2000, 1000, 70f, 100f) ?: -1f, 0.001f,
+        )
+        // A narrow crop: 200x400 covers the cell's width, is 140 tall in it, and starts twenty rows above the cell.
+        assertEquals(
+            "a crop taller than the cell is measured from the picture, not from the cell",
+            15f, SeamThumbs.cutInCell(quarter, 200, 400, 70f, 100f) ?: -1f, 0.001f,
+        )
+        // A crop far taller than the cell: the join is above what the cell shows, and a line at the edge would lie.
+        assertNull("a join the cell does not show is not drawn", SeamThumbs.cutInCell(quarter, 100, 1000, 70f, 100f))
+    }
+
+    /** A unit whose join sits a quarter of the way into its crop: rows 0..60 with the margin, the join at row 15. */
+    private fun quarter() = unit().copy(boxTop = 10, boxBottom = 50, bandRows = 60, seamRow = 15)
 
     private companion object {
         const val WIDTH = 60

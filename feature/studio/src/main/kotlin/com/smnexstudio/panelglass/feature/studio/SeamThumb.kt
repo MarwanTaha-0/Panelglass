@@ -220,6 +220,28 @@ internal object SeamThumbs {
         return ((unit.seamRow - top).toFloat() / rows).coerceIn(0f, 1f)
     }
 
+    /**
+     * Where the join sits in the cell, in the cell's own pixels: the crop's fraction mapped through the scale-and-centre
+     * the cell applies to the picture.
+     *
+     * A cell of one shape showing a crop of another is scaled to cover the cell and centred ([ContentScale.Crop] in the
+     * tile), so the join's place in the picture is not its place in the cell: a 2:1 spread in a 0.7 cell is drawn at the
+     * cell's width and its own rows are shorter than the cell's height. Drawn from the fraction alone, the line sat
+     * wherever the cell's height happened to be, which is the join's place only when the two shapes agree.
+     *
+     * Null when the cut is not inside what the cell shows: the line is then not in the picture at all, and drawing it at
+     * the cell's edge would put it where the join is not.
+     */
+    fun cutInCell(unit: SeamRow, imageWidth: Int, imageHeight: Int, cellWidth: Float, cellHeight: Float): Float? {
+        if (imageWidth <= 0 || imageHeight <= 0 || cellWidth <= 0f || cellHeight <= 0f) return null
+        // The same cover scale ContentScale.Crop applies: the larger of the two ratios, then centred.
+        val scale = max(cellWidth / imageWidth, cellHeight / imageHeight)
+        val drawnHeight = imageHeight * scale
+        val offsetY = (drawnHeight - cellHeight) / 2f
+        val y = cutFraction(unit) * drawnHeight - offsetY
+        return if (y < 0f || y > cellHeight) null else y
+    }
+
     /** The largest power of two that still leaves the crop at least [targetPx] wide. */
     private fun sampleFor(width: Int, targetPx: Int): Int {
         if (targetPx <= 0) return 1

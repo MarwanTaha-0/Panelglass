@@ -674,8 +674,9 @@ internal fun SeamTile(
     val targetPx = with(LocalDensity.current) { 104.dp.roundToPx() }
     val thumb = rememberSeamThumb(unit, aboveFile, belowFile, targetPx)
     // Where the join sits inside the crop the cell draws, not inside the band it was measured in: the crop is the box
-    // with its margin, so the band's own fraction put the line wherever the box happened to be.
-    val cut = SeamThumbs.cutFraction(unit)
+    // with its margin, so the band's own fraction put the line wherever the box happened to be. The cell then scales that
+    // crop to cover it, so the last step is the cell's own: a page and a spread are drawn at different scales inside the
+    // same cell, and the line follows the picture rather than the cell's height.
     Column {
         Box(
             Modifier.fillMaxWidth().aspectRatio(0.7f).clip(shape)
@@ -692,8 +693,8 @@ internal fun SeamTile(
                 )
             }
             Canvas(Modifier.fillMaxSize()) {
-                val y = size.height * cut
-                drawLine(edge, Offset(0f, y), Offset(size.width, y), strokeWidth = 2f)
+                val y = thumb?.let { SeamThumbs.cutInCell(unit, it.width, it.height, size.width, size.height) }
+                if (y != null) drawLine(edge, Offset(0f, y), Offset(size.width, y), strokeWidth = 2f)
             }
             // The line it was meant to carry, when the run kept it: a unit with no layer has nowhere else to keep it.
             unit.sourceText?.takeIf { it.isNotBlank() }?.let {
