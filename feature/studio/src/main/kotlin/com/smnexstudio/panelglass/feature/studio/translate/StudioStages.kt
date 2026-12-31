@@ -70,6 +70,14 @@ interface StudioStages {
         chapterId: Long?, seam: com.smnexstudio.panelglass.core.engine.SeamJob?,
     ): TranslationPipeline.StudioTranslation = translate(bitmap, regions, cfg, prior, chapterId)
 
+    /**
+     * The seam pass's text source, or null when this stage has no detector to offer.
+     *
+     * Null by default so a stand-in in a test keeps working: a stage that answers null simply has no seams, which is the
+     * app as it behaves today.
+     */
+    fun seamTextSource(lang: com.smnexstudio.panelglass.core.model.Lang): com.smnexstudio.panelglass.core.ocr.seam.SeamTextSource? = null
+
     /** Reads the text inside [rect] (bitmap pixels) as one region of [kind]. */
     suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind): TextRegion
 
@@ -117,6 +125,8 @@ class PipelineStages @Inject constructor(
         pipeline.readStudioRegion(bitmap, rect, cfg, kind)
     // TODO(seam wiring, step 3 of the plan): the boxes a seam unit owns on this page. They come from the chapter's
     // scan, which binds a unit to its host page; detectStudioPage already takes them and ignores nothing today.
+    override fun seamTextSource(lang: com.smnexstudio.panelglass.core.model.Lang) = pipeline.seamTextSource(lang)
+
     override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig) = pipeline.detectStudioPage(bitmap, cfg)
     override suspend fun detectWithSeam(
         bitmap: Bitmap, cfg: TranslateConfig, ignore: List<IntRect>, seamBailedOut: MutableList<IntRect>?,

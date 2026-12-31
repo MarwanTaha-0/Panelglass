@@ -289,6 +289,15 @@ class TranslationPipeline @Inject constructor(
         return { line -> dump?.note(i, line); debug?.invoke("#$i $line") }
     }
 
+    /**
+     * The seam pass's text source: the app's own detector, asked about one joined band.
+     *
+     * It is built here because the detector lives here, and it is a plain function rather than a constructor argument
+     * because a caller that never opens the seam switch never builds one.
+     */
+    fun seamTextSource(lang: Lang): com.smnexstudio.panelglass.core.ocr.seam.SeamTextSource =
+        DetectorSeamTextSource(detector, lang)
+
     /** Any caller (the reader's Start, or a one-off screen translation) gets the engine warmed before its clock starts. */
     private suspend fun awaitWarm(cfg: TranslateConfig) {
         if (warmingFor != cfg.engineId) warmUp(cfg) else warming?.join()
