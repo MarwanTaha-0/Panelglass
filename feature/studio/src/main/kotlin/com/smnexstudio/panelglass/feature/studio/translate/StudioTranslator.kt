@@ -733,8 +733,15 @@ class StudioTranslator @Inject constructor(
                             seamGuard,
                         )
                         translateMs += System.currentTimeMillis() - started
-                        context = pageResult.first
-                        if (pageResult.second) cachedPages++
+                        context = pageResult.context
+                        if (pageResult.fromCache) cachedPages++
+                        // A unit that never came back is an item of this page that did not complete: the page keeps the
+                        // lines it has, and it goes with the pages the run did not finish, where he can retry it (which
+                        // asks for the unit again) or accept it as it is.
+                        if (pageResult.unitMissing && page.id !in ignored) {
+                            failedPages++
+                            failedIds += page.id
+                        }
                     }
                     // The page was translated: whatever failed before it was this page's own trouble, not the engine's.
                     // And the model it worked at is the one the batch is on, with what failed before it forgotten.
@@ -1113,6 +1120,14 @@ class StudioTranslator @Inject constructor(
      * [dropped] holds the pages whose unit must not be sent after all - the detector merged the seam's text into a
      * neighbouring region there, so the page keeps that region and the unit would be the same line twice.
      */
+    /** What one page's translate step answered: the chapter's context after it, and what did not complete. */
+    internal class PageResult(
+        val context: List<ContextPair>,
+        val fromCache: Boolean,
+        /** The page's seam unit has no line: the page carries the rest of its work and this one item is unfinished. */
+        val unitMissing: Boolean = false,
+    )
+
     internal class ChapterSeams(
         val plan: SeamChapterPlan,
         val crops: Map<Int, IntArray>,
@@ -1225,8 +1240,6 @@ class StudioTranslator @Inject constructor(
     private suspend fun readPage(
         page: StudioPage, cfg: TranslateConfig, read: Boolean,
         seams: ChapterSeams? = null, place: Int = -1,
-        /** Whether this read decides the page's seams again. A read that puts back a box it gave up does not. */
-        clearSeams: Boolean = true,
     ) {
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
         if (loaded == null) {
@@ -1240,7 +1253,7 @@ class StudioTranslator @Inject constructor(
         val ignore = seams?.plan?.ignoreFor(place).orEmpty().map { it.scale(loaded.scale) }
         val merged = ArrayList<IntRect>()
         // A re-read decides this page's seams again: the units stored beside it belong to the reading that just went.
-        if (clearSeams) runCatching { SeamLayers(repo.files).clear(page.file) }
+        runCatching { SeamLayers(repo.files).clear(page.file) }
         val regions = try {
             val found = if (ignore.isEmpty()) stages.detect(loaded.bitmap, cfg)
             else stages.detectWithSeam(loaded.bitmap, cfg, ignore, merged)
@@ -1304,7 +1317,7 @@ class StudioTranslator @Inject constructor(
         nextPageFile: String? = null,
         /** What this chapter's engine has done with the unit so far: the guard against paying for a dropped one. */
         guard: SeamGuard = SeamGuard(),
-    ): Pair<List<ContextPair>, Boolean> {
+    ): PageResult {
         val bubbles = repo.bubbleList(page.id).filter { !it.ignored && it.translationOwner == TranslationOwner.AUTO }
         // The unit this page carries: its own id (the page's, the seam's box and the band it came from), so the reply
         // cannot be confused with one of the page's own items. The bitmap is the crop the scan cut, nothing re-read.
@@ -1356,7 +1369,7 @@ class StudioTranslator @Inject constructor(
             // A unit already stored is still this page's last line: a page with nothing else to translate does not take
             // the join out of the chapter's continuity.
             val pair = stored?.let { ContextPair(it.source.ifBlank { SEAM_SOURCE_UNKNOWN }, it.target) }
-            return withSeamPair(context, pair, context.size) to false
+            return PageResult(withSeamPair(context, pair, context.size), fromCache = false)
         }
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
@@ -1396,11 +1409,6 @@ class StudioTranslator @Inject constructor(
         } finally {
             loaded.bitmap.recycle()
         }
-        // The page gave a box up for a unit that never came back: left as it is, the line stays in the source language in
-        // the middle of a translated page, which is worse than one more call. The page is read again with the box it gave
-        // up - a decision about the join, not about the page - and translated as a page with no seam, which is what it
-        // would have been without the feature. The chapter's guard still bounds how often that can happen.
-        val gaveUp = seams?.plan?.ignoreFor(place)?.isNotEmpty() == true
         if (unit != null && unitReading == null && stored == null) {
             // A unit with no line leaves no layer behind, on either page: the page below would draw the rest of a line
             // the page above never drew, and a layer from an earlier run would keep drawing a line that is not there.
@@ -1412,11 +1420,13 @@ class StudioTranslator @Inject constructor(
             }
             seamBitmap?.recycle()
         }
-        if (unit != null && unitReading == null && stored == null && gaveUp && !givenBack) {
-            RunLog.add("seam: the unit on page ${page.index} never came back; the page is read again without it")
-            readPage(page, cfg, read = false, seams = null, place = -1, clearSeams = false)
-            val again = repo.getPage(page.id)
-            if (again != null) return translatePage(again, cfg, prior, seams = null, place = -1, guard = guard)
+        if (unit != null && unitReading == null && stored == null) {
+            // The page's own call dropped the unit and the call that carried it alone did not bring it back either, so
+            // this line is not translated. The page keeps the lines it has and stops claiming to be finished: it goes
+            // into the run's unfinished pages, where he retries it (the unit is asked for again) or accepts it as it is.
+            repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, SEAM_NOT_READ)))
+            repo.getPage(page.id)?.let { latest -> repo.updatePage(latest.copy(stages = latest.stages - StudioStage.TRANSLATED)) }
+            RunLog.add("seam: the unit on page ${page.index} did not come back; the page is in the unfinished pages")
         }
         // The unit's line, read once by the engine and never by the page: it joins this page's context at its end, which
         // is where the line sits in the chapter, so the next page reads it as continuity. A seam that came back with
@@ -1457,7 +1467,7 @@ class StudioTranslator @Inject constructor(
         if (seamJob?.result?.isCompleted == true) seamBitmap?.recycle()
         val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, updated)
         val context = contextOf(saved).ifEmpty { prior }
-        return withSeamPair(context, seamPair, context.size) to fromCache
+        return PageResult(withSeamPair(context, seamPair, context.size), fromCache, unitMissing = unit != null && seamPair == null)
     }
 
     /**
@@ -1517,6 +1527,9 @@ class StudioTranslator @Inject constructor(
         const val CLEAN_INPUT_CHANGED = "Sound effect changed while cleaning"
         const val NO_BUBBLE_TRANSLATION = "No replacement translation returned"
         const val UNREADABLE_PAGE = "Unreadable page"
+
+        /** The line at the join was not translated: the engine dropped the unit and the call that carried it alone failed. */
+        const val SEAM_NOT_READ = "The line across the page join was not translated"
 
         /**
          * Why a run refuses to start: its source and target are the same language. A reason the UI words

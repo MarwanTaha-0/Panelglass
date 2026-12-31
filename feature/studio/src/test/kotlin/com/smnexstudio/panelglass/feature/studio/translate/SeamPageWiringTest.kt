@@ -29,6 +29,7 @@ import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.StudioPage
+import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
@@ -41,6 +42,7 @@ import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -125,10 +127,11 @@ class SeamPageWiringTest {
         SeamLayers(repo.files).write(first.file, layer(first, tight, "ごめん", "sorry", Lang.EN))
         val stages = SeamStages()
 
-        val (context, _) = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second.file)
+        val answer = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second.file)
 
         assertEquals("no call carried the unit", 0, stages.seamCalls)
-        assertEquals("the stored line is the page's last line", "sorry", context.last().target)
+        assertEquals("the stored line is the page's last line", "sorry", answer.context.last().target)
+        assertFalse("and the page is not left unfinished over it", answer.unitMissing)
     }
 
     /** A page the cache answered sends no item, so the unit is sent alone rather than left out of the chapter. */
@@ -147,16 +150,27 @@ class SeamPageWiringTest {
         assertEquals("and beside the page below, for its half", 1, SeamLayers(repo.files).read(second.file).size)
     }
 
-    /** A unit that never comes back leaves no source line behind: the page is read again without the box it gave up. */
-    @Test fun aPageWhoseUnitNeverCameBackIsReadAgain() = runBlocking<Unit> {
+    /**
+     * A unit that never comes back is one item of the page that did not complete.
+     *
+     * The page's own call dropped it and the call that carried it alone did not bring it back either, so the line is not
+     * translated. Nothing is read a second time and nothing is asked a third: the page keeps the lines it has, stops
+     * claiming to be finished, and goes into the run's unfinished pages - where retrying it asks for the unit again and
+     * accepting it leaves the page as it is.
+     */
+    @Test fun aUnitThatNeverCameBackLeavesThePageUnfinished() = runBlocking<Unit> {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
         val stages = SeamStages(answer = null)
 
-        translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second.file)
+        val answer = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second.file)
 
-        assertEquals("the page was read again, once", 1, stages.detects)
-        assertTrue("and its line is on the page as a page line", stages.translatedTexts.contains("ごめん"))
+        assertTrue("the page says the unit did not complete", answer.unitMissing)
+        assertEquals("the page and one call for the unit alone: nothing more", 2, stages.seamCalls)
+        assertEquals("and nothing was read again", 0, stages.detects)
+        val row = repo.getPage(first.id)!!
+        assertTrue("the page is in the unfinished pages", row.failed != null)
+        assertFalse("and it does not claim to be finished", StudioStage.TRANSLATED in row.stages)
         assertTrue("no half of a line is left behind", SeamLayers(repo.files).read(first.file).isEmpty())
     }
 
