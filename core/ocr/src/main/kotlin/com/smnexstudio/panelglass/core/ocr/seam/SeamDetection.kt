@@ -283,12 +283,7 @@ object SeamDetector {
         for (index in components.indices) {
             val comp = components[index]
             // A component that reaches both page edges is a band, not an element: the join itself or a panel edge.
-            // Reaching is the whole test, and the margin is only the tolerance for ink that stops a pixel or two short
-            // of the edge: the right edge was compared against `width` rather than the last column, which let a
-            // component that stops short of the paper's edge by the margin pass as a band.
-            val touchesLeft = comp.rect.left <= config.pageEdgeMarginPx
-            val touchesRight = comp.rect.right >= width - 1 - config.pageEdgeMarginPx
-            if (touchesLeft && touchesRight) continue
+            if (reachesBothEdges(comp.rect, width, config.pageEdgeMarginPx)) continue
             val up = columns(labels, comp, seam - config.continuationRows until seam)
             val down = columns(labels, comp, seam until seam + config.continuationRows)
             // Ink, counted as ink: the floor is a number of pixels, and the columns were what was counted here. A stroke
@@ -476,6 +471,17 @@ object SeamDetector {
         }
         return cols.toIntArray()
     }
+
+    /**
+     * Whether a component reaches both edges of the strip: the join itself, or a panel edge, and not an element.
+     *
+     * [IntRect.right] is exclusive, so a component whose last ink is in the last column has `right == width`, and one
+     * whose last ink stops five columns short of the paper has `right == width - 5`. The margin is the tolerance for ink
+     * that stops a pixel or two short of the edge and nothing else: compared against `width - 1 - margin` a component
+     * that stops the margin short of the paper was dropped as a band, which is a wide element thrown away as the join.
+     */
+    internal fun reachesBothEdges(rect: IntRect, width: Int, margin: Int): Boolean =
+        rect.left <= margin && rect.right >= width - margin
 
     /**
      * How many of the component's own pixels sit in [rows]: the ink the continuation floor is about.

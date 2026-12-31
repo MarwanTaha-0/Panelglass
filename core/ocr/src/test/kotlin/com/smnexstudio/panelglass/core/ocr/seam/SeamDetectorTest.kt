@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.ocr.seam
 
 import com.smnexstudio.panelglass.core.model.IntRect
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -262,6 +263,21 @@ class SeamDetectorTest {
         assertEquals(1, asked, "the source was asked about the boundary")
         assertEquals(1, seams.size)
         assertEquals(SeamVerdict.Kind.AMBIGUOUS, seams.single().verdict.kind, seams.single().verdict.reason)
+    }
+
+    /**
+     * A band reaches both edges of the strip; a wide element that stops short of the paper does not.
+     *
+     * The rect's right edge is exclusive, so reaching the last column is `right == width`. Read as `width - 1 - margin`,
+     * a component whose last ink was the margin short of the paper was dropped as the join and its crossing lost.
+     */
+    @Test
+    fun aComponentThatStopsShortOfTheEdgeIsNotABand() {
+        assertTrue("ink to the last column is a band", SeamDetector.reachesBothEdges(IntRect(0, 0, 200, 10), 200, 3))
+        assertFalse(
+            "ink five columns short of the paper is not the join",
+            SeamDetector.reachesBothEdges(IntRect(0, 0, 195, 10), 200, 3),
+        )
     }
 
     /**
