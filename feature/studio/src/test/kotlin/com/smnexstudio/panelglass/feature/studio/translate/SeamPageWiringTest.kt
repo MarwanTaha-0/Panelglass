@@ -369,10 +369,11 @@ class SeamPageWiringTest {
     }
 
     /**
-     * A balloon carries its lettering at any length: two characters inside one are still the unit's line.
+     * A balloon carries its lettering from one letter: two characters inside one are still the unit's line.
      *
      * The floor that keeps a stray mark from being a unit is about a line no balloon holds, and it is applied where the
-     * balloons are known - here, in the read pass - not at the join.
+     * balloons are known - here, in the read pass - not at the join. The step below this one is zero letters, and that
+     * carries nothing in a balloon either.
      */
     @Test fun aBalloonCarriesTwoLetters() = runBlocking<Unit> {
         val (first, second) = chapter()

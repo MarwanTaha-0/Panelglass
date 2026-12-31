@@ -84,6 +84,12 @@ detected seam. The element is a text line, and a seam owns a unit when any of th
 4. sound-effect lettering, and only when the SFX setting carries it and the missed-text pass actually found it. Never
    guessed.
 
+What the unit is worth is then a count of letters - letters and digits, nothing else, and a failure counts as none.
+The ladder has three steps: **no letters builds nothing anywhere**, not even inside a balloon, because a unit whose line
+is nothing is one the run would pay for and could not letter; **one to three letters build only inside a balloon**; and
+**four build anywhere**, the number that separates a word from what the reader makes of a sound effect it misread. The
+same ladder is applied again in the read pass, to the line the crop actually gives back, so the two stages cannot drift.
+
 Doubt resolves the other way here than it does in detection. Detection doubt means not cut, because a false cut costs a
 whole element. Ownership doubt means unit, because a false unit costs one small item while a false single owner
 reproduces the broken line this work exists to fix.
