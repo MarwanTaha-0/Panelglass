@@ -303,7 +303,7 @@ class BatchingTranslator @Inject constructor(
         // A seam item queued behind its page joins this call when the take would otherwise stop just short of it, so
         // the unit rides with the page instead of costing a call of its own.
         val seamAt = lane.items.indexOfFirst { it.optional }.takeIf { it >= 0 }
-        val take = CallBudget.take(lane.items.size, { lane.items[it].read }, seamAt)
+        val take = CallBudget.take(lane.items.size, seamAt = seamAt, isImage = { lane.items[it].read })
         val members = ArrayList(lane.items.subList(0, take))
         lane.items.subList(0, take).clear()
         lane.flushJob?.cancel(); lane.flushJob = null

@@ -32,22 +32,22 @@ class CallBudgetTest {
     @Test fun theSeamItemRidesWithThePageItBelongsTo() {
         // Fifty-nine bubbles and the unit queued right behind them: the call takes sixty, not fifty-nine and then a
         // call of its own for one line.
-        assertEquals(60, CallBudget.take(60, { false }, seamAt = 59))
+        assertEquals(60, CallBudget.take(60, seamAt = 59, isImage = { false }))
         // The unit is the last of the sixty, so the call is full: it is taken as it is.
-        assertEquals(60, CallBudget.take(60, { false }, seamAt = 60))
+        assertEquals(60, CallBudget.take(60, seamAt = 60, isImage = { false }))
     }
 
     @Test fun aFullCallLeavesTheSeamForTheNextOne() {
         // Sixty bubbles fill the call by themselves; the unit behind them cannot join without going over the cap.
-        assertEquals(60, CallBudget.take(61, { false }, seamAt = 60))
+        assertEquals(60, CallBudget.take(61, seamAt = 60, isImage = { false }))
         // Eight pictures fill it too, and the unit is a picture.
-        assertEquals(8, CallBudget.take(20, { true }, seamAt = 8))
+        assertEquals(8, CallBudget.take(20, seamAt = 8, isImage = { true }))
     }
 
     @Test fun aSeamThatIsNotNextIsNotPulledIn() {
         // Only the item at the boundary is a candidate: a unit further down the lane waits its turn.
-        assertEquals(60, CallBudget.take(80, { false }, seamAt = 70))
-        assertEquals(60, CallBudget.take(80, { false }))
+        assertEquals(60, CallBudget.take(80, seamAt = 70, isImage = { false }))
+        assertEquals(60, CallBudget.take(80) { false })
     }
 
     @Test fun everyItemIsPlannedExactlyOnce() {

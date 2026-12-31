@@ -27,7 +27,7 @@ object CallBudget {
      * of it pays a whole call for one line: the item is the page's last one, and the page is what the call is for. A
      * full call is still a full call - the unit then goes with the next page's items, or on its own.
      */
-    fun take(items: Int, isImage: (Int) -> Boolean, seamAt: Int? = null): Int {
+    fun take(items: Int, seamAt: Int? = null, isImage: (Int) -> Boolean): Int {
         if (items <= 0) return 0
         var n = 0
         var images = 0
