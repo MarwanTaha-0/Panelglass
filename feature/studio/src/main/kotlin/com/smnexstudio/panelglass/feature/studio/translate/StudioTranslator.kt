@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.fillColour
 import com.smnexstudio.panelglass.core.ocr.seam.planChapterSeams
 import com.smnexstudio.panelglass.core.ocr.seam.withSeamPair
 import com.smnexstudio.panelglass.core.pipeline.SeamScanStage
+import com.smnexstudio.panelglass.core.engine.Reading
 import com.smnexstudio.panelglass.core.engine.SeamJob
 import android.graphics.BitmapFactory
 import kotlinx.coroutines.withContext
@@ -1270,18 +1271,24 @@ class StudioTranslator @Inject constructor(
         // cannot be confused with one of the page's own items. The bitmap is the crop the scan cut, nothing re-read.
         val work = seams?.plan?.workFor(place)
         val crop = seams?.crops?.get(place)
+        val unit = work?.takeIf { crop != null && place !in (seams?.dropped ?: emptySet<Int>()) }
+        val unitId = unit?.let {
+            "${SEAM_ITEM_ID}${page.id}:${it.tight.left},${it.tight.top},${it.tight.width}x${it.tight.height}"
+        }
+        // A unit this page already carries, in the language being read, is not read again: a retry of a page is a retry
+        // of the page's own work, and a line already at the join is a line already answered.
+        val stored = unitId?.let { id ->
+            SeamLayers(repo.files).read(page.file).firstOrNull { it.id == id && it.tgt == cfg.tgt.code }
+        }
         var seamJob: SeamJob? = null
         var seamBitmap: Bitmap? = null
         // The paper colour the unit's line is lettered on, sampled from the crop's own border here, where the crop is
         // known to be there. The layer is built inside a lambda that cannot see that, so the colour travels with it.
         var seamFill = 0
-        if (work != null && crop != null && place !in (seams?.dropped ?: emptySet<Int>())) {
-            seamBitmap = Bitmap.createBitmap(crop, work.tight.width, work.tight.height, Bitmap.Config.ARGB_8888)
-            seamFill = fillColour(crop, work.tight.width, work.tight.height)
-            seamJob = SeamJob(
-                "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}",
-                seamBitmap,
-            )
+        if (unit != null && crop != null && stored == null) {
+            seamBitmap = Bitmap.createBitmap(crop, unit.tight.width, unit.tight.height, Bitmap.Config.ARGB_8888)
+            seamFill = fillColour(crop, unit.tight.width, unit.tight.height)
+            seamJob = SeamJob(unitId.orEmpty(), seamBitmap)
         }
         // A page with nothing to translate and no unit is answered as it came. A page that carries a unit still asks,
         // because the unit is a line of the chapter that no other page will read.
@@ -1294,6 +1301,8 @@ class StudioTranslator @Inject constructor(
         // Whether the cache answered instead of the engine. Read inside the block: the translation itself does not
         // outlive it, so the flag is kept here.
         var fromCache = false
+        // What the unit's own line came back as: from the page's call, from a call of its own, or not at all.
+        var unitReading: Reading? = null
         val updated = try {
             val input = bubbles.map { bubble ->
                 if (!cfg.readsCrops && bubble.region?.let { it.unread || bubble.sourceFromCrop } == true) {
@@ -1307,6 +1316,14 @@ class StudioTranslator @Inject constructor(
                 stages.translateWithSeam(loaded.bitmap, regions, cfg, prior, page.chapterId, seamJob)
             }
             fromCache = out.fromCache
+            // The page's own entry is its lines and never the unit's, so a page the cache answered leaves the unit it
+            // carries unread, and an engine may drop an optional item. Either way the line at the join would be a hole:
+            // the unit is sent on its own here, once, with the page's pixels still in hand.
+            val job = seamJob
+            if (job != null && (fromCache || cfg.readsCrops)) {
+                val answered = if (fromCache) null else withTimeoutOrNull(SEAM_WAIT_MS) { job.result.await() }
+                unitReading = answered ?: readUnitAlone(page, loaded, cfg, prior, job.imageId, job.crop)
+            }
             input.mapIndexed { i, bubble -> bubbles[i] to applied(bubble, out, i, loaded.scale) }
         } finally {
             loaded.bitmap.recycle()
@@ -1314,24 +1331,23 @@ class StudioTranslator @Inject constructor(
         // The unit's line, read once by the engine and never by the page: it joins this page's context at its end, which
         // is where the line sits in the chapter, so the next page reads it as continuity. A seam that came back with
         // nothing legible adds nothing, and the page's own text is unaffected either way.
-        val seamPair = seamJob?.let { job ->
-            val reading = withTimeoutOrNull(SEAM_WAIT_MS) { job.result.await() }
-            if (reading == null) {
-                RunLog.add("seam: no answer for the unit on page ${page.index}")
-                null
-            } else {
+        val seamPair = if (stored != null) {
+            // Already answered and already stored: this page's line at the join is the one the export draws.
+            ContextPair(stored.source.ifBlank { SEAM_SOURCE_UNKNOWN }, stored.target)
+        } else {
+            unitReading?.let { reading ->
                 // Kept beside the page's own layers: the export draws the unit from here, and deleting the page takes
                 // the unit with it. A unit is written once, under its own id, so a re-run replaces it.
-                if (work != null) {
+                if (unit != null) {
                     runCatching {
                         val layers = SeamLayers(repo.files)
                         val above = SeamLayer(
-                            id = job.imageId,
-                            box = listOf(work.unit.line.left, work.unit.line.top, work.unit.line.right, work.unit.line.bottom),
-                            bandWidth = work.band.width,
-                            bandRows = work.band.rows,
-                            seamRow = work.band.seamRowInBand,
-                            abovePageHeight = work.band.abovePageHeight,
+                            id = unitId.orEmpty(),
+                            box = listOf(unit.unit.line.left, unit.unit.line.top, unit.unit.line.right, unit.unit.line.bottom),
+                            bandWidth = unit.band.width,
+                            bandRows = unit.band.rows,
+                            seamRow = unit.band.seamRowInBand,
+                            abovePageHeight = unit.band.abovePageHeight,
                             source = reading.source.orEmpty(),
                             target = reading.text,
                             fillColor = seamFill,
@@ -1344,7 +1360,7 @@ class StudioTranslator @Inject constructor(
                     }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be stored (${it.javaClass.simpleName})") }
                 }
                 ContextPair(reading.source.orEmpty().ifBlank { SEAM_SOURCE_UNKNOWN }, reading.text)
-            }
+            }.also { pair -> if (pair == null && unit != null) RunLog.add("seam: no answer for the unit on page ${page.index}") }
         }
         // Only after the unit's own answer is in: a call that was still encoding its crop would be handed a recycled
         // bitmap. A bitmap that was never answered is left to the collector rather than risk that.
@@ -1352,6 +1368,22 @@ class StudioTranslator @Inject constructor(
         val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, updated)
         val context = contextOf(saved).ifEmpty { prior }
         return withSeamPair(context, seamPair, context.size) to fromCache
+    }
+
+    /**
+     * The unit sent on its own, once, for a page whose call brought no reading for it.
+     *
+     * The unit rides as the page's last item, but a page the cache answered sends no item at all, and an engine may drop
+     * an optional one. Either way the line at the join would be a hole in the chapter, so the crop goes alone: no
+     * region, nothing else to read, the same id so a second answer replaces the same layer rather than adding one.
+     */
+    private suspend fun readUnitAlone(
+        page: StudioPage, loaded: LoadedPage, cfg: TranslateConfig, prior: List<ContextPair>, id: String, crop: Bitmap,
+    ): Reading? {
+        val alone = SeamJob(id, crop)
+        runCatching { stages.translateWithSeam(loaded.bitmap, emptyList(), cfg, prior, page.chapterId, alone) }
+            .onFailure { RunLog.add("seam: the unit on page ${page.index} was sent alone and failed (${it.javaClass.simpleName})") }
+        return withTimeoutOrNull(SEAM_WAIT_MS) { alone.result.await() }
     }
 
     /**
