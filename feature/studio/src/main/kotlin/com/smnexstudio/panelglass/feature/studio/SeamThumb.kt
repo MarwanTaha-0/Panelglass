@@ -30,6 +30,9 @@ internal object SeamThumbs {
     /** The margin around the unit's box, in band pixels: enough for the bubble's own edge, not enough to bring a neighbour. */
     private const val MARGIN_PX = 10
 
+    /** What a whole page may cost when a format will not give a region: one bitmap, and the crop taken out of it. */
+    private const val WHOLE_PAGE_BYTES = 16L * 1024 * 1024
+
     /**
      * Which path a crop came by: the region decoder, or the whole page downscaled.
      *
@@ -75,8 +78,10 @@ internal object SeamThumbs {
 
     /** What makes this picture this picture: the unit, its box, and both files as they are now. */
     fun keyOf(unit: SeamRow, above: File, below: File): String =
+        // Size and time both: a file replaced in place within the same second keeps its timestamp and is a different
+        // picture, and a page written again at the same moment is exactly what a re-run does.
         "${unit.id}:${unit.unitId}:${unit.boxLeft},${unit.boxTop},${unit.boxRight},${unit.boxBottom}:" +
-            "${above.path}@${above.lastModified()}:${below.path}@${below.lastModified()}"
+            "${above.path}@${above.length()}@${above.lastModified()}:${below.path}@${below.length()}@${below.lastModified()}"
 
     internal fun decode(unit: SeamRow, above: File, below: File, targetPx: Int): Bitmap? {
         if (!above.isFile || !below.isFile) return null
@@ -150,11 +155,17 @@ internal object SeamThumbs {
                 decoder.recycle()
             }
         }
+        // The whole page is a different size of thing from the crop: sampled for the tile alone, a page the review screen
+        // asks about at 1080 would decode at half its width - tens of megabytes for one picture. The sample is the larger
+        // of the two, so the page that comes back fits the budget and the crop is still as sharp as the tile needs.
+        val wholeSample = maxOf(sample, sampleForBudget(file))
         val whole = runCatching {
-            BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = sample })
+            BitmapFactory.decodeFile(file.absolutePath, BitmapFactory.Options().apply { inSampleSize = wholeSample })
         }.getOrNull() ?: return null
         wholePageDecodes++
-        val scaled = Rect(rect.left / sample, rect.top / sample, rect.right / sample, rect.bottom / sample)
+        val scaled = Rect(
+            rect.left / wholeSample, rect.top / wholeSample, rect.right / wholeSample, rect.bottom / wholeSample,
+        )
         if (scaled.left >= scaled.right || scaled.top >= scaled.bottom) {
             whole.recycle()
             return null
@@ -173,6 +184,40 @@ internal object SeamThumbs {
             )
             cut
         }.also { whole.recycle() }.getOrNull()
+    }
+
+    /**
+     * The smallest power of two that brings a whole page under [WHOLE_PAGE_BYTES], from its size alone.
+     *
+     * The size is read from the file's header, so nothing is decoded to answer it. A page already small enough comes back
+     * at the crop's own sample.
+     */
+    private fun sampleForBudget(file: File): Int {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return 1
+        var sample = 1
+        while (bounds.outWidth.toLong() / sample * (bounds.outHeight.toLong() / sample) * 4 > WHOLE_PAGE_BYTES &&
+            sample < 64
+        ) {
+            sample *= 2
+        }
+        return sample
+    }
+
+    /**
+     * Where the join sits inside the crop, as a fraction of its height: the line the cell draws across the element.
+     *
+     * The crop is the box with its margin, not the band, so the fraction is measured inside the rows the picture covers -
+     * the band's own row of the join, less the rows the crop starts above it. Drawn from the band's fraction, the line
+     * sat wherever the box happened to be in the band, which is not where the join is.
+     */
+    fun cutFraction(unit: SeamRow): Float {
+        val top = (unit.boxTop - MARGIN_PX).coerceAtLeast(0)
+        val bottom = (unit.boxBottom + MARGIN_PX).coerceAtMost(unit.bandRows)
+        val rows = bottom - top
+        if (rows <= 0) return 0.5f
+        return ((unit.seamRow - top).toFloat() / rows).coerceIn(0f, 1f)
     }
 
     /** The largest power of two that still leaves the crop at least [targetPx] wide. */

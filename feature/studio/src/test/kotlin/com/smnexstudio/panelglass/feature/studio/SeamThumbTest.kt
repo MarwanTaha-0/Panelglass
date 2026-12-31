@@ -138,6 +138,23 @@ class SeamThumbTest {
         )
     }
 
+    /**
+     * The line the cell draws is the join's own row inside the crop, not the band's.
+     *
+     * The crop starts ten rows above the box, so a join twenty rows into the band is five rows into a crop of thirty: a
+     * line drawn from the band's fraction would sit at two thirds of a picture the join is a sixth of the way into.
+     */
+    @Test fun theCutIsMeasuredInsideTheCrop() {
+        // box 15..25 with the margin: rows 5..35 of the band, and the join at row 20.
+        assertEquals("the join is halfway into this crop", 0.5f, SeamThumbs.cutFraction(unit()), 0.001f)
+        // A box entirely above the join: the line is at the bottom of the picture, not off it.
+        val above = unit().copy(boxTop = 0, boxBottom = 4, seamRow = 20)
+        assertEquals("a box above the join carries the line at its edge", 1f, SeamThumbs.cutFraction(above), 0.001f)
+        // And a box below it: the line is at the top.
+        val below = unit().copy(boxTop = 30, boxBottom = 38, seamRow = 20)
+        assertEquals("a box below the join carries the line at its edge", 0f, SeamThumbs.cutFraction(below), 0.001f)
+    }
+
     private companion object {
         const val WIDTH = 60
         const val HEIGHT = 100

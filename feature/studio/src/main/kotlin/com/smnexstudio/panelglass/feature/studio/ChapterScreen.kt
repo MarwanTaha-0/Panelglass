@@ -662,8 +662,9 @@ internal fun SeamTile(
     val edge = Tokens.SkyDeep
     val targetPx = with(LocalDensity.current) { 104.dp.roundToPx() }
     val thumb = rememberSeamThumb(unit, aboveFile, belowFile, targetPx)
-    // Where the cut sits in the band: the strip on the tile is the join, not a rule drawn across the middle.
-    val cut = if (unit.bandRows > 0) (unit.seamRow.toFloat() / unit.bandRows).coerceIn(0.08f, 0.92f) else 0.5f
+    // Where the join sits inside the crop the cell draws, not inside the band it was measured in: the crop is the box
+    // with its margin, so the band's own fraction put the line wherever the box happened to be.
+    val cut = SeamThumbs.cutFraction(unit)
     Column {
         Box(
             Modifier.fillMaxWidth().aspectRatio(0.7f).clip(shape)
