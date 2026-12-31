@@ -119,7 +119,9 @@ internal object SeamThumbs {
                 if (bounds.bottom > decoder.height) bounds.bottom = decoder.height
                 if (bounds.left >= bounds.right || bounds.top >= bounds.bottom) return null
                 val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                return decoder.decodeRegion(bounds, options)
+                // A decoder that opens and then answers nothing is the same dead end as one that will not open: the
+                // page is decoded whole and the rect cut out of it, rather than the cell losing its picture.
+                decoder.decodeRegion(bounds, options)?.let { return it }
             } catch (e: Exception) {
                 // A format that will not give a region: the whole page, downscaled, and the same rect cut out of it.
             } finally {
