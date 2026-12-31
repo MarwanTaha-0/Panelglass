@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.data.repo
 
 import androidx.room.withTransaction
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.model.StageRules
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.data.db.ChapterProgress
@@ -13,6 +14,7 @@ import com.smnexstudio.panelglass.core.data.db.DatabaseGate
 import com.smnexstudio.panelglass.core.data.db.DatabaseHealth
 import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
+import com.smnexstudio.panelglass.core.data.studio.SeamLayer
 import com.smnexstudio.panelglass.core.data.studio.SeamLayerRole
 import com.smnexstudio.panelglass.core.data.studio.SeamLayers
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
@@ -106,6 +108,7 @@ class StudioRepository @Inject constructor(
     private val health: DatabaseHealth? = null,
 ) {
     private val dao = db.studio()
+    private val seamDao = db.seams()
 
     val mangas: Flow<List<MangaSummary>> = dao.observeMangas()
     fun manga(id: Long): Flow<Manga?> = dao.observeManga(id)
@@ -129,10 +132,10 @@ class StudioRepository @Inject constructor(
     // ---- seam units: the state a list needs, beside the layer a page draws -------------------------------
 
     /** A chapter's seam units, in reading order: its host page's place, then the box inside the join. */
-    suspend fun seamsOf(chapterId: Long): List<SeamRow> = dao.seams().forChapter(chapterId)
+    suspend fun seamsOf(chapterId: Long): List<SeamRow> = seamDao.forChapter(chapterId)
 
     /** How many of a chapter's units have no line and are not accepted: what keeps it from being finished. */
-    suspend fun unfinishedSeams(chapterId: Long): Int = dao.seams().unfinished(chapterId)
+    suspend fun unfinishedSeams(chapterId: Long): Int = seamDao.unfinished(chapterId)
 
     /**
      * Keeps one unit: its layer first, its row second.
@@ -148,7 +151,7 @@ class StudioRepository @Inject constructor(
         val layers = SeamLayers(files)
         layers.write(hostPage.file, layer)
         layers.write(belowPage.file, layer.copy(role = SeamLayerRole.BELOW))
-        val existing = dao.seams().unit(hostPage.id, layer.id)
+        val existing = seamDao.unit(hostPage.id, layer.id)
         val row = SeamRow(
             id = existing?.id ?: 0,
             unitId = layer.id,
@@ -160,7 +163,7 @@ class StudioRepository @Inject constructor(
             seamRow = layer.seamRow, abovePageHeight = layer.abovePageHeight,
             failed = null, attempts = existing?.attempts ?: 0, accepted = false, sourceText = null, at = now,
         )
-        if (existing == null) dao.seams().insert(row) else dao.seams().update(row)
+        if (existing == null) seamDao.insert(row) else seamDao.update(row)
     }
 
     /**
@@ -175,9 +178,9 @@ class StudioRepository @Inject constructor(
         box: IntRect, bandWidth: Int, bandRows: Int, seamRow: Int, abovePageHeight: Int,
         now: Long = System.currentTimeMillis(),
     ) {
-        val existing = dao.seams().unit(hostPage.id, unitId)
+        val existing = seamDao.unit(hostPage.id, unitId)
         if (existing == null) {
-            dao.seams().insert(
+            seamDao.insert(
                 SeamRow(
                     unitId = unitId, hostPageId = hostPage.id, belowPageId = belowPage.id,
                     boxLeft = box.left, boxTop = box.top, boxRight = box.right, boxBottom = box.bottom,
@@ -187,7 +190,7 @@ class StudioRepository @Inject constructor(
                 ),
             )
         } else {
-            dao.seams().update(
+            seamDao.update(
                 existing.copy(
                     failed = reason, attempts = existing.attempts + 1, accepted = false,
                     sourceText = sourceText, at = now,
@@ -198,7 +201,7 @@ class StudioRepository @Inject constructor(
 
     /** He answered for one unit: it leaves the unfinished list, and the export draws nothing for it. */
     suspend fun acceptSeam(id: Long) {
-        dao.seams().row(id)?.let { dao.seams().update(it.copy(accepted = true, at = System.currentTimeMillis())) }
+        seamDao.row(id)?.let { seamDao.update(it.copy(accepted = true, at = System.currentTimeMillis())) }
     }
 
     /**
@@ -212,7 +215,7 @@ class StudioRepository @Inject constructor(
     suspend fun invalidateSeams(pageIds: Collection<Long>) {
         if (pageIds.isEmpty()) return
         val ids = pageIds.toList()
-        val rows = dao.seams().forPages(ids)
+        val rows = seamDao.forPages(ids)
         if (rows.isEmpty()) return
         val layers = SeamLayers(files)
         for (row in rows) {
@@ -221,7 +224,7 @@ class StudioRepository @Inject constructor(
                 dao.page(row.belowPageId)?.let { layers.remove(it.file, row.unitId) }
             }
         }
-        dao.seams().deleteForPages(ids)
+        seamDao.deleteForPages(ids)
     }
 
     /**
@@ -235,7 +238,7 @@ class StudioRepository @Inject constructor(
         val pages = pageList(chapterId)
         if (pages.isEmpty()) return@withContext 0
         val layers = SeamLayers(files)
-        val rows = dao.seams().forChapter(chapterId)
+        val rows = seamDao.forChapter(chapterId)
         val known = rows.mapTo(HashSet()) { it.hostPageId to it.unitId }
         var added = 0
         val seen = HashSet<String>()
@@ -252,7 +255,7 @@ class StudioRepository @Inject constructor(
                     continue
                 }
                 if (!known.add(page.id to layer.id)) continue
-                dao.seams().insert(
+                seamDao.insert(
                     SeamRow(
                         unitId = layer.id, hostPageId = page.id, belowPageId = below.id,
                         boxLeft = layer.box.getOrNull(0) ?: 0, boxTop = layer.box.getOrNull(1) ?: 0,
@@ -271,7 +274,7 @@ class StudioRepository @Inject constructor(
         for (row in rows) {
             if (row.failed != null || row.accepted) continue
             val host = byPage[row.hostPageId] ?: continue
-            if (layers.read(host.file).none { it.id == row.unitId }) dao.seams().deleteUnit(row.hostPageId, row.unitId)
+            if (layers.read(host.file).none { it.id == row.unitId }) seamDao.deleteUnit(row.hostPageId, row.unitId)
         }
         added
     }
