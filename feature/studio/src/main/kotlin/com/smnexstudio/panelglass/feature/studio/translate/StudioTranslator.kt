@@ -1636,6 +1636,9 @@ class StudioTranslator @Inject constructor(
         var refusedShort = false
         // The carried units this pass refuses for the same reason, by the place of the page that hosts them.
         val carriedRefused = HashSet<Int>()
+        // Whether this page's crossing sits in a balloon: the floor its line is held to, and a fact the unit's row keeps
+        // so a retry can apply the same floor without a plan or a read pass.
+        val held = judgedInABalloon(place, seams)
         if (unit != null && crop != null && stored == null) {
             seamFill = fillColour(crop, unit.tight.width, unit.tight.height)
             // The crop is read once, for every engine, before the branch that decides how the unit travels: the floor
@@ -1643,7 +1646,6 @@ class StudioTranslator @Inject constructor(
             // for it. Read inside the branch, a picture engine would have had neither, and the policy would have
             // changed with the engine the chapter happened to use.
             val read = readUnitText(crop, unit, cfg)
-            val held = judgedInABalloon(place, seams)
             val letters = read?.let { SeamAmbiguity.lettersIn(it) } ?: 0
             // The floor is the policy's own ladder, applied here because this is the pass that knows the balloons: a
             // balloon carries from one letter, lettering on the art needs four, and a crop with no letters at all carries
