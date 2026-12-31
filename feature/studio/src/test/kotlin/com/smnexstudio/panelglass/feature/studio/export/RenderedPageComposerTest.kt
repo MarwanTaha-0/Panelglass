@@ -12,6 +12,9 @@ import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.studio.SeamLayer
+import com.smnexstudio.panelglass.core.data.studio.SeamLayerRole
+import com.smnexstudio.panelglass.core.data.studio.SeamLayers
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
@@ -38,6 +41,7 @@ import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -126,6 +130,73 @@ class RenderedPageComposerTest {
         composer().write(page, Lang.EN, out, PageQuality.PNG, ExportContent.TRANSLATED)
         assertEquals(600 to 800, sizeOf(out.toByteArray()))
     }
+
+    /**
+     * The unit a page carries is drawn on it, and drawing it does not move the page.
+     *
+     * The strip is the page's own edge, so the two halves of a line cut by the join land on the two pages that own
+     * them, at the page's own pixels: a page written whole and a page written band by band take the same strip and
+     * come out the same size they would have without it. A unit translated into another language is not this export's
+     * line and changes nothing.
+     */
+    @Test fun aUnitIsDrawnWithoutMovingThePage() = runBlocking<Unit> {
+        for (scale in listOf(1f, 0.5f)) {
+            val page = page(w = 1200, h = 2400, cleanScale = scale)
+            val plain = ByteArrayOutputStream().also {
+                composer().write(page, Lang.EN, it, PageQuality.PNG, ExportContent.TRANSLATED)
+            }.toByteArray()
+            SeamLayers(repo.files).write(page.file, unit(Lang.EN))
+            val withUnit = ByteArrayOutputStream().also {
+                composer().write(page, Lang.EN, it, PageQuality.PNG, ExportContent.TRANSLATED)
+            }.toByteArray()
+            assertEquals("at $scale the page keeps its own size", 1200 to 2400, sizeOf(withUnit))
+            assertFalse("at $scale the unit is on the page", plain.contentEquals(withUnit))
+            // The page above the join draws the rows up to the seam at its bottom edge: the art under the strip is not
+            // the art of a page without one.
+            val before = BitmapFactory.decodeByteArray(plain, 0, plain.size)
+            val after = BitmapFactory.decodeByteArray(withUnit, 0, withUnit.size)
+            var changed = 0
+            for (y in 2400 - 120 until 2400) for (x in 100 until 400) {
+                if (before.getPixel(x, y) != after.getPixel(x, y)) changed++
+            }
+            assertTrue("at $scale the strip covers the unit's box ($changed pixels)", changed > 1000)
+            before.recycle()
+            after.recycle()
+        }
+    }
+
+    /** A line translated into another language is not the line this export asked for, so the page goes out as it is. */
+    @Test fun aUnitForAnotherLanguageIsNotDrawn() = runBlocking<Unit> {
+        val page = page(w = 600, h = 800, cleanScale = 1f)
+        val plain = ByteArrayOutputStream().also {
+            composer().write(page, Lang.EN, it, PageQuality.PNG, ExportContent.TRANSLATED)
+        }.toByteArray()
+        SeamLayers(repo.files).write(page.file, unit(Lang.AR))
+        val exported = ByteArrayOutputStream().also {
+            composer().write(page, Lang.EN, it, PageQuality.PNG, ExportContent.TRANSLATED)
+        }.toByteArray()
+        assertTrue("the page is the page it would have been", plain.contentEquals(exported))
+    }
+
+    /**
+     * A unit as the reader stores it: the rows up to the seam, at the page's bottom edge, with its line inside them.
+     *
+     * The band is 1200 wide and 200 rows; the seam sits at row 120, so the page above draws those 120 rows and the
+     * unit's line - band rows 100..140 - falls inside them, clipped at the seam.
+     */
+    private fun unit(tgt: Lang) = SeamLayer(
+        id = "seam-test",
+        box = listOf(100, 100, 400, 140),
+        bandWidth = 1200,
+        bandRows = 200,
+        seamRow = 120,
+        abovePageHeight = 2400,
+        source = "テスト",
+        target = "A LINE",
+        role = SeamLayerRole.ABOVE,
+        fillColor = 0xFF203040.toInt(),
+        tgt = tgt.code,
+    )
 
     /**
      * A band is a few megabytes whatever the page's width: the page's own size is written without ever holding it.
