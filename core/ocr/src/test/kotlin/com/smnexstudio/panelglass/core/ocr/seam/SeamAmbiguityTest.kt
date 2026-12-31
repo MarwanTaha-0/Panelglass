@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.ocr.seam
 
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.RegionKind
+import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -87,6 +88,40 @@ class SeamAmbiguityTest {
             SeamAmbiguity.isCut(work, listOf(box(40, 186, 110, 200, letters = 4)), emptyList(), sfxTranslated = false),
             "four letters is",
         )
+    }
+
+    /**
+     * The whole policy in one table: what the ink is inside, and how much the reader got out of it.
+     *
+     * Every row is a decision the rule makes, so a change to the precedence shows up as a row that flips rather than as
+     * a case nobody thought to write.
+     */
+    @Test
+    fun thePolicyIsOneTable() {
+        data class Case(val balloon: Boolean, val letters: Int, val expected: Boolean, val why: String)
+        val cases = listOf(
+            Case(balloon = true, letters = 0, expected = true, why = "a balloon with nothing readable is still a balloon"),
+            Case(balloon = true, letters = 1, expected = true, why = "one character in a balloon"),
+            Case(balloon = true, letters = 40, expected = true, why = "a long line in a balloon"),
+            Case(balloon = false, letters = 0, expected = false, why = "nothing readable on the art"),
+            Case(balloon = false, letters = 1, expected = false, why = "one letter on the art"),
+            Case(balloon = false, letters = 3, expected = false, why = "three letters on the art"),
+            Case(balloon = false, letters = 4, expected = true, why = "four letters is a word"),
+            Case(balloon = false, letters = 6, expected = true, why = "six letters on the art"),
+        )
+        val work = work(ink(IntRect(50, 8, 90, 14)))
+        for (case in cases) {
+            val box = if (case.balloon) {
+                balloon(40, 186, 110, 200, letters = case.letters)
+            } else {
+                box(40, 186, 110, 200, letters = case.letters)
+            }
+            assertEquals(
+                case.expected,
+                SeamAmbiguity.isCut(work, listOf(box), emptyList(), sfxTranslated = false),
+                case.why,
+            )
+        }
     }
 
     @Test
