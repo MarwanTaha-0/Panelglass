@@ -207,7 +207,25 @@ class SeamReviewViewModel @Inject constructor(
 @Composable
 fun SeamReviewScreen(onBack: () -> Unit, vm: SeamReviewViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
-    var showAfter by remember { mutableStateOf(true) }
+    SeamReviewContent(state, onBack = onBack, onRetry = vm::retry, onAccept = vm::accept)
+}
+
+/**
+ * The screen without its model: the unit, the two pictures and the two answers, drawn from [state] alone.
+ *
+ * Kept apart from the model so the same drawing can be captured and looked at, which is the only way a picture that is
+ * meant to be read is checked at all.
+ */
+@Composable
+internal fun SeamReviewContent(
+    state: SeamReview,
+    onBack: () -> Unit,
+    onRetry: () -> Unit = {},
+    onAccept: () -> Unit = {},
+    /** Which picture opens: the export's, because that is the question the screen was opened to answer. */
+    startOnAfter: Boolean = true,
+) {
+    var showAfter by remember { mutableStateOf(startOnAfter) }
     Column(Modifier.fillMaxSize().background(Tokens.Bg)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             IconButton(onClick = onBack) {
@@ -231,8 +249,8 @@ fun SeamReviewScreen(onBack: () -> Unit, vm: SeamReviewViewModel = hiltViewModel
             )
             return@Column
         }
-        // The two pictures, side by side as a choice rather than as two half-width pictures: the join is one element, and
-        // what changes between the two is whether the line is on it.
+        // The two pictures as a choice rather than as two half-width pictures: the join is one element, and what changes
+        // between the two is whether the line is on it.
         Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             PictureTab(stringResource(UiR.string.studio_seam_before), !showAfter) { showAfter = false }
             PictureTab(stringResource(UiR.string.studio_seam_after), showAfter) { showAfter = true }
@@ -262,8 +280,8 @@ fun SeamReviewScreen(onBack: () -> Unit, vm: SeamReviewViewModel = hiltViewModel
             )
             if (unit.failed != null && !unit.accepted) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextAction(stringResource(UiR.string.action_retry), onClick = vm::retry)
-                    TextAction(stringResource(UiR.string.studio_page_ignore), Tokens.InkSoft, onClick = vm::accept)
+                    TextAction(stringResource(UiR.string.action_retry), onClick = onRetry)
+                    TextAction(stringResource(UiR.string.studio_page_ignore), Tokens.InkSoft, onClick = onAccept)
                 }
             }
         }

@@ -1,0 +1,168 @@
+package com.smnexstudio.panelglass.feature.studio
+
+import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.view.View
+import androidx.activity.ComponentActivity
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.unit.LayoutDirection
+import com.smnexstudio.panelglass.core.model.AppTheme
+import com.smnexstudio.panelglass.core.model.SeamRow
+import com.smnexstudio.panelglass.core.model.StudioPage
+import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.ui.PanelglassTheme
+import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
+import java.io.File
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+
+/**
+ * The unit's own screen as it draws: the two pictures, the two lines, the pair it joins, and its state.
+ *
+ * The screen's own composable (`SeamReviewContent`) is drawn from a state the way the model would hand it over, with the
+ * pictures this fixture writes: the layout, the two tabs, the badge and the answers are what is checked. The composed
+ * picture is the composer's to produce and is checked where it is produced, not here.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "ar-rEG-ldrtl-w411dp-h900dp-xxhdpi")
+class SeamReviewScreenshotTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun theUnitScreenInArabic() {
+        val state = SeamReviewFixture.state(File(compose.activity.cacheDir, "seam-review-ar"), failed = true)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color.White)) {
+                        SeamReviewContent(state, onBack = {})
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        SeamReviewFixture.save("seam-review-ar", compose.activity.window.decorView)
+    }
+}
+
+/** The same screen in English, left to right, with the unit that has its line. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "en-rUS-ldltr-w411dp-h900dp-xxhdpi")
+class SeamReviewEnglishScreenshotTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun theUnitScreenInEnglish() {
+        val state = SeamReviewFixture.state(File(compose.activity.cacheDir, "seam-review-en"), failed = false)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color.White)) {
+                        SeamReviewContent(state, onBack = {})
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        SeamReviewFixture.save("seam-review-en", compose.activity.window.decorView)
+    }
+}
+
+/** The unit, its two pages and the two pictures both captures draw: one picture per locale, the same content. */
+internal object SeamReviewFixture {
+    fun pages() = listOf(
+        StudioPage(
+            id = 2, chapterId = 7, index = 1, file = "pages/b/original.png", width = 800, height = 1200,
+            stages = setOf(StudioStage.TRANSLATED, StudioStage.REVIEWED),
+        ),
+        StudioPage(
+            id = 3, chapterId = 7, index = 2, file = "pages/c/original.png", width = 800, height = 1200,
+            stages = setOf(StudioStage.TRANSLATED),
+        ),
+    )
+
+    fun unit(failed: Boolean) = SeamRow(
+        id = 1, unitId = "seam:2:20,14,200,26", hostPageId = 2, belowPageId = 3,
+        boxLeft = 20, boxTop = 14, boxRight = 220, boxBottom = 26,
+        bandWidth = 240, bandRows = 40, seamRow = 20, abovePageHeight = 360,
+        failed = if (failed) {
+            StudioTranslator.encode(
+                com.smnexstudio.panelglass.core.model.EngineFailure.Unavailable(
+                    com.smnexstudio.panelglass.core.model.EngineId.GOOGLE, StudioTranslator.SEAM_NOT_READ,
+                ),
+            )
+        } else {
+            null
+        },
+        attempts = 1, accepted = false, sourceText = "ماذا تفعل هنا؟", at = 0,
+    )
+
+    /** The state the screen draws: the unit between pages 2 and 3, with its two pictures. */
+    fun state(root: File, failed: Boolean): SeamReview {
+        val pages = pages()
+        root.apply { deleteRecursively(); mkdirs() }
+        val before = picture(File(root, "before.png"), translated = false)
+        val after = picture(File(root, "after.png"), translated = true)
+        return SeamReview(
+            unit = unit(failed), above = pages[0], below = pages[1],
+            source = "ماذا تفعل هنا؟", target = "What are you doing here?",
+            before = before, after = after, composing = false, loaded = true,
+        )
+    }
+
+    /**
+     * One crop of the join: the bubble's top half on the page above and its bottom half on the page below, split by the
+     * join. [translated] draws the line inside it, the way the export's strip does.
+     */
+    private fun picture(file: File, translated: Boolean): Bitmap {
+        val w = 400
+        val h = 240
+        val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+        val canvas = Canvas(bmp)
+        canvas.drawColor(0xFFEFE7D6.toInt())
+        val ink = android.graphics.Paint().apply { color = 0xFF20242B.toInt(); isAntiAlias = true }
+        val paint = android.graphics.Paint().apply { color = 0xFFF7F3EA.toInt(); isAntiAlias = true }
+        // A balloon split at the join: two halves, one on each side of the line.
+        canvas.drawOval(android.graphics.RectF(60f, 10f, 340f, 120f), paint)
+        canvas.drawOval(android.graphics.RectF(60f, 120f, 340f, 230f), paint)
+        val stroke = android.graphics.Paint(ink).apply { style = android.graphics.Paint.Style.STROKE; strokeWidth = 3f }
+        canvas.drawOval(android.graphics.RectF(60f, 10f, 340f, 120f), stroke)
+        canvas.drawOval(android.graphics.RectF(60f, 120f, 340f, 230f), stroke)
+        if (translated) {
+            val text = android.graphics.Paint(ink).apply {
+                textSize = 30f
+                textAlign = android.graphics.Paint.Align.CENTER
+            }
+            canvas.drawText("What are you", w / 2f, 88f, text)
+            canvas.drawText("doing here?", w / 2f, 178f, text)
+        } else {
+            val text = android.graphics.Paint(ink).apply {
+                textSize = 30f
+                textAlign = android.graphics.Paint.Align.CENTER
+            }
+            canvas.drawText("ماذا تفعل", w / 2f, 88f, text)
+            canvas.drawText("هنا؟", w / 2f, 178f, text)
+        }
+        file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        return bmp
+    }
+
+    fun save(name: String, view: View) {
+        val bitmap = Bitmap.createBitmap(view.width, view.height, Bitmap.Config.ARGB_8888)
+        view.draw(Canvas(bitmap))
+        File("build/screenshots").apply { mkdirs() }.resolve("$name.png").outputStream()
+            .use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+    }
+}
