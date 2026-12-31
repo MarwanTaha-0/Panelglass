@@ -933,9 +933,19 @@ class StudioTranslator @Inject constructor(
         // failed on go with the run so the row can name them by number. What changed is that the chapter is not run
         // again by itself - a failed chapter is not where [BatchQueue.resumeIndex] starts - and a retry asks only for
         // the pages that are missing, which is where [failedIds] is read next.
+        // And a chapter is not finished over a unit it could not draw either: a line the run never got is a hole at the
+        // join, and it keeps the chapter out of the library until he retries that unit or accepts it. The count comes
+        // from the rows, so a unit that came back on a later chance, or one he accepted, is not in it.
+        val unitsUnfinished = runCatching { repo.unfinishedSeams(chapterId) }.getOrDefault(0)
+        if (unitsUnfinished > 0) {
+            val line = "seam: $unitsUnfinished unit(s) still have no line; the chapter stays unfinished until each is retried or accepted"
+            Log.i(TAG, line)
+            RunLog.add(line)
+        }
         publish(
             ChapterRun(
-                chapterId, if (failedPages > 0) RunPhase.FAILED else RunPhase.DONE, done, toTranslate, last, failedPages,
+                chapterId, if (failedPages > 0 || unitsUnfinished > 0) RunPhase.FAILED else RunPhase.DONE,
+                done, toTranslate, last, failedPages,
                 workPages = worked, workMs = workedMs, failedPageIds = failedIds,
             ),
         )
