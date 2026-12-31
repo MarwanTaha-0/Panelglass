@@ -376,7 +376,7 @@ fun ChapterScreen(
     onOpenSettings: (keyFor: EngineId?) -> Unit,
     /** The review editor at a page (0-based). */
     onReview: (chapterId: Long, pageIndex: Int) -> Unit,
-    onOpenSeam: (chapterId: Long, unitId: String) -> Unit = {},
+    onOpenSeam: (chapterId: Long, unitId: String) -> Unit = { _, _ -> },
     /** The export flow with this chapter ticked. */
     onExport: (mangaId: Long, chapterId: Long) -> Unit,
     vm: ChapterViewModel = hiltViewModel(),
