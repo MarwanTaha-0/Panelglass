@@ -1231,6 +1231,11 @@ class StudioTranslator @Inject constructor(
          * dropped the wrong unit.
          */
         val hostsOf: Map<Int, Set<Int>>,
+        /**
+         * The pages whose unit this run asks again: the rows they host are this run's to answer, with a line or with a
+         * failure. Every other unit touching a page this run reads is a unit nothing will replace.
+         */
+        val plannedHosts: Set<Long> = emptySet(),
     ) {
         val dropped = HashSet<Int>()
 
@@ -1357,11 +1362,12 @@ class StudioTranslator @Inject constructor(
                 "${scan.stats.strips} strip(s) read, " +
                 "${detector?.calls ?: 0} detector call(s) in ${detector?.millis ?: 0L}ms",
         )
-        return ChapterSeams(plan, crops, hostsOf)
+        val plannedHosts = pages.indices.filter { plan.workFor(it) != null }.mapTo(HashSet()) { pages[it].id }
+        return ChapterSeams(plan, crops, hostsOf, plannedHosts)
     }
 
     /** Detects and reads one page and saves its bubbles; later stages are cleared (they belonged to the old ones). */
-    private suspend fun readPage(
+    internal suspend fun readPage(
         page: StudioPage, cfg: TranslateConfig, read: Boolean,
         seams: ChapterSeams? = null, place: Int = -1,
     ) {
@@ -1376,8 +1382,15 @@ class StudioTranslator @Inject constructor(
         // image on a page the loader halved.
         val ignore = seams?.plan?.ignoreFor(place).orEmpty().map { it.scale(loaded.scale) }
         val merged = ArrayList<IntRect>()
-        // A re-read decides this page's seams again: the units stored beside it belong to the reading that just went.
-        runCatching { SeamLayers(repo.files).clear(page.file) }
+        // A re-read decides this page's seams again, and the units stored beside it belong to the reading that just went.
+        // The ones this run asks again are forgotten here and written by it; the rest - a unit whose other page this run
+        // does not read, so nothing will replace it - go from both of their pages and stay unfinished, because half a
+        // line drawn on one side of a join reads as a finished line.
+        if (settings.current().seamsEnabled) {
+            runCatching {
+                repo.rereadSeams(page.id, seams?.plannedHosts.orEmpty(), encode(EngineFailure.Unavailable(cfg.engineId, SEAM_READ_AGAIN)))
+            }.onFailure { RunLog.add("seam: the units beside page ${page.index} could not be forgotten (${it.javaClass.simpleName})") }
+        }
         val regions = try {
             val found = if (ignore.isEmpty()) stages.detect(loaded.bitmap, cfg)
             else stages.detectWithSeam(loaded.bitmap, cfg, ignore, merged)
@@ -1880,6 +1893,9 @@ class StudioTranslator @Inject constructor(
 
         /** The line at the join was not translated: the engine dropped the unit and the call that carried it alone failed. */
         const val SEAM_NOT_READ = "The line across the page join was not translated"
+
+        /** The page beside the unit was read again and this run did not ask the unit, so its line is not this reading's. */
+        const val SEAM_READ_AGAIN = "The page beside it was read again, so the line across the join is not in this reading"
 
         /**
          * Why a run refuses to start: its source and target are the same language. A reason the UI words

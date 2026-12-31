@@ -295,6 +295,32 @@ class StudioRepository @Inject constructor(
     }
 
     /**
+     * The page is being read again: the units stored beside it are not the ones this reading will draw.
+     *
+     * [replanned] are the host pages whose unit this run asks again. Their rows are this run's to answer - it stores the
+     * line it gets or records the failure it did not - so they are forgotten here and written again under the box this
+     * reading gives them. Every other unit touching the page is forgotten on both of its pages and left failed: a unit
+     * with one half is half a line the export would draw, and half a line looks finished where a row in the unfinished
+     * list can be asked again.
+     */
+    suspend fun rereadSeams(pageId: Long, replanned: Set<Long>, reason: String) {
+        val rows = seamDao.forPages(listOf(pageId))
+        if (rows.isEmpty()) return
+        val layers = SeamLayers(files)
+        val now = System.currentTimeMillis()
+        for (row in rows) {
+            // Both halves, always: the export reads each page's own files, so a half left beside the page that was not
+            // read is a line drawn on one side of a join the other side no longer carries.
+            runCatching {
+                dao.page(row.hostPageId)?.let { layers.remove(it.file, row.unitId) }
+                dao.page(row.belowPageId)?.let { layers.remove(it.file, row.unitId) }
+            }
+            if (row.hostPageId in replanned) seamDao.deleteUnit(row.hostPageId, row.unitId)
+            else seamDao.update(row.copy(failed = reason, accepted = false, at = now))
+        }
+    }
+
+    /**
      * Brings a chapter's rows up to date with the layers already on disk: adds what has none, forgets what has no file.
      *
      * Idempotent and safe to call on every open. A unit's two halves are matched by their own key across two adjacent

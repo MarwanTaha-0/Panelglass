@@ -45,6 +45,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -303,6 +304,34 @@ class SeamPageWiringTest {
      * This is the only path that makes a call for a unit alone. The band is rebuilt from the row, so the chapter is not
      * scanned again, and the row stops being unfinished.
      */
+    /**
+     * Re-reading one page of a join takes the whole unit out, on both pages, and leaves it unfinished.
+     *
+     * This run reads page 6 alone, so it plans no unit for 5-6 and the line stored for that join is not this reading's.
+     * Left alone, the page that was not read would keep drawing its half of a line whose other half is gone - half a
+     * line reads as a finished one - so both halves go and the row stays unfinished, where it can be asked again.
+     */
+    @Test fun reReadingOnePageOfAJoinTakesTheWholeUnitOut() = runBlocking<Unit> {
+        settings.setSeamsEnabled(true)
+        val pages = chapter(count = 6)
+        val above = pages[4]
+        val below = pages[5]
+        val tight = IntRect(10, 10, 60, 40)
+        val id = unitId(above, tight)
+        repo.saveSeam(above, below, layer(above, tight, "ごめん", "sorry", Lang.EN))
+        assertTrue(
+            "the unit starts stored on both of its pages",
+            SeamLayers(repo.files).read(above.file).isNotEmpty() && SeamLayers(repo.files).read(below.file).isNotEmpty(),
+        )
+
+        translator(SeamStages()).readPage(below, config(), read = true, seams = null, place = 5)
+
+        assertTrue("the page that was not read lost its half too", SeamLayers(repo.files).read(above.file).isEmpty())
+        assertTrue("and so did the page that was read", SeamLayers(repo.files).read(below.file).isEmpty())
+        assertNotNull("the unit is unfinished, not forgotten", repo.seamRow(above.id, id)?.failed)
+        assertEquals("and it is the chapter's one unfinished unit", 1, repo.unfinishedSeams(above.chapterId))
+    }
+
     @Test fun aUnitRetriedOnItsOwnGetsItsLine() = runBlocking<Unit> {
         val pages = chapter(2, pictures = true)
         val first = pages[0]

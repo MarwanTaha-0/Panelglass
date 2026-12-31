@@ -71,14 +71,6 @@ class SeamLayersTest {
     }
 
     @Test
-    fun clearingAPageForgetsItsUnits() {
-        val page = pageFile()
-        layers().write(page, layer())
-        layers().clear(page)
-        assertTrue(layers().read(page).isEmpty())
-    }
-
-    @Test
     fun aBrokenFileIsNotAPageThatCannotBeExported() {
         val page = pageFile()
         layers().write(page, layer())

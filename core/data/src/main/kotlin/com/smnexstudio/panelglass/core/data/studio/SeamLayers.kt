@@ -120,12 +120,6 @@ class SeamLayers(private val files: StudioFiles) {
         files.file(pathOf(pageFile, id)).delete()
     }
 
-    /** Forgets every unit stored for [pageFile]: a re-read of the page decides its seams again. */
-    fun clear(pageFile: String) {
-        val dir = files.file(pageFile).parentFile ?: return
-        dir.listFiles { f -> f.isFile && f.name.startsWith(PREFIX) && f.name.endsWith(SUFFIX) }?.forEach { it.delete() }
-    }
-
     companion object {
         private const val PREFIX = "seam-"
         private const val SUFFIX = ".json"
