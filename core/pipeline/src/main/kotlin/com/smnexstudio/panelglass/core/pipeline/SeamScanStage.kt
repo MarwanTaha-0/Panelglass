@@ -81,8 +81,17 @@ class SeamScanStage(
         }
         // What it says after deciding one itself: a boundary that carried nothing is remembered here, and one that did
         // is remembered below, with its ownership answer.
+        //
+        // Not every answer is worth remembering. A boundary that carried nothing is a real answer - most boundaries of a
+        // chapter carry nothing - but a boundary that was SKIPPED was not decided at all: its widths differ, or the
+        // thresholds are unset. Remembered as an empty list it would come back as "nothing here" for the rest of the
+        // process, which is a decision this build never made.
         val onScanned: ((SeamPage, SeamPage, SeamVerdict) -> Unit)? = if (caching) {
-            { a, b, v -> if (!v.isCut) cache!![keyOf!!(a, b)] = emptyList() }
+            { a, b, v ->
+                val carriedNothing = v.kind == SeamVerdict.Kind.CLEAN ||
+                    (v.kind == SeamVerdict.Kind.CUT && v.crossings.isEmpty())
+                if (carriedNothing) cache!![keyOf!!(a, b)] = emptyList()
+            }
         } else {
             null
         }
