@@ -135,7 +135,7 @@ class StudioRepository @Inject constructor(
     suspend fun captureLines(chapterId: Long): Int {
         val chapter = getChapter(chapterId) ?: return 0
         val seriesKey = GlossaryEntry.studioKey(chapter.mangaId)
-        val pairs = chapterLinesInReadingOrder(chapterId)
+        val pairs = chapterLinesInReadingOrder(chapterId, getManga(chapter.mangaId)?.tgtLang?.code.orEmpty())
         if (pairs.isEmpty()) return 0
         val at = System.currentTimeMillis()
         db.withTransaction {
@@ -166,13 +166,16 @@ class StudioRepository @Inject constructor(
      * files that line. Only the half the page above the join owns is read: the page below carries a copy of the same
      * line for drawing, and filing it twice would double it in the glossary.
      */
-    private suspend fun chapterLinesInReadingOrder(chapterId: Long): List<GlossaryPair> {
+    private suspend fun chapterLinesInReadingOrder(chapterId: Long, tgt: String): List<GlossaryPair> {
         val lines = dao.chapterLines(chapterId)
         val pages = pageList(chapterId)
         val layers = SeamLayers(files)
+        // Only a unit in the language the series is translated into: a layer written for another one is a line the
+        // reader asked for once and no longer wants, and filing it would put the wrong words in the glossary.
         val seams = pages.mapNotNull { page ->
             val unit = layers.read(page.file).firstOrNull {
-                it.role == SeamLayerRole.ABOVE && it.source.isNotBlank() && it.target.isNotBlank()
+                it.role == SeamLayerRole.ABOVE && it.source.isNotBlank() && it.target.isNotBlank() &&
+                    (tgt.isBlank() || it.tgt == tgt)
             }
             unit?.let { page.id to GlossaryPair(it.source.trim(), it.target.trim()) }
         }.toMap()

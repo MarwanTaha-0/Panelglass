@@ -110,6 +110,16 @@ class SeamLayers(private val files: StudioFiles) {
         }
     }
 
+    /**
+     * Forgets one unit's layer for [pageFile], leaving the page's other units where they are.
+     *
+     * A unit is drawn on two pages - the page above the join and the page below it - so a unit that ends up with no
+     * line has to be taken off both, or one page draws a half of a line the other never drew.
+     */
+    fun remove(pageFile: String, id: String) {
+        files.file(pathOf(pageFile, id)).delete()
+    }
+
     /** Forgets every unit stored for [pageFile]: a re-read of the page decides its seams again. */
     fun clear(pageFile: String) {
         val dir = files.file(pageFile).parentFile ?: return

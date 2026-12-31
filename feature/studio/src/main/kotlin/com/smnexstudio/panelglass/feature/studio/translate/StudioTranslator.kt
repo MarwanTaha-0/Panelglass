@@ -1113,16 +1113,22 @@ class StudioTranslator @Inject constructor(
      * [dropped] holds the pages whose unit must not be sent after all - the detector merged the seam's text into a
      * neighbouring region there, so the page keeps that region and the unit would be the same line twice.
      */
-    private class ChapterSeams(
+    internal class ChapterSeams(
         val plan: SeamChapterPlan,
         val crops: Map<Int, IntArray>,
-        /** The page that carries the unit of the boundary below [key], so a merge on either side drops the same unit. */
-        val hostOf: Map<Int, Int>,
+        /**
+         * The hosts whose unit a page gives a box up for.
+         *
+         * A page can be two things at once - the page below one unit and the host of the next - so this is a set and
+         * not one host: written as one, the second boundary's host overwrote the first, and a merge on that page
+         * dropped the wrong unit.
+         */
+        val hostsOf: Map<Int, Set<Int>>,
     ) {
         val dropped = HashSet<Int>()
 
-        /** The unit a merge on [place] invalidates: the host's, whichever of the two pages the detector merged it on. */
-        fun unitOf(place: Int): Int = hostOf[place] ?: place
+        /** The units a merge on [place] invalidates: every host whose box this page gave up. */
+        fun unitsOf(place: Int): Set<Int> = hostsOf[place] ?: setOf(place)
     }
 
     /**
@@ -1159,6 +1165,9 @@ class StudioTranslator @Inject constructor(
         reading: Set<Long>,
     ): ChapterSeams? {
         if (!settings.current().seamsEnabled) return null
+        // A unit is lettering the engine has to read from a picture. An engine that does not read crops cannot read it,
+        // and a box given up for a unit nothing can read is a line the page loses for nothing: no scan, no unit.
+        if (!cfg.readsCrops) return null
         val seamPages = ArrayList<SeamPage>()
         val indexOf = HashMap<SeamPage, Int>()
         for ((i, page) in pages.withIndex()) {
@@ -1177,9 +1186,13 @@ class StudioTranslator @Inject constructor(
         // A unit whose host page is already detected was planned against a page that never gave its box up: sending the
         // unit now would put the same line on the page twice. Those units wait for a run that reads the page.
         val hostOfPage = pages.withIndex().associate { (i, p) -> p.id to i }
+        // Both pages give a box up - a line cut in two has ink on both sides - so both must be read this run. A unit
+        // whose page below was detected before this run would have its box left in that page's own regions, and the
+        // same line would be sent twice: once as the page's, once as the unit's.
         val usable = hits.filter { hit ->
             val host = pages.getOrNull(indexOf[hit.candidate.above] ?: -1)
-            host != null && host.id in reading
+            val below = pages.getOrNull(indexOf[hit.candidate.below] ?: -1)
+            host != null && below != null && host.id in reading && below.id in reading
         }
         if (usable.isEmpty()) {
             // Said even when nothing came of it: a chapter with no seam and a scan that saw no boundary look the same
@@ -1198,14 +1211,14 @@ class StudioTranslator @Inject constructor(
         // a scan that sees nothing are the same line.
         RunLog.add("seam: ${plan.unitCount} unit(s) on ${plan.pageCount} page(s) from ${hits.size} boundary candidate(s)")
         if (plan.isEmpty) return null
-        val hostOf = HashMap<Int, Int>()
+        val hostsOf = HashMap<Int, MutableSet<Int>>()
         for (hit in usable) {
             val host = indexOf[hit.candidate.above] ?: continue
             val below = indexOf[hit.candidate.below] ?: continue
-            hostOf[below] = host
-            hostOf[host] = host
+            hostsOf.getOrPut(below) { mutableSetOf() } += host
+            hostsOf.getOrPut(host) { mutableSetOf() } += host
         }
-        return ChapterSeams(plan, scan.crops(seamPages, plan, usable), hostOf)
+        return ChapterSeams(plan, scan.crops(seamPages, plan, usable), hostsOf)
     }
 
     /** Detects and reads one page and saves its bubbles; later stages are cleared (they belonged to the old ones). */
@@ -1231,7 +1244,7 @@ class StudioTranslator @Inject constructor(
         val regions = try {
             val found = if (ignore.isEmpty()) stages.detect(loaded.bitmap, cfg)
             else stages.detectWithSeam(loaded.bitmap, cfg, ignore, merged)
-            if (merged.isNotEmpty()) seams?.dropped?.add(seams.unitOf(place))
+            if (merged.isNotEmpty()) seams?.dropped?.addAll(seams.unitsOf(place))
             found.map { RegionScale.scale(it, 1f / loaded.scale) }
         } catch (e: UnreadableCrops) {
             // A page whose text could not be read at all fails as a page, the same way one that cannot be decoded does,
@@ -1284,7 +1297,7 @@ class StudioTranslator @Inject constructor(
 
     /** Translates one page's automatic text; the saved rows, in page order, supply continuity to the next page. */
     /** A translated page: the lines the next page continues from, and whether the cache answered instead of the engine. */
-    private suspend fun translatePage(
+    internal suspend fun translatePage(
         page: StudioPage, cfg: TranslateConfig, prior: List<ContextPair>,
         seams: ChapterSeams? = null, place: Int = -1,
         /** The page after this one in the chapter: it draws the lower half of this page's unit. */
@@ -1320,7 +1333,11 @@ class StudioTranslator @Inject constructor(
         // because the unit is a line of the chapter that no other page will read.
         if (bubbles.isEmpty() && seamJob == null) {
             val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, emptyList())
-            return contextOf(saved).ifEmpty { prior } to false
+            val context = contextOf(saved).ifEmpty { prior }
+            // A unit already stored is still this page's last line: a page with nothing else to translate does not take
+            // the join out of the chapter's continuity.
+            val pair = stored?.let { ContextPair(it.source.ifBlank { SEAM_SOURCE_UNKNOWN }, it.target) }
+            return withSeamPair(context, pair, context.size) to false
         }
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
@@ -1347,7 +1364,10 @@ class StudioTranslator @Inject constructor(
             // the unit is sent on its own here, once, with the page's pixels still in hand.
             val job = seamJob
             if (job != null && (fromCache || cfg.readsCrops)) {
-                val answered = if (fromCache) null else withTimeoutOrNull(SEAM_WAIT_MS) { job.result.await() }
+                // The pipeline answers the unit's own deferred when the page's call returns - with null when the page
+                // came from the cache and no call was made - so waiting here is never a wait for a call that is not
+                // coming.
+                val answered = withTimeoutOrNull(SEAM_WAIT_MS) { job.result.await() }
                 unitReading = answered ?: if (guard.asks) {
                     readUnitAlone(page, loaded, cfg, prior, job.imageId, job.crop)
                 } else {
@@ -1367,7 +1387,18 @@ class StudioTranslator @Inject constructor(
         // up - a decision about the join, not about the page - and translated as a page with no seam, which is what it
         // would have been without the feature. The chapter's guard still bounds how often that can happen.
         val gaveUp = seams?.plan?.ignoreFor(place)?.isNotEmpty() == true
-        if (unit != null && unitReading == null && stored == null && gaveUp && guard.asks) {
+        if (unit != null && unitReading == null && stored == null) {
+            // A unit with no line leaves no layer behind, on either page: the page below would draw the rest of a line
+            // the page above never drew, and a layer from an earlier run would keep drawing a line that is not there.
+            val id = unitId.orEmpty()
+            runCatching {
+                val layers = SeamLayers(repo.files)
+                layers.remove(page.file, id)
+                nextPageFile?.let { layers.remove(it, id) }
+            }
+            seamBitmap?.recycle()
+        }
+        if (unit != null && unitReading == null && stored == null && gaveUp) {
             RunLog.add("seam: the unit on page ${page.index} never came back; the page is read again without it")
             readPage(page, cfg, read = false, seams = null, place = -1, clearSeams = false)
             val again = repo.getPage(page.id)
