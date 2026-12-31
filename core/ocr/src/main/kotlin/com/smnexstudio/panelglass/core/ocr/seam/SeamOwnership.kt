@@ -172,10 +172,13 @@ object SeamOwnership {
     private fun horizontallyOverlaps(a: IntRect, b: IntRect): Boolean = a.left < b.right && b.left < a.right
 
     /**
-     * Whether [crossing] is the line's own ink: inside [line]'s box, with [gap] rows of slack for a descender or a comma
-     * that hangs out of the box the detector drew.
+     * Whether [crossing] is the line's own ink: its columns are the line's columns.
+     *
+     * Horizontally only, on purpose. A descender or a comma hangs *below* the box the detector drew - that is the whole
+     * case this rule exists for - so requiring the ink to sit inside the box vertically would refuse every one of them.
+     * What it must not be is somebody else's mark: a neighbouring drawing or another bubble's lettering is in other
+     * columns, and that is what [gap] forgives.
      */
     private fun withinLine(crossing: IntRect, line: IntRect, gap: Int): Boolean =
-        crossing.left >= line.left - gap && crossing.right <= line.right + gap &&
-            crossing.top >= line.top - gap && crossing.bottom <= line.bottom + gap
+        crossing.left >= line.left - gap && crossing.right <= line.right + gap
 }

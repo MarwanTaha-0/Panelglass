@@ -221,7 +221,9 @@ class BatchingTranslatorTest {
             server.enqueue(MockResponse().setBody("""{"candidates":[{"content":{"parts":[{"text":"[{\"i\":0,\"text\":\"Hello\"},{\"i\":1,\"text\":\"Thanks\"}]"}]}}]}"""))
             val seam = SeamJob("seam-key", android.graphics.Bitmap.createBitmap(120, 60, android.graphics.Bitmap.Config.ARGB_8888))
             val job = TranslateJob(
-                "screen", TranslateConfig(Lang.JA, Lang.EN, EngineId.GEMINI),
+                // imageInput: the seam's band is lettering read from a picture, so only an engine that is sent pictures
+                // can carry one.
+                "screen", TranslateConfig(Lang.JA, Lang.EN, EngineId.GEMINI, imageInput = true),
                 listOf(region("こんにちは"), region("ありがとう")),
                 crops = emptyMap(), immediate = true, seam = seam,
             )
@@ -251,7 +253,7 @@ class BatchingTranslatorTest {
             server.enqueue(MockResponse().setBody("""{"candidates":[{"content":{"parts":[{"text":"[{\"i\":0,\"text\":\"Hello\"},{\"i\":1,\"text\":\"Thanks\"},{\"i\":2,\"source\":\"とぎれた\",\"text\":\"the cut line\"}]"}]}}]}"""))
             val seam = SeamJob("seam-key", android.graphics.Bitmap.createBitmap(120, 60, android.graphics.Bitmap.Config.ARGB_8888))
             val job = TranslateJob(
-                "screen", TranslateConfig(Lang.JA, Lang.EN, EngineId.GEMINI),
+                "screen", TranslateConfig(Lang.JA, Lang.EN, EngineId.GEMINI, imageInput = true),
                 listOf(region("こんにちは"), region("ありがとう")),
                 immediate = true, seam = seam,
             )
