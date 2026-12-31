@@ -43,6 +43,26 @@ object SeamAmbiguity {
         val ballooned: Boolean get() = container != null
     }
 
+    /** Why a boundary was or was not built, in one word a row can hold. */
+    enum class Why { CONTAINER, LENGTH_PASS, LENGTH_SKIP, CONFIG_VETO, NO_CROSSING }
+
+    /**
+     * What the policy decided, and on what numbers.
+     *
+     * [count] is the largest single region's letters over the crossing's ink - never a sum, because the seam cuts the
+     * line itself - and [regions] is how many regions held that ink at all. [components] and [height] are the detector's
+     * own numbers, kept beside the count so a later change to the threshold can be judged from what was recorded
+     * instead of from another pass over the chapters.
+     */
+    data class Decision(
+        val cut: Boolean,
+        val why: Why,
+        val count: Int = 0,
+        val regions: Int = 0,
+        val components: Int = 0,
+        val height: Float = 0f,
+    )
+
     /**
      * Whether an ambiguous boundary is a cut: the ink of one of its crossings sits inside something the run will
      * translate or erase on one of the two pages.
@@ -52,7 +72,25 @@ object SeamAmbiguity {
      * effect setting: when it replaces them, a sound effect is content like the rest and counts.
      */
     fun isCut(work: SeamPageWork, above: List<Detected>, below: List<Detected>, sfxTranslated: Boolean): Boolean =
-        work.crossings.any { crossing -> insideABalloon(work.band, crossing, above, below, sfxTranslated) }
+        decide(work, above, below, sfxTranslated).cut
+
+    /** The decision itself, with the reason and the numbers it was made on. */
+    fun decide(work: SeamPageWork, above: List<Detected>, below: List<Detected>, sfxTranslated: Boolean): Decision {
+        if (work.crossings.isEmpty()) return Decision(false, Why.NO_CROSSING)
+        // The crossings are asked in order and the first one that answers decides; a boundary is a cut when any of them
+        // is. The record is the answering crossing's, which is the one the unit is being built for.
+        var skipped = Decision(false, Why.NO_CROSSING)
+        for (crossing in work.crossings) {
+            val d = judge(work.band, crossing, above, below, sfxTranslated)
+            if (d.cut) return d.copy(components = work.crossings.size, height = heightShare(crossing, work.band))
+            if (d.why == Why.LENGTH_SKIP || d.why == Why.CONFIG_VETO) skipped = d
+        }
+        return skipped.copy(components = work.crossings.size, height = heightShare(work.crossings.first(), work.band))
+    }
+
+    /** How tall the crossing is against the band: the detector's own number, recorded beside the count. */
+    private fun heightShare(crossing: SeamCrossingInk, band: SeamBandGeometry): Float =
+        if (band.rows <= 0) 0f else (crossing.rect.bottom - crossing.rect.top).toFloat() / band.rows
 
     /** Whether the ink of one crossing sits inside a box the run will translate or erase. */
     fun insideABalloon(
@@ -61,10 +99,22 @@ object SeamAmbiguity {
         above: List<Detected>,
         below: List<Detected>,
         sfxTranslated: Boolean,
-    ): Boolean {
+    ): Boolean = judge(band, crossing, above, below, sfxTranslated).cut
+
+    /** One crossing's answer, with the reason it got it. */
+    fun judge(
+        band: SeamBandGeometry,
+        crossing: SeamCrossingInk,
+        above: List<Detected>,
+        below: List<Detected>,
+        sfxTranslated: Boolean,
+    ): Decision {
         // The ink, not the box: a balloon near the boundary that does not hold the crossing's ink is not this crossing's
         // balloon, and a crossing box that merely overlaps one would take it.
-        if (crossing.pixels.isEmpty()) return middleInside(band, crossing.rect, above, below, sfxTranslated)
+        if (crossing.pixels.isEmpty()) {
+            val inside = middleInside(band, crossing.rect, above, below, sfxTranslated)
+            return Decision(inside, if (inside) Why.CONTAINER else Why.LENGTH_SKIP)
+        }
         var inside = 0
         val holders = LinkedHashSet<Detected>()
         for (pixel in crossing.pixels) {
@@ -81,15 +131,17 @@ object SeamAmbiguity {
                 holders.addAll(here)
             }
         }
-        if (inside * 2 <= crossing.pixels.size) return false
+        if (inside * 2 <= crossing.pixels.size) return Decision(false, Why.NO_CROSSING)
+        val count = if (holders.isEmpty()) 0 else holders.maxOf { it.letters }
         // The ink is in something this run will letter. Inside a balloon that is a line to carry whatever it says - a
         // balloon of one character is a balloon. Outside one it is lettering on the art, and there the count decides:
         // four letters is a word, three is what the reader makes of a sound effect it misread.
-        if (holders.any { it.ballooned }) return true
+        if (holders.any { it.ballooned }) return Decision(true, Why.CONTAINER, count, holders.size)
         // The count is the largest single region's, never their sum: the seam cuts the line itself, so each page may hold
         // a fragment of the same line, and adding the two would count one line twice. Digits count, spaces and
         // punctuation do not, so a region of "?!" is a region of nothing and carries nothing outside a balloon.
-        return holders.maxOf { it.letters } >= MIN_LETTERS_ON_THE_ART
+        val pass = count >= MIN_LETTERS_ON_THE_ART
+        return Decision(pass, if (pass) Why.LENGTH_PASS else Why.LENGTH_SKIP, count, holders.size)
     }
 
     /**

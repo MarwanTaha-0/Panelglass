@@ -149,6 +149,35 @@ class SeamChapterPlanTest {
         assertNull(plan.judgedCut(0), "a boundary that was not ambiguous takes no verdict")
     }
 
+    /**
+     * The verdict keeps the numbers it was made on, so the row that reports it can say why.
+     *
+     * A row that carried only "CLEAN" would let a later change to the rule pass unnoticed: the record is what a person
+     * reads to see whether the boundary was skipped for its length, its kind, or because the run does not process it.
+     */
+    @Test
+    fun theVerdictKeepsTheNumbersItWasMadeOn() {
+        val a = page(1)
+        val b = page(2)
+        val ambiguous = SeamCandidate(a, b, SeamVerdict(SeamVerdict.Kind.AMBIGUOUS)) to SeamOwnershipResult(
+            unitOn(a, b, IntRect(100, 60, 300, 70)), "line_box",
+        )
+        val plan = planChapterSeams(
+            listOf(ambiguous),
+            pageIndex = { p -> when (p) { a -> 0; b -> 1; else -> null } },
+            stripRows = strip,
+            marginPx = 4,
+        )
+        assertTrue(plan.judgedRecord(0).isEmpty(), "nothing recorded before the verdict")
+        plan.judge(0, cut = false, record = "policy=LENGTH_SKIP count=2 regions=1 crossings=3 height=0.42")
+        assertEquals(
+            "policy=LENGTH_SKIP count=2 regions=1 crossings=3 height=0.42",
+            plan.judgedRecord(0),
+            "the record travels with the verdict",
+        )
+        assertEquals(false, plan.judgedCut(0), "and so does the verdict")
+    }
+
     @Test
     fun anAmbiguousBoundaryIsAnsweredOnceAndListedUntilThen() {
         val a = page(1)

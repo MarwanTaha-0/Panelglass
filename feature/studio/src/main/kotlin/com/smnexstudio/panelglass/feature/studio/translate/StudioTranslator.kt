@@ -629,10 +629,20 @@ class StudioTranslator @Inject constructor(
                     if (work != null && work.ambiguous && s.plan.judgedCut(above) == null) {
                         val aboveRead = s.boxes[above]
                         if (aboveRead != null) {
-                            val cut = SeamAmbiguity.isCut(
+                            val decision = SeamAmbiguity.decide(
                                 work, aboveRead.detected(), read.detected(), cfg.sfxMode != SfxMode.SKIP,
                             )
-                            s.plan.judge(above, cut)
+                            val record = "policy=${decision.why} count=${decision.count} regions=${decision.regions} " +
+                                "crossings=${decision.components} height=%.2f".format(decision.height)
+                            s.plan.judge(above, decision.cut, record)
+                            val hostPage = chapterPages.getOrNull(above)
+                            if (hostPage != null) {
+                                RunLog.add(
+                                    "seam: boundary ${hostPage.index}/${page.index} verdict=${if (decision.cut) "CUT" else "CLEAN"} " +
+                                        record,
+                                )
+                            }
+                            val cut = decision.cut
                             // Not a cut: the unit is not carried, so the boxes it took go back to their pages, in the
                             // order the reader gave them. The read pass finishes before any page's request, so the
                             // page's own call still sees its whole list.
@@ -1778,7 +1788,8 @@ class StudioTranslator @Inject constructor(
         // be wiped by the very save that says the page is translated. The page keeps its lines and stops claiming to be
         // finished, which is what puts it in the unfinished pages.
         val notJudged = work != null && work.ambiguous && seams?.plan?.judgedCut(place) == null
-        if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty(), nextPage, notJudged)
+        val record = if (work != null && work.ambiguous) seams?.plan?.judgedRecord(place).orEmpty() else ""
+        if (missing) recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty(), nextPage, notJudged, record)
         val context = contextOf(saved).ifEmpty { prior }
         val carriedFirst = if (carriedPairs.isEmpty()) context else carriedPairs + context
         return PageResult(
@@ -1843,8 +1854,11 @@ class StudioTranslator @Inject constructor(
         below: StudioPage?,
         /** The boundary was never judged: this run did not read the page below it, so no verdict was asked. */
         notJudged: Boolean = false,
+        /** Why the boundary was built, and on what numbers: the row carries the decision, not only its outcome. */
+        record: String = "",
     ) {
-        val why = if (notJudged) SEAM_NOT_JUDGED else SEAM_NOT_READ
+        val base = if (notJudged) SEAM_NOT_JUDGED else SEAM_NOT_READ
+        val why = if (record.isEmpty()) base else "$base ($record)"
         repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, why)))
         repo.getPage(page.id)?.let { latest -> repo.updatePage(latest.copy(stages = latest.stages - StudioStage.TRANSLATED)) }
         // The unit itself, where a list can read it: which two pages, which box, and the line it was meant to carry -

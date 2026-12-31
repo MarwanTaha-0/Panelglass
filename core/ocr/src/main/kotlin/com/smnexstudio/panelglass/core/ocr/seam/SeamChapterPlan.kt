@@ -45,10 +45,21 @@ class SeamChapterPlan(private val work: Map<Int, SeamPageWork>, private val igno
      */
     private val judged = HashMap<Int, Boolean>()
 
-    /** Records the answer for one host page: true when a crossing sits in a balloon the reader found. */
-    fun judge(pageIndex: Int, cut: Boolean) {
-        if (work[pageIndex]?.ambiguous == true) judged[pageIndex] = cut
+    /** Why each judged boundary was judged the way it was: the reason, the count and the detector's own numbers. */
+    private val records = HashMap<Int, String>()
+
+    /**
+     * Records the answer for one host page: true when a crossing sits in a balloon the reader found, and the record of
+     * why and on what numbers, so a row can carry the decision rather than only its outcome.
+     */
+    fun judge(pageIndex: Int, cut: Boolean, record: String = "") {
+        if (work[pageIndex]?.ambiguous != true) return
+        judged[pageIndex] = cut
+        if (record.isNotEmpty()) records[pageIndex] = record
     }
+
+    /** What the verdict was made on, for the page that hosts the unit; empty when nothing was recorded. */
+    fun judgedRecord(pageIndex: Int): String = records[pageIndex].orEmpty()
 
     /** The answer for one host page, or null when its boundary was never judged. */
     fun judgedCut(pageIndex: Int): Boolean? = judged[pageIndex]
