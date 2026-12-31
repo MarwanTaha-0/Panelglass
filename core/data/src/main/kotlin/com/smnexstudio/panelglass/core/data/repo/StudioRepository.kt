@@ -245,6 +245,9 @@ class StudioRepository @Inject constructor(
     /** One unit's row, as the page that hosts it and its own id name it. */
     suspend fun seamRow(hostPageId: Long, unitId: String): SeamRow? = seamDao.unit(hostPageId, unitId)
 
+    /** The units that touch one page, as rows: what the export checks a layer file found beside the page against. */
+    suspend fun seamRows(pageId: Long): List<SeamRow> = seamDao.forPages(listOf(pageId))
+
     /**
      * The unit has a line now: its failure and its count are forgotten, and it is not an unfinished item any more.
      *

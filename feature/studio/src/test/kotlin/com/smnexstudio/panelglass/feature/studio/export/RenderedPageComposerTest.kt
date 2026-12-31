@@ -143,14 +143,11 @@ class RenderedPageComposerTest {
      */
     @Test fun aUnitIsDrawnWithoutMovingThePage() = runBlocking<Unit> {
         for (scale in listOf(1f, 0.5f)) {
-            val page = page(w = 1200, h = 2400, cleanScale = scale)
-            val plain = ByteArrayOutputStream().also {
-                composer().write(page, Lang.EN, it, PageQuality.PNG, ExportContent.TRANSLATED)
-            }.toByteArray()
-            SeamLayers(repo.files).write(page.file, unit(Lang.EN))
-            val withUnit = ByteArrayOutputStream().also {
-                composer().write(page, Lang.EN, it, PageQuality.PNG, ExportContent.TRANSLATED)
-            }.toByteArray()
+            val (page, below) = pair(w = 1200, h = 2400, cleanScale = scale)
+            val plain = written(page)
+            // A stored line is a row and two files: the export draws what the app knows about, not what a directory holds.
+            repo.saveSeam(page, below, unit(Lang.EN))
+            val withUnit = written(page)
             assertEquals("at $scale the page keeps its own size", 1200 to 2400, sizeOf(withUnit))
             assertFalse("at $scale the unit is on the page", plain.contentEquals(withUnit))
             // The page above the join draws the rows up to the seam at its bottom edge: the art under the strip is not
@@ -169,19 +166,38 @@ class RenderedPageComposerTest {
 
     /** A line translated into another language is not the line this export asked for, so the page goes out as it is. */
     @Test fun aUnitForAnotherLanguageIsNotDrawn() = runBlocking<Unit> {
-        val page = page(w = 600, h = 800, cleanScale = 1f)
-        val plain = ByteArrayOutputStream().also {
-            composer().write(page, Lang.EN, it, PageQuality.PNG, ExportContent.TRANSLATED)
-        }.toByteArray()
-        SeamLayers(repo.files).write(page.file, unit(Lang.AR))
-        val exported = ByteArrayOutputStream().also {
-            composer().write(page, Lang.EN, it, PageQuality.PNG, ExportContent.TRANSLATED)
-        }.toByteArray()
+        val (page, below) = pair(w = 600, h = 800)
+        val plain = written(page)
+        repo.saveSeam(page, below, unit(Lang.AR))
+        val exported = written(page)
         assertTrue("the page is the page it would have been", plain.contentEquals(exported))
     }
 
+    /**
+     * A layer file with no row behind it is not a unit, and it is not drawn.
+     *
+     * A file can outlive its row: the partner page deleted, the row pruned, the unit accepted. Drawn anyway, the page
+     * carried a line the app knew nothing about - not in the export's record, not in the unfinished list, and with
+     * nothing to press to answer or remove it.
+     */
+    @Test fun aLayerWithNoRowIsNotDrawn() = runBlocking<Unit> {
+        val (page, _) = pair(w = 600, h = 800)
+        val plain = written(page)
+        SeamLayers(repo.files).write(page.file, unit(Lang.EN))
+        assertTrue("a file is not a unit", plain.contentEquals(written(page)))
+    }
+
+    /** An accepted unit is answered: the page goes out without the line drawn across its join. */
+    @Test fun anAcceptedUnitIsNotDrawn() = runBlocking<Unit> {
+        val (page, below) = pair(w = 600, h = 800)
+        val plain = written(page)
+        repo.saveSeam(page, below, unit(Lang.EN))
+        repo.acceptSeam(repo.seamRows(page.id).single().id)
+        assertTrue("an accepted unit is not this export's line", plain.contentEquals(written(page)))
+    }
+
     /** A chapter of two pages, both inside the pixel budget, each with a clean layer at its own size. */
-    private suspend fun pair(w: Int, h: Int): Pair<StudioPage, StudioPage> {
+    private suspend fun pair(w: Int, h: Int, cleanScale: Float = 1f): Pair<StudioPage, StudioPage> {
         val pages = (0..1).map { n ->
             val (rel, dir) = repo.files.newPageDir()
             File(dir, "original.png").writeBytes(png(w, h))
@@ -193,17 +209,20 @@ class RenderedPageComposerTest {
         )
         val (above, below) = repo.pageList(chapterId)
         listOf(above, below).forEach { page ->
-            repo.files.file(StudioFiles.layer(page.file, StudioFiles.CLEAN)).writeBytes(png(w, h))
+            repo.files.file(StudioFiles.layer(page.file, StudioFiles.CLEAN))
+                .writeBytes(png((w * cleanScale).toInt(), (h * cleanScale).toInt()))
             repo.markCleanIfSfxUnchanged(page.id, emptySet())
         }
         return repo.getPage(above.id)!! to repo.getPage(below.id)!!
     }
 
-    private suspend fun written(page: StudioPage): Bitmap {
+    private suspend fun written(page: StudioPage): ByteArray {
         val out = ByteArrayOutputStream()
         composer().write(page, Lang.EN, out, PageQuality.PNG, ExportContent.TRANSLATED)
-        return BitmapFactory.decodeByteArray(out.toByteArray(), 0, out.size())
+        return out.toByteArray()
     }
+
+    private fun bitmapOf(bytes: ByteArray): Bitmap = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
 
     /**
      * The line is set once over the join and cut, not lettered again into each page's half.
@@ -220,8 +239,8 @@ class RenderedPageComposerTest {
         )
         repo.saveSeam(above, below, layer)
 
-        val aboveOut = written(above)
-        val belowOut = written(below)
+        val aboveOut = bitmapOf(written(above))
+        val belowOut = bitmapOf(written(below))
         // The same line, lettered once over the whole band: what both pages' rows must come out of.
         val band = Bitmap.createBitmap(600, 200, Bitmap.Config.ARGB_8888)
         StudioRenderer().draw(

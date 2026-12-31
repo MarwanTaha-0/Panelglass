@@ -127,10 +127,17 @@ class RenderedPageComposer @Inject constructor(
      * path draws it in page coordinates and lets the band's own canvas clip it, so the rows land on the band they belong
      * to and on no other.
      */
-    private fun drawSeamLayers(canvas: Canvas, page: StudioPage, pageW: Int, pageH: Int, tgt: Lang) {
+    private suspend fun drawSeamLayers(canvas: Canvas, page: StudioPage, pageW: Int, pageH: Int, tgt: Lang) {
         val layers = SeamLayers(repo.files).read(page.file)
         if (layers.isEmpty()) return
+        // A file is not a unit. A layer left beside a page whose row is gone - its partner page deleted, the row pruned,
+        // the unit accepted - was still drawn, so the page carried a line the app knew nothing about: not in the export's
+        // record, not in the unfinished list, and impossible to answer or remove. The rows are the record; a file is only
+        // how the line is drawn.
+        val units = repo.seamRows(page.id).filter { !it.accepted }.mapTo(HashSet()) { it.unitId }
+        if (units.isEmpty()) return
         for (layer in layers) {
+            if (layer.id !in units) continue
             // A line drawn for another language is not this export's line: the page goes out as it is rather than with
             // a translation the reader did not ask for drawn over it.
             if (layer.tgt.isNotEmpty() && layer.tgt != tgt.code) continue
