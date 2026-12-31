@@ -203,6 +203,22 @@ class StudioRepository @Inject constructor(
         }
     }
 
+    /**
+     * He accepted these pages as they are, so the units they carry are answered with them.
+     *
+     * A unit left waiting on a page he has already decided about is a decision nobody can make: the page will not be
+     * read again, so the unit will never get its line, and the export would carry the join in the source language with
+     * nothing in the unfinished list saying so. Accepting the page is the answer for the unit too.
+     */
+    suspend fun acceptSeamsOnPages(pageIds: Collection<Long>) {
+        if (pageIds.isEmpty()) return
+        val ids = pageIds.toList()
+        val now = System.currentTimeMillis()
+        for (row in seamDao.forPages(ids)) {
+            if (!row.accepted) seamDao.update(row.copy(accepted = true, at = now))
+        }
+    }
+
     /** He answered for one unit: it leaves the unfinished list, and the export draws nothing for it. */
     suspend fun acceptSeam(id: Long) {
         seamDao.row(id)?.let { seamDao.update(it.copy(accepted = true, at = System.currentTimeMillis())) }

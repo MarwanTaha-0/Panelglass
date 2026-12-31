@@ -392,6 +392,7 @@ class MihonViewModel @Inject constructor(
             // A chapter that failed at its write and not at a page has nothing to accept: it is simply run again.
             if (failed.isEmpty()) continue
             settings.ignoreStudioPages(item.chapterId, failed.toSet())
+            repo.acceptSeamsOnPages(failed.toSet())
             settings.dropProblem { problem -> problem.chapterId == item.chapterId || item.chapterId in problem.chapterIds }
         }
         runner.carryOn(retry = stopped.map { item -> item.chapterId })

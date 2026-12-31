@@ -313,6 +313,9 @@ class ChapterViewModel @Inject constructor(
         if (ids.isEmpty()) return
         viewModelScope.launch {
             settings.ignoreStudioPages(chapterId, ids)
+            // The pages he accepted carry their units with them: a unit waiting on a page nobody will read again can
+            // never be answered, and its line would stay in the source language with nothing saying so.
+            repo.acceptSeamsOnPages(ids)
             settings.dropProblem { it.chapterId == chapterId || chapterId in it.chapterIds }
             // A chapter whose run is still going needs no run of its own: the run reads the accepted pages again before
             // it decides how the chapter ended, so the page he just accepted stops being a failed page and the chapter

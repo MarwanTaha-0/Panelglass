@@ -174,7 +174,11 @@ class SeriesFailureActions @Inject constructor(
     suspend fun ignore(failures: SeriesFailures, selected: Set<Long>? = null): Int {
         val wanted = failures.selection(selected ?: failures.pages.mapTo(linkedSetOf()) { it.pageId })
         if (wanted.isEmpty()) return 0
-        wanted.forEach { (chapterId, pageIds) -> settings.ignoreStudioPages(chapterId, pageIds) }
+        wanted.forEach { (chapterId, pageIds) ->
+            settings.ignoreStudioPages(chapterId, pageIds)
+            // A unit on a page he accepted goes with the page: it will never be read again, so it can never be answered.
+            repo.acceptSeamsOnPages(pageIds)
+        }
         val chapters = wanted.keys.toSet()
         settings.dropProblem { it.chapterId in chapters || it.chapterIds.any { id -> id in chapters } }
         val pages = wanted.values.sumOf { it.size }
@@ -208,7 +212,9 @@ class SeriesFailureActions @Inject constructor(
         val chapters = wanted.keys
         val rest = failures.pages.filter { it.chapterId in chapters && it.pageId !in selected }
         rest.groupBy { it.chapterId }.forEach { (chapterId, pages) ->
-            settings.ignoreStudioPages(chapterId, pages.mapTo(linkedSetOf()) { it.pageId })
+            val ids = pages.mapTo(linkedSetOf()) { it.pageId }
+            settings.ignoreStudioPages(chapterId, ids)
+            repo.acceptSeamsOnPages(ids)
         }
         settings.dropProblem { it.chapterId in chapters || it.chapterIds.any { id -> id in chapters } }
         val pages = wanted.values.sumOf { it.size }

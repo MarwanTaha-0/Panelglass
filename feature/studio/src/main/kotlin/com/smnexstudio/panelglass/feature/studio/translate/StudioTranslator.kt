@@ -772,6 +772,9 @@ class StudioTranslator @Inject constructor(
                             break
                         }
                         repo.recordPageFailure(page.id, encode(f))
+                        // The unit the page carries failed with it: without a row the join stays in the source language
+                        // and nothing in the chapter says so.
+                        recordUnitOfFailedPage(page, cfg, seams, place, pages.getOrNull(place + 1), encode(f))
                         publish(ChapterRun(chapterId, RunPhase.FAILED, done, toTranslate, f, failedPages + 1))
                         return
                     }
@@ -790,6 +793,7 @@ class StudioTranslator @Inject constructor(
                         continue
                     }
                     repo.recordPageFailure(page.id, encode(f))
+                    recordUnitOfFailedPage(page, cfg, seams, place, pages.getOrNull(place + 1), encode(f))
                     // A page he has accepted as it is does not count as a failure and does not count towards the run of
                     // failures that stops the chapter: it is the answer he gave, not the engine's behaviour.
                     if (page.id !in ignored) {
@@ -1220,7 +1224,13 @@ class StudioTranslator @Inject constructor(
         // One line per chapter, whatever it found: the units the scan carries, the pages that gave a box up for them,
         // and how many boundaries the ink found under it all. Without the last number a chapter with no seam in it and
         // a scan that sees nothing are the same line.
-        RunLog.add("seam: ${plan.unitCount} unit(s) on ${plan.pageCount} page(s) from ${hits.size} boundary candidate(s)")
+        // The short lines are counted here, with the units: they crossed the join and were refused for being too short to
+        // be a unit of their own, so the chapter's own line says how much of the scan went that way.
+        val short = hits.count { it.ownership.shortLine }
+        RunLog.add(
+            "seam: ${plan.unitCount} unit(s) on ${plan.pageCount} page(s) from ${hits.size} boundary candidate(s), " +
+                "$short short line(s) left on their pages",
+        )
         if (plan.isEmpty) return null
         val hostsOf = HashMap<Int, MutableSet<Int>>()
         for (hit in usable) {
@@ -1484,6 +1494,28 @@ class StudioTranslator @Inject constructor(
      * The page keeps the lines it has and stops claiming to be finished, so it goes into the run's unfinished pages,
      * where retrying it asks for the unit again and accepting it leaves the page as it is.
      */
+    /**
+     * A page that failed as a whole takes the unit it carries with it.
+     *
+     * The reply failed before anything was stored, so the unit has neither a layer nor a row: nothing in the chapter
+     * would ever say the join is still in the source language, and a page he then accepted would leave it there with no
+     * entry in the unfinished list. The row records it as unfinished with the page's own reason, so it can be retried or
+     * accepted on its own.
+     */
+    private suspend fun recordUnitOfFailedPage(
+        page: StudioPage, cfg: TranslateConfig, seams: ChapterSeams?, place: Int, below: StudioPage?, reason: String,
+    ) {
+        if (seams == null || below == null || place < 0) return
+        val work = seams.plan.workFor(place) ?: return
+        val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
+        runCatching {
+            repo.recordSeamFailure(
+                page, below, id, reason, null, work.tight,
+                work.band.width, work.band.rows, work.band.seamRowInBand, work.band.abovePageHeight,
+            )
+        }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be recorded (${it.javaClass.simpleName})") }
+    }
+
     private suspend fun recordUnitMissing(
         page: StudioPage, cfg: TranslateConfig, unit: SeamPageWork?, unitId: String, sourceText: String,
     ) {
