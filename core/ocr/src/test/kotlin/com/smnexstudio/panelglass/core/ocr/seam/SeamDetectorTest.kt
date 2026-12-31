@@ -318,31 +318,150 @@ class SeamDetectorTest {
         )
     }
 
+    /** A footprint as C3 builds it: one weight per column, and only the columns in [cols] carry any ink. */
+    private fun footprint(vararg cols: IntRange, width: Int = 260, weight: Int = 2): IntArray =
+        IntArray(width) { x -> if (cols.any { x in it }) weight else 0 }
+
+    private fun share(a: IntArray, b: IntArray): Float =
+        SeamDetector.footprintShare(a, b, config.footprintTolerancePx)
+
     /**
-     * The footprint share is the real overlap, and the tolerance shifts the spans rather than adding overlap of its own.
+     * The footprint share is the real overlap, and the tolerance shifts the footprints rather than adding overlap of its
+     * own.
      *
      * Two footprints that continue one another pass; two that sit ten pixels apart with four columns in common - a
      * glyph's tail and the next glyph's shoulder - do not, whatever the tolerance is.
      */
     @Test
     fun theFootprintShareIsTheRealOverlap() {
-        val above = (0..29).toList().toIntArray()
-        val continuing = (2..31).toList().toIntArray()
-        val apart = (26..55).toList().toIntArray()
-        val tolerance = config.footprintTolerancePx
+        val above = footprint(0..29)
+        val continuing = footprint(2..31)
+        val apart = footprint(26..55)
 
+        assertTrue(share(above, continuing) >= config.minFootprintOverlap, "a continuation is one footprint: ${share(above, continuing)}")
+        assertTrue(share(above, apart) < config.minFootprintOverlap, "four columns of thirty is not a footprint: ${share(above, apart)}")
         assertTrue(
-            SeamDetector.footprintShare(above, continuing, tolerance) >= config.minFootprintOverlap,
-            "a continuation is one footprint: ${SeamDetector.footprintShare(above, continuing, tolerance)}",
-        )
-        assertTrue(
-            SeamDetector.footprintShare(above, apart, tolerance) < config.minFootprintOverlap,
-            "four columns of thirty is not a footprint: ${SeamDetector.footprintShare(above, apart, tolerance)}",
-        )
-        assertTrue(
-            SeamDetector.footprintShare(intArrayOf(0, 29), intArrayOf(14, 15), tolerance) < config.minFootprintOverlap,
+            share(footprint(0..0, 29..29), footprint(14..15)) < config.minFootprintOverlap,
             "the same span and nothing in common is not a footprint",
         )
+    }
+
+    /**
+     * One pair of footprints is one number, whichever way round the caller passes them.
+     *
+     * The wider side measured against the narrower one and divided by the narrower one's count scored eleven matched
+     * columns of two at 5.5 and passed as 1.0, while the same pair the other way round scored 0.5: the share is of the
+     * side that was measured, so the measured side cannot be the caller's first argument.
+     */
+    @Test
+    fun theFootprintShareIsOneNumberForOnePair() {
+        val wide = footprint(0..99)
+        val sparse = footprint(0..0, 200..200)
+        assertEquals(0.5f, share(wide, sparse), 0.0001f, "two of four columns in reach is half")
+        assertEquals(0.5f, share(sparse, wide), 0.0001f, "the same pair the other way round is the same half")
+        assertEquals(share(wide, sparse), share(sparse, wide), 0.0001f, "the wider side first is the same number")
+
+        val narrow = footprint(0..9)
+        val same = footprint(0..9)
+        assertEquals(1f, share(narrow, same), 0.0001f, "one footprint over itself is all of it")
+        assertEquals(share(narrow, same), share(same, narrow), 0.0001f, "and the same either way round")
+    }
+
+    /**
+     * A column's weight is the number of rows that carry ink in it, so one pixel does not stand in for two rows.
+     *
+     * A footprint made of columns that touch one row each and one made of columns filled in both rows cover the same
+     * columns: measured by columns they are the same footprint, and by weight the thin one is half of it.
+     */
+    @Test
+    fun aColumnWithOnePixelIsHalfAColumn() {
+        val thin = footprint(0..29, weight = 1)
+        val full = footprint(0..29, weight = 2)
+        val thinAgainst = share(thin, footprint(40..70))
+        assertTrue(thinAgainst < config.minFootprintOverlap, "a thin footprint beside another one: $thinAgainst")
+        assertEquals(1f, share(thin, full), 0.0001f, "the thin footprint sits inside the full one")
+        assertEquals(1f, share(full, thin), 0.0001f, "and the full one covers the thin one")
+    }
+
+    /**
+     * A hatch over a block is measured from the hatch, which is the side with less ink, so every one of its columns
+     * lands on the block and the block's own gaps are never asked about.
+     *
+     * This pins the number the specified formula gives, not the number one would want: a hatch every twenty columns and
+     * one every forty both score 1.0 against a block over the same range. The direction that would answer 0.26 - the
+     * block measured against the hatch - is not measured at all.
+     */
+    @Test
+    fun aHatchOverABlockIsMeasuredFromTheHatch() {
+        val block = footprint(0..200)
+        val everyTwenty = footprint(0..0, 20..20, 40..40, 60..60, 80..80, 100..100, 120..120, 140..140, 160..160, 180..180, 200..200)
+        val everyForty = footprint(0..0, 40..40, 80..80, 120..120, 160..160, 200..200)
+        assertEquals(1f, share(everyTwenty, block), 0.0001f, "a hatch every twenty columns over a block")
+        assertEquals(1f, share(everyForty, block), 0.0001f, "a hatch every forty columns over a block")
+        assertEquals(share(everyForty, block), share(block, everyForty), 0.0001f, "the same number either way round")
+    }
+
+    /**
+     * A stroke that slides a few columns across the boundary is still one stroke.
+     *
+     * A letter's stroke drawn at a slant enters the page above at one column and leaves the page below a few columns
+     * over: at about three pixels a row that is six columns across the seam, inside the tolerance, and it is one cut.
+     */
+    @Test
+    fun aSlantedStrokeCutByTheBoundaryIsOneCut() {
+        val w = 200
+        val above = strip(w).also { it.stroke(w, 62..63, 60, 120) }
+        val below = strip(w).also { it.stroke(w, 0..1, 66, 126) }
+        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, lines = oneLine)
+        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "a slanted stroke still crosses: ${verdict.reason}")
+    }
+
+    /**
+     * A hollow shape whose two halves are different walls is still one shape.
+     *
+     * 018-019 is this: lettering drawn as an outline, and the outline below the join sits a few columns inside the one
+     * above it. Read as a span it passed; read as columns it has to pass for the right reason, which is that the two
+     * halves are the same drawing a few columns apart.
+     */
+    @Test
+    fun aHollowShapeWithDifferentWallsOnEachSideIsOneShape() {
+        val w = 200
+        val above = strip(w).also {
+            it.stroke(w, 62..63, 40, 70)
+            it.stroke(w, 62..63, 130, 160)
+        }
+        val below = strip(w).also {
+            it.stroke(w, 0..1, 43, 73)
+            it.stroke(w, 0..1, 127, 157)
+        }
+        val verdict = SeamDetector.compare(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config, lines = oneLine)
+        println("hollow shape: ${SeamDetector.seamCandidates(EdgeImage(w, 64, above), EdgeImage(w, 64, below), config)}")
+        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "the same outline a few columns in: ${verdict.reason}")
+    }
+
+    /**
+     * Two blocks on different columns joined across the seam are not one element.
+     *
+     * The bridge is one component and it does cross, so the ink floor alone would carry it. The answer is clean
+     * whichever condition gets there first - C1 sees two spans that touch at one column, C3 sees two footprints on
+     * different columns - and the candidates printed here are the numbers behind it.
+     */
+    @Test
+    fun aBridgeWhoseHalvesSitOnDifferentColumnsIsNotASeam() {
+        val w = 200
+        val above = strip(w).also {
+            it.stroke(w, 62..63, 20, 60)
+            it.stroke(w, 63..63, 60, 101)
+        }
+        val below = strip(w).also {
+            it.stroke(w, 0..1, 140, 180)
+            it.stroke(w, 0..0, 100, 140)
+        }
+        val top = EdgeImage(w, 64, above)
+        val bottom = EdgeImage(w, 64, below)
+        val verdict = SeamDetector.compare(top, bottom, config, lines = oneLine)
+        println("bridge: ${SeamDetector.seamCandidates(top, bottom, config)}")
+        assertEquals(SeamVerdict.Kind.CLEAN, verdict.kind, "two blocks on different columns: ${verdict.reason}")
     }
 
     /** A mark that stops above the boundary is that page's own: nothing crosses. */

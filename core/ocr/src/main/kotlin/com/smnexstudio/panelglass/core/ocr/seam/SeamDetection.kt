@@ -252,14 +252,9 @@ object SeamDetector {
         if (kotlin.math.abs(above.width - below.width) > config.widthTolerancePx) {
             return SeamVerdict.skipped("widths differ: ${above.width} and ${below.width}")
         }
-        val width = above.width
         val seam = above.height
-        val rows = above.height + below.height
-        val top = (seam - config.bandRows).coerceAtLeast(0)
-        val bottom = (seam + config.bandRows).coerceAtMost(rows)
-        if (bottom - top < 2) return SeamVerdict.skipped("band holds no rows")
-
-        val band = Band(mask(above, below, top, bottom, config), width, top, bottom - top, config.spanEdgeTrim)
+        val band = bandOf(above, below, config)
+        if (band.rows < 2) return SeamVerdict.skipped("band holds no rows")
 
         // C1: ink on both boundary rows, and the two rows' ink in one band.
         val inkAbove = band.ink(seam - 1) ?: return SeamVerdict.clean("c1: no ink on row ${seam - 1}")
@@ -279,23 +274,9 @@ object SeamDetector {
 
         // C3: the components that continue across the seam.
         val (components, labels) = band.components()
-        val crossings = ArrayList<SeamCrossing>()
-        for (index in components.indices) {
-            val comp = components[index]
-            // A component that reaches both page edges is a band, not an element: the join itself or a panel edge.
-            if (reachesBothEdges(comp.rect, width, config.pageEdgeMarginPx)) continue
-            val up = columns(labels, comp, seam - config.continuationRows until seam)
-            val down = columns(labels, comp, seam until seam + config.continuationRows)
-            // Ink, counted as ink: the floor is a number of pixels, and the columns were what was counted here. A stroke
-            // nine columns wide with eighteen pixels in it failed a floor of ten, while ten columns in a single row
-            // passed - the one case the floor exists for and the one it was letting through, the wrong way round.
-            val upInk = ink(labels, comp, seam - config.continuationRows until seam)
-            val downInk = ink(labels, comp, seam until seam + config.continuationRows)
-            if (upInk < config.minContinuationPx || downInk < config.minContinuationPx) continue
-            val overlap = footprintShare(up, down, config.footprintTolerancePx)
-            if (overlap < config.minFootprintOverlap) continue
-            crossings += SeamCrossing(comp.rect, comp.area, upInk, downInk, overlap)
-        }
+        val crossings = candidates(band, components, labels, seam, config)
+            .filter { it.inkAbove >= config.minContinuationPx && it.inkBelow >= config.minContinuationPx }
+            .filter { it.footprintOverlap >= config.minFootprintOverlap }
 
         if (crossings.isEmpty()) return SeamVerdict.clean("c3: ${components.size} components in the band, none continues")
 
@@ -440,6 +421,19 @@ object SeamDetector {
     }
 
     /**
+     * What C3 measures on one pair, before either floor: every component that reaches the seam.
+     *
+     * The verdict answers cut or clean; this answers how far from the line each component was. The fixture test prints it,
+     * so a change to the measure is read as the number it moved.
+     */
+    internal fun seamCandidates(above: EdgeImage, below: EdgeImage, config: SeamConfig): List<SeamCrossing> {
+        if (!config.isSet || kotlin.math.abs(above.width - below.width) > config.widthTolerancePx) return emptyList()
+        val band = bandOf(above, below, config)
+        val (components, labels) = band.components()
+        return candidates(band, components, labels, above.height, config)
+    }
+
+    /**
      * One column of the joined strip, in the page that owns that row.
      *
      * The column is clamped to the image it reads: two pages may differ in width by the tolerance, and an unclamped
@@ -481,18 +475,56 @@ object SeamDetector {
         return (num / kotlin.math.sqrt(da * db)).toFloat()
     }
 
-    /** The columns one component owns inside [rows]. */
-    private fun columns(labels: IntArray, comp: Comp, rows: IntRange): IntArray {
-        val width = comp.widthOfBand
-        val cols = sortedSetOf<Int>()
+    /**
+     * One component's footprint inside [rows]: a weight per column, the number of those rows that carry its ink in it.
+     *
+     * The weight is what keeps a column with a single pixel from standing in for a column filled in both rows, and it is
+     * counted per row rather than over their union: a stroke that stops at the last row above the seam has a footprint
+     * in that row alone and must not look like one that reaches the seam.
+     */
+    private fun weights(labels: IntArray, comp: Comp, rows: IntRange, width: Int): IntArray {
+        val out = IntArray(width)
         for (y in rows) {
             // The labels are band-local, so the row is shifted by the band's own top, not by the component's.
             val local = y - comp.bandTop
             if (local < comp.firstBandRow || local > comp.lastBandRow) continue
             val base = local * width
-            for (x in 0 until width) if (labels[base + x] == comp.index) cols += x
+            for (x in 0 until width) if (labels[base + x] == comp.index) out[x]++
         }
-        return cols.toIntArray()
+        return out
+    }
+
+    /**
+     * Every component that reaches the seam, with what C3 measures about it, before either floor is applied.
+     *
+     * `compare` keeps the ones that pass both floors. The fixture test reads this list, so a change to the measure can be
+     * reported as the number it moved rather than only as a verdict that flipped.
+     */
+    private fun candidates(
+        band: Band,
+        components: List<Comp>,
+        labels: IntArray,
+        seam: Int,
+        config: SeamConfig,
+    ): List<SeamCrossing> {
+        val width = band.width
+        val rows = config.continuationRows
+        val out = ArrayList<SeamCrossing>(components.size)
+        for (comp in components) {
+            // A component that reaches both page edges is a band, not an element: the join itself or a panel edge.
+            if (reachesBothEdges(comp.rect, width, config.pageEdgeMarginPx)) continue
+            val up = weights(labels, comp, seam - rows until seam, width)
+            val down = weights(labels, comp, seam until seam + rows, width)
+            // Ink, counted as ink: the floor is a number of pixels, and the columns were what was counted here. A stroke
+            // nine columns wide with eighteen pixels in it failed a floor of ten, while ten columns in a single row
+            // passed - the one case the floor exists for and the one it was letting through, the wrong way round.
+            val upInk = up.sum()
+            val downInk = down.sum()
+            // No ink on one side is no crossing, whatever the floors say: nothing of this component is on that page.
+            if (upInk == 0 || downInk == 0) continue
+            out += SeamCrossing(comp.rect, comp.area, upInk, downInk, footprintShare(up, down, config.footprintTolerancePx))
+        }
+        return out
     }
 
     /**
@@ -505,25 +537,6 @@ object SeamDetector {
      */
     internal fun reachesBothEdges(rect: IntRect, width: Int, margin: Int): Boolean =
         rect.left <= margin && rect.right >= width - margin
-
-    /**
-     * How many of the component's own pixels sit in [rows]: the ink the continuation floor is about.
-     *
-     * [columns] answers a different question - which columns the component touches - and counting those as ink let a
-     * single row of ten columns pass a floor of ten while a solid stroke narrower than the floor failed it.
-     */
-    private fun ink(labels: IntArray, comp: Comp, rows: IntRange): Int {
-        val width = comp.widthOfBand
-        var count = 0
-        for (y in rows) {
-            // The labels are band-local, so the row is shifted by the band's own top, not by the component's.
-            val local = y - comp.bandTop
-            if (local < comp.firstBandRow || local > comp.lastBandRow) continue
-            val base = local * width
-            for (x in 0 until width) if (labels[base + x] == comp.index) count++
-        }
-        return count
-    }
 
     /** The share of the shorter ink span that the two rows have in common: whether they sit in one band. */
     private fun spanOverlap(a: InkRow, b: InkRow): Float {
@@ -538,33 +551,53 @@ object SeamDetector {
     private fun overlaps(a: IntRect, b: IntRect): Boolean =
         a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom
 
-    /** Share of [from]'s columns that land within [tolerance] of a column of [to]. */
     /**
      * How much of the two column footprints is one footprint: the real overlap, with the tolerance as a shift allowance.
      *
-     * The columns themselves are compared, each one against the other footprint's ink within half the tolerance - the
-     * pixel or two a cut can put between the two halves of one glyph - and the share is taken of the shorter footprint.
+     * Both footprints are per-column weights, the number of the two rows that carry ink in each column, so a column with
+     * a single pixel is not a column filled in both rows. A column of the measured side counts when the other side has
+     * ink within half the tolerance of it.
      *
      * A span cannot answer this: columns {0, 29} and {14, 15} have the same span and nothing in common. Nor is the
      * tolerance overlap of its own: added to the intersection it was, and footprints of 0..29 and 26..55 - four columns
      * of thirty, thirteen percent - read 0.8 and passed.
      */
     internal fun footprintShare(a: IntArray, b: IntArray, tolerance: Int): Float {
-        if (a.isEmpty() || b.isEmpty()) return 0f
         val pad = (tolerance / 2).coerceAtLeast(0)
-        val shorter = minOf(a.size, b.size)
-        if (shorter <= 0) return 0f
-        // Each of the shorter footprint's columns counts when the other footprint has ink within the tolerance of it:
-        // the two halves of one glyph sit on the same columns, a pixel or two apart across the cut. A span cannot answer
-        // this - columns {0, 29} and {14, 15} fill the same span and share nothing - and neither can one global shift,
-        // because the halves of a big glyph are the same drawing with small differences from column to column.
-        val reach = BooleanArray((maxOf(a.max(), b.max()) + pad + 2).coerceAtLeast(1))
-        for (x in b) {
+        val totalA = a.sum()
+        val totalB = b.sum()
+        if (totalA <= 0 || totalB <= 0) return 0f
+        // The side with less ink is the one measured, and never the caller's first argument: measuring the wider side and
+        // dividing by the narrower one's count scored eleven matched columns of two at 5.5, passed as 1.0, and scored 0.5
+        // the same pair the other way round. The share is of the side it measured, so the answer cannot depend on order.
+        return when {
+            totalA < totalB -> shareOf(a, b, pad)
+            totalB < totalA -> shareOf(b, a, pad)
+            // Equal ink on both sides, where the two directions can still disagree: the smaller of them is the answer.
+            else -> minOf(shareOf(a, b, pad), shareOf(b, a, pad))
+        }
+    }
+
+    /**
+     * The share of [small]'s weight whose columns have ink in [large] within [pad] columns.
+     *
+     * Each of the small side's columns counts when the other side has ink within the tolerance of it: the two halves of
+     * one glyph sit on the same columns, a pixel or two apart across the cut. A span cannot answer this - columns {0, 29}
+     * and {14, 15} fill the same span and share nothing - and neither can one shift for the whole footprint, because the
+     * halves of a big glyph are the same drawing with small differences from column to column.
+     */
+    private fun shareOf(small: IntArray, large: IntArray, pad: Int): Float {
+        var total = 0
+        for (w in small) total += w
+        if (total <= 0) return 0f
+        val reach = BooleanArray((maxOf(small.size, large.size) + pad + 2).coerceAtLeast(1))
+        for (x in large.indices) {
+            if (large[x] <= 0) continue
             for (i in (x - pad).coerceAtLeast(0)..(x + pad).coerceAtMost(reach.size - 1)) reach[i] = true
         }
         var hit = 0
-        for (x in a) if (x in reach.indices && reach[x]) hit++
-        return (hit.toFloat() / shorter).coerceAtMost(1f)
+        for (x in small.indices) if (small[x] > 0 && reach[x]) hit += small[x]
+        return (hit.toFloat() / total.toFloat()).coerceAtMost(1f)
     }
 
     /** The band's own rows, so nothing outside it is ever looked at or kept. */
@@ -658,7 +691,6 @@ object SeamDetector {
                     bandTop = top,
                     firstBandRow = firstRow,
                     lastBandRow = lastRow,
-                    widthOfBand = width,
                 )
             }
             return out to labels
@@ -677,7 +709,6 @@ object SeamDetector {
         val bandTop: Int,
         val firstBandRow: Int,
         val lastBandRow: Int,
-        val widthOfBand: Int,
     )
 }
 

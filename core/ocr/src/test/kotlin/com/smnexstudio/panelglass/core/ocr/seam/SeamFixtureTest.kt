@@ -31,6 +31,9 @@ class SeamFixtureTest {
         val elapsed = System.currentTimeMillis() - started
         val art = SeamDetector.compare(strip(above), strip(below), config, lines = SeamLineMapper.NONE)
         println("seam $above -> $below: ${verdict.kind} ${elapsed}ms lines=${verdict.crossings} no-line=${art.kind}")
+        // What C3 measured, before either floor: the number a change to the measure moves, not only the verdict it flips.
+        val measured = SeamDetector.seamCandidates(strip(above), strip(below), config)
+        println("  c3 measured $above -> $below: ${measured.map { "cols=${it.rect} ink=${it.inkAbove}/${it.inkBelow} share=${it.footprintOverlap}" }}")
         // The same pixels, only the lines changed: with no line the crossing ink is art, which is still a seam but
         // carries no text element.
         if (art.kind != SeamVerdict.Kind.CLEAN) {
