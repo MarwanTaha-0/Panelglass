@@ -168,17 +168,6 @@ data class SeamVerdict(
     /** Every component that continued across the seam, whether or not a line was mapped to it. */
     val components: List<SeamCrossing> = emptyList(),
 ) {
-    /**
-     * The band's ink, as the mask the verdict was decided on, and the band's own rows.
-     *
-     * Carried so the ownership pass can clip a line's box to the ink that is actually there without segmenting the band
-     * a second time - the mask exists for the length of one comparison and is the same picture the crossing was read
-     * from. It is set on a cut only, and it is deliberately outside the constructor: two verdicts are equal when they
-     * decided the same thing, not when they happen to hold the same bytes.
-     */
-    internal var bandMask: BooleanArray? = null
-    internal var bandTop: Int = 0
-    internal var bandRows: Int = 0
     enum class Kind {
         /** Nothing crosses the seam: the two pages are separate. */
         CLEAN,
@@ -287,14 +276,6 @@ object SeamDetector {
             )
         }
         val band = Band(bands.mask(), bands.width, bands.top, bands.rows, config.spanEdgeTrim)
-        // The band's ink rides on the cut verdict, so the pass that decides ownership clips a line's box to it instead
-        // of building the same mask again.
-        fun cut(verdict: SeamVerdict): SeamVerdict {
-            verdict.bandMask = band.mask
-            verdict.bandTop = band.top
-            verdict.bandRows = band.rows
-            return verdict
-        }
 
         // C1: ink on both boundary rows, and the two rows' ink in one band.
         val inkAbove = band.ink(seam - 1) ?: return SeamVerdict.clean("c1: nothing crosses row ${seam - 1}")
@@ -331,12 +312,10 @@ object SeamDetector {
         // Reporting it as clean would drop every art cut, and art cuts are 58 of the 84 cut boundaries in the
         // 140-boundary validation.
         if (crossingLines.isEmpty()) {
-            return cut(
-                SeamVerdict(
-                    SeamVerdict.Kind.CUT,
-                    reason = "art only: ${crossings.size} components cross the seam, no text line does",
-                    components = crossings,
-                ),
+            return SeamVerdict(
+                SeamVerdict.Kind.CUT,
+                reason = "art only: ${crossings.size} components cross the seam, no text line does",
+                components = crossings,
             )
         }
 
@@ -359,7 +338,7 @@ object SeamDetector {
                 reason = "${crossingLines.size} lines cross the seam: ${crossingLines.joinToString { "x${it.left}..${it.right}" }}",
                 components = crossings,
             )
-            else -> cut(SeamVerdict(SeamVerdict.Kind.CUT, crossingLines, components = crossings))
+            else -> SeamVerdict(SeamVerdict.Kind.CUT, crossingLines, components = crossings)
         }
     }
 
@@ -1029,31 +1008,6 @@ object SeamDetector {
                 last = trimmedLast
             }
             return InkRow(first, last, count)
-        }
-
-        /**
-         * The band rows that carry ink in [columns], as one range, or null when none of them does.
-         *
-         * Used to clip a text line's box to the ink inside it: the detector's box carries a few pixels of slack around
-         * the glyphs, and the question the seam asks is where the ink is, not where the box was drawn.
-         */
-        fun inkRowsIn(columns: IntRange): IntRange? {
-            val from = columns.first.coerceIn(0, width - 1)
-            val to = columns.last.coerceIn(from, width - 1)
-            var first = -1
-            var last = -1
-            for (y in 0 until rows) {
-                val base = y * width
-                var hit = false
-                for (x in from..to) {
-                    if (mask[base + x]) { hit = true; break }
-                }
-                if (hit) {
-                    if (first < 0) first = y
-                    last = y
-                }
-            }
-            return if (first < 0) null else first..last
         }
 
         /** Eight-connected marks in the band, each with its box, area and the rows it reaches, plus their labels. */

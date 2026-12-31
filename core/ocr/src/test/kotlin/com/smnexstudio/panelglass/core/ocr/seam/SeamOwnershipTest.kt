@@ -88,11 +88,12 @@ class SeamOwnershipTest {
     /**
      * The 377 72-73 shape: pale speed lines that cross the join, and no lettering anywhere.
      *
-     * That boundary is the detector's one false positive in 140, and this is why it is harmless: with no text line on
-     * it, ownership produces no unit, so the page is left exactly as it is today.
+     * The boundary owns a unit all the same, and the unit is the crossing itself with no line: a drawing cut by the
+     * join is a mark cut in two, and the unit is what erases the join on both pages. It carries no text, so it is never
+     * sent and never drawn.
      */
     @Test
-    fun aSeamWithNoTextLineProducesNoUnit() {
+    fun aSeamWithNoTextLineOwnsTheCrossing() {
         val w = 200
         val above = EdgeImage(w, 64, strip(w).also { it.stroke(w, 40..63, 60, 80, value = 200) })
         val below = EdgeImage(w, 64, strip(w).also { it.stroke(w, 0..20, 60, 80, value = 200) })
@@ -101,8 +102,10 @@ class SeamOwnershipTest {
         assertTrue(verdict.crossings.isEmpty(), "and they carry no line")
         val pages = SeamPage(File("/tmp/377-072.png"), w, 1000, "072") to SeamPage(File("/tmp/377-073.png"), w, 1000, "073")
         val result = SeamOwnership.decide(SeamCandidate(pages.first, pages.second, verdict), above, below, own, source())
-        assertNull(result.unit, "no text line means no unit: ${result.reason}")
-        assertTrue(result.reason.contains("art"), result.reason)
+        val unit = result.unit
+        assertNotNull(unit, "no text line still owns the crossing: ${result.reason}")
+        assertEquals(SeamUnitSource.CROSSING, unit!!.source)
+        assertTrue(unit.line.top <= 63 && unit.line.bottom >= 64, "the unit's box is the ink: ${unit.line}")
     }
 
     @Test
@@ -215,17 +218,21 @@ class SeamOwnershipTest {
     /**
      * A descender: the box stops well above the seam and the line's ink hangs below it.
      *
-     * A tail is a mark on the page it hangs on, not text the next page is missing. The line is wholly on one page, so it
-     * owns nothing and the two pages keep their boxes as ordinary bubbles - building a unit for it would put a
-     * translation of a line that is entirely on the upper page over the lower one.
+     * The line owns the boundary, and the unit's box covers the line and the ink under it - a crop of the text alone
+     * would leave the tail outside the picture the unit is cropped from.
      */
     @Test
-    fun aTailUnderItsBoxOwnsNothing() {
+    fun aTailUnderItsBoxIsCarriedWithTheBox() {
         val (above, below, candidate) = crossingSeam()
         val wellAbove = IntRect(85, 30, 125, 58)
         val result = SeamOwnership.decide(candidate, above, below, own, source(wellAbove))
-        assertNull(result.unit, "a tail under a box that stops short owns nothing: ${result.reason}")
-        assertTrue(result.reason.contains("art"), result.reason)
+        val unit = result.unit
+        assertNotNull(unit, "the line on the ink owns the boundary: ${result.reason}")
+        assertEquals(SeamUnitSource.LINE_BOX, unit!!.source)
+        assertEquals(85, unit.line.left)
+        assertEquals(125, unit.line.right)
+        assertEquals(30, unit.line.top, "the box keeps the line's own top")
+        assertTrue(unit.line.bottom >= 64, "and reaches past the seam to the ink: ${unit.line}")
     }
 
     /** Sound effects are artwork unless they are carried, whatever the missed-text pass found. */

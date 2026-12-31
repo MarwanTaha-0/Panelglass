@@ -25,13 +25,10 @@ interface SeamTextSource {
  * [SeamConfig] makes the detector answer nothing. It is a flag of its own rather than a reading of the numbers below,
  * because a rule with no numbers left in it would otherwise read as "unset" and stop the whole pass in silence.
  *
- * [seamMarginPx] is deliberately zero and stays in the config as a stated zero: a line owns the seam only when its own
- * ink crosses the row, so any allowance would hand the seam to a line that stops short of it - the tail case the rule
- * exists to refuse. [sfxUnits] whether crossing sound-effect lettering is carried at all.
+ * [sfxUnits] whether crossing sound-effect lettering is carried at all.
  */
 data class SeamOwnershipConfig(
     val enabled: Boolean = false,
-    val seamMarginPx: Int = 0,
     val sfxUnits: Boolean = false,
 ) {
     val isSet: Boolean get() = enabled
@@ -48,6 +45,9 @@ data class SeamOwnershipConfig(
 enum class SeamUnitSource {
     /** A text line's box reaches the seam row. */
     LINE_BOX,
+
+    /** No text line sits on the ink: the unit is the crossing itself, carried as the drawing it is. */
+    CROSSING,
 
     /** Two recognised lines sit against the row on either side: the text itself is split. */
     SPLIT_TEXT,
@@ -74,36 +74,42 @@ data class SeamOwnershipResult(val unit: SeamUnit?, val reason: String, val shor
  *
  * The rules, and the order the answers are weighed in:
  *
- * 1. Anything but a cut owns nothing.
- * 2. A text line owns the seam when its own ink crosses the row: the box is clipped to the ink inside it, and the ink
- *    has to have rows on both sides of the seam. A box that stops short of the row owns nothing however much ink hangs
- *    below it - a tail is a mark on the page it hangs on, not text the next page is missing, and building a unit for it
- *    puts a translation of a line that is wholly on one page over the page that has the tail.
+ * 1. Anything that does not cross owns nothing. A crossing is a crossing whether the detector read one element across
+ *    it or several: the seam is one boundary however many things were sliced by it, and every one of them is a mark cut
+ *    in two.
+ * 2. A text line that sits on the ink that crosses is the unit's text, and its box is the unit's box.
  * 3. Two recognised lines that sit against the row on either side, overlapping horizontally, mean the text itself is
  *    split: the seam owns the pair's box. This is the case the unit exists for - the text is not on one page, it is one
  *    line with half of it on each - so it stands although neither half's box crosses the row.
- * 4. Sound-effect lettering is artwork unless [SeamOwnershipConfig.sfxUnits] is on, and even then it owns the seam only
+ * 4. No text line on the ink: the unit is the crossing itself, with no text. A drawing cut by the join is still a mark
+ *    cut in two, and the unit is what erases the join on both pages; whether it carries a line is a separate question
+ *    from whether the boundary owns a unit at all.
+ * 5. Sound-effect lettering is artwork unless [SeamOwnershipConfig.sfxUnits] is on, and even then it owns the seam only
  *    when the missed-text pass actually found it. Nothing is guessed.
  *
- * The first three are weighed together rather than one at a time: every line whose ink crosses, the split pair, the one
- * nearest the seam is tried first, and at the same distance a single line beats a pair of them. A candidate under
- * [MIN_UNIT_CHARS] does not refuse the boundary while another one could carry it.
+ * The text candidates are weighed together rather than one at a time: the one nearest the seam is tried first, and at
+ * the same distance a single line beats a pair of them. A candidate under [MIN_UNIT_CHARS] does not refuse the boundary
+ * while another one could carry it - but a boundary whose only text is under the floor owns no text unit, and the floor
+ * is about text the unit would carry, not about the ink.
  *
  * Doubt resolves the other way here than it does in detection. Detection doubt means not cut, because a false cut costs
  * a whole element. Ownership doubt means unit, because a false unit costs one small item while a false single owner
  * reproduces the broken line this work exists to fix.
  *
- * One answer overrides all of them: a line under [MIN_UNIT_CHARS] characters owns nothing, whatever rule found it. The
+ * One answer overrides the text rules: a line under [MIN_UNIT_CHARS] characters is not text a unit carries, whatever
+ * rule found it. It does not take the ink with it - a boundary whose only text is under the floor still owns the
+ * crossing, with no line. The
  * line is too short to be worth an item of its own, so the two pages keep their boxes as ordinary bubbles and the join
  * carries nothing. It is the only refusal that is not about ownership, which is why the result says so separately.
  */
 object SeamOwnership {
 
     /**
-     * The shortest line that owns a unit: six characters, counted after the width is folded and the punctuation, the
-     * whitespace and the symbols are dropped. One number, one place - a line under it stays a bubble on its own page.
+     * The shortest line that owns a unit: four characters, counted after the width is folded and the punctuation, the
+     * whitespace and the symbols are dropped. One number, one place - a line under it stays a bubble on its own page,
+     * and a balloon's lettering is carried at any length.
      */
-    const val MIN_UNIT_CHARS = 6
+    const val MIN_UNIT_CHARS = 4
 
     /** How far from the seam row a split line's half may end or start and still be that line's half. */
     private const val SPLIT_TOUCH_ROWS = 2
@@ -128,27 +134,23 @@ object SeamOwnership {
     ): SeamOwnershipResult {
         val verdict = candidate.verdict
         if (!config.isSet) return SeamOwnershipResult(null, "ownership thresholds unset")
-        if (verdict.kind != SeamVerdict.Kind.CUT) {
+        if (!verdict.isCut) {
             return SeamOwnershipResult(null, "not a cut: ${verdict.kind}")
         }
         val seam = above.height
-        val margin = config.seamMarginPx
         val lines = knownLines ?: source.lines(above, below)
 
         // Every way this boundary can own a unit, taken together and ordered by how close each one sits to the seam row:
-        // a line whose box reaches the seam, two recognised lines against the row on either side, and a line whose own
-        // ink crosses although its box stops short. The closest wins, and a line too short to be a unit does not refuse
-        // the boundary while another one here could carry it - the refusal is the answer only when nothing is long
-        // enough. Asked in a fixed order instead, a short line near the seam refused the whole unit with a longer
-        // crossing line right beside it.
+        // a line that sits on the ink the join cut, and two recognised lines against the row on either side. The
+        // closest wins, and a line too short to be a unit does not refuse the boundary while another one here could
+        // carry it - the refusal is the answer only when nothing is long enough.
         val candidates = ArrayList<OwnedLine>()
-        // The band the verdict was decided on, so a line's box can be read against the ink that is really there rather
-        // than against the box the detector drew: its box carries a few pixels of slack around the glyphs.
-        val band = verdict.bandMask?.let { SeamDetector.Band(it, above.width, verdict.bandTop, verdict.bandRows, 0) }
         for (line in lines) {
-            if (!reaches(line.rect, seam, margin)) continue
-            if (!inkCrosses(line.rect, seam, band)) continue
-            candidates += OwnedLine(line.rect, line.text, SeamUnitSource.LINE_BOX, distanceFromSeam(line.rect, seam))
+            val ink = crossingsUnder(line.rect, verdict) ?: continue
+            // The box covers the line and the ink it carries: the unit is cropped as a picture, so a crop of the text
+            // alone would leave the tail it was built for outside the crop.
+            val box = ink.fold(line.rect) { acc, r -> acc.union(r) }
+            candidates += OwnedLine(box, line.text, SeamUnitSource.LINE_BOX, distanceFromSeam(box, seam))
         }
         splitPair(lines, seam)?.let { candidates += it }
         // The nearest first: a line with rows on both sides of the seam is at zero, a half that ends or starts on the
@@ -170,16 +172,25 @@ object SeamOwnership {
 
         // Sound effects: artwork unless they are carried, and then only when the missed-text pass found them.
         if (config.sfxUnits) {
-            val missed = source.missedLettering(above, below).firstOrNull { reaches(it.rect, seam, margin) }
+            val missed = source.missedLettering(above, below).firstOrNull { crossingsUnder(it.rect, verdict) != null }
             if (missed != null) return unit(missed.rect, SeamUnitSource.MISSED_LETTERING, candidate, missed.text)
         }
 
+        // No text line on the ink at all: the unit is the crossing. A drawing cut by the join is still a mark cut in
+        // two, and the unit is what erases the join on both pages. It carries no line, so it is never sent and never
+        // drawn - but the boundary owns it, and a run that does not build it cannot clean the cut.
+        val ink = verdict.components.maxByOrNull { it.area }?.rect
+        if (ink != null) {
+            return SeamOwnershipResult(
+                SeamUnit(candidate.above, candidate.below, ink, SeamUnitSource.CROSSING), "crossing",
+            )
+        }
         return SeamOwnershipResult(
             null,
             if (config.sfxUnits) {
-                "art: no text line reaches the seam and the missed-text pass found no lettering"
+                "art: the verdict carries no crossing to build a unit from"
             } else {
-                "art: no text line reaches the seam, and sound effects are not carried"
+                "art: the verdict carries no crossing to build a unit from, and sound effects are not carried"
             },
         )
     }
@@ -255,6 +266,7 @@ object SeamOwnership {
         SeamUnitSource.SPLIT_TEXT -> 0
         SeamUnitSource.LINE_BOX -> 1
         SeamUnitSource.MISSED_LETTERING -> 2
+        SeamUnitSource.CROSSING -> 3
     }
 
     /**
@@ -275,20 +287,19 @@ object SeamOwnership {
     private class OwnedLine(val box: IntRect, val text: String, val source: SeamUnitSource, val distance: Int)
 
     /** Whether the box comes within [margin] rows of the seam row. */
-    private fun reaches(box: IntRect, seam: Int, margin: Int): Boolean =
-        box.top <= seam - 1 + margin && box.bottom >= seam - margin
-
     /**
-     * Whether the line's own ink has rows on both sides of the seam.
+     * The crossings [box] sits on, or null when it sits on none.
      *
-     * The box is only where the detector says the line is. What the seam asks is whether the ink crosses, so the box is
-     * clipped to the ink inside its columns and the clipped rows are the answer. A band that the verdict does not carry
-     * (a hand-made verdict, a fake in a test) falls back to the box itself rather than inventing a refusal.
+     * A line does not have to reach the seam itself: what owns the boundary is the ink, and a line's box is only where
+     * the detector says its text is. A line whose box stops a row short of the row is still the text of the mark the
+     * join cut in two. What it must not be is a line somewhere else on the strip that happens to share its columns.
      */
-    private fun inkCrosses(box: IntRect, seam: Int, band: SeamDetector.Band?): Boolean {
-        if (band == null) return true
-        val rows = band.inkRowsIn(box.left..box.right) ?: return false
-        return rows.first + band.top <= seam - 1 && rows.last + band.top >= seam
+    private fun crossingsUnder(box: IntRect, verdict: SeamVerdict): List<IntRect>? {
+        val hit = verdict.components.map { it.rect }.filter { r ->
+            val slack = maxOf(box.height, r.height)
+            r.left < box.right && r.right > box.left && box.top <= r.bottom + slack && box.bottom >= r.top - slack
+        }
+        return hit.ifEmpty { null }
     }
 
 }
