@@ -1457,7 +1457,6 @@ class StudioTranslator @Inject constructor(
             }
             seamBitmap?.recycle()
         }
-        if (unit != null && unitReading == null && stored == null) recordUnitMissing(page, cfg)
         // The unit's line, read once by the engine and never by the page: it joins this page's context at its end, which
         // is where the line sits in the chapter, so the next page reads it as continuity. A seam that came back with
         // nothing legible adds nothing, and the page's own text is unaffected either way.
@@ -1496,8 +1495,13 @@ class StudioTranslator @Inject constructor(
         // bitmap. A bitmap that was never answered is left to the collector rather than risk that.
         if (seamJob?.result?.isCompleted == true) seamBitmap?.recycle()
         val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, updated)
+        val missing = unit != null && seamPair == null
+        // After the save, never before: saving a page's translation clears its failure, so a failure recorded first would
+        // be wiped by the very save that says the page is translated. The page keeps its lines and stops claiming to be
+        // finished, which is what puts it in the unfinished pages.
+        if (missing) recordUnitMissing(page, cfg)
         val context = contextOf(saved).ifEmpty { prior }
-        return PageResult(withSeamPair(context, seamPair, context.size), fromCache, unitMissing = unit != null && seamPair == null)
+        return PageResult(withSeamPair(context, seamPair, context.size), fromCache, unitMissing = missing)
     }
 
     /**

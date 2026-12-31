@@ -244,9 +244,10 @@ class SeamPageWiringTest {
             seamCalls++
             seamRegions += regions.size
             if (seam != null) {
-                // The pipeline answers the unit's own deferred when the call returns: a page the cache answered sends
-                // no item at all, and an engine that drops the optional one answers nothing for it.
-                seam.result.complete(if (cached) null else answer)
+                // The pipeline answers the unit's own deferred when the call returns. A page the cache answered sends no
+                // item at all - that is the first call - and the call that carries the unit alone is a call like any
+                // other: it answers what the engine answered.
+                seam.result.complete(if (cached && seamCalls == 1) null else answer)
             }
             regions.forEach { translatedTexts += it.text }
             return TranslationPipeline.StudioTranslation(regions, regions.map { "EN:" + it.text }, prior, fromCache = cached)
