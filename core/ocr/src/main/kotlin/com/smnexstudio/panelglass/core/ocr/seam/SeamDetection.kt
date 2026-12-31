@@ -412,9 +412,14 @@ object SeamDetector {
         }
         if (samples.isEmpty()) return 0
         samples.sort()
+        val median = samples[samples.size / 2]
         val bright = samples.subList(samples.size / 2, samples.size)
         val paper = bright.filter { it >= BRIGHT_MIN }.groupingBy { it }.eachCount().maxByOrNull { it.value }?.key
-        return paper ?: samples[samples.size / 2]
+        // The brighter of the two answers. On a page that is mostly paper they are the same value, so nothing moves; on a
+        // page that is mostly dark the median is the panel and the bright half is the paper, and the paper is what a
+        // pixel is measured against. Taking the bright half alone moved the background on ordinary pages too, which is a
+        // change no one asked for.
+        return maxOf(median, paper ?: median)
     }
 
     /**

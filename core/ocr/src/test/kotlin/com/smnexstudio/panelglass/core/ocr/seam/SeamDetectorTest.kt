@@ -284,8 +284,9 @@ class SeamDetectorTest {
 
         // More than half of the strip is a dark panel, and the paper is what is left: the panel is still ink.
         val panelled = IntArray(width * 10) { i -> if (i / width < 7) 30 else 240 }
+        val panelledBelow = EdgeImage(width, 4, IntArray(width * 4) { 240 })
         assertEquals(
-            240, SeamDetector.background(EdgeImage(width, 10, panelled), lower),
+            240, SeamDetector.background(EdgeImage(width, 10, panelled), panelledBelow),
             "the paper, though most of the strip is panel",
         )
         val panelMask = SeamDetector.mask(EdgeImage(width, 10, panelled), EdgeImage(width, 4, panelled), 6, 8, config)
