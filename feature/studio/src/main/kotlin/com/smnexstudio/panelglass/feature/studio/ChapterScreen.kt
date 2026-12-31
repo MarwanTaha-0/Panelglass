@@ -80,6 +80,7 @@ import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.Settings
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
@@ -130,6 +131,16 @@ class ChapterViewModel @Inject constructor(
     val chapterId: Long = handle.get<String>("id")?.toLongOrNull() ?: 0L
 
     val chapter: StateFlow<Chapter?> = repo.chapter(chapterId).stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    init {
+        // A unit's layer is written before its row, so a run cut off between the two leaves a line with no row saying it
+        // exists. Opening the chapter is where that is put right: the file is the truth, and the row is what a list and
+        // the chapter's gate read.
+        viewModelScope.launch {
+            runCatching { repo.backfillSeams(chapterId) }
+                .onSuccess { if (it > 0) RunLog.add("seam: $it unit(s) picked up beside their pages") }
+        }
+    }
 
     /** True once the library has answered and the chapter is not there (a batch deletes the copy it saved). */
     val gone: StateFlow<Boolean> = repo.chapter(chapterId).map { it == null }

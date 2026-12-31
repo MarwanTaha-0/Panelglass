@@ -803,7 +803,12 @@ class StudioRepository @Inject constructor(
         if (!trash.writeSnapshot(id, snapshot)) refuseDelete(id, step.moved, step.moved)
         db.withTransaction {
             dao.deletePages(pages)
-            pages.map { it.chapterId }.distinct().forEach { renumberPages(it) }
+            pages.map { it.chapterId }.distinct().forEach {
+                renumberPages(it)
+                // The rows of the deleted pages go with them, but a unit stored beside a page that stayed would come back
+                // on the next open joining it with a page it was never cut against: what is left is pruned here.
+                pruneSeams(it)
+            }
         }
         val first = chapters.first()
         // The entry's own directory, rows and all: what it takes on the phone, not the page files alone.
@@ -874,6 +879,22 @@ class StudioRepository @Inject constructor(
         val rank = orderedIds.withIndex().associate { (i, id) -> id to i }
         val pages = dao.pages(chapterId).sortedWith(compareBy({ rank[it.id] ?: Int.MAX_VALUE }, { it.index }))
         dao.updatePages(pages.mapIndexed { i, p -> p.copy(index = i) }.filterIndexed { i, p -> pages[i].index != p.index })
+        pruneSeams(chapterId)
+    }
+
+    /**
+     * Forgets the units whose two pages are no longer neighbours.
+     *
+     * A unit is a line about one join, so a page dragged away from the page it was cut against leaves the line with
+     * nowhere to be drawn: kept, it would be set on the edge of a page it was never measured on. Only the units that lost
+     * their join go - a chapter reordered somewhere else keeps every unit it had.
+     */
+    private suspend fun pruneSeams(chapterId: Long) {
+        val next = pageList(chapterId).zipWithNext().associate { (a, b) -> a.id to b.id }
+        val stale = seamDao.forChapter(chapterId).filter { next[it.hostPageId] != it.belowPageId }
+        if (stale.isEmpty()) return
+        RunLog.add("seam: ${stale.size} unit(s) lost their join in chapter $chapterId")
+        invalidateSeams(stale.flatMap { listOf(it.hostPageId, it.belowPageId) })
     }
 
     /** Moves pages to the end of another chapter, in their current order; the chapters they left are renumbered. */
@@ -884,6 +905,8 @@ class StudioRepository @Inject constructor(
         val start = dao.nextPageIndex(toChapterId)
         dao.updatePages(pages.mapIndexed { i, p -> p.copy(chapterId = toChapterId, index = start + i) })
         pages.map { it.chapterId }.distinct().forEach { renumberPages(it) }
+        // Both ends: the chapters the pages left, and the one they landed in.
+        (pages.map { it.chapterId } + toChapterId).distinct().forEach { pruneSeams(it) }
     }
 
     /** Moves a chapter to the end of another manga. */
