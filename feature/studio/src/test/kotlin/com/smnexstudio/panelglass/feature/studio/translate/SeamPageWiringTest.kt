@@ -93,6 +93,9 @@ class SeamPageWiringTest {
 
     private fun config() = TranslateConfig(src = Lang.JA, tgt = Lang.EN, engineId = EngineId.GEMINI, imageInput = true)
 
+    /** The same engine without pictures: the unit has to reach it as text, read by the app's own OCR. */
+    private fun textConfig() = TranslateConfig(src = Lang.JA, tgt = Lang.EN, engineId = EngineId.GEMINI, imageInput = false)
+
     /** The unit's id as the translator builds it: the page it is hosted on, and the box of the crop it sends. */
     private fun unitId(page: StudioPage, tight: IntRect) = "seam:${page.id}:${tight.left},${tight.top},${tight.width}x${tight.height}"
 
@@ -174,12 +177,49 @@ class SeamPageWiringTest {
         assertTrue("no half of a line is left behind", SeamLayers(repo.files).read(first.file).isEmpty())
     }
 
+    /**
+     * An engine that does not read pictures is sent the unit's line as text.
+     *
+     * The crop the scan cut across the join is read by the app's own OCR - the reader every bubble goes through - and
+     * the line rides the page's own call as one more region, so a text engine costs the chapter no extra call and the
+     * unit is still drawn across the join. What the OCR read is the line's source.
+     */
+    @Test fun aTextEngineIsSentTheUnitAsText() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val stages = SeamStages()
+
+        val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second.file)
+
+        assertEquals("one call for the page, nothing of its own", 0, stages.seamCalls)
+        assertTrue("the OCR read the crop", stages.reads > 0)
+        val layer = SeamLayers(repo.files).read(first.file).single()
+        assertEquals("the source is what the OCR read", "ごめん", layer.source)
+        assertEquals("and the translation is the engine's", "EN:ごめん", layer.target)
+        assertFalse("the unit is not an unfinished item", answer.unitMissing)
+    }
+
+    /** A crop the OCR finds nothing in is an unfinished unit, never an empty one sent to the engine. */
+    @Test fun aCropWithNoLegibleTextLeavesTheUnitUnfinished() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val stages = SeamStages(ocrText = "")
+
+        val answer = translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second.file)
+
+        assertTrue("the unit did not complete", answer.unitMissing)
+        assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+    }
+
     /** The page's own call, with a seam riding on it when it carries one. */
     private class SeamStages(
         private val cached: Boolean = false,
         private val answer: Reading? = null,
+        /** What the local OCR answers for the unit's crop; empty is a crop it can read nothing in. */
+        private val ocrText: String = "ごめん",
     ) : StudioStages {
         var seamCalls = 0
+        var reads = 0
         val seamRegions = mutableListOf<Int>()
         var detects = 0
         val translatedTexts = mutableListOf<String>()
@@ -212,8 +252,10 @@ class SeamPageWiringTest {
             return TranslationPipeline.StudioTranslation(regions, regions.map { "EN:" + it.text }, prior, fromCache = cached)
         }
 
-        override suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind) =
-            TextRegion(bbox = rect, kind = kind, text = "ごめん")
+        override suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind): TextRegion {
+            reads++
+            return TextRegion(bbox = rect, kind = kind, text = ocrText)
+        }
 
         override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>) = bitmap
     }

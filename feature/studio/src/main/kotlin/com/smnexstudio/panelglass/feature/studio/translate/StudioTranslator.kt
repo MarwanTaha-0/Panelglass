@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
 import com.smnexstudio.panelglass.core.ocr.seam.SeamConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
+import com.smnexstudio.panelglass.core.ocr.seam.SeamPageWork
 import com.smnexstudio.panelglass.core.ocr.seam.fillColour
 import com.smnexstudio.panelglass.core.ocr.seam.planChapterSeams
 import com.smnexstudio.panelglass.core.ocr.seam.withSeamPair
@@ -1180,9 +1181,6 @@ class StudioTranslator @Inject constructor(
         reading: Set<Long>,
     ): ChapterSeams? {
         if (!settings.current().seamsEnabled) return null
-        // A unit is lettering the engine has to read from a picture. An engine that does not read crops cannot read it,
-        // and a box given up for a unit nothing can read is a line the page loses for nothing: no scan, no unit.
-        if (!cfg.readsCrops) return null
         val seamPages = ArrayList<SeamPage>()
         val indexOf = HashMap<SeamPage, Int>()
         for ((i, page) in pages.withIndex()) {
@@ -1337,30 +1335,59 @@ class StudioTranslator @Inject constructor(
         // is called twice, and the join is a page line again - which is what the page had before the feature.
         val givenBack = unit != null && stored == null && !guard.asks
         if (givenBack) guard.pageReturned()
-        val pageBubbles = if (givenBack) {
-            bubbles + seams?.plan?.ignoreFor(place).orEmpty().mapIndexed { i, box ->
-                Bubble(
-                    pageId = page.id, order = bubbles.size + i, kind = RegionKind.ENCLOSED,
-                    polygon = listOf(
-                        Pt(box.left.toFloat(), box.top.toFloat()), Pt(box.right.toFloat(), box.top.toFloat()),
-                        Pt(box.right.toFloat(), box.bottom.toFloat()), Pt(box.left.toFloat(), box.bottom.toFloat()),
-                    ),
-                    sourceText = "", translatedText = "", region = TextRegion.unread(box, RegionKind.ENCLOSED),
-                )
-            }
-        } else {
-            bubbles
-        }
         var seamJob: SeamJob? = null
         var seamBitmap: Bitmap? = null
         // The paper colour the unit's line is lettered on, sampled from the crop's own border here, where the crop is
         // known to be there. The layer is built inside a lambda that cannot see that, so the colour travels with it.
         var seamFill = 0
+        // An engine that does not read pictures is sent the unit's line as text, read off the same crop by the app's own
+        // OCR - the reader every bubble already goes through. The line then rides the page's own call as one more region.
+        var unitText: String? = null
         if (unit != null && crop != null && stored == null && !givenBack) {
-            seamBitmap = Bitmap.createBitmap(crop, unit.tight.width, unit.tight.height, Bitmap.Config.ARGB_8888)
             seamFill = fillColour(crop, unit.tight.width, unit.tight.height)
-            seamJob = SeamJob(unitId.orEmpty(), seamBitmap)
+            if (cfg.readsCrops) {
+                seamBitmap = Bitmap.createBitmap(crop, unit.tight.width, unit.tight.height, Bitmap.Config.ARGB_8888)
+                seamJob = SeamJob(unitId.orEmpty(), seamBitmap)
+                RunLog.add("seam: page ${page.index} unit sent as a picture")
+            } else {
+                unitText = readUnitText(crop, unit, cfg)
+                RunLog.add(
+                    if (unitText == null) "seam: page ${page.index} unit sent as text, but the OCR found nothing"
+                    else "seam: page ${page.index} unit sent as text (${unitText.length} chars)",
+                )
+            }
         }
+        // The line the OCR read off the crop, when there is one: a val of its own, because the box's builder below is a
+        // lambda and a captured var cannot be smart-cast there.
+        val unitLine = unitText
+        // The unit's box on the page: the box the page gave up for it, which is where its line sits.
+        val unitBox = if (givenBack || unitLine != null) seams?.plan?.ignoreFor(place)?.firstOrNull() else null
+        val pageBubbles = if (givenBack || unitLine != null) {
+            bubbles + listOfNotNull(
+                unitBox?.let { box ->
+                    Bubble(
+                        pageId = page.id, order = bubbles.size, kind = RegionKind.ENCLOSED,
+                        polygon = listOf(
+                            Pt(box.left.toFloat(), box.top.toFloat()), Pt(box.right.toFloat(), box.top.toFloat()),
+                            Pt(box.right.toFloat(), box.bottom.toFloat()), Pt(box.left.toFloat(), box.bottom.toFloat()),
+                        ),
+                        sourceText = unitLine.orEmpty(), translatedText = "",
+                        // A line read off the crop is text the engine translates; a box given back to the page is a
+                        // picture the engine reads, which is the same region the page's own bubbles are.
+                        region = if (unitLine != null) {
+                            TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = unitLine)
+                        } else {
+                            TextRegion.unread(box, RegionKind.ENCLOSED)
+                        },
+                    )
+                },
+            )
+        } else {
+            bubbles
+        }
+        // The unit's own region is the last one, and it is the page's only for this call: its line is drawn across the
+        // join at export, never as one of the page's bubbles.
+        val unitIndex = if (unitLine != null && unitBox != null) pageBubbles.size - 1 else -1
         // A page with nothing to translate and no unit is answered as it came. A page that carries a unit still asks,
         // because the unit is a line of the chapter that no other page will read.
         if (pageBubbles.isEmpty() && seamJob == null) {
@@ -1369,7 +1396,11 @@ class StudioTranslator @Inject constructor(
             // A unit already stored is still this page's last line: a page with nothing else to translate does not take
             // the join out of the chapter's continuity.
             val pair = stored?.let { ContextPair(it.source.ifBlank { SEAM_SOURCE_UNKNOWN }, it.target) }
-            return PageResult(withSeamPair(context, pair, context.size), fromCache = false)
+            // A unit whose crop had no text, on a page with nothing else, is the page's unfinished item - not a page
+            // answered as it came.
+            val missing = unit != null && stored == null && unitLine == null
+            if (missing) recordUnitMissing(page, cfg)
+            return PageResult(withSeamPair(context, pair, context.size), fromCache = false, unitMissing = missing)
         }
         val loaded = loadPage(repo.files.file(page.file), cfg.pagePixelBudget)
             ?: throw EngineException(EngineFailure.Unavailable(cfg.engineId, UNREADABLE_PAGE))
@@ -1405,7 +1436,13 @@ class StudioTranslator @Inject constructor(
                 unitReading = answered ?: readUnitAlone(page, loaded, cfg, prior, job.imageId, job.crop)
                 guard.record(unitReading != null, cfg.engineId)
             }
-            input.mapIndexed { i, bubble -> pageBubbles[i] to applied(bubble, out, i, loaded.scale) }
+            if (unitIndex >= 0) {
+                val translated = out.translations.getOrNull(unitIndex)?.takeIf { it.isNotBlank() }
+                unitReading = translated?.let { Reading(text = it, source = unitLine.orEmpty()) }
+            }
+            input.mapIndexedNotNull { i, bubble ->
+                if (i == unitIndex) null else pageBubbles[i] to applied(bubble, out, i, loaded.scale)
+            }
         } finally {
             loaded.bitmap.recycle()
         }
@@ -1420,14 +1457,7 @@ class StudioTranslator @Inject constructor(
             }
             seamBitmap?.recycle()
         }
-        if (unit != null && unitReading == null && stored == null) {
-            // The page's own call dropped the unit and the call that carried it alone did not bring it back either, so
-            // this line is not translated. The page keeps the lines it has and stops claiming to be finished: it goes
-            // into the run's unfinished pages, where he retries it (the unit is asked for again) or accepts it as it is.
-            repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, SEAM_NOT_READ)))
-            repo.getPage(page.id)?.let { latest -> repo.updatePage(latest.copy(stages = latest.stages - StudioStage.TRANSLATED)) }
-            RunLog.add("seam: the unit on page ${page.index} did not come back; the page is in the unfinished pages")
-        }
+        if (unit != null && unitReading == null && stored == null) recordUnitMissing(page, cfg)
         // The unit's line, read once by the engine and never by the page: it joins this page's context at its end, which
         // is where the line sits in the chapter, so the next page reads it as continuity. A seam that came back with
         // nothing legible adds nothing, and the page's own text is unaffected either way.
@@ -1468,6 +1498,38 @@ class StudioTranslator @Inject constructor(
         val saved = repo.saveChapterTranslationStep(page.id, StudioStage.TRANSLATED, updated)
         val context = contextOf(saved).ifEmpty { prior }
         return PageResult(withSeamPair(context, seamPair, context.size), fromCache, unitMissing = unit != null && seamPair == null)
+    }
+
+    /**
+     * One page's unit has no line, and that is what the page is unfinished for.
+     *
+     * The page keeps the lines it has and stops claiming to be finished, so it goes into the run's unfinished pages,
+     * where retrying it asks for the unit again and accepting it leaves the page as it is.
+     */
+    private suspend fun recordUnitMissing(page: StudioPage, cfg: TranslateConfig) {
+        repo.recordPageFailure(page.id, encode(EngineFailure.Unavailable(cfg.engineId, SEAM_NOT_READ)))
+        repo.getPage(page.id)?.let { latest -> repo.updatePage(latest.copy(stages = latest.stages - StudioStage.TRANSLATED)) }
+        RunLog.add("seam: the unit on page ${page.index} has no line; the page is in the unfinished pages")
+    }
+
+    /**
+     * The unit's line read by the app's own OCR, off the crop the scan cut across the join.
+     *
+     * The crop is the element the two pages share, tight to it, and the reader is the one every bubble already goes
+     * through ([StudioStages.read], the on-device detector): a text engine gets the line as text, which is the only thing
+     * it can translate. Nothing is returned when the crop holds no legible text, and the unit is then unfinished rather
+     * than sent empty.
+     */
+    private suspend fun readUnitText(crop: IntArray, work: SeamPageWork, cfg: TranslateConfig): String? {
+        val width = work.tight.width
+        val height = work.tight.height
+        if (width <= 0 || height <= 0 || crop.size < width * height) return null
+        val band = Bitmap.createBitmap(crop, width, height, Bitmap.Config.ARGB_8888)
+        return try {
+            stages.read(band, IntRect(0, 0, width, height), cfg, RegionKind.ENCLOSED).text.trim().ifBlank { null }
+        } finally {
+            band.recycle()
+        }
     }
 
     /**
