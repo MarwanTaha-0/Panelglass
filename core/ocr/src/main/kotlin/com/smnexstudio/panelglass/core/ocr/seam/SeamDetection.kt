@@ -513,12 +513,17 @@ object SeamDetector {
     }
 
     /**
-     * Which regions are the page's background and which cross the seam.
+     * Which regions are ink, as a relation between them rather than a size test.
      *
-     * A region is background when it is large enough to be a page's paper or its panel rather than an element; a region
-     * within the contrast step of a background it touches is the same paper or panel and joins it. Everything else is
-     * foreground when it differs from the background it sits on by at least the contrast - whichever way round, so white
-     * lettering on a panel and dark lettering on paper are the same kind of object.
+     * The band holds two grounds at once - paper and a dark panel - so size cannot say which of them is background: a
+     * panel that fills a third of the band is bigger than every element on it. What separates a figure from a ground is
+     * how the two meet: a region that most of a smaller neighbour's boundary leans on is a surface for it (a balloon's
+     * interior is the surface its lettering sits on), a strip flanked on both sides by the same tone is drawn on the
+     * page, a tonal step between two differently toned grounds is the interface where they meet, and a panel that runs
+     * across the band and meets its neighbour on one side only is the page's own ground.
+     *
+     * The surface rule is a veto, not a step: a region that supports something leaves the mask, and no later rule can
+     * bring it back. Size no longer decides anything; the noise floor at the end only drops specks.
      */
     private fun classify(
         regions: MutableList<Region>,
@@ -530,62 +535,144 @@ object SeamDetector {
         blurRadius: Int,
     ): Bands {
         val live = regions.filter { it.pixels.isNotEmpty() }
-        val adj = adjacency(labels, width, rows, regions.size)
-        val background = HashSet<Int>()
-        val bar = (width * rows * BACKGROUND_SHARE).toInt()
-        for (region in live) if (region.pixels.size >= bar) background += region.index
-        var grew = true
-        while (grew) {
-            grew = false
-            for (region in live) {
-                if (region.index in background) continue
-                val same = adj[region.index].any { it in background && kotlin.math.abs(regions[it].median - region.median) < contrast }
-                if (same) {
-                    background += region.index
-                    grew = true
+        val count = regions.size
+        // The component graph: what each region meets, how much of its own boundary, and from which side. Contact with
+        // the band's edge counts in the perimeter, so a region that runs off the band is not "mostly touching" its
+        // neighbour.
+        val perimeter = IntArray(count)
+        val sideBorder = Array(count) { IntArray(4) }
+        val edgeSide = Array(count) { BooleanArray(4) }
+        val border = HashMap<Long, Int>()
+        val dirBorder = HashMap<Long, IntArray>()
+        fun key(i: Int, j: Int): Long = (i.toLong() shl 32) or (j.toLong() and 0xffffffffL)
+        for (region in live) {
+            val i = region.index
+            for (pixel in region.pixels) {
+                val x = pixel % width
+                val y = pixel / width
+                for (d in 0 until 4) {
+                    perimeter[i]++
+                    sideBorder[i][d]++
+                    val nx = if (d == 0) x - 1 else if (d == 1) x + 1 else x
+                    val ny = if (d == 2) y - 1 else if (d == 3) y + 1 else y
+                    if (nx < 0 || nx >= width || ny < 0 || ny >= rows) {
+                        edgeSide[i][d] = true
+                        continue
+                    }
+                    val j = labels[ny * width + nx]
+                    if (j < 0 || j == i) continue
+                    val k = key(i, j)
+                    border[k] = (border[k] ?: 0) + 1
+                    dirBorder.getOrPut(k) { IntArray(4) }[d]++
                 }
             }
         }
-        val owner = IntArray(regions.size) { -1 }
-        val queue = ArrayDeque<Int>()
-        for (index in background) {
-            owner[index] = index
-            queue.addLast(index)
+        val neighbours = Array(count) { HashSet<Int>() }
+        for (k in border.keys) {
+            val i = (k ushr 32).toInt()
+            val j = (k and 0xffffffffL).toInt()
+            neighbours[i] += j
         }
-        while (queue.isNotEmpty()) {
-            val index = queue.removeFirst()
-            for (next in adj[index]) {
-                if (owner[next] >= 0) continue
-                owner[next] = owner[index]
-                queue.addLast(next)
+        fun share(i: Int, j: Int): Float {
+            val b = border[key(i, j)] ?: return 0f
+            return if (perimeter[i] == 0) 0f else b.toFloat() / perimeter[i]
+        }
+        // Solidity: the shape a region fills once the holes it fully encloses are counted with it. A ring glyph is a
+        // thin stroke around a counter and falls well below 1; a panel with lettering on it stays near 1. It is the
+        // gate on the surface rule, and it is not a bounding-box fill: only a region whose whole boundary is against
+        // this one is a hole of it.
+        val holeArea = IntArray(count)
+        for ((k, v) in border) {
+            val i = (k ushr 32).toInt()
+            val j = (k and 0xffffffffL).toInt()
+            if (perimeter[j] > 0 && v.toFloat() / perimeter[j] >= ENCLOSED_SHARE) holeArea[i] += regions[j].pixels.size
+        }
+        fun solidity(i: Int): Float {
+            val area = regions[i].pixels.size
+            val holes = holeArea[i]
+            return if (area + holes == 0) 0f else area.toFloat() / (area + holes)
+        }
+        // Rule 1, the veto: a surface for a smaller neighbour whose boundary mostly leans on it - and solid enough to
+        // be one, so an outlined letter cannot claim surface status for its own counter.
+        val surface = HashSet<Int>()
+        for ((k, _) in border) {
+            val i = (k ushr 32).toInt()
+            val j = (k and 0xffffffffL).toInt()
+            if (share(j, i) >= MAJORITY && regions[j].pixels.size < regions[i].pixels.size && solidity(i) >= SOLID_MIN) {
+                surface += i
             }
         }
-        val foreground = HashSet<Int>()
+        // The dominant neighbour per side: the one covering most of that side's border, and only if it covers more
+        // than half of it. A side where no neighbour does is not a side the region is flanked on.
+        val dominant = HashMap<Long, Int>()
+        fun domKey(i: Int, d: Int): Long = (i.toLong() shl 4) or d.toLong()
         for (region in live) {
-            if (region.index in background) continue
-            val reference = owner[region.index]
-            if (reference < 0 || kotlin.math.abs(regions[reference].median - region.median) < contrast) continue
-            // Where two grounds meet, the blur leaves a row or two of intermediate tone: it contrasts with both, and it is
-            // a transition, not an element drawn on the page. A mark of the same height would have to be no wider than
-            // the blur itself, which is a dot, and a dot is not what a seam is cut through.
-            if (spanOf(region, width, alongX = false) <= 2 * blurRadius && spanOf(region, width, alongX = true) >= width / 2) {
+            val i = region.index
+            for (d in 0 until 4) {
+                if (sideBorder[i][d] == 0) continue
+                var best = -1
+                var bestBorder = 0
+                for (j in neighbours[i]) {
+                    val v = dirBorder[key(i, j)]?.get(d) ?: 0
+                    if (v > bestBorder) { bestBorder = v; best = j }
+                }
+                if (best >= 0 && bestBorder >= MAJORITY * sideBorder[i][d]) dominant[domKey(i, d)] = best
+            }
+        }
+        fun contacts(i: Int): Set<Int> = (0 until 4).filter { dominant.containsKey(domKey(i, it)) }.toSet()
+        fun spans(i: Int): Set<Int> {
+            val out = HashSet<Int>()
+            if (edgeSide[i][0] && edgeSide[i][1]) out += 0
+            if (edgeSide[i][2] && edgeSide[i][3]) out += 1
+            return out
+        }
+        val figure = HashSet<Int>()
+        val background = HashSet<Int>()
+        for (region in live) {
+            val i = region.index
+            if (i in surface) { background += i; continue }
+            val sides = contacts(i)
+            val sp = spans(i)
+            // A flank is an axis whose two sides both have a dominant neighbour; the axis is "same tone" when those two
+            // neighbours are within the segmentation's own contrast step of each other.
+            val flanks = ArrayList<Pair<Int, Boolean>>()
+            for (axis in 0 until 2) {
+                val a = dominant[domKey(i, axis * 2)] ?: continue
+                val b = dominant[domKey(i, axis * 2 + 1)] ?: continue
+                flanks += axis to (kotlin.math.abs(regions[a].median - regions[b].median) < contrast)
+            }
+            // The same tone on both sides of an axis: drawn on the page, whatever it is. This is what makes a pale
+            // streak between two patches of paper a mark rather than the boundary between them.
+            if (flanks.any { it.second }) { figure += i; continue }
+            val different = flanks.filter { !it.second }.map { it.first }
+            // Different tones and met on three sides or more: an element, not a boundary.
+            if (different.isNotEmpty() && sides.size >= 3) { figure += i; continue }
+            // Different tones on the opposing pair only, running across the band the other way: the interface where
+            // two grounds meet. A tonal step between a panel and the paper is this, not a mark.
+            if (different.any { axis -> sides == setOf(axis * 2, axis * 2 + 1) && (1 - axis) in sp }) {
+                background += i
                 continue
             }
-            foreground += region.index
+            // Runs off the band and meets a neighbour on one side only: the page's own ground.
+            if (edgeSide[i].any { it } && sp.isNotEmpty() && sides.size == 1) { background += i; continue }
+            // Anything else that does not run across the band and is met on two sides or mostly by one neighbour is
+            // drawn on the page.
+            val mostlyOne = neighbours[i].any { share(i, it) >= MAJORITY }
+            if (sp.isEmpty() && (sides.size >= 2 || mostlyOne)) figure += i
+            // Anything else is left undecided, and the band says so rather than guessing.
         }
-        return Bands(width, top, rows, live, background, foreground, labels)
-    }
-
-    /** How far one region reaches along one axis of the band, in pixels. */
-    private fun spanOf(region: Region, width: Int, alongX: Boolean): Int {
-        var lo = Int.MAX_VALUE
-        var hi = Int.MIN_VALUE
-        for (i in region.pixels) {
-            val v = if (alongX) i % width else i / width
-            if (v < lo) lo = v
-            if (v > hi) hi = v
+        val ink = HashSet(figure)
+        ink.removeAll(surface)
+        // A counter is not ink: a region enclosed by a figure is the hole in it. A region enclosed by a surface is
+        // lettering on it, and stays a figure.
+        for (h in ink.toList()) {
+            val holder = neighbours[h].firstOrNull { share(h, it) >= ENCLOSED_SHARE && it in figure && it !in surface }
+            if (holder != null) ink -= h
         }
-        return if (hi < lo) 0 else hi - lo + 1
+        // Noise rejection, after the shape is settled: the smallest share that drops specks without moving a verdict.
+        val noise = (width * rows * NOISE_SHARE).toInt()
+        if (noise > 0) ink.removeAll { regions[it].pixels.size < noise }
+        return Bands(width, top, rows, live, background, ink, labels)
     }
 
     /**
@@ -598,11 +685,20 @@ object SeamDetector {
      */
     private const val BRIGHT_MIN = 128
 
-    /** The share of the band a region needs to be a page's background rather than an element. */
-    private const val BACKGROUND_SHARE = 0.05f
-
     /** The share of the band below which a region is a boundary halo, and folded into its neighbour if it sits between. */
     private const val THIN_SHARE = 0.005f
+
+    /** The share of a region's boundary one neighbour needs before the region is a surface for it. */
+    private const val MAJORITY = 0.5f
+
+    /** A region's boundary with one neighbour at or above this is that neighbour enclosing it. */
+    private const val ENCLOSED_SHARE = 0.99f
+
+    /** How much of its own shape a region must fill before it can be a surface rather than an outline. */
+    private const val SOLID_MIN = 0.75f
+
+    /** The share of the band below which a region is a speck, not a mark. */
+    private const val NOISE_SHARE = 0.001f
 
     /** The band for one pair, for the tests that measure C1 on its own. */
     internal fun bandOf(above: EdgeImage, below: EdgeImage, config: SeamConfig): Band {
