@@ -682,19 +682,13 @@ class TranslationPipeline @Inject constructor(
         // A page this exact request already translated costs nothing. The lookup is the same key the reader's own
         // cache uses, so a hit can only be a translation made for this page's pixels, this engine, this language
         // pair, this glossary and notes state, these fonts and these render flags; anything else pays as before.
-        // The unit is part of the page's own request - its last item - so it is part of the page's own entry: a page the
-        // cache answers has its unit answered with it, and nothing is asked for the unit a second time.
-        val asked = regions + listOfNotNull(unitRegion) + carriedRegions
-        readingsAt(cacheKey, asked)?.let { texts ->
-            val own = texts.take(work.size)
-            val pairs = work.mapIndexedNotNull { i, r -> own[i]?.let { ContextPair(r.text, it) } }
+        readingsAt(cacheKey, work)?.let { texts ->
+            val pairs = work.mapIndexedNotNull { i, r -> texts[i]?.let { ContextPair(r.text, it) } }
             val chain = pairs.ifEmpty { priorContext }
-            // The cache answered the page, so nothing is asked of the engine: the unit's deferred is completed from the
-            // same entry - or with nothing, on an entry written before the unit was kept in it, which is what leaves the
-            // unit to a call of its own as it always did.
-            val line = if (unitRegion != null) texts.getOrNull(work.size)?.takeIf { it.isNotBlank() } else null
-            seam?.result?.complete(line?.let { Reading(it, unitRegion?.text?.takeIf { s -> s.isNotBlank() }) })
-            return@withContext StudioTranslation(work, own, withSeamPair(chain, seamPair, chain.size), fromCache = true)
+            // The cache answered the page, so nothing is asked of the engine: the unit's deferred is completed here or the
+            // caller waits for an answer that no call will ever bring.
+            seam?.result?.complete(null)
+            return@withContext StudioTranslation(work, texts, withSeamPair(chain, seamPair, chain.size), fromCache = true)
         }
         // Why this page is paid for again, beside the page it is about: the model the key carries. A run that moved off
         // a model mid-chapter loses every entry written under the one it left, and this line is how that is measured
@@ -722,19 +716,10 @@ class TranslationPipeline @Inject constructor(
             // The page this run paid for is kept where the next run looks for it, under the key it was looked up by.
             // Readings only and no patches: a batch draws nothing, and the reader treats an entry it cannot draw as a
             // miss, so this can never hand the reader an empty page.
-            // The page's own lines, and the unit's when this call carried one: kept together so the next run finds the
-            // unit where it finds the page.
-            val answered = seam?.result?.takeIf { job -> job.isCompleted }
-                ?.let { job -> runCatching { job.getCompleted() }.getOrNull() } as? Reading
-            val unitReading = answered?.takeIf { reading -> reading.text.isNotBlank() }
             val readings = work.mapIndexedNotNull { i, r ->
                 val text = texts[i]?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
                 CachedReading(r.bbox, r.text, text)
-            } + listOfNotNull(
-                unitReading?.let { reading ->
-                    unitRegion?.let { region -> CachedReading(region.bbox, reading.source.orEmpty(), reading.text) }
-                },
-            )
+            }
             if (readings.isNotEmpty()) {
                 val preparedAt = patchCache.generation()
                 val page = CachedPage(bitmap.width, bitmap.height, work.size, emptyList(), readings)
