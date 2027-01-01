@@ -363,7 +363,7 @@ class SeriesFailuresTest {
         assertEquals(1, failures.units.size)
         asked.clear()
 
-        actions.ignoreFailed(setOf(pages[1].id))
+        actions.ignore(failures, selected = setOf(pages[1].id))
         assertFalse("the chapter still waits for the unit", repo.chapterIsClear(chapterId))
         actions.ignoreUnits(failures.units)
 
