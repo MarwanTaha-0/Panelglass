@@ -113,7 +113,7 @@ class SeamChapterRunTest {
 
         // The same chapter again, with the batch sheet's answer on: the scan finds the boundary and the unit is built.
         RunLog.clear()
-        translator.run(host.chapterId, seams = true)
+        translator.run(host.chapterId, sheetSeams = true)
 
         val log = RunLog.snapshot()
         assertTrue(

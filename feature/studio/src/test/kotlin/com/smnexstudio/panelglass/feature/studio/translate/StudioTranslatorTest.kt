@@ -486,7 +486,7 @@ class StudioTranslatorTest {
         val ch = chapter(3)
         settings.setSeamsEnabled(false)
         RunLog.clear()
-        translator().run(ch, seams = true)
+        translator().run(ch, sheetSeams = true)
         assertTrue(
             "the batch said yes with the setting off, so the scan was reached: ${RunLog.snapshot()}",
             RunLog.snapshot().any { it.contains("seam: scan not run: the engine has no text source") },
@@ -498,7 +498,7 @@ class StudioTranslatorTest {
 
         settings.setSeamsEnabled(true)
         RunLog.clear()
-        translator().run(ch, seams = false)
+        translator().run(ch, sheetSeams = false)
         assertTrue(
             "the batch said no with the setting on, so nothing was scanned: ${RunLog.snapshot()}",
             RunLog.snapshot().any { it.contains("seam: scan not run: the switch is off (this batch)") },
