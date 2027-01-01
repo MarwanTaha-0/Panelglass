@@ -61,6 +61,14 @@ data class SeamLayer(
      */
     val crop: List<Int>? = null,
     /**
+     * The balloon's own columns, `left, right`, in the same band columns as [box] - the space the line is lettered in.
+     *
+     * [crop] carries the margin the cleaner's grow needs around the outline; the lettering stays inside the balloon, not
+     * inside the margin. Every column on this class is a band column, never a page column and never a crop-relative one:
+     * one space for [box], [crop] and this, and the page's own offset is the export's [crop] alone.
+     */
+    val balloon: List<Int>? = null,
+    /**
      * The language this line was translated into. A line drawn for another language is not this export's line, so a
      * layer whose target does not match the export is not drawn at all - the page is exported as it is rather than with
      * a line in the wrong language over it.

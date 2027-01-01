@@ -246,8 +246,12 @@ class RenderedPageComposer @Inject constructor(
                     // space the balloon occupies on the page - and the lettering's columns on a layer written before the
                     // crop. The fill below still covers only the source lettering's own box: the balloon's width of fill is
                     // the flat rectangle over the art this work removes.
-                    val drawnLeft = layer.crop?.getOrNull(0)?.coerceIn(0, bandWidth) ?: left.toInt()
-                    val drawnRight = layer.crop?.getOrNull(2)?.coerceIn(drawnLeft + 1, bandWidth) ?: right.toInt()
+                    // The balloon's own columns when the layer has them, else the crop's, else the lettering's: the
+                    // margin the crop carries is for the outline, and a line lettered into it is the size problem back.
+                    val drawnLeft = layer.balloon?.getOrNull(0)?.coerceIn(0, bandWidth)
+                        ?: layer.crop?.getOrNull(0)?.coerceIn(0, bandWidth) ?: left.toInt()
+                    val drawnRight = layer.balloon?.getOrNull(1)?.coerceIn(drawnLeft + 1, bandWidth)
+                        ?: layer.crop?.getOrNull(2)?.coerceIn(drawnLeft + 1, bandWidth) ?: right.toInt()
                     val lettering = IntRect(left.toInt(), letterTop, right.toInt(), letterBottom)
                     // A unit with no cleaned half still has its source lettering in the page's pixels, so the fill is
                     // drawn over those rows and only those: the lettering's own box, never the balloon. Filling the

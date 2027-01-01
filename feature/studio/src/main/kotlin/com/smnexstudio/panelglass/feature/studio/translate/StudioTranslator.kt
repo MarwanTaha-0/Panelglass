@@ -2122,6 +2122,7 @@ class StudioTranslator @Inject constructor(
                             source = line, target = translated,
                             fillColor = fillColour(c.crop, c.work.tight.width, c.work.tight.height),
                             crop = cropOf(c.work),
+                            balloon = balloonOf(c.work),
                             tgt = cfg.tgt.code,
                         ))
                     }.onFailure {
@@ -2176,6 +2177,7 @@ class StudioTranslator @Inject constructor(
                             target = reading.text,
                             fillColor = seamFill,
                             crop = cropOf(work),
+                            balloon = balloonOf(work),
                             tgt = cfg.tgt.code,
                         ))
                     }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be stored (${it.javaClass.simpleName})") }
@@ -2236,21 +2238,30 @@ class StudioTranslator @Inject constructor(
     /** The crop a layer keeps: the canvas's columns in the band's coordinates, and its rows as the canvas has them. */
     private fun cropOf(work: SeamPageWork): List<Int>? {
         val columns = cropColumns(work) ?: return null
-        return listOf(columns.first, 0, columns.last + 1, work.extent?.rows ?: return null)
+        val extent = work.extent ?: return null
+        val aboveTop = minOf(extent.above.top, extent.aboveRegion?.space?.top ?: extent.above.top).coerceAtLeast(0)
+        val belowBottom = maxOf(extent.below.bottom, extent.belowRegion?.space?.bottom ?: extent.below.bottom)
+        return listOf(columns.first, 0, columns.last + 1, (extent.above.bottom - aboveTop) + (belowBottom - extent.below.top))
     }
 
-    internal fun cropColumns(work: SeamPageWork): IntRange? {
+    internal fun balloonOf(work: SeamPageWork): List<Int>? {
         val extent = work.extent ?: return null
         val above = extent.aboveRegion?.space ?: return null
         val below = extent.belowRegion?.space ?: return null
-        val width = work.unit.above.width
-        if (width != work.unit.below.width) return null
-        val left = minOf(above.left, below.left)
-        val right = maxOf(above.right, below.right)
+        // The canvas joins the two pages column for column, so one width is the only case where one range is both halves'.
+        if (work.unit.above.width != work.unit.below.width) return null
+        return listOf(minOf(above.left, below.left), maxOf(above.right, below.right))
+    }
+
+    internal fun cropColumns(work: SeamPageWork): IntRange? {
+        val space = balloonOf(work) ?: return null
+        val left = space[0]
+        val right = space[1]
         if (right - left < 8) return null
         // The cleaner grows its mask past the lettering it found, so a crop flush with the balloon would eat its outline.
+        // The margin is for the outline only: the line is lettered inside the balloon, not inside the margin.
         val margin = ((right - left) * CROP_MARGIN).roundToInt().coerceAtLeast(4)
-        return (left - margin).coerceAtLeast(0)..(right + margin).coerceAtMost(width)
+        return (left - margin).coerceAtLeast(0)..(right + margin).coerceAtMost(work.unit.above.width)
     }
 
     private suspend fun canvasCrop(
@@ -2264,13 +2275,17 @@ class StudioTranslator @Inject constructor(
         val columns = cropColumns(work)
         val left = columns?.first ?: 0
         val right = columns?.last?.plus(1) ?: minOf(work.unit.above.width, work.unit.below.width)
-        val abovePixels = SeamCanvas.readRows(work.unit.above.file, left, extent.above.top, right, extent.above.bottom)
-        val belowPixels = SeamCanvas.readRows(work.unit.below.file, left, extent.below.top, right, extent.below.bottom)
+        // The rows are the balloon's own as well as its columns: the extent runs from the source line to the join, and a
+        // canvas cut to that is missing the top of the balloon - the cleaner's outline pass needs the whole balloon to
+        // trace it, and a line lettered into a shape it cannot see is lettered into a guess.
+        val aboveTop = minOf(extent.above.top, extent.aboveRegion?.space?.top ?: extent.above.top).coerceAtLeast(0)
+        val belowBottom = maxOf(extent.below.bottom, extent.belowRegion?.space?.bottom ?: extent.below.bottom)
+        val aboveRows = (extent.above.bottom - aboveTop).coerceAtLeast(1)
+        val belowRows = (belowBottom - extent.below.top).coerceAtLeast(1)
+        val abovePixels = SeamCanvas.readRows(work.unit.above.file, left, aboveTop, right, extent.above.bottom)
+        val belowPixels = SeamCanvas.readRows(work.unit.below.file, left, extent.below.top, right, belowBottom)
         val canvas = if (abovePixels != null && belowPixels != null) {
-            SeamCanvas.join(
-                abovePixels, right - left, extent.above.height,
-                belowPixels, right - left, extent.below.height,
-            )
+            SeamCanvas.join(abovePixels, right - left, aboveRows, belowPixels, right - left, belowRows)
         } else {
             null
         }
@@ -2293,7 +2308,7 @@ class StudioTranslator @Inject constructor(
         val unitId = seamUnitId(host, work.tight)
         repo.files.file(SeamLayers.cleanPathOf(host.file, unitId, SeamLayerRole.ABOVE)).delete()
         below?.let { repo.files.file(SeamLayers.cleanPathOf(it.file, unitId, SeamLayerRole.BELOW)).delete() }
-        val cleaned = cleanCanvas(work, canvas)
+        val cleaned = cleanCanvas(work, canvas, aboveTop)
         // The two halves of the cleaned canvas, written beside their own page's unit: the export draws them instead of the
         // flat colour it used to fill the strip with, and they are cut at the join on finished pixels so the halves line up.
         if (cleaned != null) {
@@ -2343,7 +2358,7 @@ class StudioTranslator @Inject constructor(
      * region for the element, and the canvas is then used as it was read: a unit cleaned by a guess is worse than one
      * drawn as it came off the pages.
      */
-    private suspend fun cleanCanvas(work: SeamPageWork, canvas: SeamCanvas): SeamCanvas? {
+    private suspend fun cleanCanvas(work: SeamPageWork, canvas: SeamCanvas, aboveTop: Int): SeamCanvas? {
         val extent = work.extent ?: return null
         val above = extent.aboveRegion
         val below = extent.belowRegion
@@ -2355,10 +2370,12 @@ class StudioTranslator @Inject constructor(
             )
             return null
         }
-        // Page rows to canvas rows: the upper half's rows are the canvas's first, the lower half's come after them.
+        // Page rows to canvas rows: the upper half's rows are the canvas's first, the lower half's come after them. The
+        // canvas starts at the balloon's own top row, not at the line's, so the mapping counts from [aboveTop].
+        val seamRow = canvas.seamRow
         fun mapped(box: IntRect, lower: Boolean): IntRect {
-            val top = if (lower) box.top + extent.above.height else box.top - extent.above.top
-            val bottom = if (lower) box.bottom + extent.above.height else box.bottom - extent.above.top
+            val top = if (lower) box.top + seamRow else box.top - aboveTop
+            val bottom = if (lower) box.bottom + seamRow else box.bottom - aboveTop
             return IntRect(
                 box.left.coerceIn(0, canvas.width),
                 top.coerceIn(0, canvas.rows),
