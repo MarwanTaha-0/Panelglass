@@ -967,8 +967,9 @@ class StudioBatchRunnerTest {
         runner.start(listOf(first, second))
         withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
 
-        val left = translator.runs.value.filterKeys { it == first || it == second }
-            .filterValues { it.phase == RunPhase.QUEUED || it.phase == RunPhase.RUNNING }
+        // [ChapterRun.active] is the whole of it: queued, reading, translating or cleaning. There is no phase called
+        // RUNNING in this app, which is why this asks the row rather than listing the phases by hand.
+        val left = translator.runs.value.filterKeys { it == first || it == second }.filterValues { it.active }
         assertTrue("no chapter of a batch whose driver died is left working or waiting: $left", left.isEmpty())
         assertEquals(
             "the chapter it translated keeps what it did, and the batch says it stopped rather than that it is running",
