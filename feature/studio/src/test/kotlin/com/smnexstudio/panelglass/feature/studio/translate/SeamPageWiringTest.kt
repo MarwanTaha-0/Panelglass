@@ -131,6 +131,12 @@ class SeamPageWiringTest {
     private fun seams(
         page: StudioPage, below: StudioPage, tight: IntRect, ambiguous: Boolean = false, cut: Boolean? = null,
         why: SeamAmbiguity.Why? = null,
+        /**
+         * What the run plans, as a real pass builds it from its scan: the pages whose unit it asks, and the units by
+         * their own id. A re-read keeps the units it plans and forgets the ones it does not, so a test about that has to
+         * give the pass the same two answers a scan does.
+         */
+        plannedHosts: Set<Long> = emptySet(), plannedUnits: Set<String> = emptySet(),
     ): StudioTranslator.ChapterSeams {
         val band = SeamBandGeometry(width = 200, rows = 40, seamRowInBand = 20, abovePageHeight = 300)
         val unit = SeamUnit(
@@ -151,7 +157,10 @@ class SeamPageWiringTest {
             ignores = mapOf(0 to listOf(tight), 1 to listOf(tight)),
         )
         cut?.let { plan.judge(0, it, why = why) }
-        return StudioTranslator.ChapterSeams(plan, mapOf(0 to IntArray(200 * 40)), mapOf(0 to setOf(0), 1 to setOf(0)))
+        return StudioTranslator.ChapterSeams(
+            plan, mapOf(0 to IntArray(200 * 40)), mapOf(0 to setOf(0), 1 to setOf(0)),
+            plannedHosts, plannedUnits = plannedUnits,
+        )
     }
 
     private fun layer(page: StudioPage, tight: IntRect, source: String, target: String, tgt: Lang) = SeamLayer(
@@ -1089,6 +1098,56 @@ class SeamPageWiringTest {
         assertNull("and the row is not unfinished any more", repo.seamRow(first.id, unitId(first, tight))!!.failed)
     }
 
+    /**
+     * A unit he answered on its own keeps its line on the run that follows - the run its own retry started.
+     *
+     * A merge is the case that cost him a chapter. The detector folds the unit's box into a neighbouring region, so no
+     * pass can ask the unit and its row stays unfinished until he presses it. His press stores the line, the chapter
+     * reads as clear and is queued to be written - and that run read the pages again and forgot the row and both halves
+     * of the layer, because the unit was planned, and then recorded the same merge as a fresh failure, because the row
+     * that would have said "this one is answered" was gone. The chapter came back unfinished with its unit untranslated,
+     * and the same two steps repeated for as long as he was willing to press.
+     */
+    @Test fun aUnitHeAnsweredOnItsOwnKeepsItsLineOnTheRunThatFollows() = runBlocking<Unit> {
+        settings.setSeamsEnabled(true)
+        val pages = chapter(2, pictures = true)
+        val host = pages[0]
+        val below = pages[1]
+        val tight = IntRect(10, 10, 60, 40)
+        val id = unitId(host, tight)
+        val stages = SeamStages().apply { merges = tight }
+        val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
+        // The same plan a scan builds: one boundary, judged a cut, its unit planned at this box.
+        fun plan() = seams(
+            host, below, tight, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES,
+            plannedHosts = setOf(host.id), plannedUnits = setOf(id),
+        )
+
+        // The pass that meets the merge: the unit is planned and cannot be asked, so it is the chapter's unfinished item.
+        val first = plan()
+        translator.readPage(host, config(), read = true, seams = first, place = 0)
+        translator.recordUnitNotAsked(pages, 0, host, config(), first)
+        assertEquals("the merge left the unit unfinished", 1, repo.unfinishedSeams(host.chapterId))
+
+        // His press on its row: one call of its own, and the line lands beside the page that hosts it.
+        assertTrue("the unit was asked on its own and answered", translator.retryUnit(host.id, id))
+        assertEquals("and the chapter has nothing left to answer", 0, repo.unfinishedSeams(host.chapterId))
+        assertTrue("so it is clear to be written", repo.chapterIsClear(host.chapterId))
+
+        // The run his retry started reads the same pages again and meets the same merge.
+        val second = plan()
+        translator.readPage(host, config(), read = true, seams = second, place = 0)
+        assertNotNull("the unit he answered is not forgotten by the re-read", repo.seamRow(host.id, id))
+        assertNull("and it is still answered, not a fresh failure", repo.seamRow(host.id, id)!!.failed)
+        assertEquals(
+            "its line is still the one his press stored",
+            "EN:ごめん", SeamLayers(repo.files).read(host.file).single { it.id == id }.target,
+        )
+        translator.recordUnitNotAsked(pages, 0, host, config(), second)
+        assertEquals("and the chapter stays clear: it is written, not run again", 0, repo.unfinishedSeams(host.chapterId))
+        assertTrue("with nothing left for a run to come back for", repo.chapterIsClear(host.chapterId))
+    }
+
     /** The page's own call, with a seam riding on it when it carries one. */
     private class SeamStages(
         private val cached: Boolean = false,
@@ -1098,6 +1157,8 @@ class SeamPageWiringTest {
     ) : StudioStages {
         /** A region the page gives up to the unit, reported where the detector reports the ones it took. */
         var taken: TextRegion? = null
+        /** The box the detector folded into a neighbouring region: the page keeps it and the unit is not asked. */
+        var merges: IntRect? = null
         var seamCalls = 0
         /** How many calls carried a unit as a picture: the only thing a picture engine is asked for a unit with. */
         var seamJobs = 0
@@ -1117,6 +1178,9 @@ class SeamPageWiringTest {
             seamAll: MutableList<TextRegion>?,
         ): List<TextRegion> {
             taken?.let { seamAll?.add(it) }
+            // The detector folding the unit's box into a neighbouring region: the page keeps that region and the unit is
+            // not sent, which is the answer the pass records as a merge.
+            merges?.let { seamBailedOut?.add(it) }
             return detect(bitmap, cfg)
         }
 

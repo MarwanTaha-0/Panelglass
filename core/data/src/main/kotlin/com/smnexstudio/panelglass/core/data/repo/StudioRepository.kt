@@ -332,13 +332,17 @@ class StudioRepository @Inject constructor(
     }
 
     /**
-     * The page is being read again: the units stored beside it are not the ones this reading will draw.
+     * The page is being read again: the units stored beside it that this reading no longer gives are not the ones it will
+     * draw.
      *
-     * [replanned] are the host pages whose unit this run asks again. Their rows are this run's to answer - it stores the
-     * line it gets or records the failure it did not - so they are forgotten here and written again under the box this
-     * reading gives them. Every other unit touching the page is forgotten on both of its pages and left failed: a unit
-     * with one half is half a line the export would draw, and half a line looks finished where a row in the unfinished
-     * list can be asked again.
+     * [planned] are the units this run plans, by their own id, and they are left exactly as they are: a line already
+     * stored for one is an answer - his own retry is the only way a line lands there without a pass - and a unit with no
+     * line is this run's to answer at the box it was planned at, with a line or with a failure.
+     *
+     * Every other unit touching the page is forgotten on both of its pages: its box is not this reading's, so its half is
+     * half a line the export would draw, and half a line looks finished where a row in the unfinished list can be asked
+     * again. [replanned] are the host pages this run reads, so a unit whose box is not planned goes entirely when its
+     * host was read - there is nothing left to ask it with - and stays as an unfinished row when its host was not.
      */
     /**
      * Forgets one seam unit: both halves of its layer and its row.
@@ -365,12 +369,17 @@ class StudioRepository @Inject constructor(
         return true
     }
 
-    suspend fun rereadSeams(pageId: Long, replanned: Set<Long>, reason: String) {
+    suspend fun rereadSeams(pageId: Long, replanned: Set<Long>, planned: Set<String>, reason: String) {
         val rows = seamDao.forPages(listOf(pageId))
         if (rows.isEmpty()) return
         val layers = SeamLayers(files)
         val now = System.currentTimeMillis()
         for (row in rows) {
+            // A unit this reading plans keeps its row and both halves of its layer, line or no line. Forgetting it here
+            // is how a unit he answered on its own came back with nothing on the run its own retry started: the row went,
+            // the two files went, and the pass - which then took the unit's box away for a merge - had nothing left to
+            // keep, so the row came back as a fresh failure and the chapter could never finish.
+            if (row.unitId in planned) continue
             // Both halves, always: the export reads each page's own files, so a half left beside the page that was not
             // read is a line drawn on one side of a join the other side no longer carries.
             runCatching {

@@ -1429,6 +1429,14 @@ class StudioTranslator @Inject constructor(
          */
         val plannedHosts: Set<Long> = emptySet(),
         /**
+         * The units this run plans, by their own id - the id a row and its layer are filed under.
+         *
+         * [plannedHosts] says which pages are this run's to answer and this says which units: a re-read keeps a unit it
+         * plans, with the line already stored for it, and forgets the ones it does not, so the two answers are not the
+         * same one and a page whose unit this run plans is not enough to tell them apart.
+         */
+        val plannedUnits: Set<String> = emptySet(),
+        /**
          * The canvases this run has already cut, by the place of the page that hosts them.
          *
          * A unit is cropped twice - once when its page is translated and once when it is carried to the page below - and
@@ -1674,7 +1682,12 @@ class StudioTranslator @Inject constructor(
         }
         val crops = scanned.stage.crops(scanned.seamPages, plan, usable)
         val plannedHosts = pages.indices.filter { plan.workFor(it).isNotEmpty() }.mapTo(HashSet()) { pages[it].id }
-        return ChapterSeams(plan, crops, hostsOf, plannedHosts)
+        // The same answer by the unit's own id: a re-read keeps the units it plans and forgets the ones it does not, and
+        // the id is what a row is filed under.
+        val plannedUnits = pages.indices.flatMapTo(HashSet()) { place ->
+            plan.workFor(place).map { seamUnitId(pages[place], it.tight) }
+        }
+        return ChapterSeams(plan, crops, hostsOf, plannedHosts, plannedUnits = plannedUnits)
     }
 
     /** Detects and reads one page and saves its bubbles; later stages are cleared (they belonged to the old ones). */
@@ -1697,14 +1710,18 @@ class StudioTranslator @Inject constructor(
         // when the boundary above it is not a cut.
         val all = ArrayList<TextRegion>()
         // A re-read decides this page's seams again, and the units stored beside it belong to the reading that just went.
-        // The ones this run asks again are forgotten here and written by it; the rest - a unit whose other page this run
-        // does not read, so nothing will replace it - go from both of their pages and stay unfinished, because half a
-        // line drawn on one side of a join reads as a finished line.
+        // A unit this run plans is left as it is: a line stored for it is an answer, and a unit with no line is this run's
+        // to answer at the box it was planned at. The rest - a unit whose box this reading no longer gives, so nothing
+        // will replace it - go from both of their pages and stay unfinished, because half a line drawn on one side of a
+        // join reads as a finished line.
         // The run's own answer, not only the stored one: a batch that turned the switch on reads its pages' old units
         // as units of a reading that has just gone.
         if (seams != null || settings.current().seamsEnabled) {
             runCatching {
-                repo.rereadSeams(page.id, seams?.plannedHosts.orEmpty(), encode(EngineFailure.Unavailable(cfg.engineId, SEAM_READ_AGAIN)))
+                repo.rereadSeams(
+                    page.id, seams?.plannedHosts.orEmpty(), seams?.plannedUnits.orEmpty(),
+                    encode(EngineFailure.Unavailable(cfg.engineId, SEAM_READ_AGAIN)),
+                )
             }.onFailure { RunLog.add("seam: the units beside page ${page.index} could not be forgotten (${it.javaClass.simpleName})") }
         }
         val regions = try {
