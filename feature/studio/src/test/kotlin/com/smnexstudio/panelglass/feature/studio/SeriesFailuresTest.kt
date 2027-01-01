@@ -313,6 +313,86 @@ class SeriesFailuresTest {
     }
 
     /**
+     * Ticking two of three units answers those two and leaves the third where it is.
+     *
+     * A selection is a selection: the unit he did not tick keeps its place in the list, the chapter stays unfinished
+     * because of it, and the chapter is not written while it waits.
+     */
+    @Test fun ignoringTwoOfThreeUnitsLeavesTheThird() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 1, pages = 4, ok = (0 until 4).map { 0 to it }.toSet())
+        val chapterId = chapters[0]
+        val pages = repo.pageList(chapterId)
+        suspend fun unit(host: StudioPage, below: StudioPage, id: String) = repo.recordSeamFailure(
+            host, below, id, "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        unit(pages[0], pages[1], "seam:1-2")
+        unit(pages[1], pages[2], "seam:2-3")
+        unit(pages[2], pages[3], "seam:3-4")
+        val units = actions.failures(mangaId).first().units
+        assertEquals("three units are in the list", 3, units.size)
+        asked.clear()
+
+        val answered = actions.ignoreUnits(units.filter { it.unitId != "seam:3-4" })
+
+        assertEquals("two were answered", 2, answered)
+        assertEquals("the third is still the chapter's to answer", 1, repo.unfinishedSeams(chapterId))
+        assertEquals(
+            "and the series names it and not the other two",
+            listOf("seam:3-4"), repo.unfinishedSeamsOf(mangaId).first().map { it.unitId },
+        )
+        assertTrue("the chapter is not written while a unit is unanswered", asked.none { it.first == listOf(chapterId) })
+    }
+
+    /**
+     * A page and a unit ticked in one press are both answered, and the chapter is written once the last of them is.
+     *
+     * This is the press the sheet makes: the ticked pages first, then the ticked units. Either one alone leaves the
+     * chapter waiting for the other, so the write only comes when the second of them is answered.
+     */
+    @Test fun aPageAndAUnitAnsweredInOnePressBothCount() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 1, pages = 3, ok = setOf(0 to 0, 0 to 2))
+        val chapterId = chapters[0]
+        val pages = repo.pageList(chapterId)
+        repo.recordSeamFailure(
+            pages[1], pages[2], "seam:2-3", "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        val failures = actions.failures(mangaId).first()
+        assertEquals("one page and one unit are what the list holds", 1, failures.pages.size)
+        assertEquals(1, failures.units.size)
+        asked.clear()
+
+        actions.ignoreFailed(setOf(pages[1].id))
+        assertFalse("the chapter still waits for the unit", repo.chapterIsClear(chapterId))
+        actions.ignoreUnits(failures.units)
+
+        assertTrue("the page is answered", repo.chapterIsClear(chapterId))
+        assertEquals("the unit is answered too", 0, repo.unfinishedSeams(chapterId))
+        assertEquals(
+            "and the chapter is written once, when the second of them was answered",
+            1, asked.count { it.first == listOf(chapterId) },
+        )
+    }
+
+    /** A chapter whose last unfinished thing was a unit he ignored is written, and the ignore translates nothing. */
+    @Test fun ignoringTheLastUnitWritesTheChapter() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 1, pages = 2, ok = setOf(0 to 0, 0 to 1))
+        val chapterId = chapters[0]
+        val (host, below) = repo.pageList(chapterId)
+        repo.recordSeamFailure(
+            host, below, "seam:test", "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        asked.clear()
+
+        actions.ignoreUnits(actions.failures(mangaId).first().units)
+
+        assertTrue("the chapter was written once its last item was answered", asked.any { it.first == listOf(chapterId) })
+        assertEquals("and the ignore asked for no translation", 0, RunLog.snapshot().count { it.contains("series retry") })
+    }
+
+    /**
      * A unit that lost its join is forgotten alone: the unit beside it, which kept both its pages, keeps its line.
      *
      * A page belongs to two units at most, so a stale unit and a healthy one share a page - and forgetting by page took
