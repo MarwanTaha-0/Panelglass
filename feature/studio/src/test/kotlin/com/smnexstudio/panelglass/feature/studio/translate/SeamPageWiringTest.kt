@@ -93,12 +93,14 @@ class SeamPageWiringTest {
         root.deleteRecursively()
     }
 
-    private suspend fun chapter(count: Int = 2, pictures: Boolean = false): List<StudioPage> {
+    private suspend fun chapter(count: Int = 2, pictures: Boolean = true): List<StudioPage> {
         val pages = (1..count).map { n ->
             val (rel, dir) = repo.files.newPageDir()
             val file = File(dir, "original.png")
-            // A real picture when the test decodes one (a band cut from two pages), text otherwise: the loader below
-            // fakes the decode, and only the band path reads the file itself.
+            // A real picture, not text: a unit's canvas and its band are cut out of these files by the code under test,
+            // and a page that is text is a page whose canvas cannot be cut - every unit would take the fallback and the
+            // tests would be pinning the fallback. The loader below still fakes the page decode, so nothing else reads
+            // these bytes.
             if (pictures) {
                 val bitmap = Bitmap.createBitmap(200, 300, Bitmap.Config.ARGB_8888)
                 file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -156,6 +158,19 @@ class SeamPageWiringTest {
                     SeamPageWork(
                         band = band, tight = tight, unit = unit, crossings = listOf(SeamCrossingInk(tight)),
                         ambiguous = ambiguous,
+                        // The element the reader found, as the pass records it: its rows on both pages and the two
+                        // regions it gave them. Without it there is no canvas, and a unit with no canvas is a unit the
+                        // detector never sees - a plan no scan builds, and one that tests the fallback by accident.
+                        extent = SeamAmbiguity.Extent(
+                            above = IntRect(0, 280, 200, 300),
+                            below = IntRect(0, 0, 200, 20),
+                            aboveRegion = SeamAmbiguity.Detected(
+                                RegionKind.ENCLOSED, IntRect(0, 280, 200, 300), container = IntRect(0, 270, 200, 300),
+                            ),
+                            belowRegion = SeamAmbiguity.Detected(
+                                RegionKind.ENCLOSED, IntRect(0, 0, 200, 20), container = IntRect(0, 0, 200, 20),
+                            ),
+                        ),
                     ),
                 ),
             ),
@@ -351,13 +366,14 @@ class SeamPageWiringTest {
         // A text engine: the unit rides the page's own request as an item marked as a join's, carrying its region.
         translator(stages).translatePage(first, textConfig(), emptyList(), seams, 0, second)
 
-        assertEquals("the canvas's origin was recorded", 56 to 270, seams.canvasOrigins[0])
+        assertEquals("the canvas's origin was recorded", 56 to 280, seams.canvasOrigins[0])
         val region = stages.seamRegion
         assertNotNull("the unit's job carried its region", region)
-        assertEquals(
-            "and the page's container was moved by exactly that origin, not left as it was",
-            IntRect(60 - 56, 270 - 270, 180 - 56, 300 - 270), region!!.container,
-        )
+        // The region is the detector's own answer on the canvas, moved into the band the layer is drawn in: the columns
+        // by the crop's left column (56), the rows by the seam - a row above it is the page above's, counted from the
+        // canvas's own first row, and a row below it lands on the band's seam row. 10,10,90,60 is the box the detector
+        // double answers with; 66,10,146,60 is that box where the band draws it.
+        assertEquals("the detector's box, moved into the band's own columns and rows", IntRect(66, 10, 146, 60), region!!.bbox)
     }
 
     /**
@@ -1352,6 +1368,41 @@ class SeamPageWiringTest {
         assertEquals("and it is the chapter's one unfinished unit", 1, repo.unfinishedSeams(above.chapterId))
     }
 
+    /**
+     * The unit's region is the detector's own, with the lines it found - not a box assembled from the two halves.
+     *
+     * The unit is a bubble of its page, so the region it is asked with is the one the detector gives on the unit's
+     * canvas, and the size the export letters it at is the average of the lines that region carries - the same number a
+     * page bubble of the same balloon gets. A region assembled here carried no lines at all, so the size fell back to
+     * the height of the box the join cut, which on a balloon of several lines is several lines tall.
+     *
+     * The detector is a double: the app's own detector is not in this harness. What is pinned is the plumbing - that the
+     * unit's region comes from that call, that its lines and their sizes survive the move into the band, and that a page
+     * bubble built from the same answer carries the same size.
+     */
+    @Test fun aUnitsRegionIsTheDetectorsOwnWithItsLines() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        // Two lines of 12 px inside a box 50 rows tall: the box is the block, the lines are one line each.
+        val lines = listOf(
+            TextLine(IntRect(12, 12, 88, 24), "ごめん", fontSizePx = 12f),
+            TextLine(IntRect(12, 30, 88, 42), "ね", fontSizePx = 12f),
+        )
+        val stages = SeamStages(detectedLines = lines)
+
+        translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second)
+
+        val unit = stages.seamRegion
+        assertNotNull("the unit was asked with its own region", unit)
+        // What a page bubble built from the same detector answer carries: the same lines, and the size they measure.
+        val pageRegion = StudioTranslator.bubblesOf(
+            first.id,
+            listOf(TextRegion(bbox = IntRect(10, 10, 90, 60), kind = RegionKind.ENCLOSED, text = "ごめん", lines = lines)),
+        ).single().region!!
+        assertEquals("the unit carries the detector's lines", lines.size, unit!!.lines.size)
+        assertEquals("and the size they measure", pageRegion.fontSizePx, unit.fontSizePx, 0.01f)
+    }
+
     @Test fun aUnitRetriedOnItsOwnGetsItsLine() = runBlocking<Unit> {
         val pages = chapter(2, pictures = true)
         val first = pages[0]
@@ -1594,6 +1645,8 @@ class SeamPageWiringTest {
         private val answer: Reading? = null,
         /** What the local OCR answers for the unit's crop; empty is a crop it can read nothing in. */
         private val ocrText: String = "ごめん",
+        /** The lines the detector reports for a region it finds: empty is a box with no lines, which is what it gave before. */
+        private val detectedLines: List<TextLine> = emptyList(),
     ) : StudioStages {
         /** A region the page gives up to the unit, reported where the detector reports the ones it took. */
         var taken: TextRegion? = null
@@ -1628,9 +1681,11 @@ class SeamPageWiringTest {
         val translatedTexts = mutableListOf<String>()
 
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
-            detects++
+            // A unit's canvas is detected by this same call, and it is not one of the chapter's pages: only a page
+            // counts as a page read, which is what the counts in these tests are about.
+            if (bitmap.height == 300) detects++
             val box = IntRect(10, 10, 90, 60)
-            return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめん"))
+            return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめん", lines = detectedLines))
         }
 
         override suspend fun detectWithSeam(

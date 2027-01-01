@@ -2023,27 +2023,19 @@ class StudioTranslator @Inject constructor(
         // The line the OCR read off the crop, when there is one: a val of its own, because the request below is built in
         // a lambda and a captured var cannot be smart-cast there.
         val unitLine = unitText
-        // The unit is marked with the box it has in the band, not with the page's box for it: it is not one of the
-        // page's items, and its place is the join.
-        // The same region the clean pass builds: the above half's own, with only the box and the container moved into the
-        // canvas's rows and columns. A thinner region here than the cleaner gets is the unit being asked for less than
-        // the page's bubble is, which is the special case this work removes.
-        val unitRegion = if (unit != null && unitLine != null) {
-            val aboveRegion = work?.extent?.aboveRegion
-            // The page's container as a canvas box: the canvas's own first column and row are what a page box moves by,
-            // and they are known here because the crop was cut before this pass asked for the region.
-            val origin = seams?.canvasOrigins?.get(place)
-            val container = if (origin == null) null else aboveRegion?.container?.let {
-                IntRect(it.left - origin.first, it.top - origin.second, it.right - origin.first, it.bottom - origin.second)
-            }
-            TextRegion(
-                bbox = IntRect(unit.tight.left, unit.tight.top, unit.tight.right, unit.tight.bottom),
-                kind = aboveRegion?.kind ?: RegionKind.ENCLOSED, text = unitLine, seam = true,
-                container = container,
-                bgColor = aboveRegion?.bgColor ?: 0xFFFFFFFF.toInt(),
-                fgColor = aboveRegion?.fgColor ?: 0xFF000000.toInt(),
-                angle = aboveRegion?.angle ?: 0f, vertical = aboveRegion?.vertical ?: false,
-            )
+        // The unit's region is the detector's, found on the unit's own canvas and built into a Bubble by the same
+        // [bubblesOf] a page's regions go through - not a box assembled here out of the two halves' regions. A page's
+        // bubble carries the detector's lines, colours and size, and so does the unit's; the seam flag, which lives on
+        // the region because a Bubble has no field for it, is the one thing that says this line is a join's.
+        // A unit under the floor is not sent at all, and that is the only reason this is null: a region is what the
+        // request carries, so building one for a unit nothing may ask for would send it anyway.
+        val unitRegion = if (unit != null && unitId != null && !refusedShort) {
+            val detected = unitRegionOnCanvas(page, unit, cfg)
+            val bubble = bubblesOf(page.id, listOf(detected)).single()
+            val asked = if (unitLine.isNullOrBlank()) bubble else bubble.copy(sourceText = unitLine)
+            // No scale: the canvas is cut at the pages' own pixels ([unitCanvas] says why), so the region the detector
+            // gave on it is already in the page pixels everything after the crop is in.
+            RegionScale.scale(regionOf(asked), 1f)
         } else {
             null
         }
@@ -2429,6 +2421,73 @@ class StudioTranslator @Inject constructor(
         val band: SeamBandGeometry,
         val tight: IntRect,
     )
+
+    /**
+     * The unit's own region: what the detector finds on its canvas, by the same call a page's bubbles are found by.
+     *
+     * The canvas is the balloon the join cut, at the pages' own pixels, so the region the detector gives on it is the
+     * balloon's - the region a page bubble of that balloon would carry, with its real lines and their sizes. It is moved
+     * into the band the layer is drawn in: the columns shift by the crop's left, and the rows split at the seam, because
+     * the canvas's upper half is the page above's and its lower half the page below's.
+     *
+     * The region that covers the unit's own box wins: a detector can find a neighbour in the crop's margin, and that one
+     * is the page's, not the unit's. When the canvas cannot be cut, or the detector finds nothing that covers it, the
+     * box the unit was planned with is used and the run says so: a unit that goes missing because a detector said
+     * nothing is a hole at the join, and a silent one.
+     */
+    private suspend fun unitRegionOnCanvas(host: StudioPage, work: SeamPageWork, cfg: TranslateConfig): TextRegion {
+        // The one place the unit does not take the page's path, and the run says when it happens: a unit that goes
+        // missing because its canvas could not be cut is a hole at the join, and a silent one.
+        fun box(why: String): TextRegion {
+            RunLog.add("seam: page ${host.index} unit: $why, so the box it was planned with is used")
+            val extent = work.extent
+            return TextRegion(
+                bbox = IntRect(work.tight.left, work.tight.top, work.tight.right, work.tight.bottom),
+                kind = extent?.aboveRegion?.kind ?: RegionKind.ENCLOSED, text = "", seam = true,
+                container = extent?.aboveRegion?.container,
+                bgColor = extent?.aboveRegion?.bgColor ?: 0xFFFFFFFF.toInt(),
+                fgColor = extent?.aboveRegion?.fgColor ?: 0xFF000000.toInt(),
+                angle = extent?.aboveRegion?.angle ?: 0f, vertical = extent?.aboveRegion?.vertical ?: false,
+                lines = extent?.aboveRegion?.lines.orEmpty(),
+            )
+        }
+        val unit = unitCanvas(work) ?: return box("its canvas could not be cut")
+        val bitmap = Bitmap.createBitmap(unit.canvas.width, unit.canvas.rows, Bitmap.Config.ARGB_8888)
+        val regions = try {
+            bitmap.setPixels(unit.canvas.pixels, 0, unit.canvas.width, 0, 0, unit.canvas.width, unit.canvas.rows)
+            runCatching { stages.detect(bitmap, cfg) }.getOrElse { error ->
+                RunLog.add(
+                    "seam: page ${host.index} unit: detection on its canvas failed (${error.javaClass.simpleName})",
+                )
+                emptyList()
+            }
+        } finally {
+            bitmap.recycle()
+        }
+        val tight = unit.tight
+        fun shared(r: TextRegion): Int {
+            val w = minOf(r.bbox.right, tight.right) - maxOf(r.bbox.left, tight.left)
+            val h = minOf(r.bbox.bottom, tight.bottom) - maxOf(r.bbox.top, tight.top)
+            return if (w <= 0 || h <= 0) 0 else w * h
+        }
+        val covering = regions.maxByOrNull { shared(it) }?.takeIf { shared(it) > 0 }
+            ?: return box("the detector found nothing on its canvas")
+        fun column(c: Int): Int = c + unit.left
+        fun row(r: Int): Int =
+            if (r < unit.canvas.seamRow) unit.canvasTop + r else work.band.seamRowInBand + (r - unit.canvas.seamRow)
+        fun mapped(rect: IntRect) = IntRect(column(rect.left), row(rect.top), column(rect.right), row(rect.bottom))
+        val region = covering.copy(
+            bbox = mapped(covering.bbox),
+            container = covering.container?.let { mapped(it) },
+            lines = covering.lines.map { it.copy(bbox = mapped(it.bbox)) },
+            seam = true,
+        )
+        RunLog.add(
+            "seam: page ${host.index} unit detected on its canvas: ${regions.size} region(s), " +
+                "took ${region.bbox.width}x${region.bbox.height} with ${region.lines.size} line(s)",
+        )
+        return region
+    }
 
     private suspend fun unitCanvas(work: SeamPageWork): UnitCanvas? {
         val extent = work.extent ?: return null
