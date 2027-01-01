@@ -215,19 +215,17 @@ class ChapterViewModel @Inject constructor(
         // the second run it started would find the chapter already being run and be refused - a press that cost calls
         // and changed nothing on the screen.
         if (units.isEmpty() || !unitsRetrying.compareAndSet(false, true)) return
+        // Released when the job ends, not inside it: a job cancelled before its body ever ran would leave the guard
+        // closed for the life of this screen, and the card's retry would answer nothing from then on.
         viewModelScope.launch {
-            try {
-                var carried = false
-                units.forEach { unit -> if (translator.retryUnit(unit.hostPageId, unit.unitId)) carried = true }
-                if (carried && needsRunAfterIgnore(translator.runs.value[chapterId]?.active == true) &&
-                    repo.chapterIsClear(chapterId)
-                ) {
-                    runner.retry(listOf(chapterId), now = true)
-                }
-            } finally {
-                unitsRetrying.set(false)
+            var carried = false
+            units.forEach { unit -> if (translator.retryUnit(unit.hostPageId, unit.unitId)) carried = true }
+            if (carried && needsRunAfterIgnore(translator.runs.value[chapterId]?.active == true) &&
+                repo.chapterIsClear(chapterId)
+            ) {
+                runner.retry(listOf(chapterId), now = true)
             }
-        }
+        }.invokeOnCompletion { unitsRetrying.set(false) }
     }
 
     /** Accepts them all as they are: [acceptUnit]'s answer for every row that still has no line. */
