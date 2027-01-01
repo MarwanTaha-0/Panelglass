@@ -310,6 +310,8 @@ class RenderedPageComposer @Inject constructor(
                             canvas.drawBitmap(scaled, 0f, top.toFloat(), null)
                             canvas.restore()
                             scaled.recycle()
+                            // One band with cleaned shapes drawn back over it, not one shape: the shapes are many per
+                            // band and the line names what it counts.
                             shapesClipped++
                         }
                     }
@@ -342,8 +344,8 @@ class RenderedPageComposer @Inject constructor(
             // The banded path's own line: how many bands, what the last one held, and how many bands had cleaned shapes
             // drawn back over them. A sliver at the bottom is a last band or a shape here, and this says which.
             RunLog.add(
-                "export: page ${page.index} bands=$bands lastBand=${lastRows} rows shapesDrawn=$shapesClipped " +
-                    "of ${cleaned.size} cleaned",
+                "export: page ${page.index} bands=$bands lastBand=${lastRows} rows " +
+                    "bandsWithShapes=$shapesClipped of $bands band(s), ${cleaned.size} cleaned",
             )
             return true
         } finally {

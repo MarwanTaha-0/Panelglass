@@ -622,8 +622,11 @@ class StudioTranslator @Inject constructor(
         // its pages give their box up, and a page this run does not read keeps it. Without this a chapter translated
         // before the switch was turned on could never build a unit - the scan would find its boundaries and none of them
         // would be this run's.
+        // Only the boundaries that carry a unit: a hit ownership answered as art has no unit, and reading both of its
+        // pages again on every run was the cost of a boundary nothing rides.
         val unitPages = scanned?.let { s ->
-            s.hits.flatMap { hit -> listOfNotNull(s.indexOf[hit.candidate.above], s.indexOf[hit.candidate.below]) }
+            s.hits.filter { hit -> hit.ownership.unit != null }
+                .flatMap { hit -> listOfNotNull(s.indexOf[hit.candidate.above], s.indexOf[hit.candidate.below]) }
                 .filter { it in chapterPages.indices }
                 .mapTo(HashSet()) { chapterPages[it].id }
         }.orEmpty()
@@ -1555,7 +1558,11 @@ class StudioTranslator @Inject constructor(
         // was reached. A clean boundary with nothing on it is the common case and says nothing; a skipped one, an aligned
         // one, a cut and one decided by its text are exactly the boundaries a reader needs to see when the count is zero.
         val verdicts = stage.boundaries
-        verdicts.filter { line -> !line.endsWith("verdict=clean") }.forEach { RunLog.add(it) }
+        // A clean boundary with nothing on it is the common case and says nothing; a clean one that still has a reason
+        // - aligned strips, a text pair that decided it - is exactly the boundary a reader needs when the count is zero.
+        verdicts
+            .filterNot { line -> line.contains("verdict=clean") && !line.contains("reason=") }
+            .forEach { RunLog.add(it) }
         val kinds = verdicts.groupingBy { it.substringAfter("verdict=").substringBefore(' ') }.eachCount()
         RunLog.add(
             // The source of the answer is named with the numbers: "the switch is off" is only useful beside which
