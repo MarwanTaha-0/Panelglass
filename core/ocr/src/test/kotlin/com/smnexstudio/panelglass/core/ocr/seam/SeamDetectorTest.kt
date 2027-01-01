@@ -495,8 +495,9 @@ class SeamDetectorTest {
         val above = EdgeImage(200, 64, strip(200))
         val below = EdgeImage(120, 64, strip(120))
         val verdict = SeamDetector.compare(above, below, config, lines = oneLine)
-        assertTrue("the two are compared, not skipped: ${verdict.kind} ${verdict.reason}", verdict.kind != SeamVerdict.Kind.SKIPPED)
-        assertTrue("and the line says what was cut: ${verdict.reason}", verdict.reason.orEmpty().contains("aligned 200x120->120"))
+        // JUnit 5: the message comes last.
+        assertTrue(verdict.kind != SeamVerdict.Kind.SKIPPED, "the two are compared, not skipped: ${verdict.kind} ${verdict.reason}")
+        assertTrue(verdict.reason.orEmpty().contains("aligned 200x120->120"), "and the line says what was cut: ${verdict.reason}")
     }
 
     /** Until the thresholds are real, nothing is decided: the app's behaviour does not change. */
