@@ -2089,7 +2089,7 @@ class StudioTranslator @Inject constructor(
      * Null when the unit has no extent - it keeps the strip crop - or when its rows cannot be read, which is said out
      * loud: a crop that silently changed size is a unit nobody can explain from the log.
      */
-    private fun canvasCrop(work: SeamPageWork): IntArray? {
+    private suspend fun canvasCrop(work: SeamPageWork): IntArray? {
         val extent = work.extent ?: return null
         val above = SeamCanvas.readRows(work.unit.above.file, extent.above.top, extent.above.bottom)
         val below = SeamCanvas.readRows(work.unit.below.file, extent.below.top, extent.below.bottom)
@@ -2111,10 +2111,61 @@ class StudioTranslator @Inject constructor(
         RunLog.add(
             "seam: page ${work.unit.above.label} crop from canvas ${canvas.width}x${canvas.rows} seam=${canvas.seamRow}",
         )
-        return bandCrop(canvas.luminance(), work.band, work.tight)
+        // The join's own balloon is cleaned on the canvas with the cleaner the pages already use - the same call, on one
+        // bubble - and what the engine reads and the two halves are drawn from is the cleaned pixels, not the original
+        // ones. No cleaner of its own: a unit that needed a different one would be a page that needs it too.
+        val cleaned = cleanCanvas(work, canvas)
+        return bandCrop(if (cleaned != null) cleaned.luminance() else canvas.luminance(), work.band, work.tight)
     }
 
-    private fun carryOf(page: StudioPage, below: StudioPage?, seams: ChapterSeams?, place: Int): SeamCarry? {
+    /**
+     * The canvas cleaned as the page it was cut from would be: the ordinary cleaner, on the one balloon it contains.
+     *
+     * The bubble is the canvas itself - the element the join cut - with the region the reader gave mapped into the
+     * canvas's own rows, so the cleaner's colours, glyph size and balloon are the page's own. Null when the pass kept no
+     * region for the element, and the canvas is then used as it was read: a unit cleaned by a guess is worse than one
+     * drawn as it came off the pages.
+     */
+    private suspend fun cleanCanvas(work: SeamPageWork, canvas: SeamCanvas): SeamCanvas? {
+        val extent = work.extent ?: return null
+        val above = extent.aboveRegion ?: return null
+        val below = extent.belowRegion ?: return null
+        // Page rows to canvas rows: the upper half's rows are the canvas's first, the lower half's come after them.
+        fun mapped(box: IntRect, lower: Boolean): IntRect {
+            val top = if (lower) box.top + extent.above.height else box.top - extent.above.top
+            val bottom = if (lower) box.bottom + extent.above.height else box.bottom - extent.above.top
+            return IntRect(box.left, top.coerceIn(0, canvas.rows), box.right, bottom.coerceIn(0, canvas.rows))
+        }
+        val textAbove = mapped(above.box, lower = false)
+        val textBelow = mapped(below.box, lower = true)
+        val box = textAbove.union(textBelow)
+        val container = above.container?.let { mapped(it, lower = false) }
+            ?.union(below.container?.let { mapped(it, lower = true) } ?: textBelow)
+        val bubble = Bubble(
+            id = 0,
+            pageId = 0,
+            order = 0,
+            kind = above.kind,
+            polygon = listOf(
+                Pt(0f, 0f), Pt(canvas.width.toFloat(), 0f),
+                Pt(canvas.width.toFloat(), canvas.rows.toFloat()), Pt(0f, canvas.rows.toFloat()),
+            ),
+            region = TextRegion(bbox = box, kind = above.kind, text = "", container = container),
+        )
+        val bitmap = Bitmap.createBitmap(canvas.width, canvas.rows, Bitmap.Config.ARGB_8888)
+        return try {
+            bitmap.setPixels(canvas.pixels, 0, canvas.width, 0, 0, canvas.width, canvas.rows)
+            val cleaned = stages.clean(bitmap, listOf(bubble), emptyList())
+            val pixels = IntArray(cleaned.width * cleaned.height)
+            cleaned.getPixels(pixels, 0, cleaned.width, 0, 0, cleaned.width, cleaned.height)
+            if (cleaned !== bitmap) cleaned.recycle()
+            SeamCanvas(cleaned.width, cleaned.height, canvas.seamRow, pixels)
+        } finally {
+            bitmap.recycle()
+        }
+    }
+
+    private suspend fun carryOf(page: StudioPage, below: StudioPage?, seams: ChapterSeams?, place: Int): SeamCarry? {
         if (seams == null || below == null || place < 0 || place in seams.dropped) return null
         // A boundary the pass answered as no cut carries nothing: the page kept its own line, and a unit ridden to the
         // next page would be a second copy of a line that was never split.

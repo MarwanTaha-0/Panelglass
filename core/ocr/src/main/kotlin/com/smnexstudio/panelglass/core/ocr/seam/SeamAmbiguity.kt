@@ -66,7 +66,19 @@ object SeamAmbiguity {
      * Page rows, not band rows, because the two boxes are on different pages and the band is the thing this extent is
      * meant to stop deciding: the canvas joins the two boxes at the join and the crop comes from there.
      */
-    data class Extent(val above: IntRect, val below: IntRect) {
+    data class Extent(
+        val above: IntRect,
+        val below: IntRect,
+        /**
+         * The two boxes that answered, with their kind and their balloon: what the canvas is cleaned from.
+         *
+         * The boxes alone say where the element is; the cleaner needs to know what it is looking at - a balloon's colours
+         * and its lettering's size - and that is the region the reader gave, not a rectangle. Kept here so the clean can
+         * happen where the canvas is read, which is after both pages have been read.
+         */
+        val aboveRegion: Detected? = null,
+        val belowRegion: Detected? = null,
+    ) {
         /** How many rows the joined element is: the two boxes end to end, which is what the canvas has to hold. */
         val rows: Int get() = above.height + below.height
 
@@ -178,7 +190,7 @@ object SeamAmbiguity {
         return pair(ends, starts, { it.box })?.let { (x, y) ->
             val letters = maxOf(x.letters, y.letters)
             if (letters < MIN_LETTERS_ON_THE_ART) return null
-            Cut(Why.TEXT_ACROSS, extentOf(x.box, y.box), letters, 2)
+            Cut(Why.TEXT_ACROSS, extentOf(x.box, y.box, x, y), letters, 2)
         }
     }
 
@@ -198,7 +210,7 @@ object SeamAmbiguity {
         val ends = a.filter { it.ballooned && it.space.bottom >= seam - CONTAINER_TOUCH_ROWS }
         val starts = b.filter { it.ballooned && it.space.top <= CONTAINER_TOUCH_ROWS }
         return pair(ends, starts, { it.space })?.let { (x, y) ->
-            Cut(Why.CONTAINER_BOTH_SIDES, extentOf(x.space, y.space), maxOf(x.letters, y.letters), 2)
+            Cut(Why.CONTAINER_BOTH_SIDES, extentOf(x.space, y.space, x, y), maxOf(x.letters, y.letters), 2)
         }
     }
 
@@ -228,9 +240,11 @@ object SeamAmbiguity {
     }
 
     /** The two boxes as one element: the same columns on both pages, each page's own rows. */
-    private fun extentOf(above: IntRect, below: IntRect): Extent = Extent(
+    private fun extentOf(above: IntRect, below: IntRect, x: Detected, y: Detected): Extent = Extent(
         IntRect(minOf(above.left, below.left), above.top, maxOf(above.right, below.right), above.bottom),
         IntRect(minOf(above.left, below.left), below.top, maxOf(above.right, below.right), below.bottom),
+        aboveRegion = x,
+        belowRegion = y,
     )
 
     /** How far from the join a line's half may end or start and still be that line's half. */
