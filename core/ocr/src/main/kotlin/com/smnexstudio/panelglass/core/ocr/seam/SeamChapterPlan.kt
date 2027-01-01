@@ -199,8 +199,8 @@ fun planChapterSeams(
             crossings = candidate.verdict.components.map { SeamCrossingInk(it.rect, it.pixels) },
             ambiguous = candidate.verdict.kind == SeamVerdict.Kind.AMBIGUOUS,
         )
-        ignoreRegion(unit.line, band, above = true)?.let { ignores.getOrPut(aboveIndex) { ArrayList() } += it }
-        ignoreRegion(unit.line, band, above = false)?.let { ignores.getOrPut(belowIndex) { ArrayList() } += it }
+        ignoreRegion(unit.line, geometry.band, above = true)?.let { ignores.getOrPut(aboveIndex) { ArrayList() } += it }
+        ignoreRegion(unit.line, geometry.band, above = false)?.let { ignores.getOrPut(belowIndex) { ArrayList() } += it }
     }
     return SeamChapterPlan(work, ignores)
 }
