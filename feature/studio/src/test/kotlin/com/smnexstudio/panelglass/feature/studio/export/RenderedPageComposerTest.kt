@@ -31,6 +31,7 @@ import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.model.TextLine
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
@@ -343,7 +344,13 @@ class RenderedPageComposerTest {
                     pageId = above.id, order = 0, kind = RegionKind.FREE,
                     polygon = listOf(Pt(100f, 100f), Pt(400f, 100f), Pt(400f, 140f), Pt(100f, 140f)),
                     sourceText = layer.source, translatedText = layer.target,
-                    style = BubbleStyle(fillColor = layer.fillColor),
+                    // The composer gives the unit the lettering's own height as its source size and the page's floor as
+                    // its minimum; the reference has to be the same line or it compares two different layouts.
+                    region = TextRegion(
+                        bbox = IntRect(100, 100, 400, 140), kind = RegionKind.FREE, text = layer.source,
+                        lines = listOf(TextLine(IntRect(100, 100, 400, 140), layer.source, fontSizePx = 40f)),
+                    ),
+                    style = BubbleStyle(fillColor = layer.fillColor, minPx = 600 * 0.025f),
                 ),
             ),
             Lang.EN, 1f, art = null,
@@ -365,6 +372,84 @@ class RenderedPageComposerTest {
         band.recycle()
         aboveOut.recycle()
         belowOut.recycle()
+    }
+
+    /**
+     * A unit is drawn at a size the page can be read at, not at a quarter of its shortest side.
+     *
+     * A unit carries no detector region, so the size comes from its lettering: the fit's floor is a share of the page's
+     * width (2.5%, 23 px on a 940 px page) and its cap a multiple of the source lettering's height. A wide, flat
+     * lettering box - 26 rows of a 307-row band - used to be read as a 6 px glyph, and the line came out at 10 px.
+     */
+    @Test fun aUnitIsDrawnAtAReadableSize() = runBlocking<Unit> {
+        val (page, below) = pair(w = 940, h = 1200)
+        repo.saveSeam(
+            page, below,
+            unit(Lang.EN).copy(
+                box = listOf(300, 0, 660, 26), bandWidth = 940, bandRows = 307, seamRow = 307, abovePageHeight = 1200,
+                fillColor = 0xFFFFFFFF.toInt(),
+            ),
+        )
+        val image = bitmapOf(written(page))
+        var top = -1
+        var bottom = -1
+        for (y in 1200 - 307 until 1200) {
+            var row = false
+            for (x in 300 until 660) if (Color.red(image.getPixel(x, y)) < 100) row = true
+            if (row) { if (top < 0) top = y; bottom = y }
+        }
+        assertTrue("the unit has ink on the page", top >= 0)
+        val drawn = bottom - top + 1
+        assertTrue("the line is drawn at a readable size (${drawn}px tall)", drawn >= 14)
+        assertTrue("and not at the whole balloon's height (${drawn}px tall)", drawn <= 60)
+        image.recycle()
+    }
+
+    /**
+     * A unit whose half was cleaned gets no fill: the cleaner's own pixels are the balloon.
+     *
+     * The fill is a flat rectangle over the unit's box, and on a page whose balloon is dark it is the white box the
+     * export used to lay over the art. A cleaned half already covers the balloon with its own pixels, so the fill is
+     * only for a unit that has none.
+     */
+    @Test fun aCleanedUnitDrawsNoFlatFill() = runBlocking<Unit> {
+        val (page, below) = pair(w = 600, h = 800)
+        val layer = unit(Lang.EN).copy(
+            box = listOf(100, 0, 400, 120), bandWidth = 600, bandRows = 120, seamRow = 120, abovePageHeight = 800,
+            fillColor = 0xFF203040.toInt(),
+            cleanFile = SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE),
+        )
+        val half = Bitmap.createBitmap(600, 120, Bitmap.Config.ARGB_8888)
+        half.eraseColor(0xFFFFFFFF.toInt())
+        val target = repo.files.file(layer.cleanFile!!)
+        target.parentFile?.mkdirs()
+        target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        half.recycle()
+
+        repo.saveSeam(page, below, layer)
+        val image = bitmapOf(written(page))
+        // A column inside the unit's box and clear of the line, which is set in the middle of it.
+        assertEquals(
+            "the balloon is the cleaner's pixels, not a flat fill",
+            0xFFFFFFFF.toInt(), image.getPixel(105, 800 - 60),
+        )
+        var ink = 0
+        for (y in 800 - 120 until 800) for (x in 100 until 400) if (Color.red(image.getPixel(x, y)) < 100) ink++
+        assertTrue("and the line is still drawn over it ($ink pixels)", ink > 50)
+        image.recycle()
+    }
+
+    /**
+     * A unit with no line leaves the page as it was: no strip, and no emptied balloon where the lettering was.
+     *
+     * A unit the engine skipped by its own rules - a "?!" balloon is two marks and no letters - has a row but no
+     * translation. Drawing its cleaned half would cover the balloon with pixels that have nothing in them.
+     */
+    @Test fun aUnitWithNoLineLeavesThePageAsItWas() = runBlocking<Unit> {
+        val (page, below) = pair(w = 600, h = 800)
+        val plain = written(page)
+        repo.saveSeam(page, below, unit(Lang.EN).copy(target = ""))
+        assertTrue("the page is the page it would have been", plain.contentEquals(written(page)))
     }
 
     /**

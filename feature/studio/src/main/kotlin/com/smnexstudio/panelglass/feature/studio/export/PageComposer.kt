@@ -16,12 +16,15 @@ import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
 import com.smnexstudio.panelglass.core.ocr.seam.bandLeftOn
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.BubbleStyle
+import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.model.TextLine
+import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.render.PageCleaner
 import com.smnexstudio.panelglass.core.render.PolygonFit
 import com.smnexstudio.panelglass.core.render.StreamingJpeg
@@ -169,6 +172,10 @@ class RenderedPageComposer @Inject constructor(
                 // A line drawn for another language is not this export's line: the page goes out as it is rather than with
                 // a translation the reader did not ask for drawn over it.
                 if (layer.tgt.isNotEmpty() && layer.tgt != tgt.code) continue
+                // A unit with no line has nothing to draw, and its cleaned half would still cover the balloon: the page
+                // would go out with an emptied oval where the original lettering was. No line, no strip - the page keeps
+                // its own pixels, which is what the reader was left looking at.
+                if (layer.target.isBlank()) continue
                 val rows = layer.rows.coerceAtLeast(0)
                 if (rows <= 0) continue
                 // A band is cut out of the pages it joins, so it cannot be taller than twice the page it is drawn on: the
@@ -198,6 +205,7 @@ class RenderedPageComposer @Inject constructor(
                     // The half the pass cleaned, over the page's own pixels and under the lettering: the join's balloon is
                     // covered by the cleaner's own work rather than by a flat colour, and the two halves were cut at the
                     // join on the cleaned pixels, so what one page draws above the seam the other continues below it.
+                    var cleaned = false
                     layer.cleanFile?.let { path ->
                         val clean = runCatching { BitmapFactory.decodeFile(repo.files.file(path).path) }.getOrNull()
                         if (clean != null) {
@@ -209,21 +217,63 @@ class RenderedPageComposer @Inject constructor(
                             val at = if (layer.role == SeamLayerRole.ABOVE) 0 else (bandRows - clean.height).coerceAtLeast(0)
                             strip.drawBitmap(clean, 0f, at.toFloat(), null)
                             clean.recycle()
+                            cleaned = true
                         }
                     }
+                    // The box the line is drawn in is the balloon the reader saw, not the source lettering's rows: the
+                    // unit's columns, from the line to the join it crosses (SeamPageWork.extent cut the same way). The
+                    // source rows alone are a few pixels tall, and a line fitted into them came out unreadable however
+                    // much room the balloon had.
+                    val halfRows = rows.coerceAtMost(bandRows)
+                    val join = if (layer.role == SeamLayerRole.ABOVE) halfRows else (bandRows - halfRows).coerceAtLeast(0)
+                    val letterTop = top.toInt()
+                    val letterBottom = bottom.toInt()
+                    val boxTop = if (layer.role == SeamLayerRole.ABOVE) letterTop else minOf(letterTop, join)
+                    val boxBottom = if (layer.role == SeamLayerRole.ABOVE) {
+                        maxOf(letterBottom, join).coerceAtMost(bandRows)
+                    } else {
+                        letterBottom
+                    }
+                    // A box the balloon's own shape could not give - the line already reaches the join - keeps the
+                    // lettering's rows rather than becoming a line with no height.
+                    val drawnTop = if (boxBottom > boxTop) boxTop else letterTop
+                    val drawnBottom = if (boxBottom > boxTop) boxBottom else letterBottom
+                    val drawnLeft = left.toInt()
+                    val drawnRight = right.toInt()
+                    val lettering = IntRect(drawnLeft, letterTop, drawnRight, letterBottom)
                     // One region, drawn by the same renderer a bubble uses: the unit's line is lettered, fitted and coloured
                     // the way every other line of the page is - over the whole box, so the cut falls through the glyphs
-                    // rather than between two layouts.
+                    // rather than between two layouts. A unit carries no detector region, so the source size comes from
+                    // the lettering's own height; the old fallback, a quarter of the shorter side, read a wide flat box
+                    // as a tiny glyph.
                     val bubble = Bubble(
                         pageId = page.id,
                         order = 0,
                         kind = RegionKind.FREE,
-                        polygon = listOf(Pt(left, top), Pt(right, top), Pt(right, bottom), Pt(left, bottom)),
+                        polygon = listOf(
+                            Pt(drawnLeft.toFloat(), drawnTop.toFloat()),
+                            Pt(drawnRight.toFloat(), drawnTop.toFloat()),
+                            Pt(drawnRight.toFloat(), drawnBottom.toFloat()),
+                            Pt(drawnLeft.toFloat(), drawnBottom.toFloat()),
+                        ),
                         sourceText = layer.source,
                         translatedText = layer.target,
-                        // The page gave the unit's box up, so the source lettering is still in the art under this strip: the
-                        // fill covers it before the line is drawn, the way the cleaner covers a balloon.
-                        style = BubbleStyle(fillColor = fill),
+                        region = TextRegion(
+                            bbox = lettering,
+                            kind = RegionKind.FREE,
+                            text = layer.source,
+                            lines = listOf(
+                                TextLine(
+                                    bbox = lettering,
+                                    text = layer.source,
+                                    fontSizePx = (bottom - top).coerceAtLeast(1f),
+                                ),
+                            ),
+                        ),
+                        // A cleaned half already covers the balloon with the cleaner's own work, so a fill on top of it
+                        // is the flat rectangle the export used to lay over the art. Only a unit with no cleaned half
+                        // needs one, to cover the source lettering still in the page's pixels.
+                        style = BubbleStyle(fillColor = if (cleaned) 0 else fill, minPx = pageW * READABLE_OF_PAGE),
                     )
                     renderer.draw(strip, listOf(bubble), tgt, 1f, art = null)
                     out += SeamStrip(layer.role == SeamLayerRole.ABOVE, rows.coerceAtMost(bandRows), band, bandLeft)
@@ -460,6 +510,9 @@ class RenderedPageComposer @Inject constructor(
 
         /** How many pixels a band holds: 4 MB of ARGB, small enough that a long page is still written on a small phone. */
         const val BAND_PIXELS = 1_000_000
+
+        /** The smallest lettering an exported page may carry, as a share of its width: 2.5% is 23 px on a 940 px page. */
+        const val READABLE_OF_PAGE = 0.025f
     }
 
     private fun decodeMutable(f: File): Bitmap? = BitmapFactory.decodeFile(

@@ -162,6 +162,11 @@ data class BubbleStyle(
     val uppercase: Boolean = false,
     /** Fixed size in page pixels; null = fitted to the bubble. */
     val sizePx: Float? = null,
+    /**
+     * The smallest size a fitted line may be drawn at, in page pixels; null = the renderer's own floor. A caller that
+     * knows the page - a phone screen, an export at full resolution - raises it so a line never comes out unreadable.
+     */
+    val minPx: Float? = null,
     /** ARGB; null = picked from the art under the bubble. */
     val textColor: Int? = null,
     val outlineColor: Int? = null,

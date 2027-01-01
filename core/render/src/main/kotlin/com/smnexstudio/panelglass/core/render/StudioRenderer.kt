@@ -173,7 +173,10 @@ class StudioRenderer @Inject constructor() {
         } else {
             val glyph = b.region?.fontSizePx ?: (min(box.width, box.height) / 4f)
             val maxSize = (glyph * MAX_OF_SOURCE).coerceIn(MIN_MAX_PX, MAX_PX) * scale
-            TextFit.fit(text, w, h, tp, maxSize, min(MIN_PX * scale, maxSize), rtl = rtl, spacing = spacing)
+            // The floor is the caller's when it named one: a bubble drawn on a page the reader will see at this size
+            // asks for a readable minimum, and the renderer's own 10 px is below what a phone can show.
+            val floor = (style.minPx?.times(scale) ?: (MIN_PX * scale)).coerceAtMost(maxSize)
+            TextFit.fit(text, w, h, tp, maxSize, floor, rtl = rtl, spacing = spacing)
         }
         val x = box.left * scale + (w - layout.width) / 2f
         val y = box.top * scale + (h - layout.height) / 2f
