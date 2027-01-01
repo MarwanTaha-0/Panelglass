@@ -201,6 +201,90 @@ class RenderedPageComposerTest {
         image.recycle()
     }
 
+    /**
+     * A cropped unit comes back at the size it was cut and where it was cut, not scaled and not shifted.
+     *
+     * The crop is a balloon's own columns in the page's space, and a balloon is rarely the page's middle. Read as the
+     * band's own columns, the half was shifted right by the column it was cut at and its far end clipped; placed as a
+     * centred band, the whole thing landed somewhere else again. The half here is 382 x 40 - black, red on its first ten
+     * columns, blue on its last - and the crop is the page's columns 100 to 482: after the export the red is at 100..109
+     * and the blue at 481, in forty rows at the page's bottom edge. Any scale or shift moves one of them.
+     */
+    @Test fun aCroppedHalfComesBackWhereItWasCutAndAtItsOwnSize() = runBlocking<Unit> {
+        val (page, below) = pair(w = 940, h = 800)
+        val half = Bitmap.createBitmap(382, 40, Bitmap.Config.ARGB_8888)
+        half.eraseColor(0xFF000000.toInt())
+        for (y in 0 until 40) {
+            for (x in 0 until 10) half.setPixel(x, y, 0xFFFF0000.toInt())
+            half.setPixel(381, y, 0xFF0000FF.toInt())
+        }
+        val target = repo.files.file(SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE))
+        target.parentFile?.mkdirs()
+        target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        half.recycle()
+        repo.saveSeam(
+            page, below,
+            unit(Lang.EN).copy(
+                box = listOf(100, 0, 482, 40), bandWidth = 382, bandRows = 40, seamRow = 40, abovePageHeight = 800,
+                crop = listOf(100, 0, 482, 40), balloon = listOf(110, 470),
+                cleanFile = SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE),
+            ),
+        )
+
+        val bytes = written(page)
+        val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        val top = 800 - 40
+        assertEquals("the crop's first column is the page's column 100", 0xFFFF0000.toInt(), image.getPixel(100, top + 10))
+        assertEquals("and its tenth is 109, at the crop's own width", 0xFFFF0000.toInt(), image.getPixel(109, top + 10))
+        assertNotEquals("nothing of the half is drawn left of the crop", 0xFFFF0000.toInt(), image.getPixel(99, top + 10))
+        assertNotEquals("and none of it is shifted right", 0xFFFF0000.toInt(), image.getPixel(110, top + 10))
+        assertEquals(
+            "the half's last column lands at 481, not clipped at the band's edge", 0xFF0000FF.toInt(),
+            image.getPixel(481, top + 10),
+        )
+        assertNotEquals("and not past the crop", 0xFF0000FF.toInt(), image.getPixel(482, top + 10))
+        // The rows are the crop's own: forty of them on the page's bottom edge, none of it above.
+        assertEquals("the half's first row is the page's row 760", 0xFFFF0000.toInt(), image.getPixel(100, 760))
+        assertNotEquals("and nothing of it above that", 0xFFFF0000.toInt(), image.getPixel(100, 759))
+        image.recycle()
+    }
+
+    /**
+     * A crop whose margin was clipped at the page's edge comes back at the edge, with nothing of it off the page.
+     *
+     * The margin the crop keeps around the balloon is clipped to the page, so a balloon against the edge is cut at column
+     * zero - and zero is where its half belongs, at the half's own width.
+     */
+    @Test fun aCropClippedAtThePageEdgeIsDrawnAtItsOwnColumn() = runBlocking<Unit> {
+        val (page, below) = pair(w = 940, h = 800)
+        val half = Bitmap.createBitmap(200, 40, Bitmap.Config.ARGB_8888)
+        half.eraseColor(0xFF000000.toInt())
+        for (y in 0 until 40) {
+            for (x in 0 until 10) half.setPixel(x, y, 0xFFFF0000.toInt())
+            half.setPixel(199, y, 0xFF0000FF.toInt())
+        }
+        val target = repo.files.file(SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE))
+        target.parentFile?.mkdirs()
+        target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        half.recycle()
+        repo.saveSeam(
+            page, below,
+            unit(Lang.EN).copy(
+                box = listOf(0, 0, 200, 40), bandWidth = 200, bandRows = 40, seamRow = 40, abovePageHeight = 800,
+                crop = listOf(0, 0, 200, 40), balloon = listOf(10, 190),
+                cleanFile = SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE),
+            ),
+        )
+
+        val bytes = written(page)
+        val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        val top = 800 - 40
+        assertEquals("the half starts at the page's own first column", 0xFFFF0000.toInt(), image.getPixel(0, top + 10))
+        assertEquals("and ends at 199, its own width", 0xFF0000FF.toInt(), image.getPixel(199, top + 10))
+        assertNotEquals("nothing of it is pushed off the edge", 0xFF0000FF.toInt(), image.getPixel(200, top + 10))
+        image.recycle()
+    }
+
     /** A line translated into another language is not the line this export asked for, so the page goes out as it is. */
     @Test fun aUnitForAnotherLanguageIsNotDrawn() = runBlocking<Unit> {
         val (page, below) = pair(w = 600, h = 800)

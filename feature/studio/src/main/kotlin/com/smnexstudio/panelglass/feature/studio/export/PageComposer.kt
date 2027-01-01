@@ -187,21 +187,29 @@ class RenderedPageComposer @Inject constructor(
                 // reaches past it cannot letter outside the picture the rows come from.
                 // The band's own columns, which is what the box was measured in - and the band is never wider than the page.
                 val bandWidth = layer.bandWidth.coerceIn(1, pageW)
-                val left = layer.box.getOrNull(0)?.coerceIn(0, bandWidth)?.toFloat() ?: continue
-                val right = (layer.box.getOrNull(2) ?: continue).coerceIn(left.toInt() + 1, bandWidth).toFloat()
+                // The band is the narrower page's columns, and it sits centred in the page it is drawn on: band column 0
+                // is page column (pageW - bandWidth)/2, which is the rule SeamCanvas.join cut the two pages by. The bitmap
+                // is the band's own size, so everything in it is in band columns - the half at 0, the lettering at the
+                // box - and the page's pixels outside the band are not covered by a wider transparent strip.
+                // A cropped layer is the exception, and it is the one that made a unit land on the wrong pixels: its crop
+                // is the balloon's own columns in the page's space, which is rarely the page's middle, and its band is
+                // the crop. So its band is placed where the crop was cut, not centred, and every column the layer names
+                // is turned into the band's own by [intoBand]. Every layer written before the crop existed has none, and
+                // keeps the centred band its columns were measured in.
+                val cropLeft = layer.crop?.getOrNull(0)?.coerceIn(0, pageW - 1)
+                val bandLeft = cropLeft ?: bandLeftOn(pageW, bandWidth)
+                // A column of the page as a column of the band this layer draws in: the crop's own zero on a cropped
+                // layer, and the column itself on the band that was cut centred.
+                fun intoBand(column: Int): Int = if (cropLeft != null) column - cropLeft else column
+                val left = layer.box.getOrNull(0)?.let { intoBand(it).coerceIn(0, bandWidth) }?.toFloat() ?: continue
+                val right = (layer.box.getOrNull(2) ?: continue).let { intoBand(it).coerceIn(left.toInt() + 1, bandWidth) }
+                    .toFloat()
                 val top = (layer.box.getOrNull(1) ?: continue).coerceIn(0, bandRows - 1).toFloat()
                 val bottom = (layer.box.getOrNull(3) ?: continue).coerceIn(top.toInt() + 1, bandRows).toFloat()
                 // A fill written by a build that stored a luminance here is a colour with no alpha: the export would draw
                 // nothing under the line and the source lettering would stay visible through it. Packed where it is read, the
                 // layers written before the packing still draw their fill.
                 val fill = layer.fillColor.let { if (Color.alpha(it) == 0 && it != 0) luminanceToArgb(intArrayOf(it))[0] else it }
-                // The band is the narrower page's columns, and it sits centred in the page it is drawn on: band column 0
-                // is page column (pageW - bandWidth)/2, which is the rule SeamCanvas.join cut the two pages by. The bitmap
-                // is the band's own size, so everything in it is in band columns - the half at 0, the lettering at the
-                // box - and the page's pixels outside the band are not covered by a wider transparent strip.
-                val bandLeft = bandLeftOn(pageW, bandWidth)
-                // Where the unit's own crop sits in the band: column zero on every layer written before it existed.
-                val cropLeft = layer.crop?.getOrNull(0)?.coerceIn(0, bandWidth - 1) ?: 0
                 val band = Bitmap.createBitmap(bandWidth, bandRows, Bitmap.Config.ARGB_8888)
                 val strip = Canvas(band)
                 try {
@@ -212,14 +220,13 @@ class RenderedPageComposer @Inject constructor(
                     layer.cleanFile?.let { path ->
                         val clean = runCatching { BitmapFactory.decodeFile(repo.files.file(path).path) }.getOrNull()
                         if (clean != null) {
-                            // Its own size, at the column it was cut from and the rows it belongs to: the upper half's rows
-                            // are the band's first and the lower half's are its last, which is where drawSeamStrip reads
-                            // each of them from, and its column is the crop's own - zero on a half cut from the full band.
-                            // Stretched to the band instead, it would hide a half that does not match.
+                            // Its own size, at the rows it belongs to: the upper half's rows are the band's first and the
+                            // lower half's are its last, which is where drawSeamStrip reads each of them from. Column zero
+                            // on both, because the band is the half's own width - the whole band on a layer written before
+                            // the crop, and the crop itself after it, placed on the page by [bandLeft]. Stretched to the
+                            // band instead, it would hide a half that does not match.
                             val at = if (layer.role == SeamLayerRole.ABOVE) 0 else (bandRows - clean.height).coerceAtLeast(0)
-                            // The half is as wide as the unit's own crop, not the band: drawn at column zero it would be
-                            // shifted left by the crop's own column and the balloon would land on the wrong pixels.
-                            strip.drawBitmap(clean, cropLeft.toFloat(), at.toFloat(), null)
+                            strip.drawBitmap(clean, 0f, at.toFloat(), null)
                             clean.recycle()
                             cleaned = true
                         }
@@ -248,10 +255,10 @@ class RenderedPageComposer @Inject constructor(
                     // the flat rectangle over the art this work removes.
                     // The balloon's own columns when the layer has them, else the crop's, else the lettering's: the
                     // margin the crop carries is for the outline, and a line lettered into it is the size problem back.
-                    val drawnLeft = layer.balloon?.getOrNull(0)?.coerceIn(0, bandWidth)
-                        ?: layer.crop?.getOrNull(0)?.coerceIn(0, bandWidth) ?: left.toInt()
-                    val drawnRight = layer.balloon?.getOrNull(1)?.coerceIn(drawnLeft + 1, bandWidth)
-                        ?: layer.crop?.getOrNull(2)?.coerceIn(drawnLeft + 1, bandWidth) ?: right.toInt()
+                    val drawnLeft = (layer.balloon?.getOrNull(0) ?: layer.crop?.getOrNull(0) ?: left.toInt())
+                        .let { intoBand(it).coerceIn(0, bandWidth) }
+                    val drawnRight = (layer.balloon?.getOrNull(1) ?: layer.crop?.getOrNull(2) ?: right.toInt())
+                        .let { intoBand(it).coerceIn(drawnLeft + 1, bandWidth) }
                     val lettering = IntRect(left.toInt(), letterTop, right.toInt(), letterBottom)
                     // A unit with no cleaned half still has its source lettering in the page's pixels, so the fill is
                     // drawn over those rows and only those: the lettering's own box, never the balloon. Filling the
