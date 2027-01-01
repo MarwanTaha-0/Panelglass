@@ -200,6 +200,18 @@ class SeamReviewViewModel @Inject constructor(
         }
     }
 
+    /**
+     * He says the join is not wanted: it leaves the unfinished list, the export leaves both pages as they are, and the
+     * run does not build it again in this chapter. The answer is stored, not one export's flag.
+     */
+    fun ignore() {
+        val row = _state.value.unit ?: return
+        viewModelScope.launch {
+            repo.ignoreSeam(row.id)
+            refresh(row)
+        }
+    }
+
     private companion object {
         /** The picture's width on this screen: the crop is decoded for it and no finer. */
         const val REVIEW_PX = 1080
@@ -216,7 +228,7 @@ class SeamReviewViewModel @Inject constructor(
 @Composable
 fun SeamReviewScreen(onBack: () -> Unit, vm: SeamReviewViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
-    SeamReviewContent(state, onBack = onBack, onRetry = vm::retry, onAccept = vm::accept)
+    SeamReviewContent(state, onBack = onBack, onRetry = vm::retry, onAccept = vm::accept, onIgnore = vm::ignore)
 }
 
 /**
@@ -231,6 +243,7 @@ internal fun SeamReviewContent(
     onBack: () -> Unit,
     onRetry: () -> Unit = {},
     onAccept: () -> Unit = {},
+    onIgnore: () -> Unit = {},
     /** Which picture opens: the export's, because that is the question the screen was opened to answer. */
     startOnAfter: Boolean = true,
 ) {
@@ -297,7 +310,9 @@ internal fun SeamReviewContent(
             if (unit.failed != null && !unit.accepted) {
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     TextAction(stringResource(UiR.string.action_retry), onClick = onRetry)
-                    TextAction(stringResource(UiR.string.studio_page_ignore), Tokens.InkSoft, onClick = onAccept)
+                    // Ignore is not accept: accept keeps the page as it is for this export, ignore says the join is not
+                    // wanted at all - the run does not build it again, and both pages stay exactly as they are.
+                    TextAction(stringResource(UiR.string.studio_page_ignore), Tokens.InkSoft, onClick = onIgnore)
                 }
             }
         }

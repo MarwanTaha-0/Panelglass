@@ -280,6 +280,26 @@ class StudioRepository @Inject constructor(
     }
 
     /**
+     * He answered that this unit is not wanted: it leaves the unfinished list, the export draws nothing for it, and the
+     * run does not build it again in this chapter.
+     *
+     * The answer is stored on the row rather than kept for one export, which is what makes it survive a re-run: the pass
+     * compares it with the join it would build, and a unit whose join matches is not planned at all - neither page gives
+     * its box up for it. It replaces an acceptance rather than sitting beside one: the two are answers to the same
+     * question, and a row that was both would be drawn by neither and missed by both lists.
+     */
+    suspend fun ignoreSeam(id: Long) {
+        seamDao.row(id)?.let {
+            seamDao.update(it.copy(ignored = true, accepted = false, at = System.currentTimeMillis()))
+        }
+    }
+
+    /** He takes the ignore back: the unit is the chapter's again, and the next run builds it. */
+    suspend fun unignoreSeam(id: Long) {
+        seamDao.row(id)?.let { if (it.ignored) seamDao.update(it.copy(ignored = false, at = System.currentTimeMillis())) }
+    }
+
+    /**
      * Forgets every unit that involves one of [pageIds]: a page that moved, was reordered or was deleted has no join
      * where it was, and a unit drawn from a stale one is a line on the wrong edge.
      *
