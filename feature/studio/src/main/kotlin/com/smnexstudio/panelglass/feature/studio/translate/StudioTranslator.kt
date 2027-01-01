@@ -1829,6 +1829,9 @@ class StudioTranslator @Inject constructor(
             SeamLayers(repo.files).read(page.file).firstOrNull { it.id == id && it.tgt == cfg.tgt.code }
         }
         if (stored != null) exposure.record(SeamExposure.Kind.STORED, unitId.orEmpty(), page.index)
+        // A unit he accepted as it is is his answer about that join: nothing is asked for it, and a line built here would
+        // be drawn over the page he said to leave alone. Read before anything is sent, so his answer costs him no call.
+        val answeredUnit = unitId != null && repo.seamRow(page.id, unitId)?.accepted == true
         var seamJob: SeamJob? = null
         var seamBitmap: Bitmap? = null
         // The paper colour the unit's line is lettered on, sampled from the crop's own border here, where the crop is
@@ -1849,7 +1852,7 @@ class StudioTranslator @Inject constructor(
         // Whether this page's crossing sits in a balloon: the floor its line is held to, and a fact the unit's row keeps
         // so a retry can apply the same floor without a plan or a read pass.
         val held = judgedInABalloon(place, seams)
-        if (unit != null && crop != null && stored == null) {
+        if (unit != null && crop != null && stored == null && !answeredUnit) {
             seamFill = fillColour(crop, unit.tight.width, unit.tight.height)
             // The crop is read once, for every engine, before the branch that decides how the unit travels: the floor
             // and the exposure count are the same policy whether the engine is sent a picture or the text the app read
@@ -2122,7 +2125,7 @@ class StudioTranslator @Inject constructor(
         // A unit refused for its own reason is not a page that failed: it has no line by the rule that was asked of it,
         // and recording it as missing would hold the whole chapter open for a join nothing was owed on. It leaves the
         // chapter finished and says why in the run's log.
-        val missing = unit != null && !refusedShort && seamPair == null && !unitEmpty
+        val missing = unit != null && !answeredUnit && !refusedShort && seamPair == null && !unitEmpty
         // After the save, never before: saving a page's translation clears its failure, so a failure recorded first would
         // be wiped by the very save that says the page is translated. The page keeps its lines and stops claiming to be
         // finished, which is what puts it in the unfinished pages.
@@ -2291,6 +2294,9 @@ class StudioTranslator @Inject constructor(
         val work = seams.plan.workFor(place).firstOrNull() ?: return null
         val crop = canvasCrop(work, page, below, place, seams) ?: seams.crops[place] ?: return null
         val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
+        // A unit he accepted is not carried either: nothing is owed across that join, and the page below would pay for a
+        // line he has already said he does not want drawn.
+        if (repo.seamRow(page.id, id)?.accepted == true) return null
         return SeamCarry(place, page, below, id, work, crop, held = judgedInABalloon(place, seams))
     }
 

@@ -1148,6 +1148,48 @@ class SeamPageWiringTest {
         assertTrue("with nothing left for a run to come back for", repo.chapterIsClear(host.chapterId))
     }
 
+    /**
+     * A unit he accepted keeps his answer on the run that follows, and the run does not pay for a line he does not want.
+     *
+     * Accepting a unit is his answer about that join, and it was the second thing a re-read took back: the row went with
+     * every other unit beside the page, and the pass that came after it asked the unit again and stored a line over the
+     * answer - so a join he had settled came back as a line, on a page he had said to leave as it was. A line arriving
+     * does not change an answer he gave, and the page's own call does not carry the unit either.
+     */
+    @Test fun aUnitHeAcceptedKeepsHisAnswerOnTheRunThatFollows() = runBlocking<Unit> {
+        settings.setSeamsEnabled(true)
+        val pages = chapter(2, pictures = true)
+        val host = pages[0]
+        val below = pages[1]
+        val tight = IntRect(10, 10, 60, 40)
+        val id = unitId(host, tight)
+        val stages = SeamStages()
+        val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
+        fun plan() = seams(
+            host, below, tight, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES,
+            plannedHosts = setOf(host.id), plannedUnits = setOf(id),
+        )
+
+        // The unit with no line, and his answer to it: the join is left as it is.
+        repo.recordSeamFailure(host, below, id, "seam: no line in 5 replies", null, tight, 200, 40, 20, 300)
+        repo.acceptSeam(repo.seamRow(host.id, id)!!.id)
+        assertEquals("the chapter is not waiting for it", 0, repo.unfinishedSeams(host.chapterId))
+
+        // The run that follows reads the page again and asks for the page's own line.
+        val second = plan()
+        translator.readPage(host, config(), read = true, seams = second, place = 0)
+        assertTrue("his answer survives the re-read", repo.seamRow(host.id, id)!!.accepted)
+
+        translator.translatePage(host, config(), emptyList(), seams = second, place = 0, nextPage = below)
+
+        assertTrue("and the page's own call does not take it back", repo.seamRow(host.id, id)!!.accepted)
+        assertTrue(
+            "nothing is stored for a unit he answered: ${SeamLayers(repo.files).read(host.file).map { it.id }}",
+            SeamLayers(repo.files).read(host.file).none { it.id == id },
+        )
+        assertEquals("and the chapter is not held open for it", 0, repo.unfinishedSeams(host.chapterId))
+    }
+
     /** The page's own call, with a seam riding on it when it carries one. */
     private class SeamStages(
         private val cached: Boolean = false,

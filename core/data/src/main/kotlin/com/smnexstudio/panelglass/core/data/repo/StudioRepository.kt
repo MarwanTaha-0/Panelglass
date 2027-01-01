@@ -193,10 +193,10 @@ class StudioRepository @Inject constructor(
             boxRight = layer.box.getOrNull(2) ?: 0, boxBottom = layer.box.getOrNull(3) ?: 0,
             bandWidth = layer.bandWidth, bandRows = layer.bandRows,
             seamRow = layer.seamRow, abovePageHeight = layer.abovePageHeight,
-            // A unit that comes back with a line is not one he accepted - that answer was about a page he wanted left as
-            // it was - but an ignored answer stands: he said the join is not wanted, and a later run finding a line on it
-            // is not his answer changing.
-            failed = null, attempts = existing?.attempts ?: 0, accepted = false,
+            // An answer stands when a line comes back. He accepted the join as it is - the unit itself, or the page it
+            // sits on - and an ignore says it is not wanted at all: a later run finding a line on it is not his answer
+            // changing, and writing the line over his decision would be the run taking back what he said.
+            failed = null, attempts = existing?.attempts ?: 0, accepted = existing?.accepted ?: false,
             ignored = existing?.ignored ?: false, sourceText = null, at = now,
         )
         if (existing == null) seamDao.insert(row) else seamDao.update(row)
@@ -375,11 +375,13 @@ class StudioRepository @Inject constructor(
         val layers = SeamLayers(files)
         val now = System.currentTimeMillis()
         for (row in rows) {
-            // A unit this reading plans keeps its row and both halves of its layer, line or no line. Forgetting it here
-            // is how a unit he answered on its own came back with nothing on the run its own retry started: the row went,
-            // the two files went, and the pass - which then took the unit's box away for a merge - had nothing left to
-            // keep, so the row came back as a fresh failure and the chapter could never finish.
-            if (row.unitId in planned) continue
+            // An answer is not this reading's to take. A unit this run plans keeps its row and both halves of its layer,
+            // line or no line: forgetting it is how a unit he answered on its own came back with nothing on the run its
+            // own retry started - the row went, the two files went, and the pass, which then took the unit's box away for
+            // a merge, had nothing left to keep, so the row came back as a fresh failure and the chapter could never
+            // finish. And his own answer - a unit he accepted or said he did not want - stands whatever this reading
+            // plans, because a re-read is not his decision changing.
+            if (row.accepted || row.ignored || row.unitId in planned) continue
             // Both halves, always: the export reads each page's own files, so a half left beside the page that was not
             // read is a line drawn on one side of a join the other side no longer carries.
             runCatching {
