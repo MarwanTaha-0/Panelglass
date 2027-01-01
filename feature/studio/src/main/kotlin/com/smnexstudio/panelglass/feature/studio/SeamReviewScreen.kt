@@ -36,7 +36,9 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
@@ -303,7 +305,7 @@ private fun ChangedUnit(state: SeamReview) {
             Text(stringResource(UiR.string.studio_seam_gone), fontSize = 13.sp, color = Tokens.InkSoft)
         }
         if (state.source.isNotBlank()) {
-            Text(state.source, fontSize = 14.sp, color = Tokens.Ink)
+            Text(state.source, fontSize = 14.sp, color = Tokens.Ink, style = TextStyle(textDirection = TextDirection.Content))
         }
     }
 }
@@ -427,7 +429,9 @@ private fun PictureTab(label: String, selected: Boolean, onClick: () -> Unit) {
 private fun Line(label: String, value: String) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Text(label, fontSize = 11.sp, color = Tokens.InkSoft, fontFamily = Jakarta, fontWeight = FontWeight.W600)
-        Text(value, fontSize = 14.sp, color = Tokens.Ink)
+        // The line is in the pages' language, not the screen's: drawn with the layout's direction, an English line's
+        // closing "?" jumped to the front of it in an Arabic screen. The content decides its own direction.
+        Text(value, fontSize = 14.sp, color = Tokens.Ink, style = TextStyle(textDirection = TextDirection.Content))
     }
 }
 
