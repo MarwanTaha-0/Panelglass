@@ -216,6 +216,29 @@ class PageCleanerTest {
         assertTrue((105 until 195).any { y -> (100 until 200).any { x -> replaced[x, y] == red } }, "the text was handed to LaMa")
     }
 
+    /**
+     * A bubble with no line keeps its pixels: cleaning it is only worth anything when a line takes its place.
+     *
+     * The engine skips a "?!" balloon by its own length rule, so the row carries no translation - and the page came
+     * back with the balloon emptied and nothing written into it. No line, no cleaning: the page stays as the reader
+     * saw it, which is what "skipped" means.
+     */
+    @Test fun aBubbleWithNoLineKeepsItsPixels() {
+        val original = page()
+        val blank = bubble().copy(translatedText = "")
+        assertFalse(PageCleaner.cleansable(blank), "a bubble with no line is not cleansable")
+        val out = cleaner.clean(original, listOf(blank), emptyList())
+        assertEquals(inkLeft(original, textBox), inkLeft(out, textBox), "the source lettering is still there")
+    }
+
+    /** The same bubble with a line is cleaned, so the test above is about the missing line and not about the cleaner. */
+    @Test fun aBubbleWithALineIsCleaned() {
+        val original = page()
+        assertTrue(PageCleaner.cleansable(bubble()), "a bubble with a line is cleansable")
+        val out = cleaner.clean(original, listOf(bubble()), emptyList())
+        assertEquals(0, inkLeft(out, textBox), "the source lettering is gone")
+    }
+
     @Test fun theOriginalIsNeverModified() {
         val original = page()
         val copy = original.argb.copyOf()

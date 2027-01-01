@@ -323,12 +323,17 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         const val SFX_GROW_OF_GLYPH = 0.2f
 
         /**
-         * Whether [clean] touches this bubble at all: a dismissed bubble, a shape too small to hold a region and a
-         * sound effect not set to Replace all keep their original pixels. A page where nothing passes this test has
-         * nothing to clean, and the caller can copy the original instead of decoding and rebuilding it.
+         * Whether [clean] touches this bubble at all: a dismissed bubble, a shape too small to hold a region, a
+         * sound effect not set to Replace all and a bubble with no translation keep their original pixels. A page
+         * where nothing passes this test has nothing to clean, and the caller can copy the original instead of
+         * decoding and rebuilding it.
+         *
+         * The translation is part of it because cleaning is only worth anything when a line replaces what it took
+         * away: a balloon the cleaner emptied and no line drawn into is an empty oval on the exported page.
          */
         fun cleansable(b: Bubble): Boolean =
-            !b.ignored && b.polygon.size >= 3 && (b.kind != RegionKind.SFX || b.replacesSfxArt)
+            !b.ignored && b.polygon.size >= 3 && (b.kind != RegionKind.SFX || b.replacesSfxArt) &&
+                b.translatedText.isNotBlank()
     }
 }
 
