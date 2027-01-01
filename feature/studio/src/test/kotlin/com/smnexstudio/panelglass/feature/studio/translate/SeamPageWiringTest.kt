@@ -1258,7 +1258,8 @@ class SeamPageWiringTest {
             blindToPaint = paint
         }
         val plan = seams(host, below, tight, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES)
-        plan.recordExtent(0, SeamAmbiguity.Extent(IntRect(0, 260, 200, 300), IntRect(0, 0, 200, 40)))
+        // The extent is the pass' own answer about the element, recorded on the plan: the unit's band and box become it.
+        plan.plan.recordExtent(0, SeamAmbiguity.Extent(IntRect(0, 260, 200, 300), IntRect(0, 0, 200, 40)))
 
         val result = translator(stages).translatePage(host, config(), emptyList(), seams = plan, place = 0, nextPage = below)
 
