@@ -132,11 +132,12 @@ class SeamPageWiringTest {
         page: StudioPage, below: StudioPage, tight: IntRect, ambiguous: Boolean = false, cut: Boolean? = null,
         why: SeamAmbiguity.Why? = null,
         /**
-         * What the run plans, as a real pass builds it from its scan: the pages whose unit it asks, and the units by
-         * their own id. A re-read keeps the units it plans and forgets the ones it does not, so a test about that has to
-         * give the pass the same two answers a scan does.
+         * What the run plans, as a real pass builds it from its scan: the pages whose unit it asks, and the joins by the
+         * two pages and the box. A re-read keeps the units it plans and forgets the ones it does not, so a test about
+         * that has to give the pass the same two answers a scan does.
          */
-        plannedHosts: Set<Long> = emptySet(), plannedUnits: Set<String> = emptySet(),
+        plannedHosts: Set<Long> = emptySet(),
+        plannedJoins: List<StudioTranslator.ChapterSeams.PlannedJoin> = emptyList(),
     ): StudioTranslator.ChapterSeams {
         val band = SeamBandGeometry(width = 200, rows = 40, seamRowInBand = 20, abovePageHeight = 300)
         val unit = SeamUnit(
@@ -159,7 +160,7 @@ class SeamPageWiringTest {
         cut?.let { plan.judge(0, it, why = why) }
         return StudioTranslator.ChapterSeams(
             plan, mapOf(0 to IntArray(200 * 40)), mapOf(0 to setOf(0), 1 to setOf(0)),
-            plannedHosts, plannedUnits = plannedUnits,
+            plannedHosts, plannedJoins = plannedJoins,
         )
     }
 
@@ -1118,9 +1119,10 @@ class SeamPageWiringTest {
         val stages = SeamStages().apply { merges = tight }
         val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
         // The same plan a scan builds: one boundary, judged a cut, its unit planned at this box.
-        fun plan() = seams(
-            host, below, tight, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES,
-            plannedHosts = setOf(host.id), plannedUnits = setOf(id),
+        fun plan(box: IntRect = tight) = seams(
+            host, below, box, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES,
+            plannedHosts = setOf(host.id),
+            plannedJoins = listOf(StudioTranslator.ChapterSeams.PlannedJoin(host.id, below.id, box)),
         )
 
         // The pass that meets the merge: the unit is planned and cannot be asked, so it is the chapter's unfinished item.
@@ -1165,9 +1167,10 @@ class SeamPageWiringTest {
         val id = unitId(host, tight)
         val stages = SeamStages()
         val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
-        fun plan() = seams(
-            host, below, tight, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES,
-            plannedHosts = setOf(host.id), plannedUnits = setOf(id),
+        fun plan(box: IntRect = tight) = seams(
+            host, below, box, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES,
+            plannedHosts = setOf(host.id),
+            plannedJoins = listOf(StudioTranslator.ChapterSeams.PlannedJoin(host.id, below.id, box)),
         )
 
         // The unit with no line, and his answer to it: the join is left as it is.
@@ -1188,6 +1191,49 @@ class SeamPageWiringTest {
             SeamLayers(repo.files).read(host.file).none { it.id == id },
         )
         assertEquals("and the chapter is not held open for it", 0, repo.unfinishedSeams(host.chapterId))
+    }
+
+    /**
+     * The same unit keeps its line when the reading puts its box two pixels over.
+     *
+     * A unit's id carries its box written into it, so a run that plans the same join at a box a pixel or two away plans a
+     * unit with a different id. Matched by the id, his answered unit came back as a unit nothing planned - forgotten, its
+     * two halves gone - and the same join returned to the unfinished list under a new name. The join is what is matched:
+     * the same two pages and mostly the same box.
+     */
+    @Test fun aUnitHeAnsweredKeepsItsLineWhenTheReadingMovesItsBox() = runBlocking<Unit> {
+        settings.setSeamsEnabled(true)
+        val pages = chapter(2, pictures = true)
+        val host = pages[0]
+        val below = pages[1]
+        val tight = IntRect(10, 10, 60, 40)
+        val id = unitId(host, tight)
+        val stages = SeamStages().apply { merges = tight }
+        val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
+        fun plan(box: IntRect) = seams(
+            host, below, box, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES,
+            plannedHosts = setOf(host.id),
+            plannedJoins = listOf(StudioTranslator.ChapterSeams.PlannedJoin(host.id, below.id, box)),
+        )
+
+        val first = plan(tight)
+        translator.readPage(host, config(), read = true, seams = first, place = 0)
+        translator.recordUnitNotAsked(pages, 0, host, config(), first)
+        assertEquals("the merge left the unit unfinished", 1, repo.unfinishedSeams(host.chapterId))
+        assertTrue("his press answered it", translator.retryUnit(host.id, id))
+        assertEquals("and the chapter has nothing left to answer", 0, repo.unfinishedSeams(host.chapterId))
+
+        // The run that follows reads the same page again, and its reader puts the same box two pixels over.
+        val second = plan(IntRect(12, 12, 62, 42))
+        translator.readPage(host, config(), read = true, seams = second, place = 0)
+        assertNotNull("the unit he answered is not forgotten because its box moved", repo.seamRow(host.id, id))
+        assertEquals(
+            "and its line is still the one his press stored",
+            "EN:ごめん", SeamLayers(repo.files).read(host.file).single { it.id == id }.target,
+        )
+        translator.recordUnitNotAsked(pages, 0, host, config(), second)
+        assertEquals("the moved box does not put the same join back in the unfinished list", 0, repo.unfinishedSeams(host.chapterId))
+        assertTrue("so the chapter is still clear to be written", repo.chapterIsClear(host.chapterId))
     }
 
     /** The page's own call, with a seam riding on it when it carries one. */

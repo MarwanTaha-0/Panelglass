@@ -1429,13 +1429,14 @@ class StudioTranslator @Inject constructor(
          */
         val plannedHosts: Set<Long> = emptySet(),
         /**
-         * The units this run plans, by their own id - the id a row and its layer are filed under.
+         * The units this run plans, as the two pages each joins and the box it is planned at.
          *
-         * [plannedHosts] says which pages are this run's to answer and this says which units: a re-read keeps a unit it
-         * plans, with the line already stored for it, and forgets the ones it does not, so the two answers are not the
-         * same one and a page whose unit this run plans is not enough to tell them apart.
+         * [plannedHosts] says which pages are this run's to answer; this says which joins. A unit's id carries its box to
+         * the pixel, and a re-read moves a box by a pixel or two, so a unit is recognised by its join - the same two
+         * pages, mostly the same box - and never by the id alone: matched by the id, a unit he answered came back as a
+         * unit nothing planned the moment the reading moved its box.
          */
-        val plannedUnits: Set<String> = emptySet(),
+        val plannedJoins: List<PlannedJoin> = emptyList(),
         /**
          * The canvases this run has already cut, by the place of the page that hosts them.
          *
@@ -1447,6 +1448,9 @@ class StudioTranslator @Inject constructor(
         val canvasCrops: MutableMap<Int, IntArray> = HashMap(),
     ) {
         val dropped = HashSet<Int>()
+
+        /** One unit a run plans: the two pages it joins, and the box it is planned at in the band's own coordinates. */
+        class PlannedJoin(val hostPageId: Long, val belowPageId: Long, val box: IntRect)
 
         /**
          * What the reader found on a page this pass read, in the page's own order.
@@ -1682,12 +1686,13 @@ class StudioTranslator @Inject constructor(
         }
         val crops = scanned.stage.crops(scanned.seamPages, plan, usable)
         val plannedHosts = pages.indices.filter { plan.workFor(it).isNotEmpty() }.mapTo(HashSet()) { pages[it].id }
-        // The same answer by the unit's own id: a re-read keeps the units it plans and forgets the ones it does not, and
-        // the id is what a row is filed under.
-        val plannedUnits = pages.indices.flatMapTo(HashSet()) { place ->
-            plan.workFor(place).map { seamUnitId(pages[place], it.tight) }
+        // The same answer by the join itself: a re-read keeps the units it plans and forgets the ones it does not, and a
+        // join is two pages and a box, not an id with a box written into it.
+        val plannedJoins = pages.indices.flatMap { place ->
+            val below = pages.getOrNull(place + 1) ?: return@flatMap emptyList()
+            plan.workFor(place).map { ChapterSeams.PlannedJoin(pages[place].id, below.id, it.tight) }
         }
-        return ChapterSeams(plan, crops, hostsOf, plannedHosts, plannedUnits = plannedUnits)
+        return ChapterSeams(plan, crops, hostsOf, plannedHosts, plannedJoins = plannedJoins)
     }
 
     /** Detects and reads one page and saves its bubbles; later stages are cleared (they belonged to the old ones). */
@@ -1718,9 +1723,11 @@ class StudioTranslator @Inject constructor(
         // as units of a reading that has just gone.
         if (seams != null || settings.current().seamsEnabled) {
             runCatching {
+                val planned = seams?.plannedJoins.orEmpty()
                 repo.rereadSeams(
-                    page.id, seams?.plannedHosts.orEmpty(), seams?.plannedUnits.orEmpty(),
-                    encode(EngineFailure.Unavailable(cfg.engineId, SEAM_READ_AGAIN)),
+                    page.id, seams?.plannedHosts.orEmpty(),
+                    kept = { row -> row.accepted || row.ignored || row.joinsOne(planned) },
+                    reason = encode(EngineFailure.Unavailable(cfg.engineId, SEAM_READ_AGAIN)),
                 )
             }.onFailure { RunLog.add("seam: the units beside page ${page.index} could not be forgotten (${it.javaClass.simpleName})") }
         }
@@ -1825,8 +1832,12 @@ class StudioTranslator @Inject constructor(
         val unitId = unit?.let { seamUnitId(page, it.tight) }
         // A unit this page already carries, in the language being read, is not read again: a retry of a page is a retry
         // of the page's own work, and a line already at the join is a line already answered.
-        val stored = unitId?.let { id ->
-            SeamLayers(repo.files).read(page.file).firstOrNull { it.id == id && it.tgt == cfg.tgt.code }
+        // The line this join already has, whatever box it was filed under: a re-read moves a box by a pixel or two, and a
+        // unit answered at the old box is still answered at the new one.
+        val stored = unit?.let { work ->
+            SeamLayers(repo.files).read(page.file).firstOrNull { layer ->
+                layer.tgt == cfg.tgt.code && sameJoin(boxOf(layer), work.tight)
+            }
         }
         if (stored != null) exposure.record(SeamExposure.Kind.STORED, unitId.orEmpty(), page.index)
         // A unit he accepted as it is is his answer about that join: nothing is asked for it, and a line built here would
@@ -2347,7 +2358,7 @@ class StudioTranslator @Inject constructor(
         // A unit that is already answered is not this run's to fail. A row with a line, and a row he accepted, are both
         // answers: an accepted row keeps its old failure beside accepted = true, and writing a failure over it sets
         // accepted back to false - his own decision cancelled by a later run that never told him.
-        val row = repo.seamRow(page.id, id)
+        val row = seamRowFor(page, below, work.tight)
         if (row != null && (row.accepted || row.failed == null)) return
         val reason = encode(EngineFailure.Unavailable(cfg.engineId, if (merged) SEAM_MERGED else SEAM_NO_CROP))
         runCatching {
@@ -2471,6 +2482,30 @@ class StudioTranslator @Inject constructor(
             under.recycle()
         }
     }
+
+    /**
+     * Whether this row is one of the joins a run plans: the same two pages, and mostly the same box.
+     *
+     * By overlap, not by the box to the pixel. A unit's id carries its box written into it, and an ordinary re-read moves
+     * a box a pixel or two - matched by the id, a unit he had already answered came back as a unit nothing planned the
+     * moment the reading shifted, and was forgotten with the line he gave it.
+     */
+    private fun SeamRow.joinsOne(planned: List<ChapterSeams.PlannedJoin>): Boolean =
+        planned.any { join ->
+            join.hostPageId == hostPageId && join.belowPageId == belowPageId &&
+                sameJoin(IntRect(boxLeft, boxTop, boxRight, boxBottom), join.box)
+        }
+
+    /** The row the pass already has for this join, whatever box it was filed under. */
+    private suspend fun seamRowFor(host: StudioPage, below: StudioPage?, tight: IntRect): SeamRow? =
+        runCatching { repo.seamRows(host.id) }.getOrNull()?.firstOrNull { row ->
+            (below == null || row.belowPageId == below.id) &&
+                sameJoin(IntRect(row.boxLeft, row.boxTop, row.boxRight, row.boxBottom), tight)
+        }
+
+    /** A stored layer's box, in the band coordinates a unit's box is in. */
+    private fun boxOf(layer: SeamLayer): IntRect =
+        IntRect(layer.box.getOrElse(0) { 0 }, layer.box.getOrElse(1) { 0 }, layer.box.getOrElse(2) { 0 }, layer.box.getOrElse(3) { 0 })
 
     /** The id a unit's row and its layer are filed under: the page it is hosted on and the box of the crop it sends. */
     private fun seamUnitId(page: StudioPage, tight: IntRect): String =

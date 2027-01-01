@@ -335,9 +335,11 @@ class StudioRepository @Inject constructor(
      * The page is being read again: the units stored beside it that this reading no longer gives are not the ones it will
      * draw.
      *
-     * [planned] are the units this run plans, by their own id, and they are left exactly as they are: a line already
-     * stored for one is an answer - his own retry is the only way a line lands there without a pass - and a unit with no
-     * line is this run's to answer at the box it was planned at, with a line or with a failure.
+     * [kept] says which rows this reading leaves alone, and the caller owns that rule: a row it keeps is one this run
+     * plans - matched by the join, not by the box to the pixel, because an ordinary re-read moves a box a few pixels -
+     * or one that carries an answer of his. A line already stored for a kept unit is an answer - his own retry is the
+     * only way a line lands there without a pass - and a kept unit with no line is this run's to answer at the box it
+     * was planned at, with a line or with a failure.
      *
      * Every other unit touching the page is forgotten on both of its pages: its box is not this reading's, so its half is
      * half a line the export would draw, and half a line looks finished where a row in the unfinished list can be asked
@@ -369,19 +371,17 @@ class StudioRepository @Inject constructor(
         return true
     }
 
-    suspend fun rereadSeams(pageId: Long, replanned: Set<Long>, planned: Set<String>, reason: String) {
+    suspend fun rereadSeams(pageId: Long, replanned: Set<Long>, kept: (SeamRow) -> Boolean, reason: String) {
         val rows = seamDao.forPages(listOf(pageId))
         if (rows.isEmpty()) return
         val layers = SeamLayers(files)
         val now = System.currentTimeMillis()
         for (row in rows) {
-            // An answer is not this reading's to take. A unit this run plans keeps its row and both halves of its layer,
-            // line or no line: forgetting it is how a unit he answered on its own came back with nothing on the run its
-            // own retry started - the row went, the two files went, and the pass, which then took the unit's box away for
-            // a merge, had nothing left to keep, so the row came back as a fresh failure and the chapter could never
-            // finish. And his own answer - a unit he accepted or said he did not want - stands whatever this reading
-            // plans, because a re-read is not his decision changing.
-            if (row.accepted || row.ignored || row.unitId in planned) continue
+            // An answer is not this reading's to take, and neither is a unit it plans: forgetting one is how a unit he
+            // answered on its own came back with nothing on the run its own retry started - the row went, the two files
+            // went, and the pass, which then took the unit's box away for a merge, had nothing left to keep, so the row
+            // came back as a fresh failure and the chapter could never finish.
+            if (kept(row)) continue
             // Both halves, always: the export reads each page's own files, so a half left beside the page that was not
             // read is a line drawn on one side of a join the other side no longer carries.
             runCatching {
