@@ -91,6 +91,13 @@ class RenderedPageComposer @Inject constructor(
             if (fresh.width > 0 && fresh.height > 0 && (fresh.width != pageW || fresh.height != pageH)) {
                 RunLog.add("export: page ${fresh.index} was written ${pageW}x$pageH, its row says ${fresh.width}x${fresh.height}")
             }
+            // One line per page for the case a sliver shows up under a translation: which path wrote the page, at what
+            // size, from a layer of what size. A sliver that scales with the page is the layer, one that does not is a
+            // clamp or a band, and without this line the difference is guessed at from a screenshot.
+            RunLog.add(
+                "export: page ${fresh.index} wrote ${pageW}x$pageH from layer ${base.width}x${base.height} " +
+                    "scale=$scale banded=${scale < 1f}",
+            )
             if (scale < 1f) {
                 // A page over the budget is analysed at half size, and the file the user keeps is the page's own size:
                 // written from the reduced layer it came out at half its resolution, art and lettering both. It is
@@ -247,6 +254,9 @@ class RenderedPageComposer @Inject constructor(
             strips.forEach { it.bitmap.recycle() }
             return false
         }
+        var bands = 0
+        var lastRows = 0
+        var shapesClipped = 0
         try {
             val writer: BandWriter = if (quality == PageQuality.JPEG) JpegBands(out, pageW, pageH) else PngBands(out, pageW, pageH)
             val bandH = bandHeight(pageW)
@@ -300,6 +310,7 @@ class RenderedPageComposer @Inject constructor(
                             canvas.drawBitmap(scaled, 0f, top.toFloat(), null)
                             canvas.restore()
                             scaled.recycle()
+                            shapesClipped++
                         }
                     }
                     if (content == ExportContent.TRANSLATED && bubbles.isNotEmpty()) {
@@ -324,8 +335,16 @@ class RenderedPageComposer @Inject constructor(
                     band.recycle()
                 }
                 top += height
+                bands++
+                lastRows = height
             }
             writer.finish()
+            // The banded path's own line: how many bands, what the last one held, and how many bands had cleaned shapes
+            // drawn back over them. A sliver at the bottom is a last band or a shape here, and this says which.
+            RunLog.add(
+                "export: page ${page.index} bands=$bands lastBand=${lastRows} rows shapesDrawn=$shapesClipped " +
+                    "of ${cleaned.size} cleaned",
+            )
             return true
         } finally {
             strips.forEach { it.bitmap.recycle() }
