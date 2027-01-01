@@ -121,9 +121,11 @@ class SeamChapter377Test {
     /**
      * The same pair through the pass that decides whether a join carries anything: the answer, and the extent it gives.
      *
-     * This is the acceptance case he is going to run on his own chapter 377, so the numbers it prints are the numbers to
-     * read first when something is off: the decision's word, the letters it counted, and the box the canvas would cover
-     * on each of the two pages.
+     * What is real here and what stands in: the boxes are the letters' own spans, measured from the two pages' pixels -
+     * page 29's last line ends on its bottom row, page 30's first line starts on row 0 in the same columns - and the
+     * pages, the widths, the seam row and the detector's verdict are the pair's own. The letter counts (6) stand in for
+     * the OCR, which this module does not run: the decision's arithmetic on them is real, the count itself is the one a
+     * reader would give. It is not a substitute for the whole pass on his chapter, and it is not reported as one.
      */
     @Test
     fun theJoinCarriesTheWholeBubbleOnBothPages() {

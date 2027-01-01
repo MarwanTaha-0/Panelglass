@@ -60,8 +60,12 @@ class SeamChapterPlan(work: Map<Int, List<SeamPageWork>>, private val ignores: M
     private val records = HashMap<Int, String>()
 
     /**
-     * Records the answer for one host page: true when a crossing sits in a balloon the reader found, and the record of
-     * why and on what numbers, so a row can carry the decision rather than only its outcome.
+     * Records the answer for one host page: whether the join separated anything, and the record of why and on what
+     * numbers, so a row can carry the decision rather than only its outcome.
+     *
+     * The answer is asked once both of its pages have been read, and it decides every boundary rather than only the ones
+     * with more than one crossing: a line with half of itself on each page, or a balloon the join cut with a balloon on
+     * the other side of it, is a cut, and nothing else is.
      */
     fun judge(pageIndex: Int, cut: Boolean, record: String = "", why: SeamAmbiguity.Why? = null) {
         // Every boundary is answered, not only the ambiguous ones: whether a crossing sits in a balloon is the question
@@ -75,12 +79,12 @@ class SeamChapterPlan(work: Map<Int, List<SeamPageWork>>, private val ignores: M
     }
 
     /**
-     * Why the boundary was answered the way it was: a balloon holds the ink, the line was long enough, it was not, the
-     * run does not carry sound effects, or nothing crossed.
+     * Why the boundary was answered the way it was: a line across the join, a balloon the join cut, ink with no text on
+     * it, nothing across at all, or an element so tall it keeps its strip band.
      *
-     * Kept beside the answer because the answer is one bit and the reasons are not: a boundary that owns a unit because
-     * a balloon holds it and a boundary that owns one because its line was long enough are the same `true`, and only the
-     * second one is a line the reader could have invented.
+     * Kept beside the answer because the answer is one bit and the reasons are not: a join carried because a balloon was
+     * cut in two and one carried because a line on the art was long enough are the same `true`, and they are not the same
+     * thing to look at when a chapter's units come out wrong.
      */
     fun judgedWhy(pageIndex: Int): SeamAmbiguity.Why? = reasons[pageIndex]
 

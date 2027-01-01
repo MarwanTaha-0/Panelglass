@@ -163,31 +163,40 @@ object SeamAmbiguity {
     private class Cut(val why: Why, val extent: Extent, val letters: Int, val regions: Int)
 
     /**
-     * A line of text with half of itself on each page.
+     * A line of text with half of itself on each page, no balloon around it.
      *
      * The two halves end and start **on the join**, within [TOUCH_ROWS] rows of it, and they share at least
      * [MIN_SHARE] of the narrower one's columns. Asked as "each box is near its own edge and they overlap at all", two
      * separate bubbles at the two edges were merged into one unit carrying both texts run together.
+     *
+     * Lettering on the art is held to [MIN_LETTERS_ON_THE_ART], his own ladder: four letters is a word, and one to three
+     * is what the reader makes of a sound effect it misread. A balloon is not held to it - see [containerBothSides].
      */
     private fun textAcross(a: List<Detected>, b: List<Detected>, seam: Int): Cut? {
-        // A line with no letters on it is not a line: the bottom of his ladder is the same here as everywhere else in
-        // the pass, and a region nothing could read has no letters to offer.
-        val ends = a.filter { it.letters > 0 && it.box.bottom in (seam - TOUCH_ROWS)..seam }
-        val starts = b.filter { it.letters > 0 && it.box.top <= TOUCH_ROWS }
+        val ends = a.filter { it.box.bottom in (seam - TOUCH_ROWS)..seam }
+        val starts = b.filter { it.box.top <= TOUCH_ROWS }
         return pair(ends, starts, { it.box })?.let { (x, y) ->
-            Cut(Why.TEXT_ACROSS, extentOf(x.box, y.box), maxOf(x.letters, y.letters), 2)
+            val letters = maxOf(x.letters, y.letters)
+            if (letters < MIN_LETTERS_ON_THE_ART) return null
+            Cut(Why.TEXT_ACROSS, extentOf(x.box, y.box), letters, 2)
         }
     }
 
     /**
-     * A balloon the join cut, holding lettering on both sides of it.
+     * A balloon the join cut: one on each page reaching it, in the same columns.
      *
-     * Both halves have to carry letters: a balloon cut by the join with its whole line on one page is a balloon the page
-     * kept, and that is the shape this rule was written against - a canvas around a line nobody cut.
+     * The pair of balloons is the cut, and the letters are not asked here. An unread half is exactly the case this pass
+     * exists for - a line the reader could not read on one page is a line whose other half it could not see either - and
+     * asking for letters on both sides dropped those joins, restored their boxes and left the two fragments translated
+     * apart. The ladder is applied afterwards, to the line the canvas itself is read into: zero letters builds nothing,
+     * one to three inside a balloon, four anywhere.
+     *
+     * A balloon whose box touches the page's edge with nothing on the other page is not this case: the page's edge ran
+     * into it, the join cut nothing, and its whole line is on the page it is on.
      */
     private fun containerBothSides(a: List<Detected>, b: List<Detected>, seam: Int): Cut? {
-        val ends = a.filter { it.ballooned && it.letters > 0 && it.space.bottom >= seam - TOUCH_ROWS }
-        val starts = b.filter { it.ballooned && it.letters > 0 && it.space.top <= TOUCH_ROWS }
+        val ends = a.filter { it.ballooned && it.space.bottom >= seam - CONTAINER_TOUCH_ROWS }
+        val starts = b.filter { it.ballooned && it.space.top <= CONTAINER_TOUCH_ROWS }
         return pair(ends, starts, { it.space })?.let { (x, y) ->
             Cut(Why.CONTAINER_BOTH_SIDES, extentOf(x.space, y.space), maxOf(x.letters, y.letters), 2)
         }
@@ -224,8 +233,26 @@ object SeamAmbiguity {
         IntRect(minOf(above.left, below.left), below.top, maxOf(above.right, below.right), below.bottom),
     )
 
-    /** How far from the join a half may end or start and still be that line's half. */
+    /** How far from the join a line's half may end or start and still be that line's half. */
     private const val TOUCH_ROWS = 2
+
+    /**
+     * How far from the join a balloon may stop and still be a balloon the join cut.
+     *
+     * Wider than a line's own tolerance on purpose: a balloon's outline is traced from its ink, and the trace stops where
+     * the ink it followed stopped - two or three rows inside the page's edge is an ordinary trace, and a three-row gap
+     * read as "not cut" left the fragments apart.
+     */
+    private const val CONTAINER_TOUCH_ROWS = 6
+
+    /**
+     * How many letters lettering on the art needs before it is worth a unit, his own ladder.
+     *
+     * Zero letters builds nothing anywhere; one to three build only inside a balloon; four build anywhere. A balloon is
+     * not held to this floor - a balloon of one character is still a balloon - and this is the art's step of the ladder,
+     * which a line across the join with no balloon around it has to meet.
+     */
+    private const val MIN_LETTERS_ON_THE_ART = 4
 
     /** How much of the narrower half the two halves must share to be one line rather than two at the two edges. */
     private const val MIN_SHARE = 0.5f

@@ -4,6 +4,7 @@ import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.RegionKind
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
@@ -175,13 +176,53 @@ class SeamAmbiguityTest {
         )
     }
 
+    /**
+     * A balloon cut by the join gathers its canvas even when one half could not be read.
+     *
+     * This is the failure the pass exists to stop, and it is why the letters are not asked here: a line the reader could
+     * not read on the page below is a line whose other half it could not see either, and a trigger that wanted letters on
+     * both sides dropped exactly those joins - the boxes went back to the two pages and the fragments were translated
+     * apart. What the line is worth is asked afterwards, of the canvas the two halves are joined on: zero letters builds
+     * nothing, one to three inside a balloon, four anywhere.
+     */
     @Test
-    fun aRegionNothingCouldReadHasNoLetters() {
-        val above = balloon(40, 186, 110, 200, letters = 0)
+    fun anUnreadHalfStillGathersTheCanvas() {
+        val above = balloon(40, 186, 110, 200, letters = 6)
         val below = balloon(40, 0, 110, 30, letters = 0)
         val decision = SeamAmbiguity.decide(work(), listOf(above), listOf(below), sfxTranslated = false)
-        assertFalse(decision.cut, "a failure is not evidence of a line")
-        assertEquals(0, decision.count)
+        assertTrue(decision.cut, "the balloon was cut in two: ${decision.why}")
+        assertEquals(SeamAmbiguity.Why.CONTAINER_BOTH_SIDES, decision.why)
+        assertEquals(6, decision.count, "the count is the half that could be read")
+        assertNotNull(decision.extent, "and the canvas covers both halves")
+    }
+
+    @Test
+    fun aContainerStoppingAFewRowsShortOfTheJoinIsStillCut() {
+        // The trace follows the ink and stops three rows inside the page's edge: an ordinary trace, not a whole balloon.
+        val above = balloon(40, 186, 110, 197, container = IntRect(30, 170, 120, 197), letters = 5)
+        val below = balloon(40, 0, 110, 30, container = IntRect(30, 0, 120, 30), letters = 5)
+        val decision = SeamAmbiguity.decide(work(), listOf(above), listOf(below), sfxTranslated = false)
+        assertTrue(decision.cut, "three rows short is still a balloon the join cut: ${decision.why}")
+    }
+
+    /** His ladder's art step: one to three letters on the art build nothing, four build a unit. */
+    @Test
+    fun letteringOnTheArtIsHeldToFourLetters() {
+        val three = SeamAmbiguity.decide(
+            work(),
+            listOf(box(300, 186, 660, 200, letters = 3)),
+            listOf(box(300, 0, 660, 14, letters = 3)),
+            sfxTranslated = false,
+        )
+        assertFalse(three.cut, "three letters on the art is not a word")
+        val four = SeamAmbiguity.decide(
+            work(),
+            listOf(box(300, 186, 660, 200, letters = 4)),
+            listOf(box(300, 0, 660, 14, letters = 1)),
+            sfxTranslated = false,
+        )
+        assertTrue(four.cut, "four letters is")
+        assertEquals(4, four.count, "and the count is the larger half's")
     }
 
     @Test

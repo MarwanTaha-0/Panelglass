@@ -687,13 +687,16 @@ class StudioTranslator @Inject constructor(
                                     "seam: boundary ${hostPage.index}/${page.index} verdict=${if (decision.cut) "CUT" else "CLEAN"} " +
                                         record,
                                 )
-                                // A page can host more than one unit, and this pass carries the first: said out loud
-                                // rather than left to be discovered in the export. The list is the plan's shape, and
-                                // the rest are carried when the page's request can carry them one after the other.
+                                // A page can host more than one unit, and this run carries the first of them and no
+                                // other: the read, the crop, the row and the layer are all one per page, so saying
+                                // "left for a later pass" would promise a pass that does not exist. Said out loud so a
+                                // chapter with two elements over one join is a fact in the log, not a mystery in the
+                                // export.
                                 if (works.size > 1) {
                                     RunLog.add(
                                         "seam: page ${hostPage.index} carries ${works.size} units on this join; " +
-                                            "this pass carries the first and leaves the rest for a later one",
+                                            "this run carries the first and does not carry the other " +
+                                            "${works.size - 1}",
                                     )
                                 }
                                 // An element that is most of the page is carried on its strip: a canvas that big is the
