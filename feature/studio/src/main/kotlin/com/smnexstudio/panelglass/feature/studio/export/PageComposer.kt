@@ -190,7 +190,7 @@ class RenderedPageComposer @Inject constructor(
                             // half's the band's last, which is where drawSeamStrip reads each of them from. Stretching it
                             // to the band would hide a half that does not match, which is the one thing this has to show.
                             val at = if (layer.role == SeamLayerRole.ABOVE) 0 else (bandRows - clean.height).coerceAtLeast(0)
-                            Canvas(band).drawBitmap(clean, left.toInt(), at, null)
+                            Canvas(band).drawBitmap(clean, left, at.toFloat(), null)
                             clean.recycle()
                         }
                     }

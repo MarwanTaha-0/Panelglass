@@ -1416,14 +1416,6 @@ class StudioTranslator @Inject constructor(
         val plan: SeamChapterPlan,
         val crops: Map<Int, IntArray>,
         /**
-         * The canvases this run has already cut, by the place of the page that hosts them.
-         *
-         * A unit is cropped twice - once when its page is translated and once when it is carried to the page below - and
-         * cutting it twice means reading its rows twice, cleaning them twice and writing the two halves twice. The crop
-         * is the same both times: the extent it comes from does not change inside a run.
-         */
-        val canvasCrops: MutableMap<Int, IntArray> = HashMap(),
-        /**
          * The hosts whose unit a page gives a box up for.
          *
          * A page can be two things at once - the page below one unit and the host of the next - so this is a set and
@@ -1436,6 +1428,15 @@ class StudioTranslator @Inject constructor(
          * failure. Every other unit touching a page this run reads is a unit nothing will replace.
          */
         val plannedHosts: Set<Long> = emptySet(),
+        /**
+         * The canvases this run has already cut, by the place of the page that hosts them.
+         *
+         * A unit is cropped twice - once when its page is translated and once when it is carried to the page below - and
+         * cutting it twice means reading its rows twice, cleaning them twice and writing the two halves twice. The crop
+         * is the same both times: the extent it comes from does not change inside a run. Last, so a caller that builds
+         * this positionally keeps building it the way it always did.
+         */
+        val canvasCrops: MutableMap<Int, IntArray> = HashMap(),
     ) {
         val dropped = HashSet<Int>()
 
