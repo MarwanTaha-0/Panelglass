@@ -1514,6 +1514,12 @@ class StudioTranslator @Inject constructor(
          * reached the read at all. Last, so a caller that builds this positionally keeps building it as it always did.
          */
         val unitSources: MutableMap<Int, String> = HashMap(),
+        /**
+         * Where each canvas was cut, by the place of the page that hosts it: its first column on the page, and the page
+         * row its first row is. A page box becomes a canvas box by those two numbers, and the translating pass builds the
+         * unit's region from the page's own - so it needs them, and the canvas itself is cut before it asks.
+         */
+        val canvasOrigins: MutableMap<Int, Pair<Int, Int>> = HashMap(),
     ) {
         val dropped = HashSet<Int>()
 
@@ -2021,8 +2027,11 @@ class StudioTranslator @Inject constructor(
         // the page's bubble is, which is the special case this work removes.
         val unitRegion = if (unit != null && unitLine != null) {
             val aboveRegion = work?.extent?.aboveRegion
-            val container = aboveRegion?.container?.let {
-                IntRect(it.left - unit.left, it.top - unit.aboveTop, it.right - unit.left, it.bottom - unit.aboveTop)
+            // The page's container as a canvas box: the canvas's own first column and row are what a page box moves by,
+            // and they are known here because the crop was cut before this pass asked for the region.
+            val origin = seams?.canvasOrigins?.get(place)
+            val container = if (origin == null) null else aboveRegion?.container?.let {
+                IntRect(it.left - origin.first, it.top - origin.second, it.right - origin.first, it.bottom - origin.second)
             }
             TextRegion(
                 bbox = IntRect(unit.tight.left, unit.tight.top, unit.tight.right, unit.tight.bottom),
@@ -2334,6 +2343,7 @@ class StudioTranslator @Inject constructor(
         // a balloon is not a grey picture. The rectangle is the tight box, the same one the clean pass measures.
         val cut = bandCrop(unit.canvas.pixels, unit.band, unit.tight)
         seams?.canvasCrops?.put(place, cut)
+        seams?.canvasOrigins?.put(place, unit.left to unit.aboveTop)
         return cut
     }
 
