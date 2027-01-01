@@ -2508,49 +2508,6 @@ class StudioTranslator @Inject constructor(
             )
             return null
         }
-        // Page rows to canvas rows: the upper half's rows are the canvas's first, the lower half's come after them. The
-        // canvas starts at the balloon's own top row, not at the line's, so the mapping counts from [aboveTop].
-        val seamRow = canvas.seamRow
-        fun mapped(box: IntRect, lower: Boolean): IntRect {
-            val top = if (lower) box.top + seamRow else box.top - aboveTop
-            val bottom = if (lower) box.bottom + seamRow else box.bottom - aboveTop
-            // The columns are the crop's own too: the canvas's column zero is the crop's left column of the page.
-            return IntRect(
-                (box.left - cropLeft).coerceIn(0, canvas.width),
-                top.coerceIn(0, canvas.rows),
-                (box.right - cropLeft).coerceIn(0, canvas.width),
-                bottom.coerceIn(0, canvas.rows),
-            )
-        }
-        val textAbove = mapped(above.box, lower = false)
-        val textBelow = mapped(below.box, lower = true)
-        val box = textAbove.union(textBelow)
-        val container = above.container?.let { mapped(it, lower = false) }
-            ?.union(below.container?.let { mapped(it, lower = true) } ?: textBelow)
-        // The lettering itself, in the canvas's own rows and columns: the cleaner masks the glyphs its region carries, and
-        // a region with a box and no lines is filled as a box - the rectangle over the balloon that this work removes.
-        // Each half's lines are the reader's own, moved by the rows it was cut at, and its glyph mask the same way.
-        val lines = buildList {
-            above.lines.forEach { add(it.copy(bbox = mapped(it.bbox, lower = false))) }
-            below.lines.forEach { add(it.copy(bbox = mapped(it.bbox, lower = true))) }
-        }
-        val mask = if (above.mask != null || below.mask != null) {
-            val merged = GlyphMask.empty(0, 0, canvas.width, canvas.rows)
-            fun copyOf(source: GlyphMask?, lower: Boolean) {
-                if (source == null) return
-                for (y in 0 until source.height) for (x in 0 until source.width) {
-                    if (!source[x, y]) continue
-                    val cx = source.left + x - cropLeft
-                    val cy = if (lower) source.top + y + seamRow else source.top + y - aboveTop
-                    if (cx in 0 until canvas.width && cy in 0 until canvas.rows) merged.set(cx, cy, true)
-                }
-            }
-            copyOf(above.mask, lower = false)
-            copyOf(below.mask, lower = true)
-            merged
-        } else {
-            null
-        }
         // Inside the crop the unit is one balloon, and the cleaner is given its shape the way it is on a page
         // ([traceBalloons]): the paper flood-filled from the balloon's middle, its holes closed, traced round. The
         // canvas's rectangle is not the balloon - its corners are the art the crop's margin kept - and a clean over them
@@ -2569,24 +2526,7 @@ class StudioTranslator @Inject constructor(
                 "seam: page ${work.unit.above.label} canvas cleaned inside its box: no balloon's paper was found in it",
             )
         }
-        val bubble = Bubble(
-            id = 0,
-            pageId = 0,
-            order = 0,
-            kind = above.kind,
-            polygon = outline ?: listOf(
-                Pt(0f, 0f), Pt(canvas.width.toFloat(), 0f),
-                Pt(canvas.width.toFloat(), canvas.rows.toFloat()), Pt(0f, canvas.rows.toFloat()),
-            ),
-            // The above half's own region, with only what the canvas changes written over it: the box and the container
-            // in the canvas's rows, the lettering moved into them, and the glyphs. Everything else - the kind, the text,
-            // the angle, the state, the colours - is what the reader gave the page's own bubble, because the unit is one.
-            region = TextRegion(
-                bbox = box, kind = above.kind, text = above.text, container = container,
-                lines = lines, mask = mask, bgColor = above.bgColor, fgColor = above.fgColor,
-                angle = above.angle, vertical = above.vertical, state = above.state,
-            ),
-        )
+        val bubble = unitCanvasBubble(canvas, aboveTop, cropLeft, above, below, outline)
         val bitmap = Bitmap.createBitmap(canvas.width, canvas.rows, Bitmap.Config.ARGB_8888)
         return try {
             bitmap.setPixels(canvas.pixels, 0, canvas.width, 0, 0, canvas.width, canvas.rows)
@@ -2599,6 +2539,8 @@ class StudioTranslator @Inject constructor(
             bitmap.recycle()
         }
     }
+
+
 
     private suspend fun carryOf(page: StudioPage, below: StudioPage?, seams: ChapterSeams?, place: Int): SeamCarry? {
         if (seams == null || below == null || place < 0 || place in seams.dropped) return null
@@ -3158,3 +3100,82 @@ internal fun isBox(p: List<Pt>): Boolean = p.size == 4 && p.all { a -> p.count {
 
 internal fun mayTraceBalloon(bubble: Bubble): Boolean =
     bubble.kind == RegionKind.ENCLOSED && bubble.region?.preserveStudioPolygon == false && isBox(bubble.polygon)
+
+/**
+ * The bubble a unit's canvas is cleaned as: one balloon, its lettering moved into the canvas's own rows and columns.
+ *
+ * The region is built from the two halves the pass kept - each half's box, its container and its lettering, moved by
+ * the rows and columns the canvas was cut at - because the cleaner masks the glyphs its region carries and fills the
+ * shape it is given. A region with a box and no lines is filled as a box, which is the rectangle over the balloon that
+ * the unit exists to remove. Pulled out of [cleanCanvas] so a test can drive it on a canvas it built itself: this is
+ * the one path with no counters of its own in the run's log, and the one that has been wrong three times.
+ */
+internal fun unitCanvasBubble(
+    canvas: SeamCanvas,
+    aboveTop: Int,
+    cropLeft: Int,
+    above: SeamAmbiguity.Detected,
+    below: SeamAmbiguity.Detected,
+    outline: List<Pt>?,
+): Bubble {
+    val seamRow = canvas.seamRow
+    fun mapped(box: IntRect, lower: Boolean): IntRect {
+        val top = if (lower) box.top + seamRow else box.top - aboveTop
+        val bottom = if (lower) box.bottom + seamRow else box.bottom - aboveTop
+        // The columns are the crop's own too: the canvas's column zero is the crop's left column of the page.
+        return IntRect(
+            (box.left - cropLeft).coerceIn(0, canvas.width),
+            top.coerceIn(0, canvas.rows),
+            (box.right - cropLeft).coerceIn(0, canvas.width),
+            bottom.coerceIn(0, canvas.rows),
+        )
+    }
+    val textAbove = mapped(above.box, lower = false)
+    val textBelow = mapped(below.box, lower = true)
+    val box = textAbove.union(textBelow)
+    val container = above.container?.let { mapped(it, lower = false) }
+        ?.union(below.container?.let { mapped(it, lower = true) } ?: textBelow)
+    // The lettering itself, in the canvas's own rows and columns: the cleaner masks the glyphs its region carries, and
+    // a region with a box and no lines is filled as a box - the rectangle over the balloon that this work removes.
+    // Each half's lines are the reader's own, moved by the rows it was cut at, and its glyph mask the same way.
+    val lines = buildList {
+        above.lines.forEach { add(it.copy(bbox = mapped(it.bbox, lower = false))) }
+        below.lines.forEach { add(it.copy(bbox = mapped(it.bbox, lower = true))) }
+    }
+    val mask = if (above.mask != null || below.mask != null) {
+        val merged = GlyphMask.empty(0, 0, canvas.width, canvas.rows)
+        fun copyOf(source: GlyphMask?, lower: Boolean) {
+            if (source == null) return
+            for (y in 0 until source.height) for (x in 0 until source.width) {
+                if (!source[x, y]) continue
+                val cx = source.left + x - cropLeft
+                val cy = if (lower) source.top + y + seamRow else source.top + y - aboveTop
+                if (cx in 0 until canvas.width && cy in 0 until canvas.rows) merged.set(cx, cy, true)
+            }
+        }
+        copyOf(above.mask, lower = false)
+        copyOf(below.mask, lower = true)
+        merged
+    } else {
+        null
+    }
+    val bubble = Bubble(
+        id = 0,
+        pageId = 0,
+        order = 0,
+        kind = above.kind,
+        polygon = outline ?: listOf(
+            Pt(0f, 0f), Pt(canvas.width.toFloat(), 0f),
+            Pt(canvas.width.toFloat(), canvas.rows.toFloat()), Pt(0f, canvas.rows.toFloat()),
+        ),
+        // The above half's own region, with only what the canvas changes written over it: the box and the container
+        // in the canvas's rows, the lettering moved into them, and the glyphs. Everything else - the kind, the text,
+        // the angle, the state, the colours - is what the reader gave the page's own bubble, because the unit is one.
+        region = TextRegion(
+            bbox = box, kind = above.kind, text = above.text, container = container,
+            lines = lines, mask = mask, bgColor = above.bgColor, fgColor = above.fgColor,
+            angle = above.angle, vertical = above.vertical, state = above.state,
+        ),
+    )
+    return bubble
+}
