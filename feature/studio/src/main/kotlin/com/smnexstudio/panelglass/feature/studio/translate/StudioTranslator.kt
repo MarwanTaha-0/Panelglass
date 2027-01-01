@@ -2469,7 +2469,7 @@ class StudioTranslator @Inject constructor(
         val unit = unitCanvas(work) ?: return false
         // The page row the canvas's first row is, not the band row: the region built inside is the reader's own box moved
         // into the canvas, and the reader's box is in the page's rows.
-        val cleaned = cleanCanvas(work, unit.canvas, unit.aboveTop, unit.left) ?: return false
+        val cleaned = cleanCanvas(work, unit.canvas, unit.aboveTop, unit.left, layer.target) ?: return false
         val (abovePatch, belowPatch) = splitAtSeam(cleaned.pixels, unit.band, dilateRadiusPx = 0)
         // A half left by an earlier run is a clean of pixels this run never saw: it goes before this run's is written.
         repo.files.file(SeamLayers.cleanPathOf(page.file, unitId, SeamLayerRole.ABOVE)).delete()
@@ -2496,7 +2496,14 @@ class StudioTranslator @Inject constructor(
         return true
     }
 
-    private suspend fun cleanCanvas(work: SeamPageWork, canvas: SeamCanvas, aboveTop: Int, cropLeft: Int): SeamCanvas? {
+    /**
+     * [target] is the unit's line, and it is what makes the cleaner clean at all: a bubble with no translated text is a
+     * bubble the cleaner leaves alone ([PageCleaner.cleansable]), so a unit whose line was not handed over came back as
+     * the page's own pixels - the source lettering still on it - and the export drew them under the Arabic.
+     */
+    private suspend fun cleanCanvas(
+        work: SeamPageWork, canvas: SeamCanvas, aboveTop: Int, cropLeft: Int, target: String,
+    ): SeamCanvas? {
         val extent = work.extent ?: return null
         val above = extent.aboveRegion
         val below = extent.belowRegion
@@ -2526,7 +2533,7 @@ class StudioTranslator @Inject constructor(
                 "seam: page ${work.unit.above.label} canvas cleaned inside its box: no balloon's paper was found in it",
             )
         }
-        val bubble = unitCanvasBubble(canvas, aboveTop, cropLeft, above, below, outline)
+        val bubble = unitCanvasBubble(canvas, aboveTop, cropLeft, above, below, outline, target)
         val bitmap = Bitmap.createBitmap(canvas.width, canvas.rows, Bitmap.Config.ARGB_8888)
         return try {
             bitmap.setPixels(canvas.pixels, 0, canvas.width, 0, 0, canvas.width, canvas.rows)
@@ -2534,6 +2541,14 @@ class StudioTranslator @Inject constructor(
             val pixels = IntArray(cleaned.width * cleaned.height)
             cleaned.getPixels(pixels, 0, cleaned.width, 0, 0, cleaned.width, cleaned.height)
             if (cleaned !== bitmap) cleaned.recycle()
+            // The one number this path has never written: what the clean actually changed. Zero means the cleaner was
+            // given nothing to clean - a bubble with no line, or a region it could not read - and the halves written
+            // from it are the page's own pixels. Every report of "the source is still under the Arabic" was this
+            // number, and nobody could see it.
+            val changed = pixels.indices.count { pixels[it] != canvas.pixels[it] }
+            RunLog.add(
+                "seam: page ${work.unit.above.label} canvas clean changed $changed pixel(s) of ${pixels.size}",
+            )
             SeamCanvas(cleaned.width, cleaned.height, canvas.seamRow, pixels)
         } finally {
             bitmap.recycle()
@@ -3142,6 +3157,7 @@ internal fun unitCanvasBubble(
     above: SeamAmbiguity.Detected,
     below: SeamAmbiguity.Detected,
     outline: List<Pt>?,
+    target: String,
 ): Bubble {
     val seamRow = canvas.seamRow
     fun mapped(box: IntRect, lower: Boolean): IntRect {
@@ -3188,6 +3204,9 @@ internal fun unitCanvasBubble(
         id = 0,
         pageId = 0,
         order = 0,
+        // The line the unit is lettered with, and the reason the cleaner touches it at all: `cleansable` refuses a
+        // bubble whose translated text is blank, so without this the canvas came back exactly as it was read.
+        translatedText = target,
         kind = above.kind,
         polygon = outline ?: listOf(
             Pt(0f, 0f), Pt(canvas.width.toFloat(), 0f),

@@ -53,6 +53,8 @@ class SeamUnitCleanTest {
         return pixels
     }
 
+    private fun inkCount(): Int = canvasPixels().count { it == ink }
+
     private fun aboveRegion() = SeamAmbiguity.Detected(
         kind = RegionKind.ENCLOSED,
         box = IntRect(20, 10, 100, aboveRows),
@@ -71,12 +73,12 @@ class SeamUnitCleanTest {
         text = "c",
     )
 
-    private fun cleaned(): IntArray {
+    private fun cleaned(target: String = "نصٌّ مترجم"): IntArray {
         val pixels = canvasPixels()
         val canvas = SeamCanvas(width, rows, aboveRows, pixels)
         val bubble = unitCanvasBubble(
             canvas, aboveTop = 0, cropLeft = 0,
-            above = aboveRegion(), below = belowRegion(), outline = null,
+            above = aboveRegion(), below = belowRegion(), outline = null, target = target,
         )
         val bitmap = Bitmap.createBitmap(width, rows, Bitmap.Config.ARGB_8888)
         bitmap.setPixels(pixels, 0, width, 0, 0, width, rows)
@@ -98,6 +100,21 @@ class SeamUnitCleanTest {
         val result = cleaned()
         val left = (0 until result.size).count { result[it] == ink }
         assertEquals("no glyph pixel of the unit's own lettering survives the clean", 0, left)
+    }
+
+    /**
+     * And this is the whole defect, pinned: a bubble with no line is a bubble the cleaner does not touch.
+     *
+     * `PageCleaner.cleansable` refuses a bubble whose translated text is blank, so a unit built without its line came
+     * back as the page's own pixels - every one of the lettering's pixels still there - and the two halves written from
+     * it were the source, drawn under the Arabic. That is why all five units of chapter 377 showed their source text
+     * and why the unit's clean had no counters: `cleanBubble` never ran.
+     */
+    @Test
+    fun aUnitWithNoLineIsACanvasTheCleanerNeverTouches() {
+        val result = cleaned(target = "")
+        val left = (0 until result.size).count { result[it] == ink }
+        assertEquals("the line handed over is what makes the clean happen at all", inkCount(), left)
     }
 
     /** And the balloon is still there: a clean that erased the whole canvas would pass the count above and lose the art. */
