@@ -298,6 +298,15 @@ class RenderedPageComposer @Inject constructor(
                             .filter { it.second > 0f }
                             .maxByOrNull { it.second }?.first?.style
                     }
+                    // Which style the line was lettered with, on the run's own log: a unit whose bubble the page still
+                    // holds takes that bubble's style, and one the page gave up falls back to the floor. The line is what
+                    // a real chapter is read by, so the answer is not a guess about a stored row.
+                    RunLog.add(
+                        "seam: unit ${layer.id} on page ${page.index} lettered " + (
+                            if (storedStyle != null) "with its page's own bubble style"
+                            else "with the floor: no bubble of the page covers it"
+                            ),
+                    )
                     val bubble = Bubble(
                         pageId = page.id,
                         order = 0,
