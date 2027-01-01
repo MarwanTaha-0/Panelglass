@@ -225,9 +225,11 @@ class SeamReviewRenderedScreenshotTest {
         assertNotNull("the export's picture is drawn", after)
         assertNotNull("and the pages as they are", before)
         if (ignored) {
-            // A unit he said he does not want is not built: the export draws nothing across that join, so the picture is
-            // the two pages as they are - and the screen still has the row, the answer and the way back.
+            // A unit he said he does not want is not built: the export draws nothing across that join - no line and not
+            // the cleaned half either - so the picture is the two pages as they are, and the screen still has the row,
+            // the answer and the way back.
             assertEquals("an ignored unit has no line on it", 0, after?.let { lineInk(it) } ?: -1)
+            assertEquals("and nothing is drawn over the join at all", 0, after?.let { drawn(it) } ?: -1)
         } else {
             // The crop is the picture the screen shows him: it has to carry the line itself, not just a bubble.
             assertTrue("the export's picture has its line drawn on it", after != null && lineInk(after) > 0)
@@ -254,15 +256,23 @@ class SeamReviewRenderedScreenshotTest {
     /**
      * How many pixels of the line itself the crop holds.
      *
-     * The renderer letters a unit in black, and the fixture's own bubble is drawn in a dark blue, so a black pixel is a
-     * pixel of the line. The count stops short of the crop's edge, where the renderer strokes the box's border: counting
-     * "not the paper" counted the bubble's outline, and a crop with the bubble and no line passed as a drawn one.
+     * The renderer letters a unit in black, and the fixture's own bubble is drawn in a dark blue with a white fill, so a
+     * black pixel is a pixel of the line and nothing else: no border is stroked (a seam unit is given a fill and no
+     * width), and neither the paper nor the bubble's outline is black.
      */
     private fun lineInk(bitmap: Bitmap): Int {
         var n = 0
-        for (y in EDGE until bitmap.height - EDGE) {
-            for (x in EDGE until bitmap.width - EDGE) {
-                if (bitmap.getPixel(x, y) == Color.BLACK) n++
+        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) if (bitmap.getPixel(x, y) == Color.BLACK) n++
+        return n
+    }
+
+    /** How many pixels of the crop are not the paper and not transparent: whether anything at all was drawn on it. */
+    private fun drawn(bitmap: Bitmap): Int {
+        var n = 0
+        for (y in 0 until bitmap.height) {
+            for (x in 0 until bitmap.width) {
+                val pixel = bitmap.getPixel(x, y)
+                if (pixel != 0 && pixel != PAPER) n++
             }
         }
         return n
@@ -272,8 +282,6 @@ class SeamReviewRenderedScreenshotTest {
         /** The paper the fixture's pages and halves are: what is not ink. */
         const val PAPER = 0xFFF2EDE3.toInt()
 
-        /** How far inside the crop the count stops: the renderer strokes the box's border at the crop's own edge. */
-        const val EDGE = 10
     }
 
     private fun translator() = StudioTranslator(repo, NoStages, BitmapPageLoader(), NoResolver, settings)

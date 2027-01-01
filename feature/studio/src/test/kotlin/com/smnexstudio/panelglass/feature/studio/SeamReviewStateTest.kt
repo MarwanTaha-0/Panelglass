@@ -92,7 +92,7 @@ class SeamReviewStateTest {
      * This is the case that used to open on "not found": the row is gone, so a lookup by the id alone found nothing. The
      * two pages are still in the chapter, and they are what the screen is handed.
      */
-    @Test fun aUnitWhoseRowWasPrunedOpensOnThePairAndTheLine() = runBlocking {
+    @Test fun aUnitWhoseRowWasPrunedOpensOnThePairWithoutItsLine() = runBlocking {
         val (chapterId, host, below) = chapterWithAUnit()
         // The prune a re-read does: the row and the layer beside the pages go, and the pages stay where they were.
         repo.forgetSeamUnit(host.id, below.id, "seam:test")
