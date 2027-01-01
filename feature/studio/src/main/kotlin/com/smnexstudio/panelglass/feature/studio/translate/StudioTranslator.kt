@@ -834,7 +834,7 @@ class StudioTranslator @Inject constructor(
         // on his order, and if that one fails too the first model he has that has not been tried at all. False when every
         // model has been tried. The direction is his rule, and it is not "down": a step back is what a model that has
         // stopped answering sends the batch to, because the model in front of it is the one that was just refused.
-        suspend fun moveOn(): Boolean {
+        suspend fun moveOn(why: String): Boolean {
             val next = models?.step() ?: return false
             val from = cfg.customEntryId
             models = next
@@ -847,7 +847,9 @@ class StudioTranslator @Inject constructor(
             inARow = 0
             // Said in the run's own log: the sheet shows the chapter's state, and this is the one line that says the
             // batch moved off a model by itself, and which model it moved to.
-            val line = "model moved: $from -> ${next.current} (${next.tried.size} tried)"
+            // The line carries why it moved and where it was: the failure that moved it, on the page it landed on, or
+            // the run of pages that stopped answering. Without it the log says a batch moved and not what broke.
+            val line = "model moved: $from -> ${next.current} (${next.tried.size} tried) at $why"
             Log.i(TAG, line)
             RunLog.add(line)
             return true
@@ -998,7 +1000,7 @@ class StudioTranslator @Inject constructor(
                     // before the batch moves, and these say it in one. A network failure is the phone's, and never moves
                     // him.
                     if (stopsTheRun(f)) {
-                        if (f !is EngineFailure.Network && moveOn()) {
+                        if (f !is EngineFailure.Network && moveOn("page ${page.index}: ${failureName(f)}")) {
                             // This page, and the pages that failed before it at the model the batch just left.
                             askThemAgain()
                             askedAgain = false
@@ -1047,7 +1049,7 @@ class StudioTranslator @Inject constructor(
                         // is on - and then to the first it has never tried - and the pages are asked again there. With
                         // nowhere left to move it stops, and the chapters behind this one wait for him, as they did
                         // before there was a ladder.
-                        if (moveOn()) {
+                        if (moveOn("$PAGES_IN_A_ROW_BEFORE_STOP pages in a row")) {
                             // All three that failed in a row, asked again at the model the batch moved to, in their
                             // order: the page that moved it is not the only page the model broke. That page is the
                             // one this pass has not counted yet.
@@ -2810,6 +2812,10 @@ class StudioTranslator @Inject constructor(
          * Failures that would fail every page the same way stop the run at once: no key, no quota, no model, a missing
          * language pack, no network, an engine that cannot be used. A timeout or an unreadable reply is per page.
          */
+        /** A failure's name for the run's log: its own kind, and for a network failure which kind of network it was. */
+        fun failureName(f: EngineFailure): String =
+            if (f is EngineFailure.Network) "Network(${f.kind})" else f.javaClass.simpleName
+
         fun stopsTheRun(f: EngineFailure): Boolean = when (f) {
             is EngineFailure.Malformed -> false
             // A call that timed out is this page's own, the way the watchdog's is: one slow reply on a flaky connection

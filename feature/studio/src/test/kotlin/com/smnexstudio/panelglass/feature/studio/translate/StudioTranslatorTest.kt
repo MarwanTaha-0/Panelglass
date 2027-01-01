@@ -1515,6 +1515,11 @@ class StudioTranslatorTest {
             "the run moved: ${RunLog.snapshot().takeLast(3)}",
             RunLog.snapshot().any { it.contains("model moved: c1 -> c2") },
         )
+        // The line says what moved it, so a log with no failure beside it can still be read.
+        assertTrue(
+            "the line does not say why it moved: ${RunLog.snapshot().takeLast(3)}",
+            RunLog.snapshot().any { it.contains("at page 0: QuotaExceeded") },
+        )
         val after = stages.configs.filter { it.customEntryId == "c2" }
         assertTrue("no page was asked at the model the batch moved to", after.isNotEmpty())
         assertEquals(
