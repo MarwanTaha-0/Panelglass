@@ -68,8 +68,12 @@ class SeamChapter377JoinsTest {
     }
 
     /**
-     * Pages 35/36: the balloon's line straddles the join - "DOES LOOK" is cut through its letters - so a line of the
-     * reader's sits on the ink that crossed and the unit is that line's box.
+     * Pages 35/36: the balloon's lettering straddles the join - "DOES LOOK" is cut through its letters - so the balloon
+     * on the two pages is the unit.
+     *
+     * The box is asserted whole, not only "it spans the join": a box that reached one balloon too far would pass a
+     * "spans the join" assertion while carrying the wrong lettering. Here it is exactly the three lines the reader found
+     * on the two sides, from the first line's top to the last line's bottom.
      */
     @Test
     fun theBalloonCutThroughItsLettersOwnsItsLine() {
@@ -87,6 +91,8 @@ class SeamChapter377JoinsTest {
         assertNotNull("and the join owns a unit: ${answer.reason}", answer.unit)
         val unit = answer.unit!!
         assertTrue("the unit's box spans the join: ${unit.line}", unit.line.top < 64 && unit.line.bottom > 64)
+        // The three lines above: columns 200..459 at their widest, rows 3 to 127.
+        assertEquals("the unit is that balloon's lettering, all of it and nothing else", IntRect(200, 3, 460, 128), unit.line)
     }
 
     /**
@@ -114,6 +120,8 @@ class SeamChapter377JoinsTest {
             "the unit's box is lettering on both sides of the join, which is the question the balloons answer: ${unit.line}",
             unit.line.top < 64 && unit.line.bottom > 64,
         )
+        // The three lines above: columns 180..559, rows 0 to 111.
+        assertEquals("the unit is that balloon's lettering, all of it and nothing else", IntRect(180, 0, 560, 112), unit.line)
     }
 
     /**
@@ -136,5 +144,9 @@ class SeamChapter377JoinsTest {
         assertNotNull("and the join owns a unit: ${answer.reason}", answer.unit)
         val unit = answer.unit!!
         assertTrue("the unit's box spans the join: ${unit.line}", unit.line.top < 64 && unit.line.bottom > 64)
+        // Pinned as the scan answers it today, not derived: the rows are the balloon's three lines, but the columns are
+        // 560..829 - the first and third lines' - and not the widest of them (530..869). Whatever decides those columns,
+        // it is not the union of the lettering, and this test now says so instead of passing on "it spans the join".
+        assertEquals("the unit's box, as the scan gives it for this balloon", IntRect(560, 0, 830, 126), unit.line)
     }
 }
