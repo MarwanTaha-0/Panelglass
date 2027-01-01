@@ -686,6 +686,16 @@ class MihonViewModel @Inject constructor(
     private var held: Pair<SourceSeries, List<Int>>? = null
 
     /**
+     * The sheet's seam answer for the batch waiting behind the gate.
+     *
+     * The gate hands the start on rather than ending it, so the answer has to outlive the sheet: held here beside the
+     * chapters it belongs to, and read again when the answers come back. Without it a batch that turned the switch on
+     * at the sheet and then had a question to answer started with the stored setting instead - the choice was lost at
+     * the one point it could not be seen.
+     */
+    private var heldSeams: Boolean? = null
+
+    /**
      * The copy-in before a batch starts, while it is happening: the series, and how many of its chapters are in. Null
      * when nothing is being copied. Copying a long series takes minutes, so the screen says so and offers a cancel.
      */
@@ -1185,6 +1195,7 @@ class MihonViewModel @Inject constructor(
             // that for him: asked before anything is copied, with the way to the setting on the same screen.
             if (!backgroundAnswered && !background.mayRunInBackground()) {
                 held = series to indexes
+                heldSeams = seams
                 startInFlight.release()
                 backgroundGate.value = true
                 return@launchStart
@@ -1204,6 +1215,7 @@ class MihonViewModel @Inject constructor(
             val where = folderQuestion(series, save, destination)
             if (asked.isNotEmpty() || where != null) {
                 held = series to indexes
+                heldSeams = seams
                 // The observed gate signals must never publish before their selected chapters are available.
                 folderChoice.value = where
                 gate.value = asked
@@ -1216,7 +1228,10 @@ class MihonViewModel @Inject constructor(
                 return@launchStart
             }
             folderChoice.value = null
-            runBatch(series, chosen, chosenCover.value.takeIf { coverConfirmed.value }, coverCrop.value, chosenFolder.value)
+            runBatch(
+                series, chosen, chosenCover.value.takeIf { coverConfirmed.value }, coverCrop.value, chosenFolder.value,
+                seams = seams,
+            )
         }
     }
 
@@ -1235,6 +1250,8 @@ class MihonViewModel @Inject constructor(
     fun confirmGate(choice: GateChoice) {
         val (series, indexes) = held ?: return
         held = null
+        val seams = heldSeams
+        heldSeams = null
         val questions = gate.value
         val answers = gateAnswers.value
         gate.value = emptyList()
@@ -1264,7 +1281,9 @@ class MihonViewModel @Inject constructor(
         // The answer is the start now, so it takes what the questions let go of: two taps on the sheet are one batch.
         if (!startInFlight.take()) return
         starting.value = Starting(series.name, 0, plan.chapters.size)
-        launchStart(series) { runBatch(series, plan.chapters, cover, crop, folder, plan.beside, plan.delete, plan.replace) }
+        launchStart(series) {
+            runBatch(series, plan.chapters, cover, crop, folder, plan.beside, plan.delete, plan.replace, seams)
+        }
     }
 
     /**
@@ -1404,6 +1423,8 @@ class MihonViewModel @Inject constructor(
         beside: List<String> = emptyList(),
         delete: List<String> = emptyList(),
         replace: List<String> = emptyList(),
+        /** The sheet's seam answer for this batch: true or false when he set it, null to follow the stored setting. */
+        seams: Boolean? = null,
     ) {
         // The rows answered "delete it for good" are carried out before a chapter is copied: a folder that could not be
         // removed stops the batch here, with the problem list naming it, rather than after the work of copying a series.
@@ -1431,7 +1452,7 @@ class MihonViewModel @Inject constructor(
         if (sources.isNotEmpty()) {
             runner.start(
                 sources.keys.toList(), folder, sources, sourceSeries = series.uri.toString(),
-                beside = beside, replace = replace,
+                beside = beside, replace = replace, seams = seams,
             )
         } else if (dropped.isNotEmpty()) {
             // Nothing was copied, so there is no batch at all: the screen says how many chapters held no page rather than

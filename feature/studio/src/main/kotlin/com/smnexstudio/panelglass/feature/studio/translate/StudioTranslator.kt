@@ -205,8 +205,10 @@ class StudioTranslator @Inject constructor(
      * [batch] says the run is one chapter of a batch, which is the only kind that takes the pause between pages he set
      * on Settings › Studio: a chapter he started himself is never held.
      */
-    fun start(chapterId: Long, redo: Boolean = false, batch: Boolean = false, legacyChoice: LegacyTranslations? = null) =
-        enqueue(chapterId, redo, batch, legacyChoice, requestedPageIds = null)
+    fun start(
+        chapterId: Long, redo: Boolean = false, batch: Boolean = false, legacyChoice: LegacyTranslations? = null,
+        seams: Boolean? = null,
+    ) = enqueue(chapterId, redo, batch, legacyChoice, requestedPageIds = null, seams = seams)
 
     /** The chapter card's Continue action. An empty or stale selection must never expand to a chapter run. */
     fun startRemainingPages(chapterId: Long, pageIds: Set<Long>) {
@@ -219,13 +221,14 @@ class StudioTranslator @Inject constructor(
      * it, so it keeps the run service, the notification and the progress - and the batch is what writes a finished
      * chapter out. An empty selection never expands to a chapter run.
      */
-    fun startPages(chapterId: Long, pageIds: Set<Long>) {
+    fun startPages(chapterId: Long, pageIds: Set<Long>, seams: Boolean? = null) {
         if (pageIds.isEmpty()) return
-        enqueue(chapterId, redo = false, batch = true, legacyChoice = null, requestedPageIds = pageIds.toSet())
+        enqueue(chapterId, redo = false, batch = true, legacyChoice = null, requestedPageIds = pageIds.toSet(), seams = seams)
     }
 
     private fun enqueue(
         chapterId: Long, redo: Boolean, batch: Boolean, legacyChoice: LegacyTranslations?, requestedPageIds: Set<Long>?,
+        seams: Boolean? = null,
     ) {
         if (jobs[chapterId]?.isActive == true) return
         // A chapter he starts by hand is never held by a pause left over from an earlier run. A batch's pause is the
@@ -244,7 +247,7 @@ class StudioTranslator @Inject constructor(
                     // A page request cannot be recovered from a chapter id alone. Do not turn it into a chapter run
                     // if the process dies; the unfinished page rows will still be there to select again.
                     if (requestedPageIds == null) settings.setStudioRunChapter(chapterId)
-                    run(chapterId, redo, batch, legacyChoice, requestedPageIds)
+                    run(chapterId, redo, batch, legacyChoice, requestedPageIds, seams)
                 }
             } catch (e: CancellationException) {
                 throw e
@@ -515,6 +518,8 @@ class StudioTranslator @Inject constructor(
     internal suspend fun run(
         chapterId: Long, redo: Boolean = false, batch: Boolean = false, legacyChoice: LegacyTranslations? = null,
         requestedPageIds: Set<Long>? = null,
+        /** The batch sheet's answer for this run's seams: null follows the stored setting. */
+        sheetSeams: Boolean? = null,
     ) {
         // A page set with a batch is the series' failed-pages path: the batch runner hands the pages it is retrying to
         // startPages, and that is a batch. What stays refused is a page set with redo, because a redo clears the
@@ -609,13 +614,29 @@ class StudioTranslator @Inject constructor(
 
         // ---- read: detector + OCR, every page first ----------------------------------------------------------
         val chapterPages = repo.pageList(chapterId)
-        val toRead = chapterPages.filter { selected(it) && needsReading(it, read) }
+        // The switch as this run reads it: the sheet's answer when it has one, the stored setting otherwise. A batch that
+        // said yes scans even with the setting off, and one that said no leaves the setting out of it.
+        val seamsOn = sheetSeams ?: settings.current().seamsEnabled
+        val scanned = scanSeams(chapterPages, cfg, seamsOn, sheetSeams != null)
+        // A page a unit joins has to be read this run even when it was read before: the unit exists only where both of
+        // its pages give their box up, and a page this run does not read keeps it. Without this a chapter translated
+        // before the switch was turned on could never build a unit - the scan would find its boundaries and none of them
+        // would be this run's.
+        val unitPages = scanned?.let { s ->
+            s.hits.flatMap { hit -> listOfNotNull(s.indexOf[hit.candidate.above], s.indexOf[hit.candidate.below]) }
+                .filter { it in chapterPages.indices }
+                .mapTo(HashSet()) { chapterPages[it].id }
+        }.orEmpty()
+        val toRead = pagesToRead(chapterPages, { selected(it) }, { needsReading(it, read) }, unitPages)
         // Where each page sits in the chapter. The three passes walk the same chapter, so a page keeps its place across
         // all of them, which is what makes the breather's count the chapter's own and not one pass's.
         val placeOf = chapterPages.withIndex().associate { (i, page) -> page.id to i }
         // The chapter's seams, planned once before any page is read: a page's detection has to know which boxes it gives
         // up, and the plan is the same for every page of the chapter. Only the pages this run will read can carry a unit.
-        val seams = chapterSeams(chapterPages, cfg, toRead.map { it.id }.toSet())
+        val seams = scanned?.let { bindSeams(it, chapterPages, toRead.map { p -> p.id }.toSet()) }
+        // The places whose unit this run builds: their pages are detected again even when they already carry a reading,
+        // because the unit's box is one the page has to give up and an old reading never gave it up.
+        val seamPlaces = seams?.let { s -> s.plan.work.keys.flatMap { listOf(it, it + 1) }.toSet() }.orEmpty()
         for ((i, page) in toRead.withIndex()) {
             ready(ChapterRun(chapterId, RunPhase.READING, i, toRead.size), at = placeOf.getValue(page.id))
             val place = placeOf.getValue(page.id)
@@ -624,7 +645,7 @@ class StudioTranslator @Inject constructor(
                 // The wall clock, not [now]: the run's own accounting can be swapped by a test, and a measurement that
                 // moved that clock would change the number it is measuring.
                 val started = System.currentTimeMillis()
-                found = if (StudioStage.DETECTED in page.stages) readExistingRegions(page, cfg)
+                found = if (StudioStage.DETECTED in page.stages && place !in seamPlaces) readExistingRegions(page, cfg)
                 else readPage(page, cfg, read, seams, place)
                 readMs += System.currentTimeMillis() - started
             }
@@ -690,6 +711,17 @@ class StudioTranslator @Inject constructor(
         // A boundary nothing answered keeps the behaviour it has today - no unit - and says so: a page this run did not
         // read has no boxes of its own, and an unanswered boundary read as "art" would be a silent verdict.
         seams?.let { s -> unjudgedSeamLines(s.plan, chapterPages).forEach { RunLog.add(it) } }
+        // What the boundaries this run planned were judged: a cut, art the page keeps, or nothing answered. A chapter
+        // that ends with no unit is only diagnosable beside these numbers - the count says whether the reader called the
+        // crossings art, whether the boundaries were answered at all, and whether anything was planned to begin with.
+        seams?.let { s ->
+            val places = s.plan.work.keys
+            val by = places.groupingBy { s.plan.judgedWhy(it)?.name?.lowercase() ?: "unjudged" }.eachCount()
+            RunLog.add(
+                "seam: verdicts " + by.entries.sortedBy { it.key }.joinToString(" ") { "${it.key}=${it.value}" } +
+                    " on ${places.size} unit(s) of ${s.plan.unitCount} planned",
+            )
+        }
         // A unit this run planned and never asked is a line the chapter is missing, and it has to be in the unfinished
         // list rather than nowhere: its box was merged into a neighbouring region on one of its pages, or its crop could
         // not be cut. Both leave the ignore applied to the pages - the box is given up - so a chapter that finishes
@@ -1405,40 +1437,69 @@ class StudioTranslator @Inject constructor(
      * behaves today. The scan costs one strip read per page and runs before the read pass, so a page's own detection
      * knows which boxes to give up.
      */
-    private suspend fun chapterSeams(
-        pages: List<StudioPage>, cfg: TranslateConfig,
-        /** The pages this run will read: a unit whose host is not one of them is not this run's unit. */
-        reading: Set<Long>,
-    ): ChapterSeams? {
-        if (!settings.current().seamsEnabled) return null
+    /**
+     * The pages this run reads: the ones that need it, and every page a unit joins.
+     *
+     * A unit exists only where both of its pages give their box up, and a page this run does not read keeps its box - so
+     * a chapter read before the switch was turned on would scan its boundaries and find none of them its own. Those
+     * pages are read again even when they already carry a reading; the rest of the chapter is left as it is.
+     */
+    internal fun pagesToRead(
+        chapterPages: List<StudioPage>,
+        selected: (StudioPage) -> Boolean,
+        needsReading: (StudioPage) -> Boolean,
+        unitPageIds: Set<Long>,
+    ): List<StudioPage> = chapterPages.filter { selected(it) && (needsReading(it) || it.id in unitPageIds) }
+
+    /** What the scan found, before the run decides which of it is its own. */
+    private class ScannedSeams(
+        val stage: SeamScanStage,
+        val seamPages: List<SeamPage>,
+        val seamPlaces: List<Int>,
+        val indexOf: Map<SeamPage, Int>,
+        val hits: List<SeamScanStage.SeamHit>,
+        val boundaries: Int,
+        val startedAt: Long,
+    )
+
+    /**
+     * Scans the chapter's boundaries once, and writes one line about it whatever it finds.
+     *
+     * A zero in the exposure and a scan that never happened read the same in a log that only writes what it found, and
+     * that is what made a switch that went nowhere look like a chapter with no seam in it. So the line is written for
+     * every chapter: what was scanned and what carried something, or why the scan did not run at all.
+     *
+     * [on] is this run's answer - the sheet's when it has one, the stored setting otherwise - and [asked] says which of
+     * the two it was, so the line names the thing that turned it off.
+     */
+    private suspend fun scanSeams(
+        pages: List<StudioPage>, cfg: TranslateConfig, on: Boolean, asked: Boolean,
+    ): ScannedSeams? {
+        if (!on) {
+            RunLog.add("seam: scan not run: the switch is off (${if (asked) "this batch" else "the setting"})")
+            return null
+        }
         val seamPages = ArrayList<SeamPage>()
         // The page each seam page came from: a page with no file is left out of the scan, so the scan's own places are
         // not the chapter's, and the boundaries this run may scan are read off these.
-        val seamIds = ArrayList<Long>()
         val seamPlaces = ArrayList<Int>()
         val indexOf = HashMap<SeamPage, Int>()
         for ((i, page) in pages.withIndex()) {
             val seamPage = seamPageOf(page) ?: continue
             seamPages += seamPage
-            seamIds += page.id
             seamPlaces += i
             indexOf[seamPage] = i
         }
-        if (seamPages.size < 2) return null
-        val source = stages.seamTextSource(cfg.src) ?: return null
-        val scan = SeamScanStage(SeamConfig.PROVISIONAL, SeamOwnershipConfig.PROVISIONAL)
-        // Only the boundaries whose two pages this run reads: a pair the run does not read cannot carry a unit it would
-        // send, and the scan's own answer about it would cost strips and a detector pass for nothing. The list itself is
-        // never shortened - two pages that are not neighbours must not be compared as one boundary.
-        //
-        // Neighbours in the scan are not neighbours in the chapter: a page with no file is left out of the scan, and the
-        // pages on either side of it then sit next to each other in the list. A boundary is this run's only when the two
-        // scan pages it joins were neighbours in the chapter as well.
-        val wanted = { i: Int ->
-            val next = seamPlaces.getOrNull(i + 1) ?: -1
-            next == seamPlaces[i] + 1 && seamIds[i] in reading && seamIds[i + 1] in reading
+        if (seamPages.size < 2) {
+            RunLog.add("seam: scan not run: ${seamPages.size} page(s) of ${pages.size} with a file")
+            return null
         }
-        val runBoundaries = (0 until (seamPages.size - 1).coerceAtLeast(0)).count { wanted(it) }
+        val source = stages.seamTextSource(cfg.src)
+        if (source == null) {
+            RunLog.add("seam: scan not run: the engine has no text source for ${cfg.src.code}")
+            return null
+        }
+        val stage = SeamScanStage(SeamConfig.PROVISIONAL, SeamOwnershipConfig.PROVISIONAL)
         // What this process already knows about a boundary, by the things that can change its answer.
         val scope = "${SeamConfig.PROVISIONAL}|${SeamOwnershipConfig.PROVISIONAL}|${cfg.src.code}"
         val keyOf = { a: SeamPage, b: SeamPage ->
@@ -1446,27 +1507,50 @@ class StudioTranslator @Inject constructor(
                 "${b.file.path}|${b.file.length()}|${b.file.lastModified()}"
         }
         if (seamScanCache.size > SEAM_SCAN_CACHE_MAX) seamScanCache.clear()
-        val scanStarted = System.currentTimeMillis()
-        val hits = runCatching { scan.scan(seamPages, source, wanted, seamScanCache, keyOf) }.getOrElse {
+        // Neighbours in the scan are not neighbours in the chapter: a page with no file is left out of the scan, and the
+        // pages on either side of it then sit next to each other in the list. A boundary is the chapter's only when the
+        // two scan pages it joins were neighbours in the chapter as well. The list itself is never shortened - two pages
+        // that are not neighbours must not be compared as one boundary.
+        val neighbour = { i: Int -> seamPlaces.getOrNull(i + 1) == seamPlaces[i] + 1 }
+        val boundaries = (0 until (seamPages.size - 1).coerceAtLeast(0)).count(neighbour)
+        val startedAt = System.currentTimeMillis()
+        val hits = runCatching {
+            stage.scan(seamPages, source, neighbour, seamScanCache, keyOf)
+        }.getOrElse {
             // A chapter whose strips cannot be read is a chapter with no seams, never a chapter that does not run.
-            RunLog.add("seam: the scan could not read this chapter (${it.javaClass.simpleName})")
+            RunLog.add("seam: scan failed: ${it.javaClass.simpleName} on ${seamPages.size} page(s)")
             return null
         }
-        // A unit whose host page is already detected was planned against a page that never gave its box up: sending the
-        // unit now would put the same line on the page twice. Those units wait for a run that reads the page.
-        val hostOfPage = pages.withIndex().associate { (i, p) -> p.id to i }
-        // Both pages give a box up - a line cut in two has ink on both sides - so both must be read this run. A unit
-        // whose page below was detected before this run would have its box left in that page's own regions, and the
-        // same line would be sent twice: once as the page's, once as the unit's.
-        val usable = hits.filter { hit ->
+        val detector = source as? DetectorSeamTextSource
+        RunLog.add(
+            "seam: scan pages=${seamPages.size} boundaries=$boundaries carried=${hits.size} " +
+                "(${System.currentTimeMillis() - startedAt}ms, ${stage.stats.fromMemory} from memory, " +
+                "${stage.stats.strips} strip(s) read, ${detector?.calls ?: 0} detector call(s))",
+        )
+        return ScannedSeams(stage, seamPages, seamPlaces, indexOf, hits, boundaries, startedAt)
+    }
+
+    /**
+     * The units this run can carry, from what the scan found: a boundary whose two pages are both read this run.
+     *
+     * Both pages give a box up - a line cut in two has ink on both sides - so both must be read: a unit whose page below
+     * was detected before this run would have its box left in that page's own regions, and the same line would be sent
+     * twice, once as the page's and once as the unit's.
+     */
+    private fun bindSeams(scanned: ScannedSeams, pages: List<StudioPage>, reading: Set<Long>): ChapterSeams? {
+        val indexOf = scanned.indexOf
+        val usable = scanned.hits.filter { hit ->
             val host = pages.getOrNull(indexOf[hit.candidate.above] ?: -1)
             val below = pages.getOrNull(indexOf[hit.candidate.below] ?: -1)
             host != null && below != null && host.id in reading && below.id in reading
         }
         if (usable.isEmpty()) {
-            // Said even when nothing came of it: a chapter with no seam and a scan that saw no boundary look the same
-            // in a log that only writes failures, and the difference is the whole point of the trial.
-            RunLog.add("seam: 0 unit(s) on 0 page(s) from $runBoundaries run boundary(ies), ${hits.size} carried something")
+            // Said even when nothing came of it: a chapter with no seam and a scan that saw no boundary look the same in
+            // a log that only writes what it found, and the difference is the whole point of the trial.
+            RunLog.add(
+                "seam: 0 unit(s) from ${scanned.boundaries} boundary(ies), ${scanned.hits.size} carried something, " +
+                    "${reading.size} page(s) read this run",
+            )
             return null
         }
         val plan = planChapterSeams(
@@ -1476,16 +1560,13 @@ class StudioTranslator @Inject constructor(
             marginPx = SEAM_CROP_MARGIN_PX,
         )
         // One line per chapter, whatever it found: the units the scan carries, the pages that gave a box up for them,
-        // and how many boundaries the ink found under it all. Without the last number a chapter with no seam in it and
-        // a scan that sees nothing are the same line.
+        // and how many boundaries the ink found under it all.
         // The short lines are counted here, with the units: they crossed the join and were refused for being too short to
         // be a unit of their own, so the chapter's own line says how much of the scan went that way.
-        val short = hits.count { it.ownership.shortLine }
-        // Counted as the run's boundaries, not the chapter's: a chapter of 77 pages whose run reads six has three
-        // boundaries in it, and a line that said 76 would be a number about something else.
+        val short = scanned.hits.count { it.ownership.shortLine }
         RunLog.add(
-            "seam: ${plan.unitCount} unit(s) on ${plan.pageCount} page(s) from $runBoundaries run boundary(ies), " +
-                "${hits.size} carried something, $short short line(s) left on their pages",
+            "seam: ${plan.unitCount} unit(s) on ${plan.pageCount} page(s) from ${scanned.boundaries} boundary(ies), " +
+                "${scanned.hits.size} carried something, $short short line(s) left on their pages",
         )
         if (plan.isEmpty) return null
         val hostsOf = HashMap<Int, MutableSet<Int>>()
@@ -1495,16 +1576,7 @@ class StudioTranslator @Inject constructor(
             hostsOf.getOrPut(below) { mutableSetOf() } += host
             hostsOf.getOrPut(host) { mutableSetOf() } += host
         }
-        val crops = scan.crops(seamPages, plan, usable)
-        // One line per run, and the numbers it is read by: what the scan cost, how much of it this process already knew,
-        // and what the detector was asked. Without it a slow scan and a fast one look the same in the log.
-        val detector = source as? DetectorSeamTextSource
-        RunLog.add(
-            "seam scan: ${System.currentTimeMillis() - scanStarted}ms, $runBoundaries run boundary(ies), " +
-                "${scan.stats.fromMemory} from memory, ${hits.size} carried something, " +
-                "${scan.stats.strips} strip(s) read, " +
-                "${detector?.calls ?: 0} detector call(s) in ${detector?.millis ?: 0L}ms",
-        )
+        val crops = scanned.stage.crops(scanned.seamPages, plan, usable)
         val plannedHosts = pages.indices.filter { plan.workFor(it) != null }.mapTo(HashSet()) { pages[it].id }
         return ChapterSeams(plan, crops, hostsOf, plannedHosts)
     }
@@ -1532,7 +1604,9 @@ class StudioTranslator @Inject constructor(
         // The ones this run asks again are forgotten here and written by it; the rest - a unit whose other page this run
         // does not read, so nothing will replace it - go from both of their pages and stay unfinished, because half a
         // line drawn on one side of a join reads as a finished line.
-        if (settings.current().seamsEnabled) {
+        // The run's own answer, not only the stored one: a batch that turned the switch on reads its pages' old units
+        // as units of a reading that has just gone.
+        if (seams != null || settings.current().seamsEnabled) {
             runCatching {
                 repo.rereadSeams(page.id, seams?.plannedHosts.orEmpty(), encode(EngineFailure.Unavailable(cfg.engineId, SEAM_READ_AGAIN)))
             }.onFailure { RunLog.add("seam: the units beside page ${page.index} could not be forgotten (${it.javaClass.simpleName})") }

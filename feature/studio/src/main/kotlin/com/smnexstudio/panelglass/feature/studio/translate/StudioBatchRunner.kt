@@ -285,10 +285,12 @@ class StudioBatchRunner @Inject constructor(
         beside: List<String> = emptyList(),
         replace: List<String> = emptyList(),
         pageTargets: Map<Long, List<Long>> = emptyMap(),
+        /** The sheet's seam answer for this batch; null leaves it to the stored setting. */
+        seams: Boolean? = null,
     ) {
         if (chapterIds.isEmpty()) return
         val queue = BatchQueue.of(chapterIds, uniqueStamp(), sources, pageTargets)
-            .copy(folder = folder, sourceSeries = sourceSeries, beside = beside, replace = replace)
+            .copy(folder = folder, sourceSeries = sourceSeries, beside = beside, replace = replace, seams = seams)
         try {
             // A batch started while another is going waits its turn instead of replacing it. Replacing it used to cancel
             // the running batch's driver and write the new queue over its record, which lost the rest of that batch
@@ -847,6 +849,9 @@ class StudioBatchRunner @Inject constructor(
             beside = from.beside.filter { it in names },
             replace = from.replace.filter { it in names },
             pageTargets = pageTargets,
+            // A chapter run again keeps the batch's own seam answer: it is the same batch, and a retry is not a place to
+            // re-read the setting.
+            seams = from.seams,
         )
     }
 
@@ -1137,7 +1142,11 @@ class StudioBatchRunner @Inject constructor(
 
             // A batch's chapter, which is the run that takes the pause between pages he set (Settings › Studio). A
             // chapter the batch was given a selection for runs those pages and no others.
-            if (targets != null) translator.startPages(chapterId, targets) else translator.start(chapterId, batch = true)
+            // The batch's own seam answer travels with it to the run: a switch set in the sheet is a choice about this
+            // batch, and the stored setting must not override it.
+            val batchSeams = q.seams
+            if (targets != null) translator.startPages(chapterId, targets, seams = batchSeams)
+            else translator.start(chapterId, batch = true, seams = batchSeams)
             // A run's start no longer clears a pause of its own for a batch (see [StudioTranslator.start]), so the
             // batch's pause is put back for the chapter that just began: pausing at the moment one chapter ended used to
             // be dropped and the batch carried on through the next chapter.

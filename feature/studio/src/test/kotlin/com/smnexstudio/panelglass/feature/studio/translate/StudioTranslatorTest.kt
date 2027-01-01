@@ -476,6 +476,90 @@ class StudioTranslatorTest {
     }
 
     /**
+     * The sheet's answer reaches the run, and the stored setting does not override it.
+     *
+     * The sheet is where he turns the seams on for one batch; the setting is what a chapter started by hand reads. A
+     * batch that said yes has to scan with the setting off, and one that said no has to leave the setting out of it -
+     * otherwise the switch he touched is a control that does nothing, which is what it was.
+     */
+    @Test fun theSheetsSeamAnswerReachesTheRunBothWays() = runBlocking {
+        val ch = chapter(3)
+        settings.setSeamsEnabled(false)
+        RunLog.clear()
+        translator().run(ch, seams = true)
+        assertTrue(
+            "the batch said yes with the setting off, so the scan was reached: ${RunLog.snapshot()}",
+            RunLog.snapshot().any { it.contains("seam: scan not run: the engine has no text source") },
+        )
+        assertFalse(
+            "and nothing said the switch was off: ${RunLog.snapshot()}",
+            RunLog.snapshot().any { it.contains("the switch is off") },
+        )
+
+        settings.setSeamsEnabled(true)
+        RunLog.clear()
+        translator().run(ch, seams = false)
+        assertTrue(
+            "the batch said no with the setting on, so nothing was scanned: ${RunLog.snapshot()}",
+            RunLog.snapshot().any { it.contains("seam: scan not run: the switch is off (this batch)") },
+        )
+    }
+
+    /**
+     * Every chapter says what its scan did, in one line, whatever the answer was.
+     *
+     * A zero in the exposure and a scan that never happened used to read the same, and that is what made a switch that
+     * went nowhere look like a chapter with no seam in it. The line names the thing that turned it off, so the next
+     * morning's log answers the question instead of raising it.
+     */
+    @Test fun everyChapterSaysWhatItsScanDid() = runBlocking {
+        settings.setSeamsEnabled(false)
+        val byHand = chapter(2)
+        RunLog.clear()
+        translator().run(byHand)
+        assertTrue(
+            "the setting is named when it is what turned the scan off: ${RunLog.snapshot()}",
+            RunLog.snapshot().any { it.contains("seam: scan not run: the switch is off (the setting)") },
+        )
+
+        settings.setSeamsEnabled(true)
+        val single = chapter(1)
+        RunLog.clear()
+        translator().run(single)
+        assertTrue(
+            "a chapter with one page says how many pages it had: ${RunLog.snapshot()}",
+            RunLog.snapshot().any { it.contains("seam: scan not run: 1 page(s) of 1 with a file") },
+        )
+        assertEquals(
+            "and it is one line, not none and not three: ${RunLog.snapshot()}",
+            1,
+            RunLog.snapshot().count { it.contains("seam: scan") },
+        )
+    }
+
+    /**
+     * A page a unit joins is read even when it was read before: the unit's box has to be given up by both of its pages.
+     *
+     * Without this a chapter translated before the switch was turned on scanned its boundaries and found none of them
+     * its own, because the reading set was empty and every boundary was outside it.
+     */
+    @Test fun aPageAUnitJoinsIsReadEvenWhenItWasReadBefore() {
+        fun page(id: Long) = StudioPage(
+            id = id, chapterId = 1, index = id.toInt(), file = "pages/$id/original.png", width = 100, height = 150,
+            stages = setOf(StudioStage.DETECTED, StudioStage.READ, StudioStage.TRANSLATED),
+        )
+        val pages = listOf(page(1), page(2), page(3))
+        val toRead = translator().pagesToRead(pages, { true }, { false }, setOf(2L))
+        assertEquals(
+            "the page the unit joins is read again, and the two that no unit joins are left alone",
+            listOf(2L), toRead.map { it.id },
+        )
+        // And a page the run already has to read is not duplicated by being a unit's page too.
+        val both = translator().pagesToRead(pages, { true }, { it.id == 2L }, setOf(2L))
+        assertEquals(listOf(2L), both.map { it.id })
+    }
+
+    /**
      * A page the custom engine could not shape is that page's failure. The batch carried on to the next page, and only
      * three pages failing one after another stop it - one odd page must not cost a series.
      */

@@ -138,6 +138,12 @@ data class BatchQueue(
     val retryAt: Long? = null,
     /** Which refusal this is: 1 or 2. The third stops for good and leaves the problem row. */
     val retryAttempt: Int = 0,
+    /**
+     * The batch sheet's seam answer for this batch: true or false when he set it there, null when the sheet left it to
+     * the stored setting. Carried with the batch because it is a choice about this run, and written down so a batch
+     * picked up after a restart still runs the seams he asked for.
+     */
+    val seams: Boolean? = null,
 
     /** Pages of the current chapter finished so far. */
     val pagesInCurrent: Int = 0,
