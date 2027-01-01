@@ -166,10 +166,17 @@ class SeamChapterRunTest {
 
         override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>) = bitmap
 
-        /** The app's own line detector, answering as it does on this pair: one line across the join. */
+        /**
+         * The app's own line detector, answering as it does on this pair: one line whose halves are on the two pages.
+         *
+         * Two boxes, one ending on the join and one starting on it, in the same columns - which is what a line cut in two
+         * looks like to the reader, and what the ownership pass turns into one unit.
+         */
         override fun seamTextSource(lang: Lang): SeamTextSource? = object : SeamTextSource {
-            override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> =
-                listOf(SeamTextLine(IntRect(0, 0, above.width, above.height + below.height), "これはテストの行です"))
+            override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = listOf(
+                SeamTextLine(IntRect(200, 0, 700, above.height), "これはテストの"),
+                SeamTextLine(IntRect(200, above.height, 700, above.height + below.height), "行です"),
+            )
 
             override fun missedLettering(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = emptyList()
         }
