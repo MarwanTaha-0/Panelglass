@@ -17,6 +17,7 @@ import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -72,9 +73,9 @@ class UnfinishedPagesSheetScreenshotTest {
      * Real page images for the thumbnails: a picture of grey boxes would say nothing about what the row looks like, and
      * a page whose image is gone already has its own state.
      */
-    private fun pagesOnDisk(): File {
+    private fun pagesOnDisk(failed: SeriesFailures = failures()): File {
         val root = File(compose.activity.cacheDir, "unfinished-pages").apply { deleteRecursively(); mkdirs() }
-        failures().pages.forEachIndexed { i, page ->
+        failed.pages.forEachIndexed { i, page ->
             val f = File(root, page.file).apply { parentFile?.mkdirs() }
             val bmp = Bitmap.createBitmap(60, 84, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bmp)
@@ -89,23 +90,28 @@ class UnfinishedPagesSheetScreenshotTest {
 
     private fun body(
         picked: Set<Long>,
+        pickedUnits: Set<String> = emptySet(),
+        failed: SeriesFailures = failures(),
         onRetry: () -> Unit = {},
         onIgnore: () -> Unit = {},
         onPickAll: () -> Unit = {},
         onRetryAndIgnoreRest: () -> Unit = {},
         onToggle: (Long) -> Unit = {},
+        onToggleUnit: (UnfinishedSeam) -> Unit = {},
         onOpenPage: (Long, Int) -> Unit = { _, _ -> },
     ) {
-        val root = pagesOnDisk()
+        val root = pagesOnDisk(failed)
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                 PanelglassTheme(AppTheme.DEFAULT) {
                     Column(Modifier.fillMaxWidth().background(Color.White)) {
                         UnfinishedPagesSheetBody(
-                            failures = failures(),
+                            failures = failed,
                             picked = picked,
+                            pickedUnits = pickedUnits,
                             pageFile = { rel -> File(root, rel) },
                             onToggle = onToggle,
+                            onToggleUnit = onToggleUnit,
                             onPickAll = onPickAll,
                             onRetry = onRetry,
                             onIgnore = onIgnore,
@@ -215,5 +221,57 @@ class UnfinishedPagesSheetScreenshotTest {
             assertEquals("the picture did not open the page it shows", 11L to 4, opened)
             assertEquals("opening a page ticked its row", 0, toggled)
         }
+    }
+
+    /** One page and one join, so both rows fit on a sheet this short and each can be pressed where it is drawn. */
+    private fun onePageAndOneJoin(): SeriesFailures = SeriesFailures(
+        listOf(UnfinishedPage(11L, 101L, 12f, "", 0, "pages/a/original.png")),
+        units = listOf(
+            UnfinishedSeam(
+                chapterId = 11L, hostPageId = 101L, unitId = "seam:101:20,14,200,26", chapterNumber = 12f,
+                aboveIndex = 0, belowIndex = 1, file = "pages/a/original.png", chapterSort = 0,
+            ),
+        ),
+    )
+
+    private val joinKey = "101:seam:101:20,14,200,26"
+
+    /**
+     * A unit ticked is what the two bulk answers are about, the same as a page: the unit has no line of its own to
+     * answer, so before this its row could only be answered one word at a time.
+     */
+    @Test
+    fun aTickedUnitIsWhatTheBulkAnswersAreAbout() {
+        var ignored = 0
+        // One page and one join, so the ticked join is drawn and not left below the fold of a lazy list.
+        body(picked = emptySet(), pickedUnits = setOf(joinKey), failed = onePageAndOneJoin(), onIgnore = { ignored++ })
+        compose.waitForIdle()
+
+        save("series-failed-sheet-unit-ticked-ar", compose.activity.window.decorView)
+        compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_selected)).assertIsEnabled()
+        compose.onNodeWithText(text(UiR.string.studio_unfinished_ignore_selected)).assertIsEnabled()
+        // The last of the three is about pages only: a page that has a line waits while a join is answered, so with
+        // only a join ticked it stays dead.
+        compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_and_ignore_rest)).assertIsNotEnabled()
+        // One tick drawn, and it is the join's: no page is ticked.
+        compose.onAllNodesWithContentDescription(text(UiR.string.cd_selected)).assertCountEquals(1)
+
+        compose.onNodeWithText(text(UiR.string.studio_unfinished_ignore_selected)).performClick()
+        compose.runOnIdle { assertEquals("the bulk ignore was not asked for once", 1, ignored) }
+    }
+
+    /** The row itself ticks the join, and it asks with the pair the row is stored by. */
+    @Test
+    fun theJoinRowTicksWhenItIsPressed() {
+        var toggled: String? = null
+        body(
+            picked = emptySet(), failed = onePageAndOneJoin(),
+            onToggleUnit = { seam -> toggled = seam.pickKey },
+        )
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(UiR.string.studio_seam_between, "1", "2")).performClick()
+
+        compose.runOnIdle { assertEquals("the join row did not tick", joinKey, toggled) }
     }
 }
