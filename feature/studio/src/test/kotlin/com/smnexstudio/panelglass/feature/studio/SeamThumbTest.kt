@@ -75,7 +75,19 @@ class SeamThumbTest {
         val regionsBefore = SeamThumbs.regionDecodes
         val wholesBefore = SeamThumbs.wholePageDecodes
 
-        val crop = SeamThumbs.load(row, above, below, 800)
+        // The whole-page path, on purpose: under this runtime the region decoder answers these pages with an empty
+        // bitmap - the counters say it answered, and every pixel it answered with was transparent - and what this test
+        // is about is the columns the crop is cut at, not which of the two decodes did it. The region path is the one
+        // the sibling tests above check, on the pages they use.
+        val crop = try {
+            SeamThumbs.openRegion = { null }
+            SeamThumbs.load(row, above, below, 800)
+        } finally {
+            SeamThumbs.openRegion = { file ->
+                @Suppress("DEPRECATION")
+                android.graphics.BitmapRegionDecoder.newInstance(file.absolutePath, false)
+            }
+        }
 
         assertNotNull("the picture is drawn", crop)
         val picture = crop ?: error("the picture is drawn")
