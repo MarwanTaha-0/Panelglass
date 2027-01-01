@@ -1253,7 +1253,9 @@ class SeamPageWiringTest {
         // A cleaner that paints the whole canvas one flat colour: the page's own pixels are black, so the pixel the
         // reader is handed says which of the two crops it came from.
         val paint = 0xFFFFFFFF.toInt()
-        val stages = SeamStages().apply {
+        // The engine's own answer for the unit, so the page is not left unfinished for a call nothing answered: what is
+        // being pinned here is where the reader's picture came from, not the reply.
+        val stages = SeamStages(answer = Reading(text = "EN:ごめん", source = "ごめん")).apply {
             cleanPaints = paint
             blindToPaint = paint
         }

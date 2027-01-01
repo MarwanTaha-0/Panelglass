@@ -1828,7 +1828,10 @@ class StudioTranslator @Inject constructor(
         // them apart because they mean different things about the page.
         val merged = place in (seams?.dropped ?: emptySet<Int>())
         // The join this page hosts, before anything is cut: its id is its two pages and its box, and both are known here.
-        val joinId = work?.takeIf { !merged && !crossingsAreArt }?.let { seamUnitId(page, it.tight) }
+        // The id is the count's too, and the count names a merge and a verdict as the answers they are - so it is the
+        // work's id even when the join is one of those two and nothing is asked for it.
+        val workId = work?.let { seamUnitId(page, it.tight) }
+        val joinId = workId?.takeIf { !merged && !crossingsAreArt }
         // A unit this page already carries, in the language being read, is not read again: a retry of a page is a retry
         // of the page's own work, and a line already at the join is a line already answered.
         // The line this join already has, whatever box it was filed under: a re-read moves a box by a pixel or two, and a
@@ -1838,7 +1841,7 @@ class StudioTranslator @Inject constructor(
                 layer.tgt == cfg.tgt.code && sameJoin(boxOf(layer), it.tight)
             }
         }
-        if (stored != null) exposure.record(SeamExposure.Kind.STORED, joinId.orEmpty(), page.index)
+        if (stored != null) exposure.record(SeamExposure.Kind.STORED, workId.orEmpty(), page.index)
         // A unit he accepted as it is is his answer about that join: nothing is asked for it, and a line built here would
         // be drawn over the page he said to leave alone. Read before anything is cut or sent, so his answer costs him no
         // call and no clean: cutting the crop cleans the canvas and writes the two halves of the export layer, and a join
@@ -1850,8 +1853,8 @@ class StudioTranslator @Inject constructor(
         val unit = work?.takeIf { crop != null && joinId != null }
         if (work != null && unit == null) {
             when {
-                merged -> exposure.record(SeamExposure.Kind.MERGED, joinId.orEmpty(), page.index)
-                crossingsAreArt -> exposure.record(SeamExposure.Kind.ART_REMOVED, joinId.orEmpty(), page.index)
+                merged -> exposure.record(SeamExposure.Kind.MERGED, workId.orEmpty(), page.index)
+                crossingsAreArt -> exposure.record(SeamExposure.Kind.ART_REMOVED, workId.orEmpty(), page.index)
             }
         }
         val unitId = if (unit != null) joinId else null
