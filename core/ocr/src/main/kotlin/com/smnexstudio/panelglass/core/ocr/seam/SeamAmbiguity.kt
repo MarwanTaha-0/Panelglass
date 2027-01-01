@@ -175,7 +175,7 @@ object SeamAmbiguity {
         val ends = a.filter { it.letters > 0 && it.box.bottom in (seam - TOUCH_ROWS)..seam }
         val starts = b.filter { it.letters > 0 && it.box.top <= TOUCH_ROWS }
         return pair(ends, starts, { it.box })?.let { (x, y) ->
-            Cut(Why.TEXT_ACROSS, extentOf(x, y), maxOf(x.letters, y.letters), 2)
+            Cut(Why.TEXT_ACROSS, extentOf(x.box, y.box), maxOf(x.letters, y.letters), 2)
         }
     }
 
