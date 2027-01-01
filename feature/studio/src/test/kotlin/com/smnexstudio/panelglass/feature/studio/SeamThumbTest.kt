@@ -72,27 +72,30 @@ class SeamThumbTest {
             bitmap.recycle()
         }
         val row = unit().copy(boxLeft = 300, boxTop = 15, boxRight = 500, boxBottom = 25, bandWidth = 800)
+        val regionsBefore = SeamThumbs.regionDecodes
+        val wholesBefore = SeamThumbs.wholePageDecodes
 
         val crop = SeamThumbs.load(row, above, below, 800)
 
-        val what = "crop=${crop?.width}x${crop?.height} " +
-            "regionDecodes=${SeamThumbs.regionDecodes} wholePageDecodes=${SeamThumbs.wholePageDecodes} " +
-            "pageBelow=${File(root, "wide.png").length()}B"
-        assertNotNull("the picture is drawn: $what", crop)
-        val picture = crop ?: error("the picture is drawn: $what")
+        assertNotNull("the picture is drawn", crop)
+        val picture = crop ?: error("the picture is drawn")
         // Both halves are drawn: an empty half is the picture the cell would show as a hole, and the reason this test
-        // exists is that it caught one.
+        // exists is that it caught one. One assertion, so the message carries every number the failure needs.
         var abovePainted = 0
         var belowPainted = 0
         for (y in 0 until 15) for (x in 0 until picture.width) if (picture.getPixel(x, y) != 0) abovePainted++
         for (y in 15 until picture.height) for (x in 0 until picture.width) if (picture.getPixel(x, y) != 0) belowPainted++
-        assertTrue("the page above is drawn ($abovePainted pixels): $what", abovePainted > 0)
-        assertTrue("the page below is drawn ($belowPainted pixels): $what", belowPainted > 0)
+        val box = SeamThumbs.cropBox(row, aboveWidth = 800, belowWidth = 940)
+        val report = "crop=${picture.width}x${picture.height} abovePainted=$abovePainted belowPainted=$belowPainted " +
+            "aboveFile=${above.length()}B belowFile=${below.length()} " +
+            "regions=${SeamThumbs.regionDecodes - regionsBefore} wholes=${SeamThumbs.wholePageDecodes - wholesBefore} " +
+            "aboveRect=${box?.above} belowRect=${box?.below}"
+        assertTrue("both halves are drawn: $report", abovePainted > 0 && belowPainted > 0)
         assertEquals(
-            "the stripe at page column 370 is band column 300, ten columns into a crop that starts at the box less its margin: $what",
+            "the stripe at page column 370 is band column 300, ten columns into a crop that starts at the box less its margin: $report",
             Color.RED, picture.getPixel(10, 17),
         )
-        assertEquals("and the crop's first column is not the stripe: $what", Color.WHITE, picture.getPixel(0, 17))
+        assertEquals("and the crop's first column is not the stripe: $report", Color.WHITE, picture.getPixel(0, 17))
         picture.recycle()
     }
 
