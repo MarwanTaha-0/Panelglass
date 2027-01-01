@@ -54,6 +54,7 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -177,12 +178,25 @@ class SeamReviewRenderedScreenshotTest {
         val abovePage = repo.getPage(above.id)
         val belowPage = repo.getPage(below.id)
         val composer = RenderedPageComposer(repo, translator(), BitmapPageLoader(), StudioRenderer())
-        val after = SeamPreviews.load(
-            unit, abovePage, belowPage, Lang.AR, 1080, composer, File(root, "preview"), "above", "below",
-        )
+        // The whole-page path, on purpose: under this runtime the region decoder answers a pair of pages of different
+        // widths with transparent pixels - the counters say it answered, and everything it answered with was nothing -
+        // and this capture is about the picture the composer wrote, not about which decode cut it. The region path is
+        // checked where it belongs, on the pages it can answer.
+        val (after, before) = try {
+            SeamThumbs.openRegion = { null }
+            SeamPreviews.load(
+                unit, abovePage, belowPage, Lang.AR, 1080, composer, File(root, "preview"), "above", "below",
+            ) to SeamThumbs.load(unit, repo.files.file(above.file), repo.files.file(below.file), 1080)
+        } finally {
+            SeamThumbs.openRegion = { file ->
+                @Suppress("DEPRECATION")
+                android.graphics.BitmapRegionDecoder.newInstance(file.absolutePath, false)
+            }
+        }
         assertNotNull("the export's picture is drawn", after)
-        val before = SeamThumbs.load(unit, repo.files.file(above.file), repo.files.file(below.file), 1080)
         assertNotNull("and the pages as they are", before)
+        // A blank crop is the picture the screen would show as an empty panel: the capture has to be the drawn one.
+        assertTrue("the export's picture has something in it", after != null && painted(after) > 0)
 
         val state = SeamReview(
             unit = unit, above = abovePage, below = belowPage,
@@ -200,6 +214,13 @@ class SeamReviewRenderedScreenshotTest {
         }
         compose.waitForIdle()
         SeamReviewFixture.save("seam-review-rendered-ar", compose.activity.window.decorView)
+    }
+
+    /** How many of the bitmap's pixels are not transparent: a crop that decoded to nothing has none. */
+    private fun painted(bitmap: Bitmap): Int {
+        var n = 0
+        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) if (bitmap.getPixel(x, y) != 0) n++
+        return n
     }
 
     private fun translator() = StudioTranslator(repo, NoStages, BitmapPageLoader(), NoResolver, settings)
