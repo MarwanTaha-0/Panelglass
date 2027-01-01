@@ -1237,8 +1237,13 @@ class StudioBatchRunnerTest {
         val runner = runnerFor(translator())
         // The last page fails, so the chapter ends with two of its three pages translated and nothing written.
         stages.failOn += "p3"
+        val ends = runner.driveEnds.value
         runner.start(listOf(ch), folder = "M trans")
         withTimeout(30_000) { runner.queue.first { q -> q != null && !q.active } }
+        // The queue reads stopped before the drive that wrote it is gone, and a carry-on that lands in that window is
+        // given to a runner still settling the run before it: the driver itself is what this test waits for, not the
+        // record it left behind.
+        withTimeout(30_000) { runner.driveEnds.first { it > ends } }
         assertEquals("two of the three pages are in the chapter", 2, repo.pageList(ch).count { StudioStage.TRANSLATED in it.stages })
 
         // Picked up again, held on the page that is left: what the sheet shows is the two pages the chapter holds.
