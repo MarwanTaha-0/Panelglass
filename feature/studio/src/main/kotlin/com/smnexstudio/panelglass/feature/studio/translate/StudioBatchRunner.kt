@@ -871,9 +871,17 @@ class StudioBatchRunner @Inject constructor(
      * gone and a row that still reads as a queue: the card then offers to pause a batch and nothing else, and the
      * chapter is never started by hand either, because it belongs to a batch that is not running.
      */
+    /**
+     * Settles the rows this batch left saying "waiting its turn" - and only the rows it wrote.
+     *
+     * [ChapterRun.batchOwned] is the whole of the condition. A chapter of this batch can also be running because he
+     * started it himself: that row is not this batch's to end, and cancelling it would kill a run he pressed for while
+     * the batch happened to be finishing. The same chapter id is not the same run.
+     */
     private fun settleQueued(batch: BatchQueue) {
         batch.items.map { it.chapterId }.forEach { id ->
-            if (translator.runs.value[id]?.phase == RunPhase.QUEUED) translator.cancel(id)
+            val row = translator.runs.value[id]
+            if (row != null && row.phase == RunPhase.QUEUED && row.batchOwned) translator.cancel(id)
         }
     }
 
@@ -1644,7 +1652,10 @@ class StudioBatchRunner @Inject constructor(
             // by the drive's own end ([settleQueued]); this one is the chapter the driver was on, and it may be waiting
             // for the one run slot or in the middle of a page. Left alive, it would carry on with nothing above it and
             // write over the stopped record the moment it got the slot.
-            if (translator.runs.value[chapterId]?.active == true) translator.cancel(chapterId)
+            // Only a run of this batch's: a chapter he started by hand is his, even when it is the chapter the driver
+            // died on, and the row for it carries that in [ChapterRun.batchOwned].
+            val row = translator.runs.value[chapterId]
+            if (row != null && row.active && row.batchOwned) translator.cancel(chapterId)
         }
     }
 

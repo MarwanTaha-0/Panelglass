@@ -978,6 +978,40 @@ class StudioBatchRunnerTest {
         )
     }
 
+    /**
+     * A chapter of the batch that he started by hand, still waiting for the one run slot when the drive ends, is not
+     * settled by that drive's end.
+     *
+     * The settle looks for rows reading "waiting its turn" among the batch's chapters, and a chapter id is not a run:
+     * his own press writes a row of its own, with `batchOwned` false. Killing that row would kill a run he asked for,
+     * because the batch happened to be finishing at the same moment.
+     */
+    @Test fun aBatchsEndLeavesHisOwnQueuedRunOfTheSameChapterAlone() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val translator = translator()
+        val gate = CompletableDeferred<Unit>()
+        stages.hold = gate
+        stages.holdChapters = setOf(first)
+        val runner = runnerFor(translator, BrokenSaver())
+        runner.start(listOf(first, second))
+        withTimeout(20_000) { stages.held.first { it } }
+        // His own press, for the chapter behind the one the batch holds: it waits for the one run slot.
+        translator.start(second)
+        assertEquals(RunPhase.QUEUED, translator.runs.value[second]?.phase)
+        assertEquals("his press, not the batch's", false, translator.runs.value[second]?.batchOwned)
+
+        gate.complete(Unit)
+        stages.hold = null
+        // The batch's driver dies on its writer at the end of the first chapter, and its own end settles what it left.
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        // The slot frees with the drive over, so his run takes it and runs to the end of its chapter.
+        withTimeout(30_000) { translator.runs.first { it[second]?.phase == RunPhase.DONE } }
+        assertEquals(
+            "his own run is not the batch's to cancel", false, translator.runs.value[second]?.batchOwned,
+        )
+    }
+
     @Test fun aBatchHeCancelledCanBeCarriedOnFromWhereItStopped() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(1)
