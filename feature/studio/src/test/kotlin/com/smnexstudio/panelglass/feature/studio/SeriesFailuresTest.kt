@@ -286,6 +286,33 @@ class SeriesFailuresTest {
     }
 
     /**
+     * Ignoring units from the list answers every unit he ticked, and the chapter stops waiting for them.
+     *
+     * Two units in one chapter, both ignored in one press: the chapter's gate is clear, the series' list does not name
+     * them, and the chapter is written - the same ending one unit's own ignore has, without the presses.
+     */
+    @Test fun ignoringUnitsFromTheListAnswersThemAll() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 1, pages = 4, ok = (0 until 4).map { 0 to it }.toSet())
+        val chapterId = chapters[0]
+        val pages = repo.pageList(chapterId)
+        suspend fun unit(host: StudioPage, below: StudioPage, id: String) = repo.recordSeamFailure(
+            host, below, id, "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        unit(pages[0], pages[1], "seam:1-2")
+        unit(pages[1], pages[2], "seam:2-3")
+        val units = actions.failures(mangaId).first().units
+        assertEquals("both units are in the list", 2, units.size)
+
+        val answered = actions.ignoreUnits(units)
+
+        assertEquals("both were answered", 2, answered)
+        assertEquals("the chapter is not waiting for them", 0, repo.unfinishedSeams(chapterId))
+        assertTrue("and the series does not name them", repo.unfinishedSeamsOf(mangaId).first().isEmpty())
+        assertTrue("each answer is stored on its own row", units.all { repo.seamRow(it.hostPageId, it.unitId)?.ignored == true })
+    }
+
+    /**
      * A unit that lost its join is forgotten alone: the unit beside it, which kept both its pages, keeps its line.
      *
      * A page belongs to two units at most, so a stale unit and a healthy one share a page - and forgetting by page took

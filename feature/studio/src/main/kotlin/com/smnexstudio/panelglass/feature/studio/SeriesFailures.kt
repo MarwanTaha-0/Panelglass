@@ -251,6 +251,55 @@ class SeriesFailureActions @Inject constructor(
     }
 
     /**
+     * He ignores [units] - the ones he ticked, or all of them - and their chapters are written once nothing else in them
+     * is unfinished.
+     *
+     * An ignore is an answer, not work: nothing is translated by it, so it lands before any run of its own and never
+     * beside one. A unit already gone from its chapter - a page re-read while the sheet was open - is skipped rather than
+     * counted, and the count is the units that were really answered.
+     */
+    suspend fun ignoreUnits(units: List<UnfinishedSeam>): Int {
+        if (units.isEmpty()) return 0
+        val chapters = linkedSetOf<Long>()
+        var answered = 0
+        for (seam in units) {
+            val row = repo.seamRow(seam.hostPageId, seam.unitId) ?: continue
+            repo.ignoreSeam(row.id)
+            answered++
+            chapters += seam.chapterId
+        }
+        if (answered == 0) return 0
+        RunLog.add("series ignore units: $answered unit(s) in ${chapters.size} chapter(s)")
+        settings.dropProblem { it.chapterId in chapters || it.chapterIds.any { id -> id in chapters } }
+        val toRun = chapters.filter { repo.chapterIsClear(it) && needsRunAfterIgnore(chapterRunning(it)) }
+        if (toRun.isNotEmpty()) startBatch(toRun, emptyMap())
+        return answered
+    }
+
+    /**
+     * He tries [units] again, one after another, and each chapter is written once its last unit has a line.
+     *
+     * One call at a time on purpose: a unit's own ask is a solo call, and his rule for a run is that pages never go in
+     * parallel. A unit that comes back without a line stays in the list and is counted only when it answers.
+     */
+    suspend fun retryUnits(units: List<UnfinishedSeam>): Int {
+        if (units.isEmpty()) return 0
+        val chapters = linkedSetOf<Long>()
+        var asked = 0
+        for (seam in units) {
+            RunLog.add("series retry unit: ${seam.unitId}")
+            if (!translator.retryUnit(seam.hostPageId, seam.unitId)) continue
+            asked++
+            chapters += seam.chapterId
+        }
+        if (asked == 0) return 0
+        RunLog.add("series retry units: $asked unit(s) in ${chapters.size} chapter(s)")
+        val toRun = chapters.filter { repo.chapterIsClear(it) && needsRunAfterIgnore(chapterRunning(it)) }
+        if (toRun.isNotEmpty()) startBatch(toRun, emptyMap())
+        return asked
+    }
+
+    /**
      * Tries [failures] again - all of them, or only the pages in [selected] - and nothing else.
      *
      * Only their chapters are queued, in the series' order, and inside them only the pages that still have no
