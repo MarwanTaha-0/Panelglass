@@ -25,7 +25,14 @@ internal object TextFit {
      */
     fun lineSpacingFor(lang: Lang): Float = if (lang == Lang.AR) 1.15f else LINE_SPACING
 
-    /** Largest text size whose wrapped layout fits [w]×[h] with every word whole on its line; falls back to [minSize]. */
+    /**
+     * Largest text size whose wrapped layout fits [w]×[h] with every word whole on its line.
+     *
+     * [minSize] is a preference, not a licence: when nothing fits at it, the size goes below it until the line does fit,
+     * because a line that overflows the shape it was given is worse than one that is smaller than the caller asked for.
+     * A unit lettered at the readable floor of a 940 px page - 23 px - in a balloon whose half holds fourteen came back
+     * with the Arabic running over the balloon's outline and onto the page beside it, which is what this rule stops.
+     */
     fun fit(
         text: String, w: Int, h: Int, tp: TextPaint, maxSize: Float, minSize: Float, why: StringBuilder? = null,
         alignment: Layout.Alignment = Layout.Alignment.ALIGN_CENTER, rtl: Boolean = false,
@@ -43,7 +50,21 @@ internal object TextFit {
             why?.append(" ")?.append(mid.toInt())?.append(if (fits) "ok" else (if (tall) "T" else "") + (if (wide) "W" else ""))
             if (fits) { best = l; lo = mid } else hi = mid
         }
-        if (best == null) { tp.textSize = minSize; best = layout(text, w, tp, alignment, rtl, spacing) } else tp.textSize = lo
+        if (best == null) {
+            // Down from the floor, a pixel at a time: the first size that fits is the largest one that does, and a floor
+            // that cannot be met is given up rather than drawn outside the box.
+            var size = minSize
+            while (size >= 1f) {
+                tp.textSize = size
+                if (longestWord(text, tp) <= w && layout(text, w, tp, alignment, rtl, spacing).height <= h) break
+                size -= 1f
+            }
+            if (size < 1f) size = 1f
+            tp.textSize = size
+            best = layout(text, w, tp, alignment, rtl, spacing)
+        } else {
+            tp.textSize = lo
+        }
         return best!!
     }
 

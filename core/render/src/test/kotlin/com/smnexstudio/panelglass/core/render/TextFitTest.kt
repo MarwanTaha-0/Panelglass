@@ -48,4 +48,24 @@ class TextFitTest {
             arabic.height > latin.height,
         )
     }
+
+    /**
+     * A floor the box cannot hold gives way, and the line stays inside the shape it was given.
+     *
+     * The readable floor is a preference: a unit on a 940 px page asks for 23 px, and a balloon whose half holds fourteen
+     * rows cannot take it. Lettered at the floor anyway, the Arabic ran over the balloon's outline and onto the page
+     * beside it - pages 29 and 30 of chapter 377 - which is the case this pins. The fit goes below the floor until the
+     * line fits, and the box wins.
+     */
+    @Test
+    fun aFloorTheBoxCannotHoldGivesWayInsteadOfOverflowing() {
+        val tp = paint()
+        val w = 60
+        val h = 18
+        val text = "a line that needs far more room than this box has"
+        val layout = TextFit.fit(text, w, h, tp, maxSize = 24f, minSize = 23f)
+        assertTrue("the line fits the box it was given: ${layout.height} of $h", layout.height <= h)
+        assertTrue("and no word is wider than the box: ${TextFit.longestWord(text, tp)} of $w", TextFit.longestWord(text, tp) <= w)
+        assertTrue("the floor was given up, not enforced: ${tp.textSize}", tp.textSize < 23f)
+    }
 }
