@@ -6,7 +6,9 @@ import com.smnexstudio.panelglass.core.render.PageCleaner
 import com.smnexstudio.panelglass.core.ocr.UnreadableCrops
 import com.smnexstudio.panelglass.core.ocr.seam.SeamCanvas
 import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
+import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
 import com.smnexstudio.panelglass.core.ocr.seam.SeamConfig
+import com.smnexstudio.panelglass.core.ocr.seam.tightBand
 import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnership
 import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
@@ -1593,18 +1595,50 @@ class StudioTranslator @Inject constructor(
     }
 
     /**
+     * The box the plan would give one hit's unit: the element's line grown by the crop margin, inside the strip band.
+     *
+     * It is the same box [planChapterSeams] builds, which is what lets a stored row be compared with a hit: the row keeps
+     * the box, and a re-run of the same chapter builds the same one for the same join.
+     */
+    private fun tightOf(hit: SeamScanStage.SeamHit): IntRect? {
+        val unit = hit.ownership.unit ?: return null
+        val aboveRows = minOf(SeamConfig.PROVISIONAL.stripRows, hit.candidate.above.height)
+        val belowRows = minOf(SeamConfig.PROVISIONAL.stripRows, hit.candidate.below.height)
+        if (aboveRows <= 0 || belowRows <= 0) return null
+        val band = SeamBandGeometry(
+            width = minOf(hit.candidate.above.width, hit.candidate.below.width),
+            rows = aboveRows + belowRows,
+            seamRowInBand = aboveRows,
+            abovePageHeight = hit.candidate.above.height,
+        )
+        return tightBand(unit.line, band, SEAM_CROP_MARGIN_PX)
+    }
+
+    /**
      * The units this run can carry, from what the scan found: a boundary whose two pages are both read this run.
      *
      * Both pages give a box up - a line cut in two has ink on both sides - so both must be read: a unit whose page below
      * was detected before this run would have its box left in that page's own regions, and the same line would be sent
      * twice, once as the page's and once as the unit's.
      */
-    private fun bindSeams(scanned: ScannedSeams, pages: List<StudioPage>, reading: Set<Long>): ChapterSeams? {
+    private suspend fun bindSeams(scanned: ScannedSeams, pages: List<StudioPage>, reading: Set<Long>): ChapterSeams? {
         val indexOf = scanned.indexOf
         val usable = scanned.hits.filter { hit ->
             val host = pages.getOrNull(indexOf[hit.candidate.above] ?: -1)
             val below = pages.getOrNull(indexOf[hit.candidate.below] ?: -1)
             host != null && below != null && host.id in reading && below.id in reading
+        }.filter { hit ->
+            // A unit he answered as not wanted is not built: its boxes are not taken from either page, it is not read, and
+            // it does not come back as an unfinished item. The row is the record, and the row is compared by the box it
+            // stored - the same box the plan would give the unit - so the answer survives a re-run of the same chapter.
+            val host = pages.getOrNull(indexOf[hit.candidate.above] ?: -1) ?: return@filter true
+            val ignored = repo.seamRows(host.id).filter { it.ignored }
+            if (ignored.isEmpty()) return@filter true
+            val tight = tightOf(hit) ?: return@filter true
+            ignored.none { row ->
+                row.boxLeft == tight.left && row.boxTop == tight.top &&
+                    row.boxRight == tight.right && row.boxBottom == tight.bottom
+            }
         }
         if (usable.isEmpty()) {
             // Said even when nothing came of it: a chapter with no seam and a scan that saw no boundary look the same in
