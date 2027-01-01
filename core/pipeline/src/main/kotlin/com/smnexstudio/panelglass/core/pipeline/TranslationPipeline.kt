@@ -262,7 +262,7 @@ class TranslationPipeline @Inject constructor(
         val fontKey = FontRole.entries.joinToString("|") { faces.getValue(it).cacheId }
         return patchCache.key(
             hash, cfg.src, cfg.tgt, cfg.engineId, PIPELINE_VERSION, fontKey, SeriesResolver.digest(cfg), RenderKey.of(cfg),
-            registry.profileKey(cfg.engineId),
+            registry.profileKey(cfg.engineId, cfg.cacheEntryId),
         )
     }
 

@@ -1488,6 +1488,41 @@ class StudioTranslatorTest {
         }
     }
 
+    /**
+     * A move off a model does not move the cache key with it.
+     *
+     * The ladder is the app's own doing, so the pages it answers after a move are keyed by the entry the run started on:
+     * keyed by the one answering, every entry written before the move is lost to the pages after it, and a fallback
+     * burns the chapter's cache. A change he makes himself starts a new run on the new entry, which is what draws the
+     * pages again.
+     */
+    @Test fun aMoveOffAModelLeavesTheCacheKeyOnTheOneTheRunStartedWith() = runBlocking {
+        val ch = chapter(4)
+        settings.setBatchEngine(EngineId.CUSTOM)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setCustomSelectedKey("c1")
+        stages.failOnEntry += "c1"
+        val t = translator()
+
+        t.run(ch, batch = true)
+
+        assertTrue(
+            "the run moved: ${RunLog.snapshot().takeLast(3)}",
+            RunLog.snapshot().any { it.contains("model moved: c1 -> c2") },
+        )
+        val after = stages.configs.filter { it.customEntryId == "c2" }
+        assertTrue("no page was asked at the model the batch moved to", after.isNotEmpty())
+        assertEquals(
+            "the cache key moved off the entry the run started on",
+            setOf("c1"), stages.configs.map { it.cacheEntryId }.toSet(),
+        )
+    }
+
     @Test fun theStudiosTranslationUsesTheStoredPatchQuality() = runBlocking {
         settings.setPatchQuality(60)
         val ch = chapter(2)

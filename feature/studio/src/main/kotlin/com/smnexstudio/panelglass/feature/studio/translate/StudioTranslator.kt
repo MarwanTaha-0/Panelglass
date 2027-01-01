@@ -593,6 +593,13 @@ class StudioTranslator @Inject constructor(
             }
         }
         var models = ladder
+        // The cache key is built from the entry this run started on, not from the one answering now: a move off a model
+        // mid-chapter is the app's own doing, and it must not cost the chapter the entries written before it.
+        if (ladder != null) {
+            cfg = cfg.copy(
+                cacheEntryId = cfg.customEntryId ?: settings.current().customSelectedId ?: ladder.current,
+            )
+        }
         // Re-translate only the words. The existing regions, clean layer and review are still the user's work;
         // clearing this one stage also lets an ordinary run finish any pages left by an interrupted re-translate.
         if (redo) repo.clearStages(chapterId, setOf(StudioStage.TRANSLATED))

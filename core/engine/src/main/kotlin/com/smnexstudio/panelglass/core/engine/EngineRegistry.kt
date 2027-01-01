@@ -119,10 +119,17 @@ class EngineRegistry @Inject constructor(
      * Custom AI server answers at, the context mode and how many lines of context it carries. Part of the patch-cache
      * key, so changing any of them draws the page again instead of serving what the old setting produced.
      */
-    suspend fun profileKey(id: EngineId): String {
+    suspend fun profileKey(id: EngineId, entryId: String? = null): String {
         val s = settings.current()
-        val model = if (id.hasModel) modelInUse(s, id) else ""
-        val server = if (id == EngineId.CUSTOM) customAddress(s).orEmpty() else ""
+        // A named entry answers for the profile when the caller names one: a chapter's ladder moves off a model mid-run,
+        // and the key has to stay on the entry the run started on rather than follow the one answering now.
+        val named = entryId?.let { want -> s.customKeys.firstOrNull { it.id == want } }
+        val model = if (id.hasModel) named?.model?.takeIf { it.isNotBlank() } ?: modelInUse(s, id) else ""
+        val server = if (id == EngineId.CUSTOM) {
+            named?.baseUrl?.let { CustomEndpoint.normalize(it) } ?: customAddress(s).orEmpty()
+        } else {
+            ""
+        }
         return listOf(model, server, s.contextMode.name, s.contextLines.toString()).joinToString("|")
     }
 

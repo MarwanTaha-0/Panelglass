@@ -46,6 +46,15 @@ data class TranslateConfig(
      * chose. Null leaves the choice to the ring, which reads the one selection the app keeps for reading.
      */
     val customEntryId: String? = null,
+    /**
+     * The entry the page's cache key is built from, when it is not the one answering now.
+     *
+     * A chapter's ladder moves off a model by itself when that model stops answering, and the pages after the move are
+     * answered by another entry. Keyed by the one answering, every entry written before the move is lost to the pages
+     * after it - a fallback would burn the chapter's cache. A run pins this to the entry it started on, which is the one
+     * he chose; a change he makes himself starts a new run on the new entry and does draw the pages again.
+     */
+    val cacheEntryId: String? = null,
 ) {
     /** Whether this request's lettering is read by the engine from crops, rather than by the on-device OCR. */
     val readsCrops: Boolean get() = imageInput && engineId.readsCrops
