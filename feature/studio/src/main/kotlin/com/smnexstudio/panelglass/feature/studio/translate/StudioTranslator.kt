@@ -2160,8 +2160,16 @@ class StudioTranslator @Inject constructor(
      */
     private suspend fun cleanCanvas(work: SeamPageWork, canvas: SeamCanvas): SeamCanvas? {
         val extent = work.extent ?: return null
-        val above = extent.aboveRegion ?: return null
-        val below = extent.belowRegion ?: return null
+        val above = extent.aboveRegion
+        val below = extent.belowRegion
+        if (above == null || below == null) {
+            // The canvas is drawn as it was read: a unit cleaned by a guess is worse than one drawn as it came off the
+            // pages, and the log says which of the two happened.
+            RunLog.add(
+                "seam: page ${work.unit.above.label} canvas left as it was read: the pass kept no region for its element",
+            )
+            return null
+        }
         // Page rows to canvas rows: the upper half's rows are the canvas's first, the lower half's come after them.
         fun mapped(box: IntRect, lower: Boolean): IntRect {
             val top = if (lower) box.top + extent.above.height else box.top - extent.above.top

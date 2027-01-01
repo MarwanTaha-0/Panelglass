@@ -178,6 +178,19 @@ class RenderedPageComposer @Inject constructor(
                 val fill = layer.fillColor.let { if (Color.alpha(it) == 0 && it != 0) luminanceToArgb(intArrayOf(it))[0] else it }
                 val band = Bitmap.createBitmap(pageW, bandRows, Bitmap.Config.ARGB_8888)
                 try {
+                    // The half the pass cleaned, over the page's own pixels and under the lettering: the join's balloon is
+                    // covered by the cleaner's own work rather than by a flat colour, and the two halves were cut at the
+                    // join on the cleaned pixels, so what one page draws above the seam the other continues below it.
+                    layer.cleanFile?.let { path ->
+                        val clean = runCatching { BitmapFactory.decodeFile(repo.files.file(path).path) }.getOrNull()
+                        if (clean != null) {
+                            Canvas(band).drawBitmap(
+                                clean, Rect(0, 0, clean.width, clean.height),
+                                Rect(0, 0, pageW, rows.coerceAtMost(bandRows)), null,
+                            )
+                            clean.recycle()
+                        }
+                    }
                     // One region, drawn by the same renderer a bubble uses: the unit's line is lettered, fitted and coloured
                     // the way every other line of the page is - over the whole box, so the cut falls through the glyphs
                     // rather than between two layouts.
