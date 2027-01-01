@@ -39,6 +39,7 @@ import com.smnexstudio.panelglass.core.model.ProblemKind
 import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.SaveFailure
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.model.TextLine
@@ -698,6 +699,32 @@ class StudioBatchRunnerTest {
         ): ChapterSave = throw IllegalStateException("the save folder broke")
     }
 
+    /**
+     * A writer that remembers exactly what it was asked to do, so a write can be checked against the batch's own answers.
+     *
+     * [answer] is what it reports, so a chapter the writer refused is a case a test can ask for without a save folder.
+     */
+    private class GateWriter(private val answer: ChapterSave = ChapterSave.Saved("M", 1)) : ChapterWriter {
+        /** One call: the chapter, and the five answers a save carries. */
+        class Call(
+            val chapterId: Long,
+            val folder: String?,
+            val sourceSeries: String?,
+            val beside: Boolean,
+            val replace: Boolean,
+            val sourceChapter: String?,
+        )
+
+        val calls = mutableListOf<Call>()
+
+        override suspend fun save(
+            chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean, sourceChapter: String?,
+        ): ChapterSave {
+            calls += Call(chapterId, folder, sourceSeries, beside, replace, sourceChapter)
+            return answer
+        }
+    }
+
     /** A tree that is no longer readable when the batch reaches for the next chapter. */
     private class GoneCopier : ChapterCopier {
         override suspend fun copy(source: BatchSource, mangaId: Long?): Long? = throw SourceGone("the folder is gone")
@@ -745,6 +772,86 @@ class StudioBatchRunnerTest {
         assertEquals(BatchStatus.DONE, runner.queue.value!!.items.single().status)
         assertNotNull("the chapter is still his to save later", repo.getChapter(only))
         assertEquals(1, repo.pageList(only).size)
+    }
+
+    /**
+     * A chapter written without a run takes the answers the batch's gate took, and the writer the batch writes with.
+     *
+     * A unit's retry answers the only thing its chapter was waiting for: the press read the line, stored it and cleaned
+     * the unit's canvas itself, so a run would re-read the pages the units join and clear their later stages. The chapter
+     * is written instead - and the file has to be the one a full run writes, which is the same writer with the same gate
+     * answers: the folder it offered, the series it was copied from, and the two answers about names. Nothing is queued.
+     */
+    @Test fun aChapterWrittenWithoutARunTakesTheGateAnswersTheBatchTook() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val source = BatchSource(uri = "content://mihon/M/Ch 1", name = "Ch 1", series = "M", format = "FOLDER")
+        settings.setStudioBatch(
+            BatchQueue.of(listOf(ch), 1L, mapOf(ch to source))
+                .copy(folder = "M trans", sourceSeries = "M", beside = listOf("Ch 1")),
+        )
+        val writer = GateWriter()
+        val runner = runnerFor(translator(), writer)
+
+        assertTrue("the chapter is written", runner.writeOnly(ch))
+
+        val call = writer.calls.single()
+        assertEquals("into the folder the gate offered", "M trans", call.folder)
+        assertEquals("of the series it was copied from", "M", call.sourceSeries)
+        assertTrue("beside the name the gate said was taken", call.beside)
+        assertFalse("and not over a folder nobody answered about", call.replace)
+        assertEquals("from the chapter's own source", source.uri, call.sourceChapter)
+        assertNull("and nothing was queued to run it", runner.queue.value)
+        assertTrue(
+            "the log says it wrote without running: ${RunLog.snapshot()}",
+            RunLog.snapshot().any { it.contains("batch: chapter $ch written without a run: saved") },
+        )
+    }
+
+    /**
+     * The gate's other answer travels too: a chapter he said to run anyway is written over the folder it names.
+     *
+     * The writer refuses to replace a folder it did not make unless it is told to, so an answer that did not reach it is
+     * a chapter that finishes and is not written - or one written over a folder nobody answered about.
+     */
+    @Test fun aChapterTheGateSaidToRunAnywayIsWrittenOverItsFolder() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val source = BatchSource(uri = "content://mihon/M/Ch 1", name = "Ch 1", series = "M", format = "FOLDER")
+        settings.setStudioBatch(
+            BatchQueue.of(listOf(ch), 1L, mapOf(ch to source)).copy(replace = listOf("Ch 1")),
+        )
+        val writer = GateWriter()
+        val runner = runnerFor(translator(), writer)
+
+        assertTrue("the chapter is written", runner.writeOnly(ch))
+
+        val call = writer.calls.single()
+        assertTrue("over the folder he said to run anyway", call.replace)
+        assertFalse("and not beside it", call.beside)
+        assertNull("with the series' own folder, which is the gate's default", call.folder)
+    }
+
+    /** A chapter no batch holds has nothing to write it from: no record, no source, and no folder to write into. */
+    @Test fun aChapterNoBatchHoldsIsNotWritten() = runBlocking<Unit> {
+        val ch = chapter(1)
+        val writer = GateWriter()
+        val runner = runnerFor(translator(), writer)
+
+        assertFalse("a chapter no batch holds is not written", runner.writeOnly(ch))
+        assertTrue("and the writer was never asked", writer.calls.isEmpty())
+    }
+
+    /** A writer that did not save says so: a chapter counted as written when the folder refused it is a lost chapter. */
+    @Test fun aChapterTheWriterDidNotSaveSaysWhatItAnswered() = runBlocking<Unit> {
+        val ch = chapter(1)
+        settings.setStudioBatch(BatchQueue.of(listOf(ch), 1L))
+        val writer = GateWriter(answer = ChapterSave.NotChosen)
+        val runner = runnerFor(translator(), writer)
+
+        assertFalse("the writer did not save, so the chapter is not written", runner.writeOnly(ch))
+        assertTrue(
+            "and the log says what it answered: ${RunLog.snapshot()}",
+            RunLog.snapshot().any { it.contains("the writer answered NotChosen") },
+        )
     }
 
     @Test fun theStudioKeepsTheCopiesItsBatchStillNeeds() = runBlocking<Unit> {

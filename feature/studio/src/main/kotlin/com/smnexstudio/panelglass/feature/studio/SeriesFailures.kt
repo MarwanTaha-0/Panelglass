@@ -322,12 +322,11 @@ class SeriesFailureActions @Inject constructor(
     suspend fun retryAll(failures: SeriesFailures, units: List<UnfinishedSeam>, selected: Set<Long>? = null): Int {
         val unitChapters = linkedSetOf<Long>()
         var askedUnits = 0
-        var anyFailed = false
         for (seam in units) {
             val row = repo.seamRow(seam.hostPageId, seam.unitId) ?: continue
             if (row.ignored || row.accepted) continue
             RunLog.add("series retry unit: ${seam.unitId}")
-            if (!askUnit(seam.hostPageId, seam.unitId)) { anyFailed = true; continue }
+            if (!askUnit(seam.hostPageId, seam.unitId)) continue
             askedUnits++
             unitChapters += seam.chapterId
         }
@@ -335,17 +334,18 @@ class SeriesFailureActions @Inject constructor(
         val wanted = failures.selection(selected ?: failures.pages.mapTo(linkedSetOf()) { it.pageId })
         val pages = wanted.values.sumOf { it.size }
         if (pages > 0) RunLog.add("series retry: $pages page(s) in ${wanted.size} chapter(s)")
-        // A chapter whose only ticked work was a unit that came back with a line is there to be written, so it is queued
-        // whole; the chapters with ticked pages are queued with those pages. One press, one run, whichever it carries.
+        // A chapter whose only ticked work was a unit that came back with a line is there to be written; the chapters
+        // with ticked pages are queued with those pages. One press, one run, whichever it carries.
         val toWrite = unitChapters.filter {
             it !in wanted.keys && repo.chapterIsClear(it) && needsRunAfterIgnore(chapterRunning(it))
         }
-        // Every unit that was asked came back with a line, so nothing in those chapters is left to run: the press itself
-        // read the line, stored it and cleaned the unit's canvas. They are written through the batch's own writer
-        // instead of being queued - a run would re-read the thirteen pages their units join, and a re-read clears the
-        // page's later stages, which is the chapter the user paid for a second time on every retry. One unit that failed
-        // puts the chapter back in the queue, where the run can ask it again.
-        val written = if (anyFailed) emptyList() else toWrite.filter { runner.writeOnly(it) }
+        // A clear chapter has nothing left to ask: the press itself read the unit's line, stored it and cleaned the
+        // unit's canvas, so the chapter is written through the batch's own writer instead of being queued. A run would
+        // re-read the pages its units join, and a re-read clears the page's later stages - the chapter the user paid for
+        // a second time on every retry. A chapter a unit's ask left unfinished is not clear, so it is written by
+        // nothing: it stays in the series' list, where his next press asks that one unit again. A run for it would pay
+        // for every page to ask about one line, which is the cost this path exists to remove.
+        val written = toWrite.filter { runner.writeOnly(it) }
         if (written.isNotEmpty()) {
             RunLog.add("series retry: ${written.size} chapter(s) written without a run")
         }

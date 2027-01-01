@@ -12,6 +12,7 @@ import com.smnexstudio.panelglass.core.data.studio.SeamLayer
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
+import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Chapter
@@ -29,6 +30,7 @@ import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
 import com.smnexstudio.panelglass.core.render.CleanTiming
 import com.smnexstudio.panelglass.feature.studio.source.ChapterCopier
+import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
 import com.smnexstudio.panelglass.feature.studio.source.ChapterWriter
 import com.smnexstudio.panelglass.feature.studio.translate.PageLoader
 import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
@@ -66,17 +68,35 @@ class SeriesFailuresTest {
     private lateinit var translator: StudioTranslator
     private lateinit var actions: SeriesFailureActions
 
+    /**
+     * The save a press makes when the chapter it finished has nothing left to run.
+     *
+     * A unit's retry answers the only thing its chapter was waiting for, so the chapter is written instead of queued.
+     * This is where those writes land, so a test can say that a press wrote and did not queue.
+     */
+    private val written = mutableListOf<Long>()
+
+    private val writer = object : ChapterWriter {
+        override suspend fun save(
+            chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean, sourceChapter: String?,
+        ): ChapterSave {
+            written += chapterId
+            return ChapterSave.Saved(folder ?: "M", 1)
+        }
+    }
+
     /** What a press asked the batch for: the chapters in order, and the pages per chapter when it was a selection. */
     private val asked = mutableListOf<Pair<List<Long>, Map<Long, Set<Long>>>>()
 
     @Before fun setUp() {
         RunLog.clear()
+        written.clear()
         db = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
         root = File(context.filesDir, "series-failures-test").apply { deleteRecursively(); mkdirs() }
         // The settings go in: what he accepted as it is decides whether a chapter is still waiting for a page.
         repo = StudioRepository(db, StudioFiles(File(root, "studio")), settings)
         translator = StudioTranslator(repo, NoStages, NoLoader, NoResolver, settings)
-        runner = StudioBatchRunner(translator, repo, settings, ChapterWriter.None, ChapterCopier.None)
+        runner = StudioBatchRunner(translator, repo, settings, writer, ChapterCopier.None)
         // The actions take the translator too: a unit's retry is its own solo call, and this is where it would go.
         actions = SeriesFailureActions(repo, settings, runner, translator)
             .apply { startBatch = { chapters, pages -> asked += chapters to pages } }
@@ -475,6 +495,76 @@ class SeriesFailuresTest {
         )
         assertEquals("with the ticked page named", setOf(pageOfFirst.id), asked.single().second[chapters[0]])
         assertFalse("and the unit's chapter whole", chapters[1] in asked.single().second)
+    }
+
+    /**
+     * A press whose units all came back writes the chapter and queues nothing.
+     *
+     * A unit is not a page: its retry read the line, stored it and cleaned the unit's canvas in the press itself, so the
+     * chapter it belongs to has nothing left to run. Queuing it paid for every page again to ask about one line, and a
+     * re-read clears the pages' later stages - the thirteen pages of chapter 377 read and cleaned on every retry. The
+     * chapter is written through the batch's own writer, which is the same save a finished run makes.
+     */
+    @Test fun aPressWhoseUnitsAllCameBackWritesTheChapterAndQueuesNothing() = runBlocking<Unit> {
+        val (mangaId, chapters) = series(chapters = 1, pages = 2, ok = setOf(0 to 0, 0 to 1))
+        val chapterId = chapters[0]
+        val (host, below) = repo.pageList(chapterId)
+        repo.recordSeamFailure(
+            host, below, "seam:test", "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        // The batch that owns the chapter: what a write without a run takes its folder and its answers from.
+        settings.setStudioBatch(BatchQueue.of(listOf(chapterId), 1L).copy(folder = "M trans"))
+        val failures = actions.failures(mangaId).first()
+        // What an ask that came back with a line leaves behind: the unit's layer, and a row with no failure on it.
+        actions.askUnit = { _, _ ->
+            repo.saveSeam(
+                host, below,
+                SeamLayer(
+                    id = "seam:test", box = listOf(0, 0, 10, 10), bandWidth = 100, bandRows = 20, seamRow = 10,
+                    abovePageHeight = 150, source = "ごめん", target = "sorry", tgt = Lang.EN.code,
+                ),
+            )
+            true
+        }
+        asked.clear()
+
+        val answered = actions.retryAll(failures, failures.units)
+
+        assertEquals("the unit was asked", 1, answered)
+        assertTrue("nothing is queued to run it: ${RunLog.snapshot()}", asked.isEmpty())
+        assertEquals("the chapter is written by the batch's own writer", listOf(chapterId), written)
+        assertTrue(
+            "and the log says it was written without a run: ${RunLog.snapshot()}",
+            RunLog.snapshot().any { it.contains("series retry: 1 chapter(s) written without a run") },
+        )
+    }
+
+    /**
+     * A unit that came back with nothing leaves its chapter alone: nothing is written and nothing is queued.
+     *
+     * A chapter with an unanswered unit is not clear, so it is not written - a chapter written with a line missing is a
+     * chapter he cannot read. It is not queued either: the unit is still in the series' list, where his next press asks
+     * that one unit again, and a run would pay for every page of the chapter to ask about one line.
+     */
+    @Test fun aUnitThatCameBackWithNothingLeavesItsChapterAlone() = runBlocking<Unit> {
+        val (mangaId, chapters) = series(chapters = 1, pages = 2, ok = setOf(0 to 0, 0 to 1))
+        val chapterId = chapters[0]
+        val (host, below) = repo.pageList(chapterId)
+        repo.recordSeamFailure(
+            host, below, "seam:test", "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        settings.setStudioBatch(BatchQueue.of(listOf(chapterId), 1L))
+        val failures = actions.failures(mangaId).first()
+        actions.askUnit = { _, _ -> false }
+        asked.clear()
+
+        actions.retryAll(failures, failures.units)
+
+        assertTrue("nothing is written for a chapter with a unit still unfinished", written.isEmpty())
+        assertTrue("and nothing is queued for it either: ${RunLog.snapshot()}", asked.isEmpty())
+        assertEquals("the unit is still his to answer", 1, repo.unfinishedSeams(chapterId))
     }
 
     /**
