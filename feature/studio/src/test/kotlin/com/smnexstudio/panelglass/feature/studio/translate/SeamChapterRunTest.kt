@@ -10,6 +10,7 @@ import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.studio.SeamLayers
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
@@ -36,6 +37,8 @@ import com.smnexstudio.panelglass.core.ocr.seam.SeamTextSource
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -132,8 +135,43 @@ class SeamChapterRunTest {
         assertTrue("and its half is on the page below", repo.seamRows(below.id).isNotEmpty())
     }
 
+    /**
+     * A balloon that does not sit in the middle of a wide page is still one unit, cut at its own columns.
+     *
+     * The pages here are 940 wide and the balloon is 360 of those, off to the left - the shape of the chapter whose unit
+     * came out as a strip. What is pinned: the canvas is cut at all, its width is the balloon's columns plus the cleaner's
+     * margin either side, and each half written for the export is the crop's width and not the page's.
+     */
+    @Test fun anOffCentreBalloonOnAWidePageIsCutAtItsOwnColumns() = runBlocking<Unit> {
+        val pages = cutChapter()
+        val host = pages[0]
+        val below = pages[1]
+        // A 360-wide balloon at columns 100 to 460 on a 940 page: the margin is 3% of its width, 11 either side.
+        val stages = CutStages(balloonBox = IntRect(100, 0, 460, 0), columns = 100..460)
+        val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
+
+        translator.run(host.chapterId, sheetSeams = true)
+
+        val log = RunLog.snapshot()
+        assertTrue(
+            "the unit's crop was cut from a canvas of its own columns: $log",
+            log.any { it.contains("crop from canvas") },
+        )
+        val layer = SeamLayers(repo.files).read(host.file).single { it.target.isNotBlank() }
+        assertNotNull("the unit's half is written", layer.cleanFile)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(repo.files.file(layer.cleanFile!!).path, bounds)
+        // 360 columns of balloon and 11 either side, 89..471 inclusive: the canvas is 383 wide, not the page's 940.
+        assertEquals("the half is the crop's width: the balloon's 360 and a margin either side", 383, bounds.outWidth)
+    }
+
     /** The engine, the detector and the reader, all answering as the app's own do around a real page pair. */
-    private class CutStages : StudioStages {
+    private class CutStages(
+        /** The box the detector reports for the balloon, at the page's own width when it is 0. */
+        private val balloonBox: IntRect = IntRect(10, 0, 90, 0),
+        /** The columns the line detector finds the cut line in, on both pages. */
+        private val columns: IntRange = 200..700,
+    ) : StudioStages {
         /** How many pages were detected: two runs of two pages is four, and a run that skipped the re-read is fewer. */
         var detects = 0
 
@@ -141,7 +179,7 @@ class SeamChapterRunTest {
             detects++
             // The line runs off the page's own edge on both pages: each page here is the strip the join cut, so a line
             // cut by the join reaches the last row of the page above and starts on row 0 of the page below.
-            val box = IntRect(10, 0, 90, bitmap.height)
+            val box = IntRect(balloonBox.left, 0, balloonBox.right, bitmap.height)
             // Four letters: lettering on the art is held to his ladder's four, and this region carries no balloon.
             return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめんね"))
         }
@@ -177,8 +215,10 @@ class SeamChapterRunTest {
          */
         override fun seamTextSource(lang: Lang): SeamTextSource? = object : SeamTextSource {
             override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = listOf(
-                SeamTextLine(IntRect(200, 0, 700, above.height), "これはテストの"),
-                SeamTextLine(IntRect(200, above.height, 700, above.height + below.height), "行です"),
+                SeamTextLine(IntRect(columns.first, 0, columns.last, above.height), "これはテストの"),
+                SeamTextLine(
+                    IntRect(columns.first, above.height, columns.last, above.height + below.height), "行です",
+                ),
             )
 
             override fun missedLettering(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = emptyList()
