@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.ocr.seam
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Rect
 import com.smnexstudio.panelglass.core.model.IntRect
@@ -1294,7 +1295,9 @@ fun readEdge(file: File, fromBottom: Boolean, rows: Int): EdgeImage? {
         if (w <= 0 || h <= 0) return null
         val take = rows.coerceAtMost(h)
         val top = if (fromBottom) h - take else 0
-        val bitmap = decoder.decodeRegion(Rect(0, top, w, top + take), null) ?: return null
+        // Options of its own rather than null: the region decoder's null path is a null dereference under a shadow, and
+        // every other decode in the app passes options - the region is asked for at its own size either way.
+        val bitmap = decoder.decodeRegion(Rect(0, top, w, top + take), BitmapFactory.Options()) ?: return null
         try {
             return toEdge(bitmap)
         } finally {
