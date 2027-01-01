@@ -73,7 +73,7 @@ class SeamChapter377Test {
         println("ch377 29/30 boundary log: $log")
 
         assertEquals("the boundary is decided, not skipped: $log", 1, hits.size)
-        val candidate = hits.single().candidate
+        val candidate = hits.single()
         assertEquals("and it is the text that decided it", "text line across the join", candidate.verdict.reason)
 
         val unit = SeamOwnership.decide(candidate, edges, under, SeamOwnershipConfig.PROVISIONAL, source).unit
