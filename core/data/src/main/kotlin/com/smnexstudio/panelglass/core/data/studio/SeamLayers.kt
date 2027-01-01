@@ -44,6 +44,14 @@ data class SeamLayer(
      */
     val fillColor: Int = 0,
     /**
+     * The cleaned pixels of this half, as a page-relative PNG: what the join's own balloon looked like after the page's
+     * cleaner ran on the unit's canvas.
+     *
+     * Null on every layer written before the canvas existed, and on a unit whose canvas could not be cleaned: the export
+     * then draws [fillColor] under the lettering, which is what it always did.
+     */
+    val cleanFile: String? = null,
+    /**
      * The language this line was translated into. A line drawn for another language is not this export's line, so a
      * layer whose target does not match the export is not drawn at all - the page is exported as it is rather than with
      * a line in the wrong language over it.
