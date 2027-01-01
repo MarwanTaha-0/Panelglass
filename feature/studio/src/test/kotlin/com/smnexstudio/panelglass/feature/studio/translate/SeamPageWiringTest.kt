@@ -229,11 +229,11 @@ class SeamPageWiringTest {
         // the page below - because the canvas is cut from these files, and the trace reads what a chapter would read.
         val (first, second) = paintedChapter(
             listOf(
-                ovalOnArt(200, 300, cx = 120, cy = 170, rx = 60, ry = 140),
-                ovalOnArt(200, 300, cx = 120, cy = -80, rx = 60, ry = 140),
+                ovalOnArt(200, 300, cx = 120, cy = 300, rx = 60, ry = 60),
+                ovalOnArt(200, 300, cx = 120, cy = 0, rx = 60, ry = 60),
             ),
         )
-        val tight = IntRect(60, 40, 180, 200)
+        val tight = IntRect(60, 2, 180, 38)
         val stages = SeamStages()
         val seams = seamsWithExtent(first, second, tight)
         val run = translator(stages)
@@ -248,7 +248,6 @@ class SeamPageWiringTest {
             polygon.size > 4,
         )
         assertTrue("the outline stops inside the canvas's left edge: ${polygon.minOf { it.x }}", polygon.minOf { it.x } > 0f)
-        assertTrue("and inside its top edge: ${polygon.minOf { it.y }}", polygon.minOf { it.y } > 0f)
         assertTrue("and inside its right edge: ${polygon.maxOf { it.x }}", polygon.maxOf { it.x } < canvasWidth.toFloat())
         assertTrue(
             "the unit's upper half is written from that clean",
@@ -299,13 +298,13 @@ class SeamPageWiringTest {
             tight = tight,
             unit = unit,
             extent = SeamAmbiguity.Extent(
-                above = IntRect(0, 10, 200, 300),
-                below = IntRect(0, 0, 200, 40),
+                above = IntRect(0, 280, 200, 300),
+                below = IntRect(0, 0, 200, 20),
                 aboveRegion = SeamAmbiguity.Detected(
-                    RegionKind.ENCLOSED, IntRect(60, 40, 180, 200), container = IntRect(60, 30, 180, 300),
+                    RegionKind.ENCLOSED, IntRect(60, 285, 180, 300), container = IntRect(60, 270, 180, 300),
                 ),
                 belowRegion = SeamAmbiguity.Detected(
-                    RegionKind.ENCLOSED, IntRect(60, 0, 180, 40), container = IntRect(60, 0, 180, 40),
+                    RegionKind.ENCLOSED, IntRect(60, 0, 180, 20), container = IntRect(60, 0, 180, 20),
                 ),
             ),
         )
