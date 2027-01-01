@@ -632,13 +632,14 @@ class StudioTranslatorTest {
     }
 
     /**
-     * A rate limit that outlived its waits moves the batch from the page it landed on, not after three of them.
+     * A rate limit that keeps coming back moves the batch after three pages, not on the first one.
      *
-     * The move is not only the three-pages rule: a spent key, a spent quota, a rate limit and an overloaded provider all
-     * stop a run where they land, and every one of them is the model's answer rather than the page's. The batch moves to
-     * the model before the one that failed first - the direction is his rule - and finishes there.
+     * A model that asks to be waited for is not a model that has stopped working: the engine has already waited the
+     * provider's own number out, and one page that hit the limit is that page's failure - recorded, and the run carries
+     * on. Three in a row is the provider that means it, and that is what moves the batch to the model before the one
+     * that failed first, where the three are asked again and the chapter finishes.
      */
-    @Test fun aRateLimitMovesTheBatchFromThePageItLandedOn() = runBlocking {
+    @Test fun aRateLimitThatKeepsComingBackMovesTheBatchAfterThreePages() = runBlocking {
         val ch = chapter(4)
         settings.setBatchEngine(EngineId.CUSTOM)
         settings.setCustomKeys(
@@ -657,15 +658,16 @@ class StudioTranslatorTest {
         val run = t.runs.value.getValue(ch)
         assertEquals("the chapter did not finish on the model it moved to", RunPhase.DONE, run.phase)
         assertEquals(
-            "the model that was rate limited was asked about one page, and the batch moved off it",
-            listOf("p1"),
+            "the rate limit moved the batch before three pages in a row had hit it",
+            listOf("p1", "p2", "p3"),
             stages.askedAt.filter { it.second == "c1" }.map { it.first },
         )
         assertEquals(
-            "the model it moved to translated the chapter from that page",
+            "the three pages that hit the limit were not asked again at the model the batch moved to",
             listOf("p1", "p2", "p3", "p4"),
             stages.askedAt.filter { it.second == "c2" }.map { it.first },
         )
+        assertEquals("every page of the chapter is translated", 4, run.done)
     }
 
     /**

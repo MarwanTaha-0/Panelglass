@@ -2027,7 +2027,9 @@ class StudioTranslator @Inject constructor(
         // The unit's own box goes with the job, once the box exists: the page's cache entry is keyed by its items' boxes,
         // and the unit rides that request as its last item - without the box the entry cannot hold the unit's line.
         val picture = seamBitmap
-        if (picture != null && unitRegion != null) {
+        // The picture is what a picture engine is asked for, and it exists whether or not the app read a line for the unit:
+        // the box is what the page's cache entry needs, and it goes along when there is one.
+        if (picture != null) {
             seamJob = SeamJob(unitId.orEmpty(), picture, region = unitRegion)
         }
         // The units this page carries for pages the run has already passed. Each is one more item in this request,
