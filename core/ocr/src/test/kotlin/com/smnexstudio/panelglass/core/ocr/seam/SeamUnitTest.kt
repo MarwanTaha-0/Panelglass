@@ -167,6 +167,25 @@ class SeamUnitTest {
         assertEquals(intArrayOf(5, 6, 9, 10).toList(), crop.toList())
     }
 
+    /**
+     * The crop keeps the pages' own colours: it is what the reader reads and what a picture engine is sent.
+     *
+     * Cut from the canvas's luminance instead, a balloon filled with (56, 60, 107) reached the reader as a grey of its
+     * luma - 0xFF404040 - which is the same picture only on a page with no colour in it.
+     */
+    @Test
+    fun theCropKeepsThePagesOwnColours() {
+        val band = SeamBandGeometry(width = 4, rows = 4, seamRowInBand = 2, abovePageHeight = 40)
+        val darkBalloon = 0xFF383C6B.toInt()
+        val joined = IntArray(16) { darkBalloon }
+        val crop = bandCrop(joined, band, IntRect(1, 1, 3, 3))
+        assertEquals(listOf(darkBalloon, darkBalloon, darkBalloon, darkBalloon), crop.toList())
+        assertNotEquals(
+            "and not a grey of its luma",
+            luminanceToArgb(intArrayOf(0x383C6B))[0], crop[0],
+        )
+    }
+
     @Test
     fun aCropOutsideItsBandIsRefused() {
         val band = SeamBandGeometry(width = 4, rows = 4, seamRowInBand = 2, abovePageHeight = 40)

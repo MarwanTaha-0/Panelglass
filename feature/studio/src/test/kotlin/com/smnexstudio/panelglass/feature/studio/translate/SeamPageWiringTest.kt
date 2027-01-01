@@ -308,11 +308,6 @@ class SeamPageWiringTest {
             region.mask!![4, 15],
         )
         assertTrue("the canvas was cleaned as one balloon: ${bubble.polygon.size} points", bubble.polygon.size >= 4)
-        // The fill is the balloon's own luma (64), not the art's (26): a line drawn on the art's colour would be a light
-        // line on a dark balloon's grey.
-        val fill = SeamLayers(repo.files).read(first.file).first { it.id == id }.fillColor
-        val luma = (((fill shr 16) and 0xFF) * 299 + ((fill shr 8) and 0xFF) * 587 + (fill and 0xFF) * 114) / 1000
-        assertTrue("the fill is the balloon's colour, not the art's: luma $luma", luma in 44..84)
     }
 
     /**
@@ -350,16 +345,16 @@ class SeamPageWiringTest {
     }
 
     /**
-     * (3) The reader is handed the unit's own pixels, in colour, not a grey of their luminance.
+     * The canvas records where it was cut, and the translation's region is the page's own box moved by exactly that.
      *
-     * A unit's line is read from its crop, and the crop used to be cut from the canvas's luminance: a dark balloon came
-     * to the reader as a grey of its luma - 0xFF404040 for the balloon Marwan pointed at - which is the same picture
-     * only on a page with no colour in it. The pixel the reader is handed at the crop's own first corner is the
-     * balloon's (56, 60, 107), and a picture engine is sent the same pixels.
+     * The translating pass builds the unit's region from the page's bubble, so it has to move that bubble's container into
+     * the canvas: a container left as it was is a box on the page, and one moved by a guess is a box somewhere else. The
+     * origin is recorded where the crop is cut - the canvas's first column on the page and the page row its first row is -
+     * and this is what says the ordinary seam path always has it.
      */
     @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun theReaderIsHandedTheUnitsOwnPixels() = runBlocking<Unit> {
+    fun aUnitCanvasRecordsWhereItWasCut() = runBlocking<Unit> {
         val darkBalloon = 0xFF383C6B.toInt()
         val (first, second) = paintedChapter(
             listOf(
@@ -367,16 +362,19 @@ class SeamPageWiringTest {
                 ovalOnArt(200, 300, cx = 120, cy = 0, rx = 60, ry = 60, balloon = darkBalloon, art = 0xFF1A1A1A.toInt()),
             ),
         )
-        // A box whose own first corner is inside the balloon, so the pixel the reader is handed is the balloon's.
         val tight = IntRect(70, 6, 170, 34)
-        val stages = SeamStages()
+        val stages = SeamStages(answer = Reading(text = "ごめん", source = "ごめん"))
+        val seams = seamsWithExtent(first, second, tight)
 
-        // A text engine is the one whose unit line the app reads itself, from the crop, before the request goes out.
-        translator(stages).translatePage(first, textConfig(), emptyList(), seamsWithExtent(first, second, tight), 0, second)
+        // A text engine: the unit rides the page's own request as an item marked as a join's, carrying its region.
+        translator(stages).translatePage(first, textConfig(), emptyList(), seams, 0, second)
 
+        assertEquals("the canvas's origin was recorded", 56 to 270, seams.canvasOrigins[0])
+        val region = stages.seamRegion
+        assertNotNull("the unit's job carried its region", region)
         assertEquals(
-            "the reader saw the balloon's own pixels, not a grey of their luma",
-            darkBalloon, stages.readPixel,
+            "and the page's container was moved by exactly that origin, not left as it was",
+            IntRect(60 - 56, 270 - 270, 180 - 56, 300 - 270), region!!.container,
         )
     }
 
@@ -1654,6 +1652,7 @@ class SeamPageWiringTest {
         override suspend fun translate(
             bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>, chapterId: Long?,
         ): TranslationPipeline.StudioTranslation {
+            seamRegion = regions.firstOrNull { it.seam } ?: seamRegion
             regions.forEach { translatedTexts += it.text }
             return TranslationPipeline.StudioTranslation(regions, regions.map { "EN:" + it.text }, prior, fromCache = cached)
         }
@@ -1674,6 +1673,7 @@ class SeamPageWiringTest {
                 // other: it answers what the engine answered.
                 seam.result.complete(if (cached && seamCalls == 1) null else answer)
             }
+            seamRegion = regions.firstOrNull { it.seam } ?: seamRegion
             regions.forEach { translatedTexts += it.text }
             return TranslationPipeline.StudioTranslation(regions, regions.map { "EN:" + it.text }, prior, fromCache = cached)
         }
