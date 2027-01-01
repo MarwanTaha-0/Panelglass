@@ -2431,11 +2431,11 @@ class StudioTranslator @Inject constructor(
      * the canvas's upper half is the page above's and its lower half the page below's.
      *
      * The region that covers the unit's own box wins: a detector can find a neighbour in the crop's margin, and that one
-     * is the page's, not the unit's. Null when the canvas cannot be cut or the detector finds nothing that covers it,
-     * and the run says so - a unit with no region is left for a press on its row, which is what a page with no region
-     * gets.
+     * is the page's, not the unit's. When the canvas cannot be cut, or the detector finds nothing that covers it, the
+     * box the unit was planned with is used and the run says so: a unit that goes missing because a detector said
+     * nothing is a hole at the join, and a silent one.
      */
-    private suspend fun unitRegionOnCanvas(host: StudioPage, work: SeamPageWork, cfg: TranslateConfig): TextRegion? {
+    private suspend fun unitRegionOnCanvas(host: StudioPage, work: SeamPageWork, cfg: TranslateConfig): TextRegion {
         // The one place the unit does not take the page's path, and the run says when it happens: a unit that goes
         // missing because its canvas could not be cut is a hole at the join, and a silent one.
         fun box(why: String): TextRegion {
@@ -2443,7 +2443,7 @@ class StudioTranslator @Inject constructor(
             val extent = work.extent
             return TextRegion(
                 bbox = IntRect(work.tight.left, work.tight.top, work.tight.right, work.tight.bottom),
-                kind = extent?.aboveRegion?.kind ?: RegionKind.ENCLOSED, seam = true,
+                kind = extent?.aboveRegion?.kind ?: RegionKind.ENCLOSED, text = "", seam = true,
                 container = extent?.aboveRegion?.container,
                 bgColor = extent?.aboveRegion?.bgColor ?: 0xFFFFFFFF.toInt(),
                 fgColor = extent?.aboveRegion?.fgColor ?: 0xFF000000.toInt(),
