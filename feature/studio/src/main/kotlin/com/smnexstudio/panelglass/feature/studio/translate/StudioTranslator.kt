@@ -2002,7 +2002,7 @@ class StudioTranslator @Inject constructor(
                 seamBitmap = Bitmap.createBitmap(
                     luminanceToArgb(crop), unit.tight.width, unit.tight.height, Bitmap.Config.ARGB_8888,
                 )
-                seamJob = SeamJob(unitId.orEmpty(), seamBitmap)
+                seamJob = SeamJob(unitId.orEmpty(), seamBitmap, region = unitRegion)
                 RunLog.add("seam: page ${page.index} unit sent as a picture")
             } else {
                 unitText = read

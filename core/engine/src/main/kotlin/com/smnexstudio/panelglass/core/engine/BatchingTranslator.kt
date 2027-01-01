@@ -79,6 +79,14 @@ class SeamJob(
     /** The band's crop: the element crossing the join, tight to it, never the whole page. */
     val crop: Bitmap,
     val kind: RegionKind = RegionKind.ENCLOSED,
+    /**
+     * The unit as an item of the page's own request: its box, and the text the app read off its crop.
+     *
+     * The pipeline keys a page's cache entry by its items' boxes, and the unit rides that request as its last item. Kept
+     * here so the entry can hold the unit's line beside the page's: a page the cache answers then answers its unit too,
+     * instead of the unit coming back as a call of its own.
+     */
+    val region: TextRegion? = null,
 ) {
     val result = kotlinx.coroutines.CompletableDeferred<Reading?>()
 
