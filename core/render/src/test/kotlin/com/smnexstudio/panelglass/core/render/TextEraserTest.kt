@@ -100,6 +100,45 @@ class TextEraserTest {
         assertEquals(0, dark, "erased=true must mean the lettering is gone (${result.method})")
     }
 
+    /**
+     * A bubble whose box reaches the page's bottom edge loses its last line too.
+     *
+     * Seen on a real page: the bubble sits at the very bottom, its last line of English lettering touches the last row,
+     * and the crop's bottom border is therefore the page's own edge. Read as an ordinary crop border, the letter touching
+     * it was classified as the balloon's outline, kept out of the holes, and never filled - a sliver of the source text
+     * left on the page under the translation. The eraser is told the page's size, so the border it was padded to and the
+     * edge of the page are two different things.
+     */
+    @Test
+    fun aBubbleAtThePagesBottomEdgeLosesItsLastLine() {
+        val white = Raster.rgb(255, 255, 255)
+        val ink = Raster.rgb(0, 0, 0)
+        val w = 200
+        val h = 120
+        val crop = Raster.solid(w, h, white)
+        // The balloon's outline runs off the bottom of the page: its interior is the last rows of the image.
+        fill(crop, IntRect(20, 20, 180, h), ink)
+        fill(crop, IntRect(24, 24, 176, h), white)
+        // One line of lettering whose glyphs touch the very last row.
+        fill(crop, IntRect(40, h - 12, 160, h), ink)
+        val bbox = IntRect(40, h - 12, 160, h)
+        val region = TextRegion(bbox = bbox, kind = RegionKind.ENCLOSED, text = "x", bgColor = white, fgColor = ink)
+        val page = IntRect(0, 0, w, h)
+
+        val told = eraser.erase(crop, page, region, pageWidth = w, pageHeight = h)
+        assertTrue(told.erased, "the fill ran (${told.method})")
+        var darkAtEdge = 0
+        for (x in 40 until 160) if (Raster.lum(told.raster[x, h - 1]) < 128) darkAtEdge++
+        assertEquals(0, darkAtEdge, "the last row is paper, not the line's last sliver")
+
+        // The same crop without the page's size is the old reading: the border is a border, and the line stays. This is
+        // the behaviour the page size exists to end, kept here so a change to it is visible.
+        val untold = eraser.erase(crop, page, region)
+        var darkWithout = 0
+        for (x in 40 until 160) if (Raster.lum(untold.raster[x, h - 1]) < 128) darkWithout++
+        assertTrue(darkWithout > 0, "without the page's size the sliver stays: $darkWithout")
+    }
+
     @Test
     fun freeTextWithBrightHaloUsesHaloFill() {
         val crop = noisy(200, 100)

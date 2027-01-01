@@ -122,7 +122,10 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
         // fallback is the eraser's refusal, which leaves the crop untouched. So the fill writes into the crop itself
         // instead of a copy of it - one crop of copying per balloon, on every page.
         val balloonFill = b.kind == RegionKind.ENCLOSED || b.kind == RegionKind.CAPTION
-        val result = eraser.erase(crop, cropRect, region, inPlace = balloonFill)
+        // The page's size goes with the crop: a crop whose border is the page's own edge has no padding around the
+        // balloon there, and the eraser has to know the difference or the last row of an edge-touching bubble is read as
+        // outline and left on the page.
+        val result = eraser.erase(crop, cropRect, region, inPlace = balloonFill, pageWidth = out.width, pageHeight = out.height)
         timing.eraseMs += (System.nanoTime() - eraseStarted) / 1_000_000
         timing.addErase(result.method)
         // A plain balloon's flat fill is exact; anything over art (free text, a replaced effect, a halo or ray fill)

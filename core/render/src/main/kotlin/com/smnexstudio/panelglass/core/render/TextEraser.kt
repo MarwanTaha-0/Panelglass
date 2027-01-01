@@ -54,8 +54,20 @@ class TextEraser(
      * that does not fill - a refusal, or the free-text path the container hands over to - leaves [crop] as it was, so a
      * refused result still has its original beside it.
      */
-    fun erase(crop: Raster, cropRect: IntRect, region: TextRegion, inPlace: Boolean = false): EraseResult = when (region.kind) {
-        RegionKind.ENCLOSED, RegionKind.CAPTION -> eraseContainer(crop, cropRect, region, inPlace)
+    fun erase(
+        crop: Raster, cropRect: IntRect, region: TextRegion, inPlace: Boolean = false,
+        /**
+         * The page the crop was taken from, when the caller knows it: 0 for a caller that does not.
+         *
+         * A crop whose border is the page's own edge is not a crop with padding around it, and the difference decides
+         * whether a mark touching that border is outside the balloon or is the balloon's own lettering at the edge of the
+         * page. Without it a glyph touching the bottom row of an edge-touching bubble was read as outline and left on the
+         * page: the sliver of English text at the very bottom he saw under his translation.
+         */
+        pageWidth: Int = 0,
+        pageHeight: Int = 0,
+    ): EraseResult = when (region.kind) {
+        RegionKind.ENCLOSED, RegionKind.CAPTION -> eraseContainer(crop, cropRect, region, inPlace, pageWidth, pageHeight)
         RegionKind.FREE, RegionKind.IN_SCENE, RegionKind.SFX -> eraseFree(crop, cropRect, region)
     }
 
@@ -88,7 +100,9 @@ class TextEraser(
         return meanColor(crop, reached, nearBox)
     }
 
-    private fun eraseContainer(crop: Raster, cropRect: IntRect, region: TextRegion, inPlace: Boolean): EraseResult {
+    private fun eraseContainer(
+        crop: Raster, cropRect: IntRect, region: TextRegion, inPlace: Boolean, pageWidth: Int, pageHeight: Int,
+    ): EraseResult {
         val gray = crop.toGray()
         val local = region.bbox.offset(-cropRect.left, -cropRect.top).clamp(crop.width, crop.height)
         val reached = GlyphMask.empty(0, 0, crop.width, crop.height)
@@ -110,14 +124,35 @@ class TextEraser(
         if (reached.count() == 0) return eraseFree(crop, cropRect, region)
 
         // Complement components that touch the crop border are outside the container; the rest are glyph holes.
+        //
+        // A border that is the page's own edge is not a border: the balloon's inside runs to the edge of the page there,
+        // and a letter touching it is the balloon's lettering, not the art outside it. Seeded from that edge, the letter
+        // was classified as outline, kept out of the holes, and left on the page - the sliver of English at the bottom of
+        // an edge-touching bubble. So only the borders this crop was padded to are read as "outside".
         val notReached = invert(reached)
         val borderTouching = GlyphMask.empty(0, 0, crop.width, crop.height)
         val notReachedGray = maskToGray(notReached)
-        for (x in 0 until crop.width) for (y in intArrayOf(0, crop.height - 1)) {
-            if (notReached[x, y] && !borderTouching[x, y]) or(borderTouching, FloodFill.fromPoint(notReachedGray, x, y, 0))
+        val atTop = cropRect.top <= 0
+        val atBottom = pageHeight > 0 && cropRect.bottom >= pageHeight
+        val atLeft = cropRect.left <= 0
+        val atRight = pageWidth > 0 && cropRect.right >= pageWidth
+        for (x in 0 until crop.width) {
+            if (!atTop && notReached[x, 0] && !borderTouching[x, 0]) {
+                or(borderTouching, FloodFill.fromPoint(notReachedGray, x, 0, 0))
+            }
+            val last = crop.height - 1
+            if (!atBottom && notReached[x, last] && !borderTouching[x, last]) {
+                or(borderTouching, FloodFill.fromPoint(notReachedGray, x, last, 0))
+            }
         }
-        for (y in 0 until crop.height) for (x in intArrayOf(0, crop.width - 1)) {
-            if (notReached[x, y] && !borderTouching[x, y]) or(borderTouching, FloodFill.fromPoint(notReachedGray, x, y, 0))
+        for (y in 0 until crop.height) {
+            if (!atLeft && notReached[0, y] && !borderTouching[0, y]) {
+                or(borderTouching, FloodFill.fromPoint(notReachedGray, 0, y, 0))
+            }
+            val last = crop.width - 1
+            if (!atRight && notReached[last, y] && !borderTouching[last, y]) {
+                or(borderTouching, FloodFill.fromPoint(notReachedGray, last, y, 0))
+            }
         }
         val holes = Morphology.ring(notReached, borderTouching)
         // Anti-aliased glyph edges sit inside tolerance; a dilation proportional to the glyph size catches them
