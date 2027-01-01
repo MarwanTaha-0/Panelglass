@@ -316,6 +316,40 @@ class SeamPageWiringTest {
     }
 
     /**
+     * The canvas records where it was cut, and the translation's region is the page's own box moved by exactly that.
+     *
+     * The translating pass builds the unit's region from the page's bubble, so it has to move that bubble's container into
+     * the canvas: a container left as it was is a box on the page, and one moved by a guess is a box somewhere else. The
+     * origin is recorded where the crop is cut - the canvas's first column on the page and the page row its first row is -
+     * and this is what says the ordinary seam path always has it.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aUnitCanvasRecordsWhereItWasCut() = runBlocking<Unit> {
+        val darkBalloon = 0xFF383C6B.toInt()
+        val (first, second) = paintedChapter(
+            listOf(
+                ovalOnArt(200, 300, cx = 120, cy = 300, rx = 60, ry = 60, balloon = darkBalloon, art = 0xFF1A1A1A.toInt()),
+                ovalOnArt(200, 300, cx = 120, cy = 0, rx = 60, ry = 60, balloon = darkBalloon, art = 0xFF1A1A1A.toInt()),
+            ),
+        )
+        val tight = IntRect(70, 6, 170, 34)
+        val stages = SeamStages(answer = Reading(text = "ごめん", source = "ごめん"))
+        val seams = seamsWithExtent(first, second, tight)
+
+        // A text engine: the unit rides the page's own request as an item marked as a join's, carrying its region.
+        translator(stages).translatePage(first, textConfig(), emptyList(), seams, 0, second)
+
+        assertEquals("the canvas's origin was recorded", 56 to 270, seams.canvasOrigins[0])
+        val region = stages.seamRegion
+        assertNotNull("the unit's job carried its region", region)
+        assertEquals(
+            "and the page's container was moved by exactly that origin, not left as it was",
+            IntRect(60 - 56, 270 - 270, 180 - 56, 300 - 270), region!!.container,
+        )
+    }
+
+    /**
      * (3) The reader is handed the unit's own pixels, in colour, not a grey of their luminance.
      *
      * A unit's line is read from its crop, and the crop used to be cut from the canvas's luminance: a dark balloon came
@@ -1575,6 +1609,8 @@ class SeamPageWiringTest {
         var seamCalls = 0
         /** How many calls carried a unit as a picture: the only thing a picture engine is asked for a unit with. */
         var seamJobs = 0
+        /** The region the unit's own job carried: the one the translation was asked with, not only the cleaner's. */
+        var seamRegion: TextRegion? = null
         var reads = 0
         val seamRegions = mutableListOf<Int>()
         var detects = 0
@@ -1628,6 +1664,9 @@ class SeamPageWiringTest {
         ): TranslationPipeline.StudioTranslation {
             seamCalls++
             if (seam != null) seamJobs++
+            // The unit's region, whichever way the request carries it: an item of its own for a text engine, the job's for
+            // a picture engine.
+            seamRegion = regions.firstOrNull { it.seam } ?: seam?.region
             seamRegions += regions.size
             if (seam != null) {
                 // The pipeline answers the unit's own deferred when the call returns. A page the cache answered sends no
