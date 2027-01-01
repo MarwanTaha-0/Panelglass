@@ -7,6 +7,7 @@ import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Rect
 import android.util.LruCache
+import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.ocr.seam.bandLeftOn
 import java.io.File
@@ -86,43 +87,30 @@ internal object SeamThumbs {
 
     internal fun decode(unit: SeamRow, above: File, below: File, targetPx: Int): Bitmap? {
         if (!above.isFile || !below.isFile) return null
-        val left = (unit.boxLeft - MARGIN_PX).coerceAtLeast(0)
-        val top = (unit.boxTop - MARGIN_PX).coerceAtLeast(0)
-        val right = (unit.boxRight + MARGIN_PX).coerceAtMost(unit.bandWidth)
-        val bottom = (unit.boxBottom + MARGIN_PX).coerceAtMost(unit.bandRows)
-        if (right <= left || bottom <= top) return null
-        val seam = unit.seamRow.coerceIn(0, unit.bandRows)
-        // The box split at the seam: the rows above it are the page above's bottom, the rows below are the page below's
-        // top. Either half may be empty - a box that sits entirely on one side of the join - and the other half alone is
-        // then the picture.
-        val aboveRows = (minOf(bottom, seam) - top).coerceAtLeast(0)
-        val belowRows = (bottom - maxOf(top, seam)).coerceAtLeast(0)
-        // The band is the narrower page's columns and it is centred in each page - SeamCanvas.join cuts both pages to
-        // their common columns from the centre - so band column 0 is page column (pageW - bandWidth)/2. The box is in
-        // band columns, and read at the band's own zero on a page wider than it, the crop came from the wrong columns:
-        // on a 940 page joined to an 800 one, seventy columns to the left of the element.
-        val aboveShift = bandLeftOn(widthOf(above), unit.bandWidth)
-        val belowShift = bandLeftOn(widthOf(below), unit.bandWidth)
-        val width = right - left
-        val out = Bitmap.createBitmap(width, aboveRows + belowRows, Bitmap.Config.ARGB_8888)
+        val box = cropBox(unit, widthOf(above), widthOf(below)) ?: return null
+        val out = Bitmap.createBitmap(box.width, box.aboveRows + box.belowRows, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         var drew = false
-        if (aboveRows > 0) {
-            val y = unit.abovePageHeight - seam + top
-            val part = region(above, Rect(left + aboveShift, y, right + aboveShift, y + aboveRows), width, aboveRows, targetPx)
+        if (box.aboveRows > 0) {
+            val part = region(
+                above, Rect(box.above.left, box.above.top, box.above.right, box.above.bottom),
+                box.width, box.aboveRows, targetPx,
+            )
             if (part != null) {
-                canvas.drawBitmap(part, Rect(0, 0, part.width, part.height), Rect(0, 0, width, aboveRows), Paint(Paint.FILTER_BITMAP_FLAG))
+                canvas.drawBitmap(part, Rect(0, 0, part.width, part.height), Rect(0, 0, box.width, box.aboveRows), Paint(Paint.FILTER_BITMAP_FLAG))
                 part.recycle()
                 drew = true
             }
         }
-        if (belowRows > 0) {
-            val y = maxOf(top, seam) - seam
-            val part = region(below, Rect(left + belowShift, y, right + belowShift, y + belowRows), width, belowRows, targetPx)
+        if (box.belowRows > 0) {
+            val part = region(
+                below, Rect(box.below.left, box.below.top, box.below.right, box.below.bottom),
+                box.width, box.belowRows, targetPx,
+            )
             if (part != null) {
                 canvas.drawBitmap(
                     part, Rect(0, 0, part.width, part.height),
-                    Rect(0, aboveRows, width, aboveRows + belowRows), Paint(Paint.FILTER_BITMAP_FLAG),
+                    Rect(0, box.aboveRows, box.width, box.aboveRows + box.belowRows), Paint(Paint.FILTER_BITMAP_FLAG),
                 )
                 part.recycle()
                 drew = true
@@ -133,6 +121,44 @@ internal object SeamThumbs {
             return null
         }
         return out
+    }
+
+    /** The box a unit's picture is cut to: the two pages' own regions, and the size the halves are drawn at. */
+    internal class CropBox(
+        val above: IntRect,
+        val below: IntRect,
+        val width: Int,
+        val aboveRows: Int,
+        val belowRows: Int,
+    )
+
+    /**
+     * The box a unit's picture is cut to: the two regions in each page's own columns and rows, and the halves' sizes.
+     *
+     * The unit's box is in band columns, and the band is the narrower page's columns centred in each page -
+     * SeamCanvas.join cut both pages to their common columns from the centre - so band column 0 is page column
+     * `(pageW - bandWidth)/2`. Read at the band's own zero on a page wider than it, the crop came from columns to the
+     * left of the element: on a 940 page joined to an 800 one, seventy of them. Null when the box is not a box.
+     */
+    internal fun cropBox(unit: SeamRow, aboveWidth: Int, belowWidth: Int): CropBox? {
+        val left = (unit.boxLeft - MARGIN_PX).coerceAtLeast(0)
+        val top = (unit.boxTop - MARGIN_PX).coerceAtLeast(0)
+        val right = (unit.boxRight + MARGIN_PX).coerceAtMost(unit.bandWidth)
+        val bottom = (unit.boxBottom + MARGIN_PX).coerceAtMost(unit.bandRows)
+        if (right <= left || bottom <= top) return null
+        val seam = unit.seamRow.coerceIn(0, unit.bandRows)
+        val aboveRows = (minOf(bottom, seam) - top).coerceAtLeast(0)
+        val belowRows = (bottom - maxOf(top, seam)).coerceAtLeast(0)
+        val width = right - left
+        val aboveLeft = left + bandLeftOn(aboveWidth, unit.bandWidth)
+        val belowLeft = left + bandLeftOn(belowWidth, unit.bandWidth)
+        val aboveTop = unit.abovePageHeight - seam + top
+        val belowTop = maxOf(top, seam) - seam
+        return CropBox(
+            IntRect(aboveLeft, aboveTop, aboveLeft + width, aboveTop + aboveRows),
+            IntRect(belowLeft, belowTop, belowLeft + width, belowTop + belowRows),
+            width, aboveRows, belowRows,
+        )
     }
 
     /**
