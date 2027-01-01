@@ -17,6 +17,18 @@ object BalloonFit {
     const val MIN_SHARE = 0.25f
 
     /**
+     * The most a pixel may sit from the balloon's own colour and still be its fill, on a balloon with no paper in it.
+     *
+     * The gap is taken from the box's own spread - a quarter of it, never more than this and never less than eight -
+     * because a fixed gap swallows the art on a canvas that is one flat dark: the dark bubbles the chapter draws are
+     * filled with ink of their own, and the art around them is dark too.
+     */
+    const val MAX_COLOUR_GAP = 24
+
+    /** How many of the box's own colours are tried before a balloon with no paper in it is given up on. */
+    private const val COLOUR_CANDIDATES = 4
+
+    /**
      * The text rectangle inside the balloon in [pixels] (ARGB, [w] × [h], the balloon's box and nothing else), in those
      * pixels' coordinates; null when no balloon's inside is found from near the centre.
      */
@@ -54,9 +66,10 @@ object BalloonFit {
      */
     fun outline(pixels: IntArray, w: Int, h: Int, points: Int = 32, grow: Float = 2f): List<Pair<Float, Float>>? {
         if (w < 8 || h < 8 || pixels.size < w * h) return null
-        val paper = BooleanArray(w * h) { luma(pixels[it]) >= PAPER_LUMA }
-        val seed = seed(paper, w, h) ?: return null
-        val inside = closeHoles(fill(paper, w, h, seed), w, h)
+        // The balloon's paper first, which is what almost every balloon is, and the balloon's own colour after it for the
+        // dark ones: a bubble filled with ink, on art that is dark too, has no paper in it at all, and the paper's own
+        // test handed its rectangle back - the clean then ran over the whole crop and erased what sat in its margin.
+        val inside = paperRegion(pixels, w, h) ?: colourRegion(pixels, w, h) ?: return null
         var count = 0
         var sx = 0L
         var sy = 0L
@@ -79,6 +92,70 @@ object BalloonFit {
             }
             ((cx + dx * (r + grow)).coerceIn(0f, w.toFloat())) to ((cy + dy * (r + grow)).coerceIn(0f, h.toFloat()))
         }
+    }
+
+    /** The balloon's paper, its holes closed: null when the box has no balloon's worth of it, or none near its middle. */
+    private fun paperRegion(pixels: IntArray, w: Int, h: Int): BooleanArray? {
+        val paper = BooleanArray(w * h) { luma(pixels[it]) >= PAPER_LUMA }
+        val seed = seed(paper, w, h) ?: return null
+        val inside = closeHoles(fill(paper, w, h, seed), w, h)
+        var count = 0
+        for (i in inside.indices) if (inside[i]) count++
+        return if (count < MIN_SHARE * w * h) null else inside
+    }
+
+    /**
+     * The balloon filled with its own colour: the dark bubbles, and the shape of a balloon whose paper is not light.
+     *
+     * The colours of the box are tried by how much of it they are - the art around the balloon is usually the most, and
+     * the balloon's flat fill comes next, ahead of every colour of a picture - and the first one that fills like a
+     * balloon is the balloon. A colour that fills the whole box is the art itself and is refused: the box is the balloon
+     * plus the crop's margin, so a real balloon stops short of at least one edge.
+     */
+    private fun colourRegion(pixels: IntArray, w: Int, h: Int): BooleanArray? {
+        val gap = colourGap(pixels, w, h)
+        val counts = HashMap<Int, Int>()
+        for (i in 0 until w * h) counts[pixels[i]] = (counts[pixels[i]] ?: 0) + 1
+        for (colour in counts.entries.sortedByDescending { it.value }.take(COLOUR_CANDIDATES).map { it.key }) {
+            regionOf(pixels, w, h, colour, gap)?.let { return it }
+        }
+        return null
+    }
+
+    /** The pixels within [gap] of [colour] that fill from near the box's middle, if they fill like a balloon. */
+    private fun regionOf(pixels: IntArray, w: Int, h: Int, colour: Int, gap: Int): BooleanArray? {
+        val r0 = (colour shr 16) and 0xFF
+        val g0 = (colour shr 8) and 0xFF
+        val b0 = colour and 0xFF
+        val match = BooleanArray(w * h) { i ->
+            val c = pixels[i]
+            kotlin.math.abs(((c shr 16) and 0xFF) - r0) <= gap &&
+                kotlin.math.abs(((c shr 8) and 0xFF) - g0) <= gap &&
+                kotlin.math.abs((c and 0xFF) - b0) <= gap
+        }
+        val seed = seed(match, w, h) ?: return null
+        val inside = closeHoles(fill(match, w, h, seed), w, h)
+        var count = 0
+        for (i in inside.indices) if (inside[i]) count++
+        if (count < MIN_SHARE * w * h) return null
+        val left = (0 until h).any { inside[it * w] }
+        val right = (0 until h).any { inside[it * w + w - 1] }
+        val top = (0 until w).any { inside[it] }
+        val bottom = (0 until w).any { inside[(h - 1) * w + it] }
+        if (left && right && top && bottom) return null
+        return inside
+    }
+
+    /** A quarter of the box's own spread of luma, at least eight and at most [MAX_COLOUR_GAP]. */
+    private fun colourGap(pixels: IntArray, w: Int, h: Int): Int {
+        var lo = 255
+        var hi = 0
+        for (i in 0 until w * h) {
+            val l = luma(pixels[i])
+            if (l < lo) lo = l
+            if (l > hi) hi = l
+        }
+        return max(8, (hi - lo) / 4).coerceAtMost(MAX_COLOUR_GAP)
     }
 
     /** A balloon found from its paper: text rectangles of several shapes, and its outline (box coordinates). */

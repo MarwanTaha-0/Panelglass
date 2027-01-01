@@ -260,6 +260,45 @@ class SeamPageWiringTest {
         )
     }
 
+    /**
+     * A dark balloon is cleaned inside its own shape, and the colour the line sits on is the balloon's, not the art's.
+     *
+     * The chapter's dark bubbles are filled with (56, 60, 107) on art that is dark too, so the paper's own test finds
+     * nothing in the canvas at all: the shape has to come from the balloon's own colour, and the fill from the balloon
+     * rather than from the page it sits on. A rectangle here is the clean over the crop's margin that erased a neighbour.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aDarkBalloonsCanvasIsCleanedInsideItsOwnShape() = runBlocking<Unit> {
+        val darkBalloon = 0xFF383C6B.toInt()
+        val darkArt = 0xFF1A1A1A.toInt()
+        val (first, second) = paintedChapter(
+            listOf(
+                ovalOnArt(200, 300, cx = 120, cy = 300, rx = 60, ry = 60, balloon = darkBalloon, art = darkArt),
+                ovalOnArt(200, 300, cx = 120, cy = 0, rx = 60, ry = 60, balloon = darkBalloon, art = darkArt),
+            ),
+        )
+        val tight = IntRect(60, 2, 180, 38)
+        val stages = SeamStages()
+        val seams = seamsWithExtent(first, second, tight)
+        val run = translator(stages)
+        val id = unitId(first, tight)
+        repo.saveSeam(first, second, layer(first, tight, "ごめん", "EN:ごめん", Lang.EN))
+
+        run.cleanSeamUnit(first, second, 0, seams)
+
+        val polygon = stages.cleanedBubbles.single().single().polygon
+        val canvasWidth = run.cropColumns(seams.plan.workFor(0).single())!!.let { it.last - it.first + 1 }
+        assertTrue("the cleaner was given a shape, not the canvas's four corners: $polygon", polygon.size > 4)
+        assertTrue("and it stops inside the canvas's left edge: ${polygon.minOf { it.x }}", polygon.minOf { it.x } > 0f)
+        assertTrue("and inside its right edge: ${polygon.maxOf { it.x }}", polygon.maxOf { it.x } < canvasWidth.toFloat())
+        // The fill is the balloon's own luma (64), not the art's (26): a line drawn on the art's colour would be a light
+        // line on a dark balloon's grey.
+        val fill = SeamLayers(repo.files).read(first.file).first { it.id == id }.fillColor
+        val luma = (((fill shr 16) and 0xFF) * 299 + ((fill shr 8) and 0xFF) * 587 + (fill and 0xFF) * 114) / 1000
+        assertTrue("the fill is the balloon's colour, not the art's: luma $luma", luma in 44..84)
+    }
+
     /** A chapter whose pages are real pictures in their files: the canvas is cut from these pixels. */
     private suspend fun paintedChapter(pages: List<IntArray>, width: Int = 200, height: Int = 300): List<StudioPage> {
         val rows = pages.mapIndexed { n, pixels ->
@@ -277,13 +316,15 @@ class SeamPageWiringTest {
         return repo.pageList(id)
     }
 
-    /** Dark art with one white balloon in it: the paper the trace finds, and the corners the clean must not touch. */
-    private fun ovalOnArt(width: Int, height: Int, cx: Int, cy: Int, rx: Int, ry: Int): IntArray =
-        IntArray(width * height) { i ->
-            val dx = (i % width - cx).toFloat() / rx
-            val dy = (i / width - cy).toFloat() / ry
-            if (dx * dx + dy * dy <= 1f) 0xFFFFFFFF.toInt() else 0xFF202020.toInt()
-        }
+    /** Art with one balloon in it: the shape the trace finds, and the corners the clean must not touch. */
+    private fun ovalOnArt(
+        width: Int, height: Int, cx: Int, cy: Int, rx: Int, ry: Int,
+        balloon: Int = 0xFFFFFFFF.toInt(), art: Int = 0xFF202020.toInt(),
+    ): IntArray = IntArray(width * height) { i ->
+        val dx = (i % width - cx).toFloat() / rx
+        val dy = (i / width - cy).toFloat() / ry
+        if (dx * dx + dy * dy <= 1f) balloon else art
+    }
 
     /**
      * One boundary's seams with the balloon the join cut, as a real pass plans it.

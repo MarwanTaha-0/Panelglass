@@ -13,8 +13,9 @@ import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.data.studio.SeamLayerRole
 import com.smnexstudio.panelglass.core.data.studio.SeamLayers
-import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
 import com.smnexstudio.panelglass.core.ocr.seam.bandLeftOn
+import com.smnexstudio.panelglass.core.ocr.seam.fillColourInArgb
+import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.IntRect
@@ -217,6 +218,10 @@ class RenderedPageComposer @Inject constructor(
                     // covered by the cleaner's own work rather than by a flat colour, and the two halves were cut at the
                     // join on the cleaned pixels, so what one page draws above the seam the other continues below it.
                     var cleaned = false
+                    // The colour the line sits on, when the unit itself has none measured: the half is the balloon's own
+                    // pixels, so its border is that colour. Without it the ink was picked against white and a dark
+                    // balloon got dark lettering on it.
+                    var halfFill = 0
                     layer.cleanFile?.let { path ->
                         val clean = runCatching { BitmapFactory.decodeFile(repo.files.file(path).path) }.getOrNull()
                         if (clean != null) {
@@ -226,6 +231,11 @@ class RenderedPageComposer @Inject constructor(
                             // the crop, and the crop itself after it, placed on the page by [bandLeft]. Stretched to the
                             // band instead, it would hide a half that does not match.
                             val at = if (layer.role == SeamLayerRole.ABOVE) 0 else (bandRows - clean.height).coerceAtLeast(0)
+                            if (Color.alpha(fill) == 0) {
+                                val px = IntArray(clean.width * clean.height)
+                                clean.getPixels(px, 0, clean.width, 0, 0, clean.width, clean.height)
+                                halfFill = fillColourInArgb(px, clean.width, IntRect(0, 0, clean.width, clean.height))
+                            }
                             strip.drawBitmap(clean, 0f, at.toFloat(), null)
                             clean.recycle()
                             cleaned = true
@@ -295,7 +305,11 @@ class RenderedPageComposer @Inject constructor(
                             // The colour the line sits on, so the renderer picks ink that reads against it: the fill when
                             // the unit has one, and the cleaned half's own balloon colour when it does not. Without it
                             // the region's default white asked for black ink on a dark balloon.
-                            bgColor = if (Color.alpha(fill) > 0) fill else Color.WHITE,
+                            bgColor = when {
+                                Color.alpha(fill) > 0 -> fill
+                                halfFill != 0 -> halfFill
+                                else -> Color.WHITE
+                            },
                             lines = listOf(
                                 TextLine(
                                     bbox = lettering,

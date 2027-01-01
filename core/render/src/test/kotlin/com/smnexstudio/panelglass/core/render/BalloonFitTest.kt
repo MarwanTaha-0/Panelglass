@@ -71,6 +71,45 @@ class BalloonFitTest {
         }
     }
 
+    /**
+     * A balloon filled with dark ink, on art that is dark too, is traced by its own colour.
+     *
+     * The dark bubbles of a chapter are filled with a colour of their own - (56, 60, 107) on the one Marwan pointed at in
+     * chapter 377 - and the art around them is dark as well: there is no paper anywhere in the box, so the paper's own
+     * test found nothing and the clean ran over the whole rectangle. The shape comes from the balloon's own colour
+     * instead, and the art in the box's corners stays out of it.
+     */
+    @Test fun aDarkBalloonOnDarkArtIsTracedByItsOwnColour() {
+        val w = 120
+        val h = 120
+        val darkBalloon = 0xFF383C6B.toInt()
+        val darkArt = 0xFF1A1A1A.toInt()
+        val light = 0xFFE8E8E8.toInt()
+        val px = IntArray(w * h) { i ->
+            val x = i % w
+            val y = i / w
+            val dx = (x - w / 2f) / 45f
+            val dy = (y - h / 2f) / 45f
+            when {
+                dx * dx + dy * dy > 1f -> darkArt
+                // Light lettering across the balloon's middle: its inside is not one flat colour, and the middle of the
+                // box is lettering rather than fill.
+                y in 56..64 && x in 20..100 -> light
+                else -> darkBalloon
+            }
+        }
+        val o = BalloonFit.outline(px, w, h)
+        assertNotNull(o, "a dark balloon is traced by its own colour")
+        o!!
+        assertTrue(o.size == 32)
+        for ((x, y) in o) {
+            // The corners are art: every point of the shape is inside the box, never on its edge.
+            assertTrue(x in 5f..(w - 5f) && y in 5f..(h - 5f), "($x, $y) is not a corner of the box")
+        }
+        // A box of one flat colour is still no balloon: the whole box matching is the art, not a balloon inside it.
+        assertNull(BalloonFit.outline(IntArray(w * h) { darkArt }, w, h), "flat dark art: no outline")
+    }
+
     @Test fun noPaperOrTooLittleIsNoBalloon() {
         assertNull(BalloonFit.outline(IntArray(100 * 100) { art }, 100, 100), "dark art: no outline")
         assertNull(BalloonFit.interior(IntArray(100 * 100) { art }, 100, 100), "dark art: no balloon")
