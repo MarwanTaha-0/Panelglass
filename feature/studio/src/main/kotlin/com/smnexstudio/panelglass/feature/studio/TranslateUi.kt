@@ -153,6 +153,8 @@ internal fun TranslationCard(
                             RunPhase.READING -> numberedString(UiR.string.studio_reading_progress, run.done + 1, run.total)
                             RunPhase.TRANSLATING -> numberedString(UiR.string.studio_translating_progress, run.done + 1, run.total)
                             RunPhase.CLEANING -> numberedString(UiR.string.studio_cleaning_progress, run.done + 1, run.total)
+                            // A chapter waiting its turn is queued, not waiting for another chapter to finish.
+                            RunPhase.QUEUED -> stringResource(UiR.string.studio_queued)
                             else -> stringResource(UiR.string.studio_waiting)
                             }
                         }

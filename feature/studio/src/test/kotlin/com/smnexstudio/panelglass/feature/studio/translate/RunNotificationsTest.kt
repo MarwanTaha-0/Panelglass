@@ -7,6 +7,9 @@ import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.content.pm.ResolveInfo
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.model.BatchItem
+import com.smnexstudio.panelglass.core.model.BatchQueue
+import com.smnexstudio.panelglass.core.model.BatchStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -35,6 +38,21 @@ class RunNotificationsTest {
     }
 
     /** Why the run waits comes first; a pause asked for shows at once, before the page in progress ends. */
+    /**
+     * A run that has not begun says it is starting, and a batch waiting its turn says which chapter of how many.
+     *
+     * Both used to read "waiting for another chapter to finish": the first is not waiting for anything, and the second
+     * has its own line - the chapter it is on, the pages done and the time left.
+     */
+    @Test fun theStatusBeforeAChapterBegins() {
+        assertEquals(s(UiR.string.studio_starting), RunNotifications.status(context, null))
+        val queued = BatchQueue(items = listOf(BatchItem(1L, BatchStatus.QUEUED)), current = 0, startedAt = 1L)
+        assertEquals(
+            "a queued batch keeps the batch's own line",
+            RunNotifications.batchText(context, queued), RunNotifications.status(context, null, batch = queued),
+        )
+    }
+
     @Test fun theStatusSaysWhyTheRunWaits() {
         val run = ChapterRun(1, RunPhase.TRANSLATING, 6, 20)
         assertEquals(s(UiR.string.studio_paused_hot), RunNotifications.status(context, run.copy(paused = PauseReason.HOT)))

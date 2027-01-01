@@ -263,6 +263,8 @@ internal object RunNotifications {
         context: Context, run: ChapterRun?, userPaused: Boolean = false, batch: BatchQueue? = null,
     ): String = westernDigits(when {
         run == null && batch != null && batch.active -> batchText(context, batch)
+        // Nothing is queued and no chapter has begun: the run is starting, not waiting for another chapter.
+        run == null && batch == null -> context.getString(UiR.string.studio_starting)
         run == null -> context.getString(UiR.string.studio_waiting)
         run.paused != null -> pausedText(context, run.paused)
         userPaused -> context.getString(UiR.string.studio_pausing)

@@ -432,6 +432,8 @@
     <string name="studio_translating_progress">جارٍ الترجمة… الصفحة %1$d من %2$d</string>
     <string name="studio_run_cached">%1$d من الذاكرة المؤقتة</string>
     <string name="studio_waiting">في انتظار انتهاء فصل آخر…</string>
+    <string name="studio_starting">بيبدأ…</string>
+    <string name="studio_queued">مستني دوره…</string>
     <string name="studio_translated_count">تمت ترجمة %1$d/%2$d</string>
     <string name="studio_pages_failed">صفحات لم تُترجم: %1$d. اضغط متابعة لإعادة المحاولة.</string>
     <string name="studio_series_failed">صفحات لم تكتمل: %1$d</string>
