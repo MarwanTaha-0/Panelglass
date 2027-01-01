@@ -21,6 +21,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.fillColour
 import com.smnexstudio.panelglass.core.ocr.seam.fillColourInArgb
 import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
 import com.smnexstudio.panelglass.core.ocr.seam.planChapterSeams
+import com.smnexstudio.panelglass.core.ocr.seam.sameJoin
 import com.smnexstudio.panelglass.core.ocr.seam.withSeamPair
 import com.smnexstudio.panelglass.core.pipeline.DetectorSeamTextSource
 import com.smnexstudio.panelglass.core.pipeline.SeamScanStage
@@ -1595,17 +1596,6 @@ class StudioTranslator @Inject constructor(
         return ScannedSeams(stage, seamPages, seamPlaces, indexOf, hits, boundaries, startedAt)
     }
 
-    /** Whether a stored row's box and a hit's box are the same join, with the slack an ordinary re-read costs. */
-    private fun sameJoin(row: SeamRow, tight: IntRect): Boolean {
-        val overlapW = minOf(row.boxRight, tight.right) - maxOf(row.boxLeft, tight.left)
-        val overlapH = minOf(row.boxBottom, tight.bottom) - maxOf(row.boxTop, tight.top)
-        if (overlapW <= 0 || overlapH <= 0) return false
-        val rowW = row.boxRight - row.boxLeft
-        val rowH = row.boxBottom - row.boxTop
-        val half = 0.5f
-        return overlapW >= minOf(rowW, tight.width) * half && overlapH >= minOf(rowH, tight.height) * half
-    }
-
     /**
      * The box the plan would give one hit's unit: the element's line grown by the crop margin, inside the strip band.
      *
@@ -1650,7 +1640,9 @@ class StudioTranslator @Inject constructor(
             // By overlap, not by the box to the pixel: an ordinary re-read moves a box a few pixels, and his answer about
             // the join must survive that. The two boxes have to be mostly the same box - half of the smaller one, in both
             // directions - which is the same join and not the one beside it.
-            ignored.none { row -> sameJoin(row, tight) }
+            ignored.none { row ->
+                sameJoin(IntRect(row.boxLeft, row.boxTop, row.boxRight, row.boxBottom), tight)
+            }
         }
         if (usable.isEmpty()) {
             // Said even when nothing came of it: a chapter with no seam and a scan that saw no boundary look the same in

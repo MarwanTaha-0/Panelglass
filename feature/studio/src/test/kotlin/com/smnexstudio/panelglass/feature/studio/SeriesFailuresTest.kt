@@ -8,6 +8,7 @@ import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.studio.SeamLayer
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
@@ -208,6 +209,80 @@ class SeriesFailuresTest {
 
         assertEquals("the accepted unit is not unfinished any more", 0, repo.unfinishedSeams(chapterId))
         assertTrue("the chapter was written once its last item was answered", asked.any { it.first == listOf(chapterId) })
+    }
+
+    /**
+     * Ignoring a unit is an answer, and it is an answer to both lists.
+     *
+     * The chapter's own gate and the series' list are two queries, and the ignore has to reach both of them: a unit he
+     * said he does not want that still names itself as left to do is a list that asks him the same question again.
+     */
+    @Test fun ignoringAUnitTakesItOutOfBothLists() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 1, pages = 2, ok = setOf(0 to 0, 0 to 1))
+        val chapterId = chapters[0]
+        val (host, below) = repo.pageList(chapterId)
+        repo.recordSeamFailure(
+            host, below, "seam:test", "seam:test", "ごめん", IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        assertEquals("the unit starts unfinished", 1, repo.unfinishedSeams(chapterId))
+        val row = repo.seamRow(host.id, "seam:test")!!
+
+        repo.ignoreSeam(row.id)
+
+        assertEquals("the chapter is not waiting for it", 0, repo.unfinishedSeams(chapterId))
+        assertTrue("and the series does not name it", repo.unfinishedSeamsOf(mangaId).first().isEmpty())
+        assertTrue("the answer is stored on the row, not kept for one export", repo.seamRow(host.id, "seam:test")!!.ignored)
+    }
+
+    /**
+     * A run that finds a line for an ignored unit does not take the answer back.
+     *
+     * His answer was about the join, not about whether a line was found on it: a later run reads the pages again and
+     * stores the unit's line beside them, and the ignore has to survive that write - the row it writes is the row his
+     * answer is on.
+     */
+    @Test fun aLineThatComesBackKeepsHisIgnore() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 1, pages = 2, ok = setOf(0 to 0, 0 to 1))
+        val chapterId = chapters[0]
+        val (host, below) = repo.pageList(chapterId)
+        repo.recordSeamFailure(
+            host, below, "seam:test", "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        repo.ignoreSeam(repo.seamRow(host.id, "seam:test")!!.id)
+
+        repo.saveSeam(
+            host, below,
+            SeamLayer(
+                id = "seam:test", box = listOf(0, 0, 10, 10), bandWidth = 100, bandRows = 20,
+                seamRow = 10, abovePageHeight = 150, source = "ごめん", target = "sorry", tgt = Lang.EN.code,
+            ),
+        )
+
+        val after = repo.seamRow(host.id, "seam:test")!!
+        assertTrue("a run that found a line is not his answer changing", after.ignored)
+        assertFalse("and it is not an acceptance either", after.accepted)
+        assertEquals("the unit has its line, so it is not unfinished", 0, repo.unfinishedSeams(chapterId))
+        assertTrue("and the series does not name it either", repo.unfinishedSeamsOf(mangaId).first().isEmpty())
+    }
+
+    /** Taking the ignore back makes the unit the chapter's again: it is a unit to answer, and a run builds it. */
+    @Test fun takingTheIgnoreBackBringsTheUnitBack() = runBlocking {
+        val (_, chapters) = series(chapters = 1, pages = 2, ok = setOf(0 to 0, 0 to 1))
+        val chapterId = chapters[0]
+        val (host, below) = repo.pageList(chapterId)
+        repo.recordSeamFailure(
+            host, below, "seam:test", "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        val id = repo.seamRow(host.id, "seam:test")!!.id
+        repo.ignoreSeam(id)
+
+        repo.unignoreSeam(id)
+
+        assertFalse("the ignore is gone", repo.seamRow(host.id, "seam:test")!!.ignored)
+        assertEquals("and the unit is one to answer again", 1, repo.unfinishedSeams(chapterId))
     }
 
     /**
