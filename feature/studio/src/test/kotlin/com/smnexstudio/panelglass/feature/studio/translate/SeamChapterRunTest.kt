@@ -347,10 +347,14 @@ class SeamChapterRunTest {
         private var pageAt = -1
 
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
-            detects++
+            // A page is the chapter's own size; a unit's canvas is a balloon's crop and is not one of the chapter's
+            // pages. A unit's canvas is detected like a page's bitmap, and it must neither count as a page read nor move
+            // the alternation below - a detector that answered by call order would hand the next page the wrong box.
+            val isPage = bitmap.height == 1943
+            if (isPage) detects++
             // The chapter is two pages read in order, so the first of every pair is the one above the join: it carries
             // the box that ends on the join, and the page below carries the box that starts on it.
-            if (bitmap !== lastPage) {
+            if (isPage && bitmap !== lastPage) {
                 lastPage = bitmap
                 pageAt++
             }
