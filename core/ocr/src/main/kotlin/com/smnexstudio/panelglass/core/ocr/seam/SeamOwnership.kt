@@ -159,7 +159,10 @@ object SeamOwnership {
             return SeamOwnershipResult(null, "not a cut: ${verdict.kind}")
         }
         val seam = above.height
-        val lines = knownLines ?: source.lines(above, below)
+        // An empty list handed in is not an answer: the scan only asks the line detector when the ink gives it something
+        // to map, so a boundary the ink decided without asking carries an empty list that means "not asked", not "no
+        // lines". Read as an answer it turned every such boundary into art before the text was ever looked at.
+        val lines = knownLines?.takeIf { it.isNotEmpty() } ?: source.lines(above, below)
 
         // Every way this boundary can own a unit, taken together and ordered by how close each one sits to the seam row:
         // a line that sits on the ink the join cut, and two recognised lines against the row on either side. The

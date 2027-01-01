@@ -430,12 +430,13 @@ class SeamPageWiringTest {
     }
 
     /**
-     * A boundary with one crossing keeps its unit even when the balloon answer says art: the answer is not a verdict.
+     * A boundary the pass answered as no cut carries nothing, and the page keeps its own line.
      *
-     * Only a boundary with more than one crossing is dropped on that answer - that is the one where "which element does
-     * the join carry" has no answer. A single crossing is a unit, and the answer is used for the short-line floor alone.
+     * The answer is a verdict now, not only the short-line floor: a join that separated nothing - ink with no text on it,
+     * a balloon whose line is whole on one page - is art, and art belongs to its page. Nothing is stored for it and the
+     * page is not unfinished for a unit that does not exist.
      */
-    @Test fun aCutBoundaryJudgedAsArtKeepsItsUnit() = runBlocking<Unit> {
+    @Test fun aBoundaryJudgedAsNoCutCarriesNothing() = runBlocking<Unit> {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
         val stages = SeamStages(ocrText = "ごめんなさい")
@@ -447,8 +448,7 @@ class SeamPageWiringTest {
                 0, second,
             )
 
-        val layer = SeamLayers(repo.files).read(first.file).single()
-        assertEquals("the unit's line is carried", "ごめんなさい", layer.source)
+        assertTrue("nothing is stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
         assertFalse("and the page is not unfinished for it", answer.unitMissing)
     }
 
@@ -902,24 +902,25 @@ class SeamPageWiringTest {
     /**
      * A unit this run never asked is recorded on the verdict the pass read, not on the row's default.
      *
-     * The row's default is a balloon, and a row written that way on a unit the reader judged art hands a retry a
+     * The row's default is a balloon, and a row written that way on a unit whose line no balloon held hands a retry a
      * one-letter line on art the chapter should not carry. The pass answers the boundary at the end of its read, where
-     * both pages' balloons are in hand, and this is that answer reaching the row: art stays art, and a boundary inside a
-     * balloon keeps the ladder a balloon has.
+     * both pages' text is in hand, and this is that answer reaching the row: a line across the join on the art keeps the
+     * art's floor, and a boundary a balloon held keeps the ladder a balloon has.
      */
     @Test fun aUnitTheRunNeverAskedIsRecordedOnItsArtAndNotOnABalloon() = runBlocking<Unit> {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
 
         // The box was merged into a neighbouring region on the page, so the unit has no crop and no line: it is a unit
-        // this run planned and never asked, which is what the pass records.
-        val art = seams(first, second, tight, ambiguous = true, cut = false, why = SeamAmbiguity.Why.NO_CROSSING)
+        // this run planned and never asked, which is what the pass records. Its join was carried by a line across it and
+        // no balloon, so the row a retry reads holds the line to the art's floor.
+        val art = seams(first, second, tight, ambiguous = true, cut = true, why = SeamAmbiguity.Why.TEXT_ACROSS)
         art.dropped.add(0)
         translator(SeamStages()).recordUnitNotAsked(listOf(first, second), 0, first, textConfig(), art)
 
         val row = repo.seamRow(first.id, unitId(first, tight))
         assertNotNull("the unit is on its page as a line the chapter is missing", row)
-        assertFalse("it was judged art, and its row says so", row!!.held)
+        assertFalse("no balloon held its line, and its row says so", row!!.held)
 
         // The same merge on a boundary whose crossing sits inside a balloon: the row is a balloon's.
         val balloon = seams(first, second, tight, ambiguous = true, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES)

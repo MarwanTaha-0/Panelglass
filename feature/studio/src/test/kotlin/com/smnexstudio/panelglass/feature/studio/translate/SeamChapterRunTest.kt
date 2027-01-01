@@ -139,7 +139,9 @@ class SeamChapterRunTest {
 
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
             detects++
-            val box = IntRect(10, 10, 90, 60)
+            // The line runs off the page's own edge on both pages: each page here is the strip the join cut, so a line
+            // cut by the join reaches the last row of the page above and starts on row 0 of the page below.
+            val box = IntRect(10, 0, 90, bitmap.height)
             return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめん"))
         }
 
