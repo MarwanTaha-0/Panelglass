@@ -147,10 +147,14 @@ class SeamChapter377Test {
         val foundBelow = listOf(SeamAmbiguity.Detected(RegionKind.ENCLOSED, lineBelow, IntRect(300, 0, 660, 120), letters = 6))
 
         val decision = SeamAmbiguity.decide(work, foundAbove, foundBelow, sfxTranslated = false)
+        // The format has to wrap the whole sentence: on the last piece alone it formatted that piece and left
+        // "height=%.2f" standing in the printed evidence the runs are read from.
         println(
-            "ch377 29/30 decision: cut=${decision.cut} why=${decision.why} count=${decision.count} " +
-                "height=%.2f extent=${decision.extent?.width}x${decision.extent?.rows} " +
-                "fallback=${decision.fallbackToStrip} extentRows=${decision.extentRows}".format(decision.height),
+            (
+                "ch377 29/30 decision: cut=${decision.cut} why=${decision.why} count=${decision.count} " +
+                    "height=%.2f extent=${decision.extent?.width}x${decision.extent?.rows} " +
+                    "fallback=${decision.fallbackToStrip} extentRows=${decision.extentRows}"
+                ).format(decision.height),
         )
         assertTrue("the join cut one line: ${decision.why}", decision.cut)
         assertEquals("and the balloon it sits in is what is carried", SeamAmbiguity.Why.CONTAINER_BOTH_SIDES, decision.why)
