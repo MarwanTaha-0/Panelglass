@@ -91,6 +91,31 @@ class SeamCanvasTest {
         assertEquals(2 * 3, tight.size, "a tight crop is the box's own pixels")
     }
 
+    /**
+     * A canvas is as wide as the page it was read from, and the unit's band is the element's own columns.
+     *
+     * Everything the seam helpers cut is expressed in the band, so the canvas has to be cut to it first: a canvas of the
+     * page's width against a band of the element's width is two different rectangles, and every require() in those
+     * helpers would be about the wrong one.
+     */
+    @Test
+    fun theCanvasIsCutToTheElementsOwnColumns() {
+        val above = IntArray(10 * 2) { 0xFF000000.toInt() or (it shl 16) }
+        val below = IntArray(10 * 1) { 0xFF000000.toInt() or ((it + 50) shl 16) }
+        val canvas = SeamCanvas.join(above, 10, 2, below, 10, 1)!!
+        assertEquals(10, canvas.width, "the pages are ten columns wide")
+        val element = canvas.cropped(3, 7)
+        assertEquals(4, element.width, "and the element is four of them")
+        assertEquals(canvas.rows, element.rows, "the rows are untouched")
+        assertEquals(2, element.seamRow)
+        assertEquals(3, (element.pixels[0] shr 16) and 0xFF, "the first column kept is the element's own left")
+        assertEquals(6, (element.pixels[3] shr 16) and 0xFF)
+        assertEquals(53, (element.pixels[2 * 4] shr 16) and 0xFF, "and the lower half's rows keep theirs")
+        // A band built from the element is exactly the canvas's own size: the crop and the split can be expressed in it.
+        val band = element.band(abovePageHeight = 100)
+        assertEquals(element.width * element.rows, bandCrop(element.pixels, band, IntRect(0, 0, element.width, element.rows)).size)
+    }
+
     @Test
     fun aHalfWithNoRowsIsNoCanvas() {
         assertNull(SeamCanvas.join(half(4, 0) { 0 }, 4, 0, half(4, 2) { 90 }, 4, 2))
