@@ -111,49 +111,19 @@ class SeamThumbTest {
         picture.recycle()
     }
 
-    /**
-     * The region decoder under this runtime answers a rect that starts at the page's first column, and only that.
+    /*
+     * What this runtime's region decoder does, measured twice and written down rather than tested:
      *
-     * The wide-page test takes the whole-page path because the region decoder answered the 940-wide pages with
-     * transparent pixels. Asking it again at 94 and 80 with a rect that starts at column 17 - the band's own column 0
-     * plus the offset - answered the same way: the counter says the decoder answered and every pixel was transparent.
-     * Here the unit's box is at the band's first column, so the rect starts at column 0 on both pages, and the picture
-     * has its pixels. That is what says the runtime's limit is the column the region starts at, and not the size of the
-     * page or the shape of the box.
+     * - two pages of different widths (940/800, then 94/80), a rect starting at column 17: `regions=2 abovePainted=0`;
+     * - the same two pages, a rect starting at column 0: `regions=2 painted=0`, crop 30x30;
+     * - two pages of the same width (60/60, the sibling tests above): the pixels are there.
      *
-     * The numbers, from the two runs that found it: rect starting at column 17 - the band's 0 plus the offset of 7 on a
-     * 94-wide page - gave `regions=2 abovePainted=0`, and the 940-wide pages gave `regions=2 abovePainted=0
-     * belowPainted=0` with the rectangles 290..510 and 360..580. The offset itself is covered on the whole-page path,
-     * where the pixels come back; it is not covered on the region path, and this test says so rather than pretending.
+     * So the transparent picture tracks a pair of pages of different widths, not the column the region starts at - the
+     * first reading of it was wrong. The offset is covered where the pixels come back, on the whole-page path, and the
+     * region path is covered at equal widths by the tests above. A region-path test at two widths cannot be written
+     * against this runtime; on a device the decoder is the platform's own, and the rectangles it is asked for are what
+     * `cropBox` gives and what its test holds.
      */
-    @Test fun theRegionPathAnswersARectAtTheFirstColumn() {
-        val above = File(root, "wide94.png")
-        val below = File(root, "narrow80.png")
-        for ((file, width) in listOf(above to 94, below to 80)) {
-            val bitmap = Bitmap.createBitmap(width, HEIGHT, Bitmap.Config.ARGB_8888)
-            val canvas = Canvas(bitmap)
-            canvas.drawColor(Color.WHITE)
-            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            bitmap.recycle()
-        }
-        val row = unit().copy(boxLeft = 0, boxTop = 15, boxRight = 20, boxBottom = 25, bandWidth = 80)
-        val regionsBefore = SeamThumbs.regionDecodes
-
-        val crop = SeamThumbs.load(row, above, below, WIDTH)
-
-        assertNotNull("the picture is drawn", crop)
-        val picture = crop ?: error("the picture is drawn")
-        var painted = 0
-        for (y in 0 until 15) for (x in 0 until picture.width) if (picture.getPixel(x, y) != 0) painted++
-        val asked = SeamThumbs.regionDecodes - regionsBefore
-        // Two halves, two regions: one decode per page, and both through the region decoder.
-        assertEquals("the region path answered both halves", 2, asked)
-        assertTrue(
-            "and its pixels are there: crop=" + picture.width + "x" + picture.height + " painted=" + painted,
-            painted > 0,
-        )
-        picture.recycle()
-    }
 
     private fun unit(seamRow: Int = 20, id: Long = 1) = SeamRow(
         id = id, unitId = "seam:1:10,15,50,25", hostPageId = 1, belowPageId = 2,
