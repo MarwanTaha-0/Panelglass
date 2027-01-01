@@ -180,10 +180,7 @@ class SeamUnitTest {
         val joined = IntArray(16) { darkBalloon }
         val crop = bandCrop(joined, band, IntRect(1, 1, 3, 3))
         assertEquals(listOf(darkBalloon, darkBalloon, darkBalloon, darkBalloon), crop.toList())
-        assertNotEquals(
-            "and not a grey of its luma",
-            luminanceToArgb(intArrayOf(0x383C6B))[0], crop[0],
-        )
+        assertNotEquals(luminanceToArgb(intArrayOf(64))[0], crop[0], "and not a grey of its luma")
     }
 
     @Test
@@ -219,7 +216,7 @@ class SeamUnitTest {
         val fill = fillColourInArgb(pixels, width, IntRect(0, 0, width, 5))
         assertEquals(darkBalloon, fill, "the balloon's own colour")
         // Its luma is 64, which the old measurement packed as 0xFF404040.
-        assertNotEquals("and not a grey of its luma", luminanceToArgb(intArrayOf(64))[0], fill)
+        assertNotEquals(luminanceToArgb(intArrayOf(64))[0], fill, "and not a grey of its luma")
     }
 
     @Test

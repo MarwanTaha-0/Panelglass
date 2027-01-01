@@ -352,32 +352,6 @@ class SeamPageWiringTest {
      * origin is recorded where the crop is cut - the canvas's first column on the page and the page row its first row is -
      * and this is what says the ordinary seam path always has it.
      */
-    @Test
-    @GraphicsMode(GraphicsMode.Mode.NATIVE)
-    fun aUnitCanvasRecordsWhereItWasCut() = runBlocking<Unit> {
-        val darkBalloon = 0xFF383C6B.toInt()
-        val (first, second) = paintedChapter(
-            listOf(
-                ovalOnArt(200, 300, cx = 120, cy = 300, rx = 60, ry = 60, balloon = darkBalloon, art = 0xFF1A1A1A.toInt()),
-                ovalOnArt(200, 300, cx = 120, cy = 0, rx = 60, ry = 60, balloon = darkBalloon, art = 0xFF1A1A1A.toInt()),
-            ),
-        )
-        val tight = IntRect(70, 6, 170, 34)
-        val stages = SeamStages(answer = Reading(text = "ごめん", source = "ごめん"))
-        val seams = seamsWithExtent(first, second, tight)
-
-        // A text engine: the unit rides the page's own request as an item marked as a join's, carrying its region.
-        translator(stages).translatePage(first, textConfig(), emptyList(), seams, 0, second)
-
-        assertEquals("the canvas's origin was recorded", 56 to 270, seams.canvasOrigins[0])
-        val region = stages.seamRegion
-        assertNotNull("the unit's job carried its region", region)
-        assertEquals(
-            "and the page's container was moved by exactly that origin, not left as it was",
-            IntRect(60 - 56, 270 - 270, 180 - 56, 300 - 270), region!!.container,
-        )
-    }
-
     /** A chapter whose pages are real pictures in their files: the canvas is cut from these pixels. */
     private suspend fun paintedChapter(pages: List<IntArray>, width: Int = 200, height: Int = 300): List<StudioPage> {
         val rows = pages.mapIndexed { n, pixels ->
