@@ -212,7 +212,10 @@ class SeriesFailureActions @Inject constructor(
     internal var startBatch: (List<Long>, Map<Long, Set<Long>>) -> Unit = { chapters, pageTargets ->
         // now = true: a press on a page runs as soon as the running batch reaches its next page boundary, instead of
         // waiting its turn behind a batch of sixty chapters.
-        if (pageTargets.isEmpty()) runner.retry(chapters, now = true) else runner.retryPages(pageTargets, now = true)
+        //
+        // One launch, whatever it carries: whole chapters and page selections in the same press are one queue entry, so a
+        // press can never stop the batch it started itself.
+        runner.retryBoth(chapters, pageTargets, now = true)
     }
 
     /**
@@ -320,12 +323,17 @@ class SeriesFailureActions @Inject constructor(
             unitChapters += seam.chapterId
         }
         if (askedUnits > 0) RunLog.add("series retry units: $askedUnits unit(s) in ${unitChapters.size} chapter(s)")
-        val pages = retry(failures, selected)
-        val pageChapters = failures.selection(selected ?: emptySet()).keys
-        val toRun = unitChapters.filter {
-            it !in pageChapters && repo.chapterIsClear(it) && needsRunAfterIgnore(chapterRunning(it))
+        val wanted = failures.selection(selected ?: failures.pages.mapTo(linkedSetOf()) { it.pageId })
+        val pages = wanted.values.sumOf { it.size }
+        if (pages > 0) RunLog.add("series retry: $pages page(s) in ${wanted.size} chapter(s)")
+        // A chapter whose only ticked work was a unit that came back with a line is there to be written, so it is queued
+        // whole; the chapters with ticked pages are queued with those pages. One press, one run, whichever it carries.
+        val toWrite = unitChapters.filter {
+            it !in wanted.keys && repo.chapterIsClear(it) && needsRunAfterIgnore(chapterRunning(it))
         }
-        if (toRun.isNotEmpty()) startBatch(toRun, emptyMap())
+        val chapters = (wanted.keys + toWrite).toList()
+        if (chapters.isEmpty()) return askedUnits
+        startBatch(chapters, if (selected == null) emptyMap() else wanted)
         return pages + askedUnits
     }
 

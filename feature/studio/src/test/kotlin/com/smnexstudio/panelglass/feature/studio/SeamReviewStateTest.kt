@@ -102,5 +102,24 @@ class SeamReviewStateTest {
         assertEquals("the page he pressed is still named", host.id, review.above?.id)
         assertEquals("and so is the page below it", below.id, review.below?.id)
         assertTrue("so the screen has something to draw", review.loaded)
+        // The prune takes the layer with the row, so the line is gone as well: the screen draws the sentence and the pair
+        // and no line at all, rather than an empty one.
+        assertTrue("and the line went with the layer", review.source.isEmpty())
+    }
+
+    /**
+     * A row whose host page is in another chapter is not this screen's unit.
+     *
+     * The screen is opened for one chapter, and the row it is handed is the one the list drew: a page that moved to
+     * another chapter is not that unit any more, so the screen says the unit changed instead of showing a row from a
+     * chapter he is not looking at.
+     */
+    @Test fun aRowFromAnotherChapterIsNotThisScreensUnit() = runBlocking {
+        val (chapterId, host, below) = chapterWithAUnit()
+
+        val review = seamReviewOf(repo, chapterId = chapterId + 1, host.id, below.id, "seam:test")
+
+        assertTrue("the row is not this chapter's", review.changed)
+        assertNull("so there is nothing to answer", review.unit)
     }
 }

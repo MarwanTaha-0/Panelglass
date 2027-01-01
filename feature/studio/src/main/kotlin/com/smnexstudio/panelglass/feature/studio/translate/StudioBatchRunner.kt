@@ -761,6 +761,34 @@ class StudioBatchRunner @Inject constructor(
     }
 
     /**
+     * Runs [chapterIds] again with [pageTargets] naming, per chapter, the pages to attempt - a chapter absent from the map
+     * runs whole.
+     *
+     * One press is one queue entry: a press that ticked a page in one chapter and a unit in another used to be two
+     * launches, and the second either found the room taken or stopped the batch the first had just started. Returns
+     * nothing; the queue says what runs.
+     */
+    fun retryBoth(chapterIds: List<Long>, pageTargets: Map<Long, Set<Long>>, now: Boolean = false) {
+        val asLists = pageTargets.filterValues { it.isNotEmpty() }.mapValues { (_, ids) -> ids.toList() }
+        val chapters = (chapterIds + asLists.keys).distinct()
+        if (chapters.isEmpty()) return
+        val from = _queue.value
+        if (from != null) {
+            if (now && standsAside(from)) {
+                runAfterStoppingTheBatch(from, chapters, asLists)
+                return
+            }
+            startRetry(chapters, from, asLists)
+            return
+        }
+        scope.launch {
+            val saved = settings.studioBatch()
+            if (_queue.value != null || job?.isActive == true) return@launch
+            if (saved == null) start(chapters, pageTargets = asLists) else startRetry(chapters, saved, asLists)
+        }
+    }
+
+    /**
      * Whether a press that runs now has a batch to stand aside first: one that still has work and is being driven.
      *
      * A batch that is not running - stopped, finished, or waiting its turn - needs no stopping: the press takes the room

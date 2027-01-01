@@ -117,8 +117,12 @@ data class SeamReview(
 internal suspend fun seamReviewOf(
     repo: StudioRepository, chapterId: Long, hostPageId: Long, belowPageId: Long, unitId: String,
 ): SeamReview {
+    val hostPage = runCatching { repo.getPage(hostPageId) }.getOrNull()
+    // The row is this screen's only when its host page is in the chapter the screen was opened for: a unit id is unique
+    // per host page, and a page that moved to another chapter is not the unit this chapter's list pressed.
     val row = runCatching { repo.seamRow(hostPageId, unitId) }.getOrNull()
-    val above = runCatching { repo.getPage(row?.hostPageId ?: hostPageId) }.getOrNull()
+        ?.takeIf { hostPage != null && hostPage.chapterId == chapterId }
+    val above = hostPage
     val below = runCatching { repo.getPage(row?.belowPageId ?: belowPageId) }.getOrNull()
     // The line lives beside the host page, in the language it was written for: what the export draws, or nothing.
     val layer = above?.let { page ->
@@ -286,17 +290,16 @@ private fun ChangedUnit(state: SeamReview) {
             stringResource(UiR.string.studio_seam_changed), fontSize = 13.sp, color = Tokens.Ink,
             fontFamily = Jakarta, fontWeight = FontWeight.W600,
         )
-        if (state.above != null || state.below != null) {
+        val above = state.above
+        val below = state.below
+        if (above != null && below != null) {
             Text(
-                stringResource(
-                    UiR.string.studio_seam_between,
-                    ((state.above?.index ?: 0) + 1).toString(),
-                    ((state.below?.index ?: 0) + 1).toString(),
-                ),
+                stringResource(UiR.string.studio_seam_between, (above.index + 1).toString(), (below.index + 1).toString()),
                 fontSize = 13.sp, color = Tokens.InkSoft,
             )
         } else {
-            // Neither page is in the chapter any more: there is no pair left to name.
+            // One page of the pair is gone, or both: there is no pair left to name, and a number made up for the missing
+            // one would be a page he never pressed.
             Text(stringResource(UiR.string.studio_seam_gone), fontSize = 13.sp, color = Tokens.InkSoft)
         }
         if (state.source.isNotBlank()) {

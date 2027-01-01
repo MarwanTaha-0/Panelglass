@@ -67,8 +67,10 @@ class SeamReviewScreenshotTest {
     @Test
     fun theUnitScreenOfAChangedUnit() {
         val pages = SeamReviewFixture.pages()
+        // No line: the prune that took the row took the layer with it, which is what the screen really gets. The state
+        // this draws is the one seamReviewOf returns after a re-read, not one with a line put back by hand.
         val state = SeamReview(
-            unit = null, above = pages[0], below = pages[1], source = "What are you doing here?",
+            unit = null, above = pages[0], below = pages[1], source = "",
             changed = true, loaded = true,
         )
         compose.setContent {

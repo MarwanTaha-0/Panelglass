@@ -407,6 +407,59 @@ class SeriesFailuresTest {
     }
 
     /**
+     * One press over two chapters is one run.
+     *
+     * A page ticked in one chapter and a unit in another used to be two launches: the second either found the room taken
+     * and was dropped, or stopped the batch the first had just started. The queue is what the press is, so a press that
+     * answers both kinds names both in one entry - and a chapter with no ticked page is named without one, which means it
+     * runs whole because it is there to be written.
+     */
+    @Test fun onePressOverTwoChaptersIsOneRun() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 2, pages = 2, ok = setOf(0 to 0, 0 to 1, 1 to 0, 1 to 1))
+        val (pageOfFirst, _) = repo.pageList(chapters[0])
+        repo.recordPageFailure(pageOfFirst.id, "{}")
+        val second = repo.pageList(chapters[1])
+        repo.recordSeamFailure(
+            second[0], second[1], "seam:test", "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        val failures = actions.failures(mangaId).first()
+        assertEquals("a page in one chapter and a unit in the other", 1, failures.pages.size)
+        assertEquals(1, failures.units.size)
+        asked.clear()
+
+        actions.ignoreAll(failures, failures.units, setOf(pageOfFirst.id))
+
+        assertEquals("one press, one run", 1, asked.size)
+        assertEquals("carrying both chapters", listOf(chapters[0], chapters[1]), asked.single().first)
+    }
+
+    /**
+     * Retrying a page and a unit in two chapters is one launch too.
+     *
+     * The unit's own ask fails here - there is no engine - so only the page's chapter is queued, and the point of the
+     * test is the count: one press starts one run, whatever it turns out to carry.
+     */
+    @Test fun retryingAPageAndAUnitInTwoChaptersIsOneLaunch() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 2, pages = 2, ok = setOf(0 to 0, 0 to 1, 1 to 0, 1 to 1))
+        val (pageOfFirst, _) = repo.pageList(chapters[0])
+        repo.recordPageFailure(pageOfFirst.id, "{}")
+        val second = repo.pageList(chapters[1])
+        repo.recordSeamFailure(
+            second[0], second[1], "seam:test", "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        val failures = actions.failures(mangaId).first()
+        asked.clear()
+
+        actions.retryAll(failures, failures.units, setOf(pageOfFirst.id))
+
+        assertEquals("one press, one launch", 1, asked.size)
+        assertEquals("and it carries the chapter with the ticked page", listOf(chapters[0]), asked.single().first)
+        assertEquals("with that page named", setOf(pageOfFirst.id), asked.single().second[chapters[0]])
+    }
+
+    /**
      * A unit that the page press already answered is not answered a second time.
      *
      * Accepting a page answers the units it hosts, so the same press that ticks a page and a unit can answer both with
