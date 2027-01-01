@@ -14,6 +14,7 @@ import com.smnexstudio.panelglass.core.data.studio.SeamLayers
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
+import com.smnexstudio.panelglass.core.engine.Reading
 import com.smnexstudio.panelglass.core.engine.SeamJob
 import com.smnexstudio.panelglass.core.engine.TranslationEngine
 import com.smnexstudio.panelglass.core.model.BrushStroke
@@ -34,6 +35,11 @@ import com.smnexstudio.panelglass.core.model.TranslatedItem
 import com.smnexstudio.panelglass.core.ocr.seam.EdgeImage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamTextLine
 import com.smnexstudio.panelglass.core.ocr.seam.SeamTextSource
+import com.smnexstudio.panelglass.feature.studio.export.RenderedPageComposer
+import com.smnexstudio.panelglass.feature.studio.export.PageQuality
+import com.smnexstudio.panelglass.feature.studio.export.ExportContent
+import com.smnexstudio.panelglass.core.render.StudioRenderer
+import java.io.ByteArrayOutputStream
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -165,12 +171,54 @@ class SeamChapterRunTest {
         assertEquals("the half is the crop's width: the balloon's 360 and a margin either side", 383, bounds.outWidth)
     }
 
+    /**
+     * One chapter, one order: the pages are read, the units are planned, their lettering is read, they are translated,
+     * cleaned, and only then is the page exported.
+     *
+     * Every stage of a unit is a different pass with a different failure to lose, and the order is what keeps each one
+     * from paying for the next: a unit cleaned before its line came back is a clean on a unit nobody asked for, and a
+     * line lettered before the clean is lettered over pixels the cleaner then erases. The run's own log is the record,
+     * and this is the one test that reads all six stages out of it in order.
+     */
+    @Test fun aChapterRunsItsUnitStagesInOneOrder() = runBlocking<Unit> {
+        val pages = cutChapter()
+        val host = pages[0]
+        // A unit the engine answered: a unit with no line is not cleaned and not drawn, and this test is about the order
+        // of the stages that run for one that has one.
+        val translator = StudioTranslator(
+            repo, CutStages(unitAnswer = Reading(text = "EN:これはテストの", source = "これはテストの")),
+            Loader, WorkingResolver, settings,
+        )
+        RunLog.clear()
+
+        translator.run(host.chapterId, sheetSeams = true)
+        val out = ByteArrayOutputStream()
+        RenderedPageComposer(repo, translator, Loader, StudioRenderer())
+            .write(repo.getPage(host.id)!!, Lang.EN, out, PageQuality.PNG, ExportContent.TRANSLATED)
+
+        val log = RunLog.snapshot()
+        fun at(what: String) = log.indexOfFirst { it.contains(what) }
+        val read = at("seam: scan")
+        val planned = at("unit(s) on")
+        val lettering = at("read before translating")
+        val translated = at("unit sent as")
+        val cleaned = at("canvas cleaned inside")
+        val exported = at("lettered with")
+        val stages = listOf("read" to read, "planned" to planned, "lettering" to lettering,
+            "translated" to translated, "cleaned" to cleaned, "exported" to exported)
+        val missing = stages.filter { it.second < 0 }.map { it.first }
+        assertTrue("every stage ran, missing $missing: $log", missing.isEmpty())
+        assertTrue("the order is read, planned, lettering, translated, cleaned, exported: $stages", stages.map { it.second }.zipWithNext().all { it.first < it.second })
+    }
+
     /** The engine, the detector and the reader, all answering as the app's own do around a real page pair. */
     private class CutStages(
         /** The box the detector reports for the balloon, at the page's own width when it is 0. */
         private val balloonBox: IntRect = IntRect(10, 0, 90, 0),
         /** The columns the line detector finds the cut line in, on both pages. */
         private val columns: IntRange = 200..700,
+        /** What the engine answers for the unit: null leaves it without a line, which is a unit with nothing to draw. */
+        private val unitAnswer: Reading? = null,
     ) : StudioStages {
         /** How many pages were detected: two runs of two pages is four, and a run that skipped the re-read is fewer. */
         var detects = 0
@@ -198,7 +246,7 @@ class SeamChapterRunTest {
             bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>,
             chapterId: Long?, seam: SeamJob?,
         ): TranslationPipeline.StudioTranslation {
-            seam?.result?.complete(null)
+            seam?.result?.complete(unitAnswer)
             return translate(bitmap, regions, cfg, prior, chapterId)
         }
 
