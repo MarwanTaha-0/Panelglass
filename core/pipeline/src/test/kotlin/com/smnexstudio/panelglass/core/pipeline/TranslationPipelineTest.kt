@@ -541,6 +541,36 @@ class TranslationPipelineTest {
     }
 
     /**
+     * A page keeps its translation when the chapter gains a page before it.
+     *
+     * The entry is keyed by the page's own pixels, not by its place in the chapter: a page the insertion moves along is
+     * the same entry, so the chapter pays for the new page and for nothing else. A key that carried the page's index
+     * would lose every translation behind the insertion.
+     */
+    @Test fun anInsertedPageCostsOneTranslationAndNotTheChapter() = runBlocking<Unit> {
+        val runner = EchoRunner().also { useRunner(it) }
+        val regions = listOf(TextRegion(bbox = textBox, kind = RegionKind.ENCLOSED, text = "kou otsu hei"))
+        // Three pages, told apart by one pixel each: the same page is the same pixels whenever the chapter shows it.
+        val first = page().apply { setPixel(0, 0, 0xFF101010.toInt()) }
+        val second = page().apply { setPixel(0, 0, 0xFF202020.toInt()) }
+        val inserted = page().apply { setPixel(0, 0, 0xFF303030.toInt()) }
+
+        // The chapter as it was: two pages, both translated.
+        assertFalse("the first page came from a cache it had not written", pipeline.translateRegions(first, regions, cfg).fromCache)
+        assertFalse("the second page came from a cache it had not written", pipeline.translateRegions(second, regions, cfg).fromCache)
+        pipeline.awaitCacheWrites()
+        val paid = runner.calls
+
+        // The chapter now: a new page in front, the same two pages behind it at their new places.
+        assertFalse("the new page is the one that pays", pipeline.translateRegions(inserted, regions, cfg).fromCache)
+        assertEquals("more than the new page called the engine", paid + 1, runner.calls)
+        pipeline.awaitCacheWrites()
+        assertTrue("the page behind the insertion lost its translation", pipeline.translateRegions(first, regions, cfg).fromCache)
+        assertTrue("the page behind the insertion lost its translation", pipeline.translateRegions(second, regions, cfg).fromCache)
+        assertEquals("a page behind the insertion was paid for again", paid + 1, runner.calls)
+    }
+
+    /**
      * A page with one bubble too short to ask about is still a page the cache can answer.
      *
      * The short bubble is answered with null - leave it as drawn - so the rest of the page is not paid for a second
