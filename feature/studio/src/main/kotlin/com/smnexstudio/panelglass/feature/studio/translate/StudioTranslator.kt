@@ -883,6 +883,25 @@ class StudioTranslator @Inject constructor(
             runOfFailures.clear()
             rewound = true
         }
+        // ---- read the units: after they are known, before anything is translated -------------------------------
+        // A unit crosses a join, so neither page's own read covers it: its crop is read on its own, once, and the line
+        // is kept for the pass that translates it. Here rather than inside the translating pass, where the read sat
+        // behind a page that had not been translated - so a page the cache answered never read its unit at all, and the
+        // unit came back later as a call of its own.
+        val seamsHere = seams
+        if (seamsHere != null) {
+            for (at in 0 until (pages.size - 1)) {
+                val work = seamsHere.plan.workFor(at).firstOrNull() ?: continue
+                if (work.extent == null) continue
+                val host = pages[at]
+                val below = pages.getOrNull(at + 1) ?: continue
+                if (host.id in ignored || !selected(host)) continue
+                val crop = canvasCrop(work, host, below, at, seamsHere) ?: continue
+                val text = readUnitText(crop, work, cfg)?.takeIf { it.isNotBlank() } ?: continue
+                seamsHere.unitSources[at] = text
+                RunLog.add("seam: unit on page ${host.index} read before translating (${text.length} chars)")
+            }
+        }
         while (place < pages.size) {
             val page = pages[place]
             if (StudioStage.TRANSLATED in page.stages) {
@@ -1488,6 +1507,14 @@ class StudioTranslator @Inject constructor(
          * what the engine is sent - and its border can be lettering, which is the one colour a fill must not be.
          */
         val canvasFills: MutableMap<Int, Int> = HashMap(),
+        /**
+         * The line the reader got off each unit's own crop, by the place of the page that hosts it.
+         *
+         * A unit crosses a join, so neither page's own read covers it: its crop is read on its own, once, in the pass
+         * that runs after the units are known - not inside the translating pass, where a page the cache answered never
+         * reached the read at all. Last, so a caller that builds this positionally keeps building it as it always did.
+         */
+        val unitSources: MutableMap<Int, String> = HashMap(),
     ) {
         val dropped = HashSet<Int>()
 
@@ -1924,7 +1951,9 @@ class StudioTranslator @Inject constructor(
             // and the exposure count are the same policy whether the engine is sent a picture or the text the app read
             // for it. Read inside the branch, a picture engine would have had neither, and the policy would have
             // changed with the engine the chapter happened to use.
-            val read = readUnitText(crop, unit, cfg)
+            // The line the units pass already read off this crop: read again here it would be the same OCR run twice for
+            // a picture engine, and the pass exists so a page the cache answers still has its unit read.
+            val read = seams?.unitSources?.get(place) ?: readUnitText(crop, unit, cfg)
             unitSource = read
             val letters = read?.let { SeamAmbiguity.lettersIn(it) } ?: 0
             // The floor is the policy's own ladder, applied here because this is the pass that knows the balloons: a
