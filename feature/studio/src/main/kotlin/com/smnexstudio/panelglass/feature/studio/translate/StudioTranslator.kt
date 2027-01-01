@@ -596,9 +596,7 @@ class StudioTranslator @Inject constructor(
         // The cache key is built from the entry this run started on, not from the one answering now: a move off a model
         // mid-chapter is the app's own doing, and it must not cost the chapter the entries written before it.
         if (ladder != null) {
-            cfg = cfg.copy(
-                cacheEntryId = cfg.customEntryId ?: settings.current().customSelectedId ?: ladder.current,
-            )
+            cfg = cfg.copy(cacheEntryId = ladder.current)
         }
         // Re-translate only the words. The existing regions, clean layer and review are still the user's work;
         // clearing this one stage also lets an ordinary run finish any pages left by an interrupted re-translate.
@@ -2818,6 +2816,11 @@ class StudioTranslator @Inject constructor(
 
         fun stopsTheRun(f: EngineFailure): Boolean = when (f) {
             is EngineFailure.Malformed -> false
+            // A rate limit and a busy provider are the page's own: the engine has already waited the provider's own
+            // number out ([com.smnexstudio.panelglass.core.engine.EngineRetry]) before it says this, and a model that
+            // asks to be waited for is not a model that has stopped working. One page that hit it is recorded and the
+            // run carries on; three in a row still move the ladder, which is what a provider that means it looks like.
+            is EngineFailure.RateLimited, is EngineFailure.Overloaded -> false
             // A call that timed out is this page's own, the way the watchdog's is: one slow reply on a flaky connection
             // used to end the whole run and hold the chapters behind it, though nothing about the engine was wrong.
             // Three in a row still stop it ([PAGES_IN_A_ROW_BEFORE_STOP]), which is what tells an engine that has

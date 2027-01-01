@@ -693,7 +693,10 @@ class TranslationPipeline @Inject constructor(
         // Why this page is paid for again, beside the page it is about: the model the key carries. A run that moved off
         // a model mid-chapter loses every entry written under the one it left, and this line is how that is measured
         // instead of guessed.
-        RunLog.add("cache: miss page ${nativeHash(bitmap).take(PAGE_ID_CHARS)} profile=${registry.profileKey(cfg.engineId)}")
+        RunLog.add(
+            "cache: miss page ${nativeHash(bitmap).take(PAGE_ID_CHARS)} profile=" +
+                registry.profileKey(cfg.engineId, cfg.cacheEntryId),
+        )
         val crops = HashMap<Int, Bitmap>()
         try {
             for ((i, r) in work.withIndex()) {

@@ -1489,6 +1489,36 @@ class StudioTranslatorTest {
     }
 
     /**
+     * A rate limit is the page's own: it is not a reason to move the batch off a model that is working.
+     *
+     * The engine waits the provider's own number out before it says this, so a 429 that reaches the run has already
+     * been retried. One page that hit it is recorded and the chapter carries on at the same model; three pages in a row
+     * still move the ladder, which is the case a provider that really has stopped answering looks like.
+     */
+    @Test fun aRateLimitOnOnePageDoesNotMoveTheBatch() = runBlocking {
+        val ch = chapter(4)
+        settings.setBatchEngine(EngineId.CUSTOM)
+        settings.setCustomKeys(
+            listOf(
+                CustomAiEntry("c1", "https://one.example/v1", "m-one"),
+                CustomAiEntry("c2", "https://two.example/v1", "m-two"),
+            ),
+        )
+        settings.setCustomSelectedKey("c1")
+        stages.failOn["p1"] = EngineFailure.RateLimited(EngineId.CUSTOM, retryAfterMs = 2_000)
+        val t = translator()
+
+        t.run(ch, batch = true)
+
+        assertFalse(
+            "the batch moved off a model that only asked it to wait: ${RunLog.snapshot().takeLast(3)}",
+            RunLog.snapshot().any { it.contains("model moved: c1 -> c2") },
+        )
+        assertEquals("the tick moved off his own model", "c1", settings.current().customSelectedId)
+        assertEquals("the chapter did not finish at the model it stayed on", RunPhase.DONE, t.runs.value.getValue(ch).phase)
+    }
+
+    /**
      * A move off a model does not move the cache key with it.
      *
      * The ladder is the app's own doing, so the pages it answers after a move are keyed by the entry the run started on:
