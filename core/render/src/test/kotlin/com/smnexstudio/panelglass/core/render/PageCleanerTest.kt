@@ -13,6 +13,8 @@ import com.smnexstudio.panelglass.core.model.TextLine
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.ocr.Inpainter
 import com.smnexstudio.panelglass.core.ocr.raster.Raster
+import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
+import com.smnexstudio.panelglass.core.ocr.seam.splitAtSeam
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertTrue
@@ -87,6 +89,45 @@ class PageCleanerTest {
         val out = cleaner.clean(r, listOf(unit), emptyList())
         val darkOnTheLastRow = (100 until 200).count { px -> Raster.lum(out[px, 299]) < 80 }
         assertEquals(0, darkOnTheLastRow, "the page's last row is the balloon's paper, not the last sliver of its lettering")
+    }
+
+    /**
+     * The unit's canvas: the balloon the join cut, cleaned and then split at the join.
+     *
+     * This is the unit's whole path in two calls - the page's own cleaner on the joined canvas, then the cut - and what
+     * it pins is that the cut is on finished pixels: the last row above the join and the first row below it are both the
+     * balloon's paper, so neither page shows the lettering the other half was cleaned of.
+     */
+    @Test fun aCanvasCleanedAtTheJoinKeepsItsHalvesLinedUp() {
+        val w = 120
+        val rows = 40
+        val seam = 20
+        // A canvas of two halves: rows 0..19 are the page above's last rows, 20..39 the page below's first.
+        val r = Raster(w, rows, IntArray(w * rows) { Raster.rgb(90, 90, 90) })
+        for (y in 0 until rows) for (x in 20 until 100) r.set(x, y, white)
+        for (i in 0 until rows) { r.set(20, i, black); r.set(99, i, black) }
+        // Lettering on both sides of the join: the last row above it and the first row below it.
+        var x = 30
+        while (x < 90) {
+            for (k in 0 until 4) { r.set(x + k, seam - 1, black); r.set(x + k, seam, black) }
+            x += 12
+        }
+        val edge = region.copy(
+            bbox = IntRect(30, seam - 2, 90, seam + 2),
+            container = IntRect(20, 0, 100, rows),
+            lines = listOf(TextLine(IntRect(30, seam - 2, 90, seam + 2), "テスト", fontSizePx = 8f)),
+        )
+        val unit = bubble(rect(20f, 0f, 100f, rows.toFloat())).copy(region = edge)
+
+        val out = cleaner.clean(r, listOf(unit), emptyList())
+        val band = SeamBandGeometry(width = w, rows = rows, seamRowInBand = seam, abovePageHeight = 500)
+        val (above, below) = splitAtSeam(out.argb, band, dilateRadiusPx = 0)
+
+        val aboveLastRow = (20 until 100).count { px -> Raster.lum(above.pixels[(above.height - 1) * w + px]) < 80 }
+        val belowFirstRow = (20 until 100).count { px -> Raster.lum(below.pixels[px]) < 80 }
+        assertEquals(0, aboveLastRow, "the last row above the join is the balloon's paper, not its lettering")
+        assertEquals(0, belowFirstRow, "and so is the first row below it: the cut is on the cleaned pixels")
+        assertEquals(rows, above.height + below.height, "and the split lost no row")
     }
 
     @Test fun dismissedBubblesAndUnreplacedSoundEffectsAreKept() {
