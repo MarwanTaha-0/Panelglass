@@ -36,9 +36,6 @@ class SeamCanvas(
     fun band(abovePageHeight: Int): SeamBandGeometry =
         SeamBandGeometry(width = width, rows = rows, seamRowInBand = seamRow, abovePageHeight = abovePageHeight)
 
-    /** The canvas as luminance, row-major: what the engine's crop and the seam detector read. */
-    fun luminance(): IntArray = IntArray(pixels.size) { i -> lum(pixels[i]) }
-
     companion object {
         /** The luminance of one ARGB pixel, by the same weights the detector's own edge images use. */
         fun lum(argb: Int): Int {
@@ -47,15 +44,6 @@ class SeamCanvas(
             val b = argb and 0xFF
             return (r * 299 + g * 587 + b * 114) / 1000
         }
-
-        /**
-         * The rows `top until bottom` of one page, as ARGB, at the page's own width.
-         *
-         * Null when the file cannot be decoded or the rows are not inside it: a canvas that cannot be read is a unit the
-         * caller does not build, never a crop of the wrong rows. A region decoder is used rather than the whole page -
-         * the element is a few hundred rows of a page that can be several thousand.
-         */
-        fun readRows(file: File, top: Int, bottom: Int): IntArray? = readRows(file, 0, top, -1, bottom)
 
         /**
          * The page's rows [top] until [bottom] between columns [left] and [right] - the whole width when [right] is

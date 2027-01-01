@@ -108,8 +108,8 @@ class SeamChapter377Test {
     fun theCanvasReadsOnlyTheElementsRows() {
         val above = page("029")
         val below = page("030")
-        val aboveRows = requireNotNull(SeamCanvas.readRows(above.file, above.height - 64, above.height)) { "page 29's last rows" }
-        val belowRows = requireNotNull(SeamCanvas.readRows(below.file, 0, 64)) { "page 30's first rows" }
+        val aboveRows = requireNotNull(SeamCanvas.readRows(above.file, 0, above.height - 64, -1, above.height)) { "page 29's last rows" }
+        val belowRows = requireNotNull(SeamCanvas.readRows(below.file, 0, 0, -1, 64)) { "page 30's first rows" }
         assertEquals("one row of pixels per row read", 940 * 64, aboveRows.size)
         val canvas = requireNotNull(SeamCanvas.join(aboveRows, 940, 64, belowRows, 940, 64)) { "the two halves join" }
         assertEquals("the pages are the same width", 940, canvas.width)

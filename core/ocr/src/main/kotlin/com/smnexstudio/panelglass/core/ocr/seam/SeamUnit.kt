@@ -423,22 +423,3 @@ fun fillColourInArgb(pixels: IntArray, width: Int, box: IntRect): Int {
     return counts.maxByOrNull { it.value }?.key ?: 0
 }
 
-fun fillColour(pixels: IntArray, width: Int, height: Int): Int {
-    if (width <= 0 || height <= 0 || pixels.isEmpty()) return 0
-    val counts = HashMap<Int, Int>()
-    fun note(x: Int, y: Int) {
-        val p = pixels[y * width + x]
-        counts[p] = (counts[p] ?: 0) + 1
-    }
-    for (x in 0 until width) {
-        note(x, 0)
-        if (height > 1) note(x, height - 1)
-    }
-    for (y in 1 until height - 1) {
-        note(0, y)
-        if (width > 1) note(width - 1, y)
-    }
-    // The fill is drawn as a colour, and what was counted here is a luminance: packed as it is, a bright strip came out
-    // fully transparent and the source lettering stayed visible under the line.
-    return luminanceToArgb(intArrayOf(counts.maxByOrNull { it.value }?.key ?: pixels[0]))[0]
-}

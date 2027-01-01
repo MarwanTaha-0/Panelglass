@@ -197,7 +197,7 @@ class SeamUnitTest {
         val width = 5
         val pixels = IntArray(25) { 0xFFFFFFFF.toInt() }
         for (x in 0 until width) pixels[2 * width + x] = 0xFF101010.toInt()
-        assertEquals(0xFFFFFFFF.toInt(), fillColour(pixels, width, 5))
+        assertEquals(0xFFFFFFFF.toInt(), fillColourInArgb(pixels, width, IntRect(0, 0, width, 5)))
     }
 
     /**
@@ -217,13 +217,6 @@ class SeamUnitTest {
         assertEquals(darkBalloon, fill, "the balloon's own colour")
         // Its luma is 64, which the old measurement packed as 0xFF404040.
         assertNotEquals(luminanceToArgb(intArrayOf(64))[0], fill, "and not a grey of its luma")
-    }
-
-    @Test
-    fun aCropOfOnePixelIsItsOwnFill() {
-        // The crop is luminance and the fill is the colour the export draws: opaque, the same grey. Passed through as it
-        // was, a bright fill came out fully transparent and the source lettering showed under the line.
-        assertEquals(0xFFFAFAFA.toInt(), fillColour(intArrayOf(250), 1, 1))
     }
 
     /**
