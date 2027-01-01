@@ -636,7 +636,9 @@ class StudioTranslator @Inject constructor(
         val seams = scanned?.let { bindSeams(it, chapterPages, toRead.map { p -> p.id }.toSet()) }
         // The places whose unit this run builds: their pages are detected again even when they already carry a reading,
         // because the unit's box is one the page has to give up and an old reading never gave it up.
-        val seamPlaces = seams?.let { s -> s.plan.work.keys.flatMap { listOf(it, it + 1) }.toSet() }.orEmpty()
+        val seamPlaces = seams?.let { s ->
+            chapterPages.indices.filter { s.plan.workFor(it) != null }.flatMap { listOf(it, it + 1) }.toSet()
+        }.orEmpty()
         for ((i, page) in toRead.withIndex()) {
             ready(ChapterRun(chapterId, RunPhase.READING, i, toRead.size), at = placeOf.getValue(page.id))
             val place = placeOf.getValue(page.id)
@@ -715,7 +717,8 @@ class StudioTranslator @Inject constructor(
         // that ends with no unit is only diagnosable beside these numbers - the count says whether the reader called the
         // crossings art, whether the boundaries were answered at all, and whether anything was planned to begin with.
         seams?.let { s ->
-            val places = s.plan.work.keys
+            // The plan's own places, asked one by one: the map it was built from is the plan's business, not the run's.
+            val places = chapterPages.indices.filter { s.plan.workFor(it) != null }
             val by = places.groupingBy { s.plan.judgedWhy(it)?.name?.lowercase() ?: "unjudged" }.eachCount()
             RunLog.add(
                 "seam: verdicts " + by.entries.sortedBy { it.key }.joinToString(" ") { "${it.key}=${it.value}" } +
@@ -1523,7 +1526,10 @@ class StudioTranslator @Inject constructor(
         }
         val detector = source as? DetectorSeamTextSource
         RunLog.add(
-            "seam: scan pages=${seamPages.size} boundaries=$boundaries carried=${hits.size} " +
+            // The source of the answer is named with the numbers: "the switch is off" is only useful beside which
+            // switch was read, and a batch's answer and the stored setting are two different switches.
+            "seam: scan on=${if (asked) "this batch" else "the setting"} pages=${seamPages.size} " +
+                "boundaries=$boundaries carried=${hits.size} " +
                 "(${System.currentTimeMillis() - startedAt}ms, ${stage.stats.fromMemory} from memory, " +
                 "${stage.stats.strips} strip(s) read, ${detector?.calls ?: 0} detector call(s))",
         )
@@ -1547,9 +1553,11 @@ class StudioTranslator @Inject constructor(
         if (usable.isEmpty()) {
             // Said even when nothing came of it: a chapter with no seam and a scan that saw no boundary look the same in
             // a log that only writes what it found, and the difference is the whole point of the trial.
+            // The verdicts are not a zero here: nothing was planned, so nothing was judged. Saying "cut=0" would be a
+            // number about a measurement that never happened.
             RunLog.add(
                 "seam: 0 unit(s) from ${scanned.boundaries} boundary(ies), ${scanned.hits.size} carried something, " +
-                    "${reading.size} page(s) read this run",
+                    "${reading.size} page(s) read this run; verdicts=not judged (no unit planned)",
             )
             return null
         }
