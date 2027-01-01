@@ -126,13 +126,19 @@ internal suspend fun seamReviewOf(
         ?.takeIf { hostPage != null && hostPage.chapterId == chapterId }
     val above = hostPage
     val below = runCatching { repo.getPage(row?.belowPageId ?: belowPageId) }.getOrNull()
-    // The line lives beside the host page, in the language it was written for: what the export draws, or nothing.
-    val layer = above?.let { page ->
-        runCatching { SeamLayers(repo.files).read(page.file).firstOrNull { it.id == unitId } }.getOrNull()
+    // The line lives beside the host page, in the language it was written for: what the export draws, or nothing. It is
+    // only this unit's line while the row is: a file beside a page whose row was refused is not the unit on this screen.
+    val layer = if (row == null) {
+        null
+    } else {
+        above?.let { page ->
+            runCatching { SeamLayers(repo.files).read(page.file).firstOrNull { it.id == unitId } }.getOrNull()
+        }
     }
     return SeamReview(
         unit = row, above = above, below = below,
-        source = layer?.source ?: row?.sourceText.orEmpty(), target = layer?.target.orEmpty(),
+        source = if (row == null) "" else layer?.source ?: row.sourceText.orEmpty(),
+        target = if (row == null) "" else layer?.target.orEmpty(),
         changed = row == null, loaded = true,
     )
 }
@@ -362,16 +368,20 @@ internal fun SeamReviewContent(
             modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 420.dp).padding(12.dp),
         )
         Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text(
-                // Western digits, like the cell's own "2 ↔ 3": a page number is a label, not a quantity, and the
-                // Arabic-Indic forms a %d would give it here do not match the number on the page.
-                stringResource(
-                    UiR.string.studio_seam_between,
-                    ((state.above?.index ?: 0) + 1).toString(),
-                    ((state.below?.index ?: 0) + 1).toString(),
-                ),
-                fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
-            )
+            val abovePage = state.above
+            val belowPage = state.below
+            // Only a pair that is really there is named: a page that was deleted is not page one, and a number made up
+            // for it would be a page he never pressed.
+            if (abovePage != null && belowPage != null) {
+                Text(
+                    // Western digits, like the cell's own "2 ↔ 3": a page number is a label, not a quantity, and the
+                    // Arabic-Indic forms a %d would give it here do not match the number on the page.
+                    stringResource(
+                        UiR.string.studio_seam_between, (abovePage.index + 1).toString(), (belowPage.index + 1).toString(),
+                    ),
+                    fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 14.sp, color = Tokens.Ink,
+                )
+            }
             Line(stringResource(UiR.string.studio_seam_source), state.source)
             Line(stringResource(UiR.string.studio_seam_target), state.target.ifBlank { "—" })
             Line(

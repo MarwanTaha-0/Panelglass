@@ -104,7 +104,7 @@ class SeamReviewRenderedScreenshotTest {
     private fun pageImage(w: Int, h: Int): ByteArray {
         val bitmap = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
-        canvas.drawColor(0xFFF2EDE3.toInt())
+        canvas.drawColor(PAPER)
         canvas.drawRect(w - 30f, 0f, w.toFloat(), h.toFloat(), Paint().apply { color = 0xFF9AA0A6.toInt() })
         val out = java.io.ByteArrayOutputStream()
         bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
@@ -120,7 +120,7 @@ class SeamReviewRenderedScreenshotTest {
         val band = Bitmap.createBitmap(bandWidth, bandRows, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(band)
         // The paper first: a half that is transparent where the bubble is not is a half the crop shows as a hole.
-        canvas.drawColor(0xFFF2EDE3.toInt())
+        canvas.drawColor(PAPER)
         val oval = RectF(150f, 20f, 650f, 220f)
         canvas.drawOval(oval, Paint().apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.FILL })
         canvas.drawOval(
@@ -193,9 +193,15 @@ class SeamReviewRenderedScreenshotTest {
             ),
         )
 
-        val row = repo.seamRow(above.id, unitId)
-        assertNotNull("the unit is stored", row)
-        val unit = row ?: error("the unit is stored")
+        // The ignored state is stored the way the screen's own Ignore stores it: the capture draws the row the database
+        // hands back, not one made up in the test.
+        val stored = repo.seamRow(above.id, unitId)
+        assertNotNull("the unit is stored", stored)
+        if (ignored) repo.ignoreSeam(stored!!.id)
+        val unit = repo.seamRow(above.id, unitId)
+        assertNotNull("the unit is still the chapter's", unit)
+        val unitRow = unit ?: error("the unit is still the chapter's")
+        if (ignored) assertTrue("and it is stored as not wanted", unitRow.ignored)
         val abovePage = repo.getPage(above.id)
         val belowPage = repo.getPage(below.id)
         val composer = RenderedPageComposer(repo, translator(), BitmapPageLoader(), StudioRenderer())
@@ -206,8 +212,8 @@ class SeamReviewRenderedScreenshotTest {
         val (after, before) = try {
             SeamThumbs.openRegion = { null }
             SeamPreviews.load(
-                unit, abovePage, belowPage, Lang.AR, 1080, composer, File(root, "preview"), "above", "below",
-            ) to SeamThumbs.load(unit, repo.files.file(above.file), repo.files.file(below.file), 1080)
+                unitRow, abovePage, belowPage, Lang.AR, 1080, composer, File(root, "preview"), "above", "below",
+            ) to SeamThumbs.load(unitRow, repo.files.file(above.file), repo.files.file(below.file), 1080)
         } finally {
             SeamThumbs.openRegion = { file ->
                 @Suppress("DEPRECATION")
@@ -217,10 +223,10 @@ class SeamReviewRenderedScreenshotTest {
         assertNotNull("the export's picture is drawn", after)
         assertNotNull("and the pages as they are", before)
         // A blank crop is the picture the screen would show as an empty panel: the capture has to be the drawn one.
-        assertTrue("the export's picture has something in it", after != null && painted(after) > 0)
+        assertTrue("the export's picture has its line drawn on it", after != null && ink(after) > 0)
 
         val state = SeamReview(
-            unit = if (ignored) unit.copy(ignored = true) else unit, above = abovePage, below = belowPage,
+            unit = unitRow, above = abovePage, below = belowPage,
             source = "What are you doing here?", target = "ماذا تفعل هنا؟",
             before = before, after = after, composing = false, loaded = true,
         )
@@ -237,11 +243,26 @@ class SeamReviewRenderedScreenshotTest {
         SeamReviewFixture.save(name, compose.activity.window.decorView)
     }
 
-    /** How many of the bitmap's pixels are not transparent: a crop that decoded to nothing has none. */
-    private fun painted(bitmap: Bitmap): Int {
+    /**
+     * How many of the crop's pixels are ink: not the paper and not transparent.
+     *
+     * Counting "not transparent" counted the paper itself, so a crop that came out as a plain sheet with no bubble and no
+     * line passed. What the capture is for is the drawn line, so the count is of pixels that are neither.
+     */
+    private fun ink(bitmap: Bitmap): Int {
         var n = 0
-        for (y in 0 until bitmap.height) for (x in 0 until bitmap.width) if (bitmap.getPixel(x, y) != 0) n++
+        for (y in 0 until bitmap.height) {
+            for (x in 0 until bitmap.width) {
+                val pixel = bitmap.getPixel(x, y)
+                if (pixel != 0 && pixel != PAPER) n++
+            }
+        }
         return n
+    }
+
+    private companion object {
+        /** The paper the fixture's pages and halves are: what is not ink. */
+        const val PAPER = 0xFFF2EDE3.toInt()
     }
 
     private fun translator() = StudioTranslator(repo, NoStages, BitmapPageLoader(), NoResolver, settings)

@@ -435,10 +435,12 @@ class SeriesFailuresTest {
     }
 
     /**
-     * Retrying a page and a unit in two chapters is one launch too.
+     * Retrying a page in one chapter and a unit in another is one launch, and the unit's chapter rides whole.
      *
-     * The unit's own ask fails here - there is no engine - so only the page's chapter is queued, and the point of the
-     * test is the count: one press starts one run, whatever it turns out to carry.
+     * The unit's ask comes back with a line here, so its chapter is clear and has to be written: the press carries the
+     * page's chapter with that page named, and the unit's chapter with no pages named - one run, one queue entry. Two
+     * launches here was the bug: the second found the room taken and was dropped, or stopped the batch the first had just
+     * started, and a chapter was lost either way.
      */
     @Test fun retryingAPageAndAUnitInTwoChaptersIsOneLaunch() = runBlocking {
         val (mangaId, chapters) = series(chapters = 2, pages = 2, ok = setOf(0 to 0, 0 to 1, 1 to 0, 1 to 1))
@@ -450,13 +452,18 @@ class SeriesFailuresTest {
             bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
         )
         val failures = actions.failures(mangaId).first()
+        // The unit comes back with its line, which is what makes its chapter writable.
+        actions.askUnit = { _, _ -> true }
         asked.clear()
 
         actions.retryAll(failures, failures.units, setOf(pageOfFirst.id))
 
         assertEquals("one press, one launch", 1, asked.size)
-        assertEquals("and it carries the chapter with the ticked page", listOf(chapters[0]), asked.single().first)
-        assertEquals("with that page named", setOf(pageOfFirst.id), asked.single().second[chapters[0]])
+        assertEquals(
+            "carrying the page's chapter and the unit's", listOf(chapters[0], chapters[1]), asked.single().first,
+        )
+        assertEquals("with the ticked page named", setOf(pageOfFirst.id), asked.single().second[chapters[0]])
+        assertFalse("and the unit's chapter whole", chapters[1] in asked.single().second)
     }
 
     /**
