@@ -253,7 +253,7 @@ interface SeamDao {
     /** A chapter's units that have no line and that he has not accepted: what keeps a chapter from being finished. */
     @Query(
         "SELECT COUNT(*) FROM studio_seam s JOIN studio_page p ON p.id = s.hostPageId " +
-            "WHERE p.chapterId = :chapterId AND s.failed IS NOT NULL AND s.accepted = 0",
+            "WHERE p.chapterId = :chapterId AND s.failed IS NOT NULL AND s.accepted = 0 AND s.ignored = 0",
     )
     suspend fun unfinished(chapterId: Long): Int
 

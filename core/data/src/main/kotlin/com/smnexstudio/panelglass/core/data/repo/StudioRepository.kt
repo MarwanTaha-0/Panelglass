@@ -193,7 +193,10 @@ class StudioRepository @Inject constructor(
             boxRight = layer.box.getOrNull(2) ?: 0, boxBottom = layer.box.getOrNull(3) ?: 0,
             bandWidth = layer.bandWidth, bandRows = layer.bandRows,
             seamRow = layer.seamRow, abovePageHeight = layer.abovePageHeight,
-            failed = null, attempts = existing?.attempts ?: 0, accepted = false, sourceText = null, at = now,
+            // A unit that comes back with a line is not one he had ignored or accepted: the answer was about a join that
+            // had nothing on it, and this run found something there.
+            failed = null, attempts = existing?.attempts ?: 0, accepted = false, ignored = false, sourceText = null,
+            at = now,
         )
         if (existing == null) seamDao.insert(row) else seamDao.update(row)
     }

@@ -151,7 +151,9 @@ class RenderedPageComposer @Inject constructor(
         // the unit accepted - was still drawn, so the page carried a line the app knew nothing about: not in the export's
         // record, not in the unfinished list, and impossible to answer or remove. The rows are the record; a file is only
         // how the line is drawn.
-        val units = repo.seamRows(page.id).filter { !it.accepted }.mapTo(HashSet()) { it.unitId }
+        // A unit he accepted is the page's as it is, and one he ignored is not wanted: neither is drawn, so the original
+        // balloon stays exactly as it was - no fill under a line that is not there, and no empty oval.
+        val units = repo.seamRows(page.id).filter { !it.accepted && !it.ignored }.mapTo(HashSet()) { it.unitId }
         if (units.isEmpty()) return emptyList()
         val out = ArrayList<SeamStrip>()
         try {
