@@ -361,6 +361,118 @@ class RenderedPageComposerTest {
         )
     }
 
+    /** The columns the unit's ink covers, and how much of it there is, on the page an export wrote. */
+    private fun inkColumns(bytes: ByteArray, top: Int, bottom: Int, left: Int, right: Int): Triple<Int, Int, Int> {
+        val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        var first = Int.MAX_VALUE
+        var last = Int.MIN_VALUE
+        var count = 0
+        for (y in top until bottom) for (x in left until right) {
+            val c = image.getPixel(x, y)
+            val luma = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
+            if (luma < 100) { count++; if (x < first) first = x; if (x > last) last = x }
+        }
+        image.recycle()
+        return Triple(first, last, count)
+    }
+
+    /**
+     * (7b) The unit's line is lettered with the kind its bubble had, not as free text.
+     *
+     * The renderer fits a line to the balloon's own paper only for an enclosed bubble; free text and a caption are fitted
+     * to the box they are given. The unit was always free, so an enclosed unit was lettered into its rectangle. The same
+     * layer, lettered once as the balloon it is and once as a caption, comes out with the caption's ink reaching the
+     * box's corners and the balloon's not.
+     */
+    @Test fun aUnitsLineIsLetteredWithTheKindItsBubbleHad() = runBlocking<Unit> {
+        val (page, below) = pair(w = 940, h = 800)
+        val half = Bitmap.createBitmap(382, 40, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 40) for (x in 0 until 382) {
+            val dx = (x - 191f) / 170f
+            val dy = (y - 20f) / 16f
+            half.setPixel(x, y, if (dx * dx + dy * dy <= 1f) 0xFFFFFFFF.toInt() else 0xFF808080.toInt())
+        }
+        val target = repo.files.file(SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE))
+        target.parentFile?.mkdirs()
+        target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        half.recycle()
+        val layer = unit(Lang.EN).copy(
+            box = listOf(100, 0, 482, 40), bandWidth = 382, bandRows = 40, seamRow = 40, abovePageHeight = 800,
+            crop = listOf(100, 0, 482, 40), balloon = listOf(104, 478),
+            fillColor = 0xFFFFFFFF.toInt(),
+            source = "THIS LINE FILLS THE BALLOON", target = "THIS LINE FILLS THE BALLOON",
+            cleanFile = SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE),
+        )
+        repo.saveSeam(page, below, layer.copy(kind = "ENCLOSED"))
+        val balloon = inkColumns(written(page), 760, 800, 100, 482)
+        repo.saveSeam(page, below, layer.copy(kind = "CAPTION"))
+        val caption = inkColumns(written(page), 760, 800, 100, 482)
+
+        assertTrue("the balloon's line is lettered (${balloon.third} ink pixels)", balloon.third > 40)
+        assertTrue("and it stays inside the oval: ink starts at ${balloon.first}", balloon.first > 120)
+        assertTrue("a caption's line reaches the box's own corner: ink starts at ${caption.first}", caption.first <= 120)
+    }
+
+    /**
+     * (7c) The unit's line uses the style the page's own bubble still carries, and the floor only when there is none.
+     *
+     * A unit's upper half was a bubble on its page, and the page's stored bubble keeps its style - the font, the colour,
+     * the size. Lettered with the floor instead, a line the reader had coloured came out in the export's default. The
+     * bubble here has red lettering: the unit is red while the bubble is there, and not red once it is gone.
+     */
+    @Test fun aUnitsLineUsesTheStyleStoredOnItsPage() = runBlocking<Unit> {
+        val (page, below) = pair(w = 940, h = 800)
+        val half = Bitmap.createBitmap(382, 40, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 40) for (x in 0 until 382) {
+            val dx = (x - 191f) / 170f
+            val dy = (y - 20f) / 16f
+            half.setPixel(x, y, if (dx * dx + dy * dy <= 1f) 0xFFFFFFFF.toInt() else 0xFF808080.toInt())
+        }
+        val target = repo.files.file(SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE))
+        target.parentFile?.mkdirs()
+        target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        half.recycle()
+        repo.saveSeam(
+            page, below,
+            unit(Lang.EN).copy(
+                box = listOf(100, 0, 482, 40), bandWidth = 382, bandRows = 40, seamRow = 40, abovePageHeight = 800,
+                crop = listOf(100, 0, 482, 40), balloon = listOf(104, 478),
+                fillColor = 0xFFFFFFFF.toInt(),
+                source = "A LINE HERE", target = "A LINE HERE",
+                cleanFile = SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE),
+            ),
+        )
+        fun red(bytes: ByteArray): Int {
+            val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+            var count = 0
+            for (y in 760 until 800) for (x in 100 until 482) {
+                val c = image.getPixel(x, y)
+                if (((c shr 16) and 0xFF) > 180 && ((c shr 8) and 0xFF) < 80 && (c and 0xFF) < 80) count++
+            }
+            image.recycle()
+            return count
+        }
+        val withoutABubble = red(written(page))
+
+        // The page's own bubble, with red lettering and a box over the unit's balloon: its style is what the unit draws with.
+        repo.addBubble(
+            Bubble(
+                pageId = page.id, order = 0, kind = RegionKind.ENCLOSED,
+                polygon = listOf(Pt(120f, 2f), Pt(460f, 2f), Pt(460f, 38f), Pt(120f, 38f)),
+                sourceText = "A LINE HERE", translatedText = "A LINE HERE",
+                region = TextRegion(
+                    bbox = IntRect(120, 2, 460, 38), kind = RegionKind.ENCLOSED, text = "A LINE HERE",
+                    lines = listOf(TextLine(IntRect(120, 2, 460, 38), "A LINE HERE", fontSizePx = 20f)),
+                ),
+                style = BubbleStyle(textColor = 0xFFFF0000.toInt()),
+            ),
+        )
+        val withABubble = red(written(page))
+
+        assertEquals("with no bubble of the page's, the unit draws with the floor: no red", 0, withoutABubble)
+        assertTrue("with the page's bubble, the unit draws in its red ($withABubble pixels)", withABubble > 20)
+    }
+
     /** A line translated into another language is not the line this export asked for, so the page goes out as it is. */
     @Test fun aUnitForAnotherLanguageIsNotDrawn() = runBlocking<Unit> {
         val (page, below) = pair(w = 600, h = 800)
