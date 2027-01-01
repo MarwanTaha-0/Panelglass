@@ -93,7 +93,7 @@ class SeamChapterPlanTest {
     fun theBandSitsCentredInTheWiderPage() {
         assertEquals(0, bandLeftOn(800, 800), "a page as wide as the band moves by nothing")
         assertEquals(70, bandLeftOn(940, 800), "a 940 page joined to an 800 band is seventy columns in")
-        assertEquals(70, bandLeftOn(800, 940), "and a page narrower than the band does not move backwards")
+        assertEquals(0, bandLeftOn(800, 940), "a page narrower than the band has nothing to shift: the band is never wider")
     }
 
     /** A page with no rows or no columns gives no band, so no unit: the match and the plan agree on that too. */
