@@ -452,8 +452,19 @@ class SeriesFailuresTest {
             bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
         )
         val failures = actions.failures(mangaId).first()
-        // The unit comes back with its line, which is what makes its chapter writable.
-        actions.askUnit = { _, _ -> true }
+        assertFalse("the unit's chapter is not clear before the ask", repo.chapterIsClear(chapters[1]))
+        // What a successful ask leaves behind: the unit's layer, and a row with no failure on it. That is what makes the
+        // chapter clear, and a clear chapter is one the press has to write.
+        actions.askUnit = { _, _ ->
+            repo.saveSeam(
+                second[0], second[1],
+                SeamLayer(
+                    id = "seam:test", box = listOf(0, 0, 10, 10), bandWidth = 100, bandRows = 20, seamRow = 10,
+                    abovePageHeight = 150, source = "ごめん", target = "sorry", tgt = Lang.EN.code,
+                ),
+            )
+            true
+        }
         asked.clear()
 
         actions.retryAll(failures, failures.units, setOf(pageOfFirst.id))
