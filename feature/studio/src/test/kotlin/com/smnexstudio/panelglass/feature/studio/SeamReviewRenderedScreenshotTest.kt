@@ -53,6 +53,7 @@ import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -222,8 +223,15 @@ class SeamReviewRenderedScreenshotTest {
         }
         assertNotNull("the export's picture is drawn", after)
         assertNotNull("and the pages as they are", before)
-        // A blank crop is the picture the screen would show as an empty panel: the capture has to be the drawn one.
-        assertTrue("the export's picture has its line drawn on it", after != null && ink(after) > 0)
+        if (ignored) {
+            // A unit he said he does not want is not built: the export draws nothing across that join, so the picture is
+            // the two pages as they are - and the screen still has the row, the answer and the way back.
+            assertEquals("an ignored unit is not drawn", 0, after?.let { ink(it) } ?: -1)
+        } else {
+            // A blank crop is the picture the screen would show as an empty panel: the capture has to be the drawn one,
+            // and the ink is what says so - counting paper counted the blank sheet as a picture.
+            assertTrue("the export's picture has its line drawn on it", after != null && ink(after) > 0)
+        }
 
         val state = SeamReview(
             unit = unitRow, above = abovePage, below = belowPage,
