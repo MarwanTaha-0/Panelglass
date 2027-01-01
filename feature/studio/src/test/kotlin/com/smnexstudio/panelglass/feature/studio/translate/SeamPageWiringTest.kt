@@ -180,6 +180,42 @@ class SeamPageWiringTest {
      * The page gives the unit's box up, and the store no longer holds it: the snapshot the read pass keeps is the only
      * place a verdict can find the balloon that crosses the join.
      */
+    /**
+     * A unit's canvas is the balloon the join cut, not a band of the page.
+     *
+     * The columns come from the two halves' balloons - the space the line was drawn in - with the margin the cleaner's
+     * own grow needs. A page-wide canvas is what made the unit a strip of the page it was read, cleaned and drawn as.
+     */
+    @Test fun aUnitsCanvasIsItsBalloonAndNotTheWholeBand() {
+        val unit = SeamUnit(
+            above = SeamPage(File("above.png"), 200, 300, "above"),
+            below = SeamPage(File("below.png"), 200, 300, "below"),
+            line = IntRect(20, 10, 60, 40),
+            source = SeamUnitSource.LINE_BOX,
+        )
+        val work = SeamPageWork(
+            band = SeamBandGeometry(width = 200, rows = 40, seamRowInBand = 20, abovePageHeight = 300),
+            tight = IntRect(20, 10, 60, 40),
+            unit = unit,
+            extent = SeamAmbiguity.Extent(
+                above = IntRect(0, 10, 200, 300),
+                below = IntRect(0, 0, 200, 40),
+                aboveRegion = SeamAmbiguity.Detected(
+                    RegionKind.ENCLOSED, IntRect(10, 20, 70, 60), container = IntRect(60, 10, 180, 300),
+                ),
+                belowRegion = SeamAmbiguity.Detected(
+                    RegionKind.ENCLOSED, IntRect(10, 0, 70, 30), container = IntRect(60, 0, 180, 40),
+                ),
+            ),
+        )
+
+        assertEquals(
+            "the canvas is the balloon's columns with a margin either side",
+            56..184,
+            translator(SeamStages()).cropColumns(work),
+        )
+    }
+
     @Test fun aBoxTheUnitTookIsStillInThePagesSnapshot() = runBlocking<Unit> {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)

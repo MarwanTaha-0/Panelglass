@@ -450,6 +450,38 @@ class RenderedPageComposerTest {
     }
 
     /**
+     * A unit's cleaned half is drawn at its crop's own column, not at the band's zero.
+     *
+     * The canvas is the balloon's own box now, not the page's full width: a half drawn at column zero would be shifted
+     * left by the crop's column and the balloon would land on the wrong pixels of the page. Its columns are also the box
+     * the line is lettered in, so the line sits in the balloon rather than in the source lettering's rows.
+     */
+    @Test fun aCroppedHalfIsDrawnAtItsCropsColumn() = runBlocking<Unit> {
+        val (page, below) = pair(w = 600, h = 800)
+        val layer = unit(Lang.EN).copy(
+            box = listOf(100, 0, 400, 120), bandWidth = 600, bandRows = 120, seamRow = 120, abovePageHeight = 800,
+            fillColor = 0,
+            crop = listOf(200, 0, 500, 120),
+            cleanFile = SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE),
+        )
+        val half = Bitmap.createBitmap(300, 120, Bitmap.Config.ARGB_8888)
+        half.eraseColor(0xFFFFFFFF.toInt())
+        val target = repo.files.file(layer.cleanFile!!)
+        target.parentFile?.mkdirs()
+        target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        half.recycle()
+
+        repo.saveSeam(page, below, layer)
+        val image = bitmapOf(written(page))
+        // A row inside the strip and clear of the line, which is set in the middle of the balloon.
+        val row = 800 - 110
+        assertEquals("the half starts at the crop's column", 0xFFFFFFFF.toInt(), image.getPixel(200, row))
+        assertEquals("and not one column before it", 0xFF888888.toInt(), image.getPixel(199, row))
+        assertEquals("and it ends where the crop ends", 0xFF888888.toInt(), image.getPixel(500, row))
+        image.recycle()
+    }
+
+    /**
      * A unit on a dark balloon is lettered in ink that reads against it.
      *
      * The unit's region used to be built with the default white background, so the renderer asked for black ink on the

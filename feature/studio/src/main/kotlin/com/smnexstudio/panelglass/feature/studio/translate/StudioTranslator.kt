@@ -2121,6 +2121,7 @@ class StudioTranslator @Inject constructor(
                             seamRow = c.work.band.seamRowInBand, abovePageHeight = c.work.band.abovePageHeight,
                             source = line, target = translated,
                             fillColor = fillColour(c.crop, c.work.tight.width, c.work.tight.height),
+                            crop = cropOf(c.work),
                             tgt = cfg.tgt.code,
                         ))
                     }.onFailure {
@@ -2174,6 +2175,7 @@ class StudioTranslator @Inject constructor(
                             source = reading.source?.takeIf { it.isNotBlank() } ?: unitSource.orEmpty(),
                             target = reading.text,
                             fillColor = seamFill,
+                            crop = cropOf(work),
                             tgt = cfg.tgt.code,
                         ))
                     }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be stored (${it.javaClass.simpleName})") }
@@ -2224,17 +2226,50 @@ class StudioTranslator @Inject constructor(
      * Null when the unit has no extent - it keeps the strip crop - or when its rows cannot be read, which is said out
      * loud: a crop that silently changed size is a unit nobody can explain from the log.
      */
+    /**
+     * The columns a unit's canvas is cut at: the balloon both halves share, with a margin, or null for the whole width.
+     *
+     * [SeamAmbiguity.Detected.space] is the balloon when the reader found one and the text box otherwise, so the crop is
+     * the space the line was drawn in on both pages. Only when the two pages are the same width: the canvas joins them
+     * column for column, and two widths would put one half at a different column than the other.
+     */
+    /** The crop a layer keeps: the canvas's columns in the band's coordinates, and its rows as the canvas has them. */
+    private fun cropOf(work: SeamPageWork): List<Int>? {
+        val columns = cropColumns(work) ?: return null
+        return listOf(columns.first, 0, columns.last + 1, work.extent?.rows ?: return null)
+    }
+
+    internal fun cropColumns(work: SeamPageWork): IntRange? {
+        val extent = work.extent ?: return null
+        val above = extent.aboveRegion?.space ?: return null
+        val below = extent.belowRegion?.space ?: return null
+        val width = work.unit.above.width
+        if (width != work.unit.below.width) return null
+        val left = minOf(above.left, below.left)
+        val right = maxOf(above.right, below.right)
+        if (right - left < 8) return null
+        // The cleaner grows its mask past the lettering it found, so a crop flush with the balloon would eat its outline.
+        val margin = ((right - left) * CROP_MARGIN).roundToInt().coerceAtLeast(4)
+        return (left - margin).coerceAtLeast(0)..(right + margin).coerceAtMost(width)
+    }
+
     private suspend fun canvasCrop(
         work: SeamPageWork, host: StudioPage, below: StudioPage?, place: Int, seams: ChapterSeams?,
     ): IntArray? {
         seams?.canvasCrops?.get(place)?.let { return it }
         val extent = work.extent ?: return null
-        val abovePixels = SeamCanvas.readRows(work.unit.above.file, extent.above.top, extent.above.bottom)
-        val belowPixels = SeamCanvas.readRows(work.unit.below.file, extent.below.top, extent.below.bottom)
+        // The canvas is the balloon the join cut, not a band of the page: its columns are the two halves' balloons with
+        // the margin the cleaner's own grow needs, and only the rows are the extent's. A page-wide strip is what made
+        // the unit a band of the page it was read, cleaned and drawn as.
+        val columns = cropColumns(work)
+        val left = columns?.first ?: 0
+        val right = columns?.last?.plus(1) ?: minOf(work.unit.above.width, work.unit.below.width)
+        val abovePixels = SeamCanvas.readRows(work.unit.above.file, left, extent.above.top, right, extent.above.bottom)
+        val belowPixels = SeamCanvas.readRows(work.unit.below.file, left, extent.below.top, right, extent.below.bottom)
         val canvas = if (abovePixels != null && belowPixels != null) {
             SeamCanvas.join(
-                abovePixels, work.unit.above.width, extent.above.height,
-                belowPixels, work.unit.below.width, extent.below.height,
+                abovePixels, right - left, extent.above.height,
+                belowPixels, right - left, extent.below.height,
             )
         } else {
             null
@@ -2247,7 +2282,8 @@ class StudioTranslator @Inject constructor(
             return null
         }
         RunLog.add(
-            "seam: page ${work.unit.above.label} crop from canvas ${canvas.width}x${canvas.rows} seam=${canvas.seamRow}",
+            "seam: page ${work.unit.above.label} crop from canvas ${canvas.width}x${canvas.rows} " +
+                "seam=${canvas.seamRow} columns=$left..$right of ${work.unit.above.width}",
         )
         // The join's own balloon is cleaned on the canvas with the cleaner the pages already use - the same call, on one
         // bubble - and what the engine reads and the two halves are drawn from is the cleaned pixels, not the original
@@ -2779,6 +2815,9 @@ class StudioTranslator @Inject constructor(
          * failure [stopsTheRun] holds the batch on, so the rest of the series waits for the user instead.
          */
         const val PAGES_IN_A_ROW_BEFORE_STOP = 3
+
+        /** The margin a unit's canvas keeps around its balloon, as a share of the balloon's width: 3% either side. */
+        const val CROP_MARGIN = 0.03f
 
         /**
          * The failure a run stops on when page after page fails: said as a shared one, so the batch holds the chapters

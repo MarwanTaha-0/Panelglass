@@ -200,6 +200,8 @@ class RenderedPageComposer @Inject constructor(
                 // is the band's own size, so everything in it is in band columns - the half at 0, the lettering at the
                 // box - and the page's pixels outside the band are not covered by a wider transparent strip.
                 val bandLeft = bandLeftOn(pageW, bandWidth)
+                // Where the unit's own crop sits in the band: column zero on every layer written before it existed.
+                val cropLeft = layer.crop?.getOrNull(0)?.coerceIn(0, bandWidth - 1) ?: 0
                 val band = Bitmap.createBitmap(bandWidth, bandRows, Bitmap.Config.ARGB_8888)
                 val strip = Canvas(band)
                 try {
@@ -210,13 +212,14 @@ class RenderedPageComposer @Inject constructor(
                     layer.cleanFile?.let { path ->
                         val clean = runCatching { BitmapFactory.decodeFile(repo.files.file(path).path) }.getOrNull()
                         if (clean != null) {
-                            // Its own size, at the column it was cut from and the rows it belongs to: the split gave a
-                            // band-wide half, so its own column is the band's own zero, and the upper half's rows are the
-                            // band's first while the lower half's are its last - which is where drawSeamStrip reads each of
-                            // them from. Drawn at the unit's column it would be shifted right by that column and clipped at
-                            // the page's edge, and stretched to the band it would hide a half that does not match.
+                            // Its own size, at the column it was cut from and the rows it belongs to: the upper half's rows
+                            // are the band's first and the lower half's are its last, which is where drawSeamStrip reads
+                            // each of them from, and its column is the crop's own - zero on a half cut from the full band.
+                            // Stretched to the band instead, it would hide a half that does not match.
                             val at = if (layer.role == SeamLayerRole.ABOVE) 0 else (bandRows - clean.height).coerceAtLeast(0)
-                            strip.drawBitmap(clean, 0f, at.toFloat(), null)
+                            // The half is as wide as the unit's own crop, not the band: drawn at column zero it would be
+                            // shifted left by the crop's own column and the balloon would land on the wrong pixels.
+                            strip.drawBitmap(clean, cropLeft.toFloat(), at.toFloat(), null)
                             clean.recycle()
                             cleaned = true
                         }
@@ -239,9 +242,13 @@ class RenderedPageComposer @Inject constructor(
                     // lettering's rows rather than becoming a line with no height.
                     val drawnTop = if (boxBottom > boxTop) boxTop else letterTop
                     val drawnBottom = if (boxBottom > boxTop) boxBottom else letterBottom
-                    val drawnLeft = left.toInt()
-                    val drawnRight = right.toInt()
-                    val lettering = IntRect(drawnLeft, letterTop, drawnRight, letterBottom)
+                    // The box the line is lettered in: the unit's own columns when its canvas was cut as the balloon - the
+                    // space the balloon occupies on the page - and the lettering's columns on a layer written before the
+                    // crop. The fill below still covers only the source lettering's own box: the balloon's width of fill is
+                    // the flat rectangle over the art this work removes.
+                    val drawnLeft = layer.crop?.getOrNull(0)?.coerceIn(0, bandWidth) ?: left.toInt()
+                    val drawnRight = layer.crop?.getOrNull(2)?.coerceIn(drawnLeft + 1, bandWidth) ?: right.toInt()
+                    val lettering = IntRect(left.toInt(), letterTop, right.toInt(), letterBottom)
                     // A unit with no cleaned half still has its source lettering in the page's pixels, so the fill is
                     // drawn over those rows and only those: the lettering's own box, never the balloon. Filling the
                     // balloon is the flat rectangle over the art this work removes - and the cleaner's half, when there

@@ -55,7 +55,16 @@ class SeamCanvas(
          * caller does not build, never a crop of the wrong rows. A region decoder is used rather than the whole page -
          * the element is a few hundred rows of a page that can be several thousand.
          */
-        fun readRows(file: File, top: Int, bottom: Int): IntArray? {
+        fun readRows(file: File, top: Int, bottom: Int): IntArray? = readRows(file, 0, top, -1, bottom)
+
+        /**
+         * The page's rows [top] until [bottom] between columns [left] and [right] - the whole width when [right] is
+         * negative - as row-major ARGB at the width that leaves.
+         *
+         * A unit is cut as the balloon the join crossed, not as a band of the page: the columns are the balloon's own,
+         * with the margin the caller added, and the canvas is that much narrower than the page.
+         */
+        fun readRows(file: File, left: Int, top: Int, right: Int, bottom: Int): IntArray? {
             if (!file.isFile || bottom <= top || top < 0) return null
             val decoder = try {
                 @Suppress("DEPRECATION")
@@ -69,7 +78,9 @@ class SeamCanvas(
                 if (bottom > height) return null
                 val width = decoder.width
                 if (width <= 0) return null
-                bitmap = decoder.decodeRegion(Rect(0, top, width, bottom), BitmapFactory.Options().apply {
+                val l = left.coerceIn(0, width - 1)
+                val r = (if (right < 0) width else right).coerceIn(l + 1, width)
+                bitmap = decoder.decodeRegion(Rect(l, top, r, bottom), BitmapFactory.Options().apply {
                     inPreferredConfig = Bitmap.Config.ARGB_8888
                 }) ?: return null
                 val out = IntArray(bitmap.width * bitmap.height)

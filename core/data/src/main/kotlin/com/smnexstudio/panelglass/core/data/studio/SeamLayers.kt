@@ -52,6 +52,15 @@ data class SeamLayer(
      */
     val cleanFile: String? = null,
     /**
+     * The columns the unit's canvas was cut at, as `left, top, right, bottom` in the band's own coordinates, or null for
+     * the whole band width.
+     *
+     * The unit is read, cleaned and drawn as one balloon, and the canvas is that balloon's own box with a margin around
+     * it - not the page's full width. Null on every layer written before the canvas was cut that way: the export then
+     * draws the half where it always did and letters the unit's own box.
+     */
+    val crop: List<Int>? = null,
+    /**
      * The language this line was translated into. A line drawn for another language is not this export's line, so a
      * layer whose target does not match the export is not drawn at all - the page is exported as it is rather than with
      * a line in the wrong language over it.
