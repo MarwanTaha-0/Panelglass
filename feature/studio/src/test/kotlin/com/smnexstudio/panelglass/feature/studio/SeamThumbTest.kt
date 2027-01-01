@@ -111,6 +111,52 @@ class SeamThumbTest {
         picture.recycle()
     }
 
+    /**
+     * The same shift on the region path, at a size this runtime decodes: pages 94 and 80, band 80, offset 7.
+     *
+     * The wide-page test above takes the whole-page path on purpose, because the region decoder answers the 940-wide
+     * pages with transparent pixels under this runtime. That leaves the production path - the region decoder - uncovered
+     * for two widths of page, so this one asks the same question at a size the runtime handles: the band is the 80-wide
+     * page and it sits seven columns into the 94-wide one, and the stripe is drawn at page columns 17..19, which is band
+     * columns 10..12 - the crop's first three columns.
+     */
+    @Test fun theShiftIsOnTheRegionPathToo() {
+        val above = File(root, "wide94.png")
+        val below = File(root, "narrow80.png")
+        for ((file, width) in listOf(above to 94, below to 80)) {
+            val bitmap = Bitmap.createBitmap(width, HEIGHT, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.WHITE)
+            if (file == above) canvas.drawRect(17f, 0f, 20f, HEIGHT.toFloat(), Paint().apply { color = Color.RED })
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+        val row = unit().copy(boxLeft = 20, boxTop = 15, boxRight = 40, boxBottom = 25, bandWidth = 80)
+        val regionsBefore = SeamThumbs.regionDecodes
+
+        val crop = SeamThumbs.load(row, above, below, WIDTH)
+
+        assertNotNull("the picture is drawn", crop)
+        val picture = crop ?: error("the picture is drawn")
+        var abovePainted = 0
+        for (y in 0 until 15) for (x in 0 until picture.width) if (picture.getPixel(x, y) != 0) abovePainted++
+        val asked = SeamThumbs.regionDecodes - regionsBefore
+        val report = "crop=" + picture.width + "x" + picture.height + " abovePainted=" + abovePainted +
+            " regions=" + asked
+        assertTrue("the page above is drawn: " + report, abovePainted > 0)
+        assertEquals("the region path answered, not the whole page: " + report, 1, asked)
+        assertEquals(
+            "the stripe at page columns 17..19 is the crop's first three columns: " + report,
+            Color.RED, picture.getPixel(0, 2),
+        )
+        assertEquals("the fourth column is past it: " + report, Color.WHITE, picture.getPixel(3, 2))
+        assertEquals(
+            "and at the band's own zero the stripe would have been seven columns in: " + report,
+            Color.WHITE, picture.getPixel(7, 2),
+        )
+        picture.recycle()
+    }
+
     private fun unit(seamRow: Int = 20, id: Long = 1) = SeamRow(
         id = id, unitId = "seam:1:10,15,50,25", hostPageId = 1, belowPageId = 2,
         boxLeft = 10, boxTop = 15, boxRight = 50, boxBottom = 25,
