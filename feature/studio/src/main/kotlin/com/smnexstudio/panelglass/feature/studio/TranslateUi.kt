@@ -132,6 +132,15 @@ internal fun TranslationCard(
             }
             CardDivider()
             Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                // The joins the run could not carry belong to the chapter, not to one branch of this card: said here,
+                // above the run's or the batch's own line, so a chapter a batch is working through still says which
+                // joins it is missing. It used to sit inside the branch that draws when nothing is running, which is
+                // the one branch a working batch never reaches - so the count disappeared exactly when he asked.
+                if (unfinishedUnits > 0) Text(
+                    numberedString(UiR.string.studio_units_failed, unfinishedUnits),
+                    style = MaterialTheme.typography.bodyMedium, color = Tokens.ErrorText,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
                 when {
                     // This chapter's run is over but a batch is still going: the batch is the work that is happening, and
                     // the card said nothing about it - the screen went empty at exactly the moment the batch moved on.
@@ -216,15 +225,6 @@ internal fun TranslationCard(
                             run?.phase == RunPhase.DONE && translated == pages.size && unfinishedUnits == 0 ->
                                 Text(stringResource(UiR.string.studio_translation_done), style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink, modifier = Modifier.padding(top = 6.dp))
                         }
-                        // The joins the run could not carry, in the words and the colour a failed page gets. The count is
-                        // said even while the batch works - a run in progress can still carry one of them, but a chapter
-                        // that is missing joins is not a chapter that says nothing about them. Only the two answers wait
-                        // for the run to stop, because retrying a unit while its page is being read is a second ask.
-                        if (unfinishedUnits > 0) Text(
-                            numberedString(UiR.string.studio_units_failed, unfinishedUnits),
-                            style = MaterialTheme.typography.bodyMedium, color = Tokens.ErrorText,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
                         Spacer(Modifier.height(10.dp))
                         // Nothing is offered until the batch answer is in: not the pill, and not the actions beside it
                         // either - a row that changes under his finger is worse than a row that waits one frame.
