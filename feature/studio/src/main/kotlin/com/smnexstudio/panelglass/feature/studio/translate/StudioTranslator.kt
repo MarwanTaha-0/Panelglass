@@ -1414,6 +1414,14 @@ class StudioTranslator @Inject constructor(
         val plan: SeamChapterPlan,
         val crops: Map<Int, IntArray>,
         /**
+         * The canvases this run has already cut, by the place of the page that hosts them.
+         *
+         * A unit is cropped twice - once when its page is translated and once when it is carried to the page below - and
+         * cutting it twice means reading its rows twice, cleaning them twice and writing the two halves twice. The crop
+         * is the same both times: the extent it comes from does not change inside a run.
+         */
+        val canvasCrops: MutableMap<Int, IntArray> = HashMap(),
+        /**
          * The hosts whose unit a page gives a box up for.
          *
          * A page can be two things at once - the page below one unit and the host of the next - so this is a set and
@@ -1746,7 +1754,7 @@ class StudioTranslator @Inject constructor(
         // cannot be confused with one of the page's own items. The bitmap is the crop the scan cut, nothing re-read.
         val work = seams?.plan?.workFor(place)?.firstOrNull()
         // The element's own rows when the pass gave it an extent, the scan's strip slices otherwise.
-        val crop = work?.let { canvasCrop(it, page, nextPage) } ?: seams?.crops?.get(place)
+        val crop = work?.let { canvasCrop(it, page, nextPage, place, seams) } ?: seams?.crops?.get(place)
         // The join carries a unit only when it separated something: a line with half of itself on each page, or a balloon
         // it cut with lettering on both sides. The answer was asked at the end of the read pass, where both pages' text is
         // in hand, and is read here: a boundary nothing answered keeps the behaviour it has today and the run says so in
@@ -2092,7 +2100,10 @@ class StudioTranslator @Inject constructor(
      * Null when the unit has no extent - it keeps the strip crop - or when its rows cannot be read, which is said out
      * loud: a crop that silently changed size is a unit nobody can explain from the log.
      */
-    private suspend fun canvasCrop(work: SeamPageWork, host: StudioPage, below: StudioPage?): IntArray? {
+    private suspend fun canvasCrop(
+        work: SeamPageWork, host: StudioPage, below: StudioPage?, place: Int, seams: ChapterSeams?,
+    ): IntArray? {
+        seams?.canvasCrops?.get(place)?.let { return it }
         val extent = work.extent ?: return null
         val abovePixels = SeamCanvas.readRows(work.unit.above.file, extent.above.top, extent.above.bottom)
         val belowPixels = SeamCanvas.readRows(work.unit.below.file, extent.below.top, extent.below.bottom)
@@ -2126,7 +2137,9 @@ class StudioTranslator @Inject constructor(
             writeCleanHalf(host.file, unitId, SeamLayerRole.ABOVE, abovePatch)
             writeCleanHalf(below?.file, unitId, SeamLayerRole.BELOW, belowPatch)
         }
-        return bandCrop(if (cleaned != null) cleaned.luminance() else canvas.luminance(), work.band, work.tight)
+        val cut = bandCrop(if (cleaned != null) cleaned.luminance() else canvas.luminance(), work.band, work.tight)
+        seams?.canvasCrops?.put(place, cut)
+        return cut
     }
 
     /**
@@ -2216,7 +2229,7 @@ class StudioTranslator @Inject constructor(
         // next page would be a second copy of a line that was never split.
         if (seams.plan.judgedCut(place) == false) return null
         val work = seams.plan.workFor(place).firstOrNull() ?: return null
-        val crop = canvasCrop(work, page, below) ?: seams.crops[place] ?: return null
+        val crop = canvasCrop(work, page, below, place, seams) ?: seams.crops[place] ?: return null
         val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
         return SeamCarry(place, page, below, id, work, crop, held = judgedInABalloon(place, seams))
     }
