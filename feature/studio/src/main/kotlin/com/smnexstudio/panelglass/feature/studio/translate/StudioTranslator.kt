@@ -745,7 +745,10 @@ class StudioTranslator @Inject constructor(
                                 if (host != null) {
                                     // An accepted unit is his answer: the verdict does not overrule it, and the run says
                                     // so instead of taking a line he has already seen out of the export.
-                                    val forgotten = repo.forgetSeamUnit(host.id, page.id, seamUnitId(host, work.tight))
+                                    // With the box the pass has in hand, so his answer is found by the join as well:
+                                    // an acceptance at a box the reader has since moved is still his answer, and a
+                                    // verdict that arrives later does not overrule it.
+                                    val forgotten = repo.forgetSeamUnit(host.id, page.id, seamUnitId(host, work.tight), work.tight)
                                     if (!forgotten) {
                                         RunLog.add(
                                             "seam: page ${host.index} keeps its unit: he has accepted it and the " +
