@@ -53,6 +53,7 @@ import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.GlossaryEntry
+import com.smnexstudio.panelglass.core.model.GlyphMask
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.ModelLadder
@@ -2495,6 +2496,30 @@ class StudioTranslator @Inject constructor(
         val box = textAbove.union(textBelow)
         val container = above.container?.let { mapped(it, lower = false) }
             ?.union(below.container?.let { mapped(it, lower = true) } ?: textBelow)
+        // The lettering itself, in the canvas's own rows and columns: the cleaner masks the glyphs its region carries, and
+        // a region with a box and no lines is filled as a box - the rectangle over the balloon that this work removes.
+        // Each half's lines are the reader's own, moved by the rows it was cut at, and its glyph mask the same way.
+        val lines = buildList {
+            above.lines.forEach { add(it.copy(bbox = mapped(it.bbox, lower = false))) }
+            below.lines.forEach { add(it.copy(bbox = mapped(it.bbox, lower = true))) }
+        }
+        val mask = if (above.mask != null || below.mask != null) {
+            val merged = GlyphMask.empty(0, 0, canvas.width, canvas.rows)
+            fun copyOf(source: GlyphMask?, lower: Boolean) {
+                if (source == null) return
+                for (y in 0 until source.height) for (x in 0 until source.width) {
+                    if (!source[x, y]) continue
+                    val cx = source.left + x - cropLeft
+                    val cy = if (lower) source.top + y + seamRow else source.top + y - aboveTop
+                    if (cx in 0 until canvas.width && cy in 0 until canvas.rows) merged.set(cx, cy, true)
+                }
+            }
+            copyOf(above.mask, lower = false)
+            copyOf(below.mask, lower = true)
+            merged
+        } else {
+            null
+        }
         // Inside the crop the unit is one balloon, and the cleaner is given its shape the way it is on a page
         // ([traceBalloons]): the paper flood-filled from the balloon's middle, its holes closed, traced round. The
         // canvas's rectangle is not the balloon - its corners are the art the crop's margin kept - and a clean over them
@@ -2522,7 +2547,10 @@ class StudioTranslator @Inject constructor(
                 Pt(0f, 0f), Pt(canvas.width.toFloat(), 0f),
                 Pt(canvas.width.toFloat(), canvas.rows.toFloat()), Pt(0f, canvas.rows.toFloat()),
             ),
-            region = TextRegion(bbox = box, kind = above.kind, text = "", container = container),
+            region = TextRegion(
+                bbox = box, kind = above.kind, text = "", container = container,
+                lines = lines, mask = mask, bgColor = above.bgColor, fgColor = above.fgColor,
+            ),
         )
         val bitmap = Bitmap.createBitmap(canvas.width, canvas.rows, Bitmap.Config.ARGB_8888)
         return try {
@@ -2764,7 +2792,12 @@ class StudioTranslator @Inject constructor(
             // Digits count and spaces and punctuation do not: a bubble of "42" says something, a bubble of "?!" does not.
             val unread = region.unread || region.unreadable
             val letters = if (unread) 0 else SeamAmbiguity.lettersIn(region.text)
-            SeamAmbiguity.Detected(region.kind, region.bbox, region.container, letters)
+            // The lettering and the colours go with the box: the unit's canvas is cleaned as one balloon, and the cleaner
+            // masks the glyphs its region carries - a box alone is the rectangle over the balloon this pass removes.
+            SeamAmbiguity.Detected(
+                region.kind, region.bbox, region.container, letters,
+                lines = region.lines, mask = region.mask, bgColor = region.bgColor, fgColor = region.fgColor,
+            )
         }
     }
 

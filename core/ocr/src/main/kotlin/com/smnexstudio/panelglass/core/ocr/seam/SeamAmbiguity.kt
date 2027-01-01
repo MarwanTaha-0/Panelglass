@@ -1,7 +1,9 @@
 package com.smnexstudio.panelglass.core.ocr.seam
 
+import com.smnexstudio.panelglass.core.model.GlyphMask
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.RegionKind
+import com.smnexstudio.panelglass.core.model.TextLine
 
 /** One crossing of a boundary, with the ink it is made of: band indices, row-major, at the band's own width. */
 data class SeamCrossingInk(val rect: IntRect, val pixels: IntArray = IntArray(0))
@@ -52,6 +54,20 @@ object SeamAmbiguity {
          * rather than passing for want of a count.
          */
         val letters: Int = 0,
+        /**
+         * The lettering the reader found in it, in the page's own pixels.
+         *
+         * A unit is cleaned as one balloon, and the cleaner masks the lettering its region carries: without these it has
+         * only a box, and it fills that box - which is the rectangle over the balloon that this pass exists to stop. The
+         * page's own bubbles have had lines all along; the unit is given the same thing.
+         */
+        val lines: List<TextLine> = emptyList(),
+        /** The glyphs the reader kept for it, in the page's own pixels, when it kept any. */
+        val mask: GlyphMask? = null,
+        /** The colour the lettering sits on, as the reader measured it: the balloon's own fill, dark bubbles included. */
+        val bgColor: Int = 0xFFFFFFFF.toInt(),
+        /** The colour the lettering is drawn in. */
+        val fgColor: Int = 0xFF000000.toInt(),
     ) {
         /** The space the run will letter or erase: the balloon when there is one, the text box otherwise. */
         val space: IntRect get() = container ?: box

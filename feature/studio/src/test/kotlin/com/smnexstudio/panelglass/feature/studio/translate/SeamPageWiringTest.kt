@@ -23,6 +23,7 @@ import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineFailure
+import com.smnexstudio.panelglass.core.model.GlyphMask
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.Lang
@@ -32,6 +33,7 @@ import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
+import com.smnexstudio.panelglass.core.model.TextLine
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.model.TranslateRequest
@@ -280,14 +282,30 @@ class SeamPageWiringTest {
         )
         val tight = IntRect(60, 2, 180, 38)
         val stages = SeamStages()
-        val seams = seamsWithExtent(first, second, tight)
+        // The reader's own glyphs for the upper half, at the page's pixels: the cleaner masks what it is given, so the
+        // unit's region has to carry them, not a box.
+        val glyphs = GlyphMask.empty(60, 285, 40, 15).apply { set(0, 0, true) }
+        val seams = seamsWithExtent(first, second, tight, bgColor = darkBalloon, lettering = true, glyphMask = glyphs)
         val run = translator(stages)
         val id = unitId(first, tight)
         repo.saveSeam(first, second, layer(first, tight, "ごめん", "EN:ごめん", Lang.EN))
 
         run.cleanSeamUnit(first, second, 0, seams)
 
-        val polygon = stages.cleanedBubbles.single().single().polygon
+        val bubble = stages.cleanedBubbles.single().single()
+        val region = bubble.region!!
+        assertEquals("the unit's region carries the balloon's own colour", darkBalloon, region.bgColor)
+        assertEquals("and the lettering the reader found on both halves", 2, region.lines.size)
+        assertEquals(
+            "each line moved into the canvas's own rows",
+            listOf(15, 30), region.lines.map { it.bbox.top },
+        )
+        assertNotNull("and the glyphs the reader kept", region.mask)
+        assertTrue(
+            "with its bits moved into the canvas's own columns and rows: ${region.mask!!.bounds}",
+            region.mask!![4, 15],
+        )
+        val polygon = bubble.polygon
         val canvasWidth = run.cropColumns(seams.plan.workFor(0).single())!!.let { it.last - it.first + 1 }
         assertTrue("the cleaner was given a shape, not the canvas's four corners: $polygon", polygon.size > 4)
         assertTrue("and it stops inside the canvas's left edge: ${polygon.minOf { it.x }}", polygon.minOf { it.x } > 0f)
@@ -332,7 +350,15 @@ class SeamPageWiringTest {
      * [tight] is the unit's line, and the two halves' balloons - the space the line was drawn in - are what the canvas is
      * cut from: the columns from both of them, the rows from the balloon's top to its bottom on the page below.
      */
-    private fun seamsWithExtent(first: StudioPage, second: StudioPage, tight: IntRect): StudioTranslator.ChapterSeams {
+    private fun seamsWithExtent(
+        first: StudioPage, second: StudioPage, tight: IntRect,
+        /** The colour the reader measured the lettering on, as a dark balloon's own fill is. */
+        bgColor: Int = 0xFFFFFFFF.toInt(),
+        /** One line of lettering on each half, in the page's own pixels, as the reader reports it. */
+        lettering: Boolean = false,
+        /** The glyphs the reader kept for the upper half, in the page's own pixels. */
+        glyphMask: GlyphMask? = null,
+    ): StudioTranslator.ChapterSeams {
         val unit = SeamUnit(
             above = SeamPage(repo.files.file(first.file), 200, 300, first.file),
             below = SeamPage(repo.files.file(second.file), 200, 300, second.file),
@@ -348,9 +374,13 @@ class SeamPageWiringTest {
                 below = IntRect(0, 0, 200, 20),
                 aboveRegion = SeamAmbiguity.Detected(
                     RegionKind.ENCLOSED, IntRect(60, 285, 180, 300), container = IntRect(60, 270, 180, 300),
+                    lines = if (lettering) listOf(TextLine(IntRect(60, 285, 180, 300), "ごめん")) else emptyList(),
+                    mask = glyphMask, bgColor = bgColor,
                 ),
                 belowRegion = SeamAmbiguity.Detected(
                     RegionKind.ENCLOSED, IntRect(60, 0, 180, 20), container = IntRect(60, 0, 180, 20),
+                    lines = if (lettering) listOf(TextLine(IntRect(60, 0, 180, 20), "ね")) else emptyList(),
+                    bgColor = bgColor,
                 ),
             ),
         )
