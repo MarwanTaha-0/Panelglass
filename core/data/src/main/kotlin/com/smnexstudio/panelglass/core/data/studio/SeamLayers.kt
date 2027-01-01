@@ -69,6 +69,13 @@ data class SeamLayer(
      */
     val balloon: List<Int>? = null,
     /**
+     * The kind of element the unit is - a balloon, a caption, free text - as the page's own bubble had it.
+     *
+     * A page's bubbles are lettered by their kind, and the unit is one of them: stored as the enum's name, and read as a
+     * balloon on every layer written before this existed.
+     */
+    val kind: String = "ENCLOSED",
+    /**
      * The language this line was translated into. A line drawn for another language is not this export's line, so a
      * layer whose target does not match the export is not drawn at all - the page is exported as it is rather than with
      * a line in the wrong language over it.

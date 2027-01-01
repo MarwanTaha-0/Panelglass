@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.ocr.seam
 
 import com.smnexstudio.panelglass.core.model.GlyphMask
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.ReadState
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.TextLine
 
@@ -68,6 +69,13 @@ object SeamAmbiguity {
         val bgColor: Int = 0xFFFFFFFF.toInt(),
         /** The colour the lettering is drawn in. */
         val fgColor: Int = 0xFF000000.toInt(),
+        /** What the reader got out of it, so the unit's region says what the page's own region says. */
+        val text: String = "",
+        /** How the lettering sits in the box: the two facts the cleaner's glyph test reads off the region. */
+        val angle: Float = 0f,
+        val vertical: Boolean = false,
+        /** Whether the reader could read it, which decides what the region is for. */
+        val state: ReadState = ReadState.READ,
     ) {
         /** The space the run will letter or erase: the balloon when there is one, the text box otherwise. */
         val space: IntRect get() = container ?: box

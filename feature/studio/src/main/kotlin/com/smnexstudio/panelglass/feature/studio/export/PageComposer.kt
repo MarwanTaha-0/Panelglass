@@ -286,10 +286,23 @@ class RenderedPageComposer @Inject constructor(
                     // rather than between two layouts. A unit carries no detector region, so the source size comes from
                     // the lettering's own height; the old fallback, a quarter of the shorter side, read a wide flat box
                     // as a tiny glyph.
+                    // The unit's upper half is a bubble on its own page, and its style is stored there: the real one is
+                    // used when a bubble of that page still covers the balloon's columns, and the floor only when none
+                    // does - a unit whose bubble the page gave up has no style left to read.
+                    val storedStyle = layer.balloon?.let { balloon ->
+                        val from = balloon.getOrNull(0) ?: return@let null
+                        val to = balloon.getOrNull(1) ?: return@let null
+                        repo.bubbleList(page.id)
+                            .filter { it.polygon.isNotEmpty() }
+                            .map { b -> b to (minOf(b.polygon.maxOf { it.x }, to.toFloat()) - maxOf(b.polygon.minOf { it.x }, from.toFloat())) }
+                            .filter { it.second > 0f }
+                            .maxByOrNull { it.second }?.first?.style
+                    }
                     val bubble = Bubble(
                         pageId = page.id,
                         order = 0,
-                        kind = RegionKind.FREE,
+                        // The kind the page's own bubble had: the renderer letters a caption and a balloon differently.
+                        kind = runCatching { RegionKind.valueOf(layer.kind) }.getOrDefault(RegionKind.ENCLOSED),
                         polygon = listOf(
                             Pt(drawnLeft.toFloat(), drawnTop.toFloat()),
                             Pt(drawnRight.toFloat(), drawnTop.toFloat()),
@@ -320,9 +333,12 @@ class RenderedPageComposer @Inject constructor(
                         ),
                         // No fill under the line: a cleaned half is the balloon's own pixels, and without one the fill
                         // above covers exactly the source rows the line replaces.
-                        style = BubbleStyle(minPx = pageW * READABLE_OF_PAGE),
+                        style = storedStyle ?: BubbleStyle(minPx = pageW * READABLE_OF_PAGE),
                     )
-                    renderer.draw(strip, listOf(bubble), tgt, 1f, art = null)
+                    // The band is the balloon's own pixels by now - the cleaned half is drawn into it above - so the line
+                    // is measured and fitted from the balloon itself, which is what a page's own lettering gets. Without
+                    // it the box alone decided, and a line was lettered into the rectangle rather than the oval.
+                    renderer.draw(strip, listOf(bubble), tgt, 1f, art = band)
                     out += SeamStrip(layer.role == SeamLayerRole.ABOVE, rows.coerceAtMost(bandRows), band, bandLeft)
                 } catch (e: Exception) {
                     band.recycle()

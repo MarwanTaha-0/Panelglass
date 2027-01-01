@@ -285,7 +285,11 @@ class SeamPageWiringTest {
         // The reader's own glyphs for the upper half, at the page's pixels: the cleaner masks what it is given, so the
         // unit's region has to carry them, not a box.
         val glyphs = GlyphMask.empty(60, 285, 40, 15).apply { set(0, 0, true) }
-        val seams = seamsWithExtent(first, second, tight, bgColor = darkBalloon, lettering = true, glyphMask = glyphs)
+        val seams = seamsWithExtent(
+            first, second, tight, bgColor = darkBalloon, lettering = true, glyphMask = glyphs,
+            // A kind, a text and an angle of the reader's own: the unit's region is the bubble's, not a default one.
+            kind = RegionKind.CAPTION, text = "ごめん", angle = 0.25f,
+        )
         val run = translator(stages)
         val id = unitId(first, tight)
         repo.saveSeam(first, second, layer(first, tight, "ごめん", "EN:ごめん", Lang.EN))
@@ -295,6 +299,9 @@ class SeamPageWiringTest {
         val bubble = stages.cleanedBubbles.single().single()
         val region = bubble.region!!
         assertEquals("the unit's region carries the balloon's own colour", darkBalloon, region.bgColor)
+        assertEquals("and the kind the reader gave the bubble", RegionKind.CAPTION, region.kind)
+        assertEquals("and its text", "ごめん", region.text)
+        assertTrue("and its angle", region.angle == 0.25f)
         assertEquals("and the lettering the reader found on both halves", 2, region.lines.size)
         assertEquals(
             "each line moved into the canvas's own rows",
@@ -358,6 +365,10 @@ class SeamPageWiringTest {
         lettering: Boolean = false,
         /** The glyphs the reader kept for the upper half, in the page's own pixels. */
         glyphMask: GlyphMask? = null,
+        /** What the reader said the upper half was, so a test can tell the unit's region from a default one. */
+        kind: RegionKind = RegionKind.ENCLOSED,
+        text: String = "",
+        angle: Float = 0f,
     ): StudioTranslator.ChapterSeams {
         val unit = SeamUnit(
             above = SeamPage(repo.files.file(first.file), 200, 300, first.file),
@@ -373,9 +384,9 @@ class SeamPageWiringTest {
                 above = IntRect(0, 280, 200, 300),
                 below = IntRect(0, 0, 200, 20),
                 aboveRegion = SeamAmbiguity.Detected(
-                    RegionKind.ENCLOSED, IntRect(60, 285, 180, 300), container = IntRect(60, 270, 180, 300),
+                    kind, IntRect(60, 285, 180, 300), container = IntRect(60, 270, 180, 300),
                     lines = if (lettering) listOf(TextLine(IntRect(60, 285, 180, 300), "ごめん")) else emptyList(),
-                    mask = glyphMask, bgColor = bgColor,
+                    mask = glyphMask, bgColor = bgColor, text = text, angle = angle,
                 ),
                 belowRegion = SeamAmbiguity.Detected(
                     RegionKind.ENCLOSED, IntRect(60, 0, 180, 20), container = IntRect(60, 0, 180, 20),

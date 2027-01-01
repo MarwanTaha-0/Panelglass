@@ -16,9 +16,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.SeamPageWork
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPatch
 import com.smnexstudio.panelglass.core.ocr.seam.splitAtSeam
 import com.smnexstudio.panelglass.core.ocr.seam.bandCrop
-import com.smnexstudio.panelglass.core.ocr.seam.fillColour
 import com.smnexstudio.panelglass.core.ocr.seam.fillColourInArgb
-import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
 import com.smnexstudio.panelglass.core.ocr.seam.planChapterSeams
 import com.smnexstudio.panelglass.core.ocr.seam.unitGeometryOf
 import com.smnexstudio.panelglass.core.model.sameJoin
@@ -1947,7 +1945,9 @@ class StudioTranslator @Inject constructor(
         if (unit != null && crop != null && stored == null && !answeredUnit) {
             // The paper the line is lettered on, from the cleaned canvas where the lettering was inpainted away: the
             // crop is the page's own pixels now, and a fill sampled from those can land on the very ink it replaces.
-            seamFill = seams?.canvasFills?.get(place) ?: fillColour(crop, unit.tight.width, unit.tight.height)
+            seamFill = seams?.canvasFills?.get(place) ?: fillColourInArgb(
+                crop, unit.tight.width, IntRect(0, 0, unit.tight.width, unit.tight.height),
+            )
             // The crop is read once, for every engine, before the branch that decides how the unit travels: the floor
             // and the exposure count are the same policy whether the engine is sent a picture or the text the app read
             // for it. Read inside the branch, a picture engine would have had neither, and the policy would have
@@ -2000,9 +2000,8 @@ class StudioTranslator @Inject constructor(
             if (refused) {
                 // Nothing is sent and nothing is drawn for it.
             } else if (cfg.readsCrops) {
-                seamBitmap = Bitmap.createBitmap(
-                    luminanceToArgb(crop), unit.tight.width, unit.tight.height, Bitmap.Config.ARGB_8888,
-                )
+                seamBitmap = Bitmap.createBitmap(unit.tight.width, unit.tight.height, Bitmap.Config.ARGB_8888)
+                seamBitmap.setPixels(crop, 0, unit.tight.width, 0, 0, unit.tight.width, unit.tight.height)
                 RunLog.add("seam: page ${page.index} unit sent as a picture")
             } else {
                 unitText = read
@@ -2017,10 +2016,21 @@ class StudioTranslator @Inject constructor(
         val unitLine = unitText
         // The unit is marked with the box it has in the band, not with the page's box for it: it is not one of the
         // page's items, and its place is the join.
+        // The same region the clean pass builds: the above half's own, with only the box and the container moved into the
+        // canvas's rows and columns. A thinner region here than the cleaner gets is the unit being asked for less than
+        // the page's bubble is, which is the special case this work removes.
         val unitRegion = if (unit != null && unitLine != null) {
+            val aboveRegion = work?.extent?.aboveRegion
+            val container = aboveRegion?.container?.let {
+                IntRect(it.left - unit.left, it.top - unit.aboveTop, it.right - unit.left, it.bottom - unit.aboveTop)
+            }
             TextRegion(
                 bbox = IntRect(unit.tight.left, unit.tight.top, unit.tight.right, unit.tight.bottom),
-                kind = RegionKind.ENCLOSED, text = unitLine, seam = true,
+                kind = aboveRegion?.kind ?: RegionKind.ENCLOSED, text = unitLine, seam = true,
+                container = container,
+                bgColor = aboveRegion?.bgColor ?: 0xFFFFFFFF.toInt(),
+                fgColor = aboveRegion?.fgColor ?: 0xFF000000.toInt(),
+                angle = aboveRegion?.angle ?: 0f, vertical = aboveRegion?.vertical ?: false,
             )
         } else {
             null
@@ -2164,7 +2174,10 @@ class StudioTranslator @Inject constructor(
                             bandWidth = c.work.band.width, bandRows = c.work.band.rows,
                             seamRow = c.work.band.seamRowInBand, abovePageHeight = c.work.band.abovePageHeight,
                             source = line, target = translated,
-                            fillColor = fillColour(c.crop, c.work.tight.width, c.work.tight.height),
+                            fillColor = fillColourInArgb(
+                                c.crop, c.work.tight.width,
+                                IntRect(0, 0, c.work.tight.width, c.work.tight.height),
+                            ),
                             crop = cropOf(c.work),
                             balloon = balloonOf(c.work),
                             tgt = cfg.tgt.code,
@@ -2220,6 +2233,7 @@ class StudioTranslator @Inject constructor(
                             source = reading.source?.takeIf { it.isNotBlank() } ?: unitSource.orEmpty(),
                             target = reading.text,
                             fillColor = seamFill,
+                            kind = (work?.extent?.aboveRegion?.kind ?: RegionKind.ENCLOSED).name,
                             crop = cropOf(work),
                             balloon = balloonOf(work),
                             tgt = cfg.tgt.code,
@@ -2316,7 +2330,9 @@ class StudioTranslator @Inject constructor(
         // The crop is the page's own pixels and nothing else: it is what the reader is asked for the unit's line and what
         // a picture engine is sent to translate. Cleaning the same canvas is the clean pass's work, after this page's own
         // clean: a unit is cleaned as the page between its two pages, not while it is being translated.
-        val cut = bandCrop(unit.canvas.luminance(), unit.band, unit.tight)
+        // The pages' own pixels, not their luminance: the reader is handed this crop and a picture engine is sent it, and
+        // a balloon is not a grey picture. The rectangle is the tight box, the same one the clean pass measures.
+        val cut = bandCrop(unit.canvas.pixels, unit.band, unit.tight)
         seams?.canvasCrops?.put(place, cut)
         return cut
     }
@@ -2332,6 +2348,8 @@ class StudioTranslator @Inject constructor(
         val canvas: SeamCanvas,
         val left: Int,
         val canvasTop: Int,
+        /** The page row the canvas's first row is, on the page above: what a page box is moved by to be a canvas box. */
+        val aboveTop: Int,
         val band: SeamBandGeometry,
         val tight: IntRect,
     )
@@ -2374,6 +2392,7 @@ class StudioTranslator @Inject constructor(
             canvas = canvas,
             left = left,
             canvasTop = canvasTop,
+            aboveTop = aboveTop,
             band = SeamBandGeometry(
                 width = canvas.width,
                 rows = canvas.rows,
@@ -2445,9 +2464,9 @@ class StudioTranslator @Inject constructor(
         below?.let { repo.files.file(SeamLayers.cleanPathOf(it.file, unitId, SeamLayerRole.BELOW)).delete() }
         writeCleanHalf(page.file, unitId, SeamLayerRole.ABOVE, abovePatch)
         writeCleanHalf(below?.file, unitId, SeamLayerRole.BELOW, belowPatch)
-        val fill = fillColour(
-            bandCrop(cleaned.luminance(), unit.band, unit.tight), work.tight.width, work.tight.height,
-        )
+        // The balloon's own colour, measured on the cleaned canvas inside the lettering's box: the same measurement the
+        // page's own bubbles get, and what a dark balloon's line is lettered on.
+        val fill = fillColourInArgb(cleaned.pixels, cleaned.width, unit.tight)
         if (below == null) return true
         runCatching {
             repo.saveSeam(
@@ -2547,9 +2566,13 @@ class StudioTranslator @Inject constructor(
                 Pt(0f, 0f), Pt(canvas.width.toFloat(), 0f),
                 Pt(canvas.width.toFloat(), canvas.rows.toFloat()), Pt(0f, canvas.rows.toFloat()),
             ),
+            // The above half's own region, with only what the canvas changes written over it: the box and the container
+            // in the canvas's rows, the lettering moved into them, and the glyphs. Everything else - the kind, the text,
+            // the angle, the state, the colours - is what the reader gave the page's own bubble, because the unit is one.
             region = TextRegion(
-                bbox = box, kind = above.kind, text = "", container = container,
+                bbox = box, kind = above.kind, text = above.text, container = container,
                 lines = lines, mask = mask, bgColor = above.bgColor, fgColor = above.fgColor,
+                angle = above.angle, vertical = above.vertical, state = above.state,
             ),
         )
         val bitmap = Bitmap.createBitmap(canvas.width, canvas.rows, Bitmap.Config.ARGB_8888)
@@ -2797,6 +2820,7 @@ class StudioTranslator @Inject constructor(
             SeamAmbiguity.Detected(
                 region.kind, region.bbox, region.container, letters,
                 lines = region.lines, mask = region.mask, bgColor = region.bgColor, fgColor = region.fgColor,
+                text = region.text, angle = region.angle, vertical = region.vertical, state = region.state,
             )
         }
     }
@@ -2861,7 +2885,8 @@ class StudioTranslator @Inject constructor(
         val width = work.tight.width
         val height = work.tight.height
         if (width <= 0 || height <= 0 || crop.size < width * height) return null
-        val band = Bitmap.createBitmap(luminanceToArgb(crop), width, height, Bitmap.Config.ARGB_8888)
+        val band = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+        band.setPixels(crop, 0, width, 0, 0, width, height)
         return try {
             stages.read(band, IntRect(0, 0, width, height), cfg, RegionKind.ENCLOSED).text.trim().ifBlank { null }
         } finally {
