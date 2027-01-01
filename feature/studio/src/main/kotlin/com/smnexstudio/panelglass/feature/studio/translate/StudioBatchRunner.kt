@@ -494,10 +494,15 @@ class StudioBatchRunner @Inject constructor(
         endCancelQuestion()
         job?.cancel()
         job = scope.launch {
+            // The queue this drive read, kept for the end to settle against: the finally runs after the lock is released
+            // and cannot see a name the lock's own block declared, which is how the settle that belongs there was
+            // written and did not compile.
+            var read: BatchQueue? = null
             try {
                 one.withLock {
                     val saved = if (resume) settings.studioBatch() else null
                     val from = saved?.takeIf { it.active } ?: queue
+                    read = from
                     _queue.value = from
                     publishHold()
                     writeRecord { _queue.value }
@@ -537,7 +542,7 @@ class StudioBatchRunner @Inject constructor(
                 // Whatever ended the drive, no chapter of this batch is left saying "waiting its turn": the turn it was
                 // waiting for was this drive's, and the drive is over. A row left there reads on the chapter's card as a
                 // batch that is about to run it, with nothing anywhere about to run it.
-                settleQueued(from)
+                read?.let { settleQueued(it) }
                 // And the batch behind it gets its turn. In a finally so a failure cannot leave a queued batch waiting
                 // on a drive that will never run again.
                 startNextWaiting()
