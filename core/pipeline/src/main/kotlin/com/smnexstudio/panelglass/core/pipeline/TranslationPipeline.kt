@@ -27,6 +27,7 @@ import com.smnexstudio.panelglass.core.render.letteringRole
 import com.smnexstudio.panelglass.core.model.ReadState
 import com.smnexstudio.panelglass.core.model.RegionKind
 import com.smnexstudio.panelglass.core.model.RenderKey
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.model.SkipReason
 import com.smnexstudio.panelglass.core.model.TextRegion
@@ -689,6 +690,10 @@ class TranslationPipeline @Inject constructor(
             seam?.result?.complete(null)
             return@withContext StudioTranslation(work, texts, withSeamPair(chain, seamPair, chain.size), fromCache = true)
         }
+        // Why this page is paid for again, beside the page it is about: the model the key carries. A run that moved off
+        // a model mid-chapter loses every entry written under the one it left, and this line is how that is measured
+        // instead of guessed.
+        RunLog.add("cache: miss page ${nativeHash(bitmap).take(PAGE_ID_CHARS)} profile=${registry.profileKey(cfg.engineId)}")
         val crops = HashMap<Int, Bitmap>()
         try {
             for ((i, r) in work.withIndex()) {
