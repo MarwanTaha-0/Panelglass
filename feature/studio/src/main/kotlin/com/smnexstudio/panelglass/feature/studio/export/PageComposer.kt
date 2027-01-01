@@ -274,6 +274,10 @@ class RenderedPageComposer @Inject constructor(
                             bbox = lettering,
                             kind = RegionKind.FREE,
                             text = layer.source,
+                            // The colour the line sits on, so the renderer picks ink that reads against it: the fill when
+                            // the unit has one, and the cleaned half's own balloon colour when it does not. Without it
+                            // the region's default white asked for black ink on a dark balloon.
+                            bgColor = if (Color.alpha(fill) > 0) fill else Color.WHITE,
                             lines = listOf(
                                 TextLine(
                                     bbox = lettering,

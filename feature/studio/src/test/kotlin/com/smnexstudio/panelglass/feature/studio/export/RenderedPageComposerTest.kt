@@ -427,7 +427,7 @@ class RenderedPageComposerTest {
             cleanFile = SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE),
         )
         val half = Bitmap.createBitmap(600, 120, Bitmap.Config.ARGB_8888)
-        half.eraseColor(0xFFFFFFFF.toInt())
+        half.eraseColor(0xFF808080.toInt())
         val target = repo.files.file(layer.cleanFile!!)
         target.parentFile?.mkdirs()
         target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
@@ -438,11 +438,78 @@ class RenderedPageComposerTest {
         // A column inside the unit's box and clear of the line, which is set in the middle of it.
         assertEquals(
             "the balloon is the cleaner's pixels, not a flat fill",
-            0xFFFFFFFF.toInt(), image.getPixel(105, 800 - 60),
+            0xFF808080.toInt(), image.getPixel(105, 800 - 60),
         )
+        // The dark fill colour is the balloon the line is read against, so the ink on it is light.
         var ink = 0
-        for (y in 800 - 120 until 800) for (x in 100 until 400) if (Color.red(image.getPixel(x, y)) < 100) ink++
+        for (y in 800 - 120 until 800) for (x in 100 until 400) {
+            if (minOf(Color.red(image.getPixel(x, y)), Color.green(image.getPixel(x, y)), Color.blue(image.getPixel(x, y))) > 200) ink++
+        }
         assertTrue("and the line is still drawn over it ($ink pixels)", ink > 50)
+        image.recycle()
+    }
+
+    /**
+     * A unit on a dark balloon is lettered in ink that reads against it.
+     *
+     * The unit's region used to be built with the default white background, so the renderer asked for black ink on the
+     * dark balloon as well - a line nobody could see. The region now carries the balloon's own colour.
+     */
+    @Test fun aDarkBalloonGetsLightInk() = runBlocking<Unit> {
+        val (page, below) = pair(w = 600, h = 800)
+        val dark = 0xFF383C6B.toInt()
+        val layer = unit(Lang.EN).copy(
+            box = listOf(100, 0, 400, 120), bandWidth = 600, bandRows = 120, seamRow = 120, abovePageHeight = 800,
+            fillColor = dark,
+            cleanFile = SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE),
+        )
+        val half = Bitmap.createBitmap(600, 120, Bitmap.Config.ARGB_8888)
+        half.eraseColor(dark)
+        val target = repo.files.file(layer.cleanFile!!)
+        target.parentFile?.mkdirs()
+        target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        half.recycle()
+
+        repo.saveSeam(page, below, layer)
+        val image = bitmapOf(written(page))
+        var light = 0
+        var black = 0
+        for (y in 800 - 120 until 800) for (x in 100 until 400) {
+            val p = image.getPixel(x, y)
+            if (minOf(Color.red(p), Color.green(p), Color.blue(p)) > 200) light++
+            if (maxOf(Color.red(p), Color.green(p), Color.blue(p)) < 30) black++
+        }
+        assertTrue("the line is light on a dark balloon ($light pixels)", light > 50)
+        assertEquals("and no black ink was drawn on it", 0, black)
+        image.recycle()
+    }
+
+    /**
+     * A unit whose source lettering is tiny is still drawn at the readable floor, not at the cap its own size allows.
+     *
+     * The cap keeps a short word from filling a huge balloon, but a source of ten rows capped the line below the floor
+     * - the one case the floor exists for. The floor now wins.
+     */
+    @Test fun aTinySourceLetteringStillGetsTheReadableFloor() = runBlocking<Unit> {
+        val (page, below) = pair(w = 940, h = 1200)
+        repo.saveSeam(
+            page, below,
+            unit(Lang.EN).copy(
+                box = listOf(300, 0, 660, 10), bandWidth = 940, bandRows = 307, seamRow = 307, abovePageHeight = 1200,
+                fillColor = 0xFFFFFFFF.toInt(),
+            ),
+        )
+        val image = bitmapOf(written(page))
+        var top = -1
+        var bottom = -1
+        for (y in 1200 - 307 until 1200) {
+            var row = false
+            for (x in 300 until 660) if (Color.red(image.getPixel(x, y)) < 100) row = true
+            if (row) { if (top < 0) top = y; bottom = y }
+        }
+        assertTrue("the unit has ink on the page", top >= 0)
+        val drawn = bottom - top + 1
+        assertTrue("the line is drawn at the floor and not at its own source size (${drawn}px tall)", drawn >= 14)
         image.recycle()
     }
 
