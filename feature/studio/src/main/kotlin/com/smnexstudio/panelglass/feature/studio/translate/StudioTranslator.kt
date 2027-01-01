@@ -2128,11 +2128,15 @@ class StudioTranslator @Inject constructor(
         // The join's own balloon is cleaned on the canvas with the cleaner the pages already use - the same call, on one
         // bubble - and what the engine reads and the two halves are drawn from is the cleaned pixels, not the original
         // ones. No cleaner of its own: a unit that needed a different one would be a page that needs it too.
+        // The halves are written by this run or they are not there: a half left by an earlier run is a clean of pixels
+        // this run never saw, and the export would draw it over the page as if it were this run's work.
+        val unitId = seamUnitId(host, work.tight)
+        repo.files.file(SeamLayers.cleanPathOf(host.file, unitId, SeamLayerRole.ABOVE)).delete()
+        below?.let { repo.files.file(SeamLayers.cleanPathOf(it.file, unitId, SeamLayerRole.BELOW)).delete() }
         val cleaned = cleanCanvas(work, canvas)
         // The two halves of the cleaned canvas, written beside their own page's unit: the export draws them instead of the
         // flat colour it used to fill the strip with, and they are cut at the join on finished pixels so the halves line up.
         if (cleaned != null) {
-            val unitId = seamUnitId(host, work.tight)
             val (abovePatch, belowPatch) = splitAtSeam(cleaned.pixels, work.band, dilateRadiusPx = 0)
             writeCleanHalf(host.file, unitId, SeamLayerRole.ABOVE, abovePatch)
             writeCleanHalf(below?.file, unitId, SeamLayerRole.BELOW, belowPatch)
