@@ -85,14 +85,23 @@ class SeamChapterRunTest {
         root.deleteRecursively()
     }
 
-    /** A chapter of two pages, each one a strip cut from a real chapter: the join between them is a cut line. */
+    /**
+     * A chapter of two whole pages at the size of the pair the run on his phone cut, with that run's own balloon on it.
+     *
+     * The dimensions and the box are chapter 377's, from the log of the run that failed there - 940x1943 pages and a
+     * balloon 534 columns wide and 414 rows end to end, 0.21 of the page - so the geometry the test measures is the
+     * geometry that went wrong. The pages themselves are drawn here rather than copied: the artwork is not what this
+     * test measures, and a licensed chapter is not something to publish in a fork. Whole pages and not strips, because
+     * the pass measures the element against the page it was cut from, and a 64-row strip makes a balloon that reaches
+     * the join most of the page, which is the one case that does not get a canvas.
+     */
     private suspend fun cutChapter(): List<StudioPage> {
-        val pages = listOf("035-bottom", "036-top").mapIndexed { i, name ->
+        val pages = listOf("join-above", "join-below").mapIndexed { i, name ->
             val (rel, dir) = repo.files.newPageDir()
             val bytes = requireNotNull(javaClass.getResourceAsStream("/seam/$name.jpg")) { "missing fixture /seam/$name.jpg" }
             val file = File(dir, "original.jpg")
             bytes.use { input -> file.outputStream().use { input.copyTo(it) } }
-            StudioPage(chapterId = 0, index = i, file = "$rel/original.jpg", width = 940, height = 64)
+            StudioPage(chapterId = 0, index = i, file = "$rel/original.jpg", width = 940, height = 1943)
         }
         val id = repo.import(
             ImportTarget.NewManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN), Chapter(mangaId = 0)),
@@ -144,21 +153,18 @@ class SeamChapterRunTest {
     /**
      * A balloon that does not sit in the middle of a wide page is still one unit, cut at its own columns.
      *
-     * The pages here are 940 wide and the balloon is 360 of those, off to the left - the shape of the chapter whose unit
-     * came out as a strip. What is pinned: the canvas is cut at all, its width is the balloon's columns plus the cleaner's
-     * margin either side, and each half written for the export is the crop's width and not the page's.
+     * The pages here are the size of the pair the run on his phone cut - 940 wide, 1943 tall - and the balloon the join
+     * cut is 534 of those columns, the shape of the chapter whose unit came out as a strip. What is pinned: the canvas is cut at all, its width is the balloon's
+     * columns plus the cleaner's margin either side, and each half written for the export is the crop's width and not
+     * the page's 940.
      */
     @Test fun anOffCentreBalloonOnAWidePageIsCutAtItsOwnColumns() = runBlocking<Unit> {
         val pages = cutChapter()
         val host = pages[0]
         val below = pages[1]
-        // A 360-wide balloon at columns 100 to 460 on a 940 page: the margin is 3% of its width, 11 either side.
         // A unit with a line of its own: a unit with none is not cleaned and has no half written for the export, and the
         // crop this test measures is made by the pass that cleans it.
-        val stages = CutStages(
-            balloonBox = IntRect(100, 0, 460, 0), columns = 100..460,
-            unitAnswer = Reading(text = "EN:これはテストの", source = "これはテストの"),
-        )
+        val stages = CutStages(unitAnswer = Reading(text = "EN:これはテストの", source = "これはテストの"))
         val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
 
         // The chapter as the app reads it without the switch - the pages and their boxes stored - and then the run this
@@ -177,8 +183,8 @@ class SeamChapterRunTest {
         assertNotNull("the unit's half is written", layer.cleanFile)
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(repo.files.file(layer.cleanFile!!).path, bounds)
-        // 360 columns of balloon and 11 either side, 89..471 inclusive: the canvas is 383 wide, not the page's 940.
-        assertEquals("the half is the crop's width: the balloon's 360 and a margin either side", 383, bounds.outWidth)
+        // 534 columns of balloon and 3% of that either side, 16 each way: the canvas is 567 wide, not the page's 940.
+        assertEquals("the half is the crop's width: the balloon's 534 and a margin either side", 567, bounds.outWidth)
     }
 
     /**
@@ -226,21 +232,21 @@ class SeamChapterRunTest {
 
     /** The engine, the detector and the reader, all answering as the app's own do around a real page pair. */
     private class CutStages(
-        /** The box the detector reports for the balloon, at the page's own width when it is 0. */
-        private val balloonBox: IntRect = IntRect(10, 0, 90, 0),
+        /**
+         * The box the detector reported for the balloon on the page above the join, in that page's own rows.
+         *
+         * The numbers are the phone's own for this join, out of the run that failed on chapter 377: the element was 534
+         * columns wide and 414 rows end to end, 0.21 of a 1943-row page. The two halves are placed so they sum to those rows -
+         * 300 on the page above, 114 on the one below - and the columns are centred on the balloon the join cut. What is
+         * pinned is what the pass makes of that element, not where a box was invented to sit.
+         */
+        private val aboveBox: IntRect = IntRect(325, 1643, 859, 1943),
+        /** The box on the page below the join, in that page's own rows: the join is row 0 of it. */
+        private val belowBox: IntRect = IntRect(325, 0, 859, 114),
         /** The columns the line detector finds the cut line in, on both pages. */
         private val columns: IntRange = 200..700,
         /** What the engine answers for the unit: null leaves it without a line, which is a unit with nothing to draw. */
         private val unitAnswer: Reading? = null,
-        /**
-         * How much of each page the balloon takes, as a share of that page's own height.
-         *
-         * A balloon the join cut is a balloon and not the page. An element that is most of the page - over
-         * the seam rule's MOST_OF_THE_PAGE, end to end - is carried on the strip band it was planned with instead of a
-         * canvas of its own, so a box that was the whole page here would test that fallback on every run and never the
-         * canvas these tests are about.
-         */
-        private val balloonShare: Float = 0.2f,
     ) : StudioStages {
         /** How many pages were detected: two runs of two pages is four, and a run that skipped the re-read is fewer. */
         var detects = 0
@@ -251,18 +257,13 @@ class SeamChapterRunTest {
 
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
             detects++
-            // The balloon reaches the join on both pages and is a balloon, not the page. The chapter here is two pages
-            // read in order, so the first of every pair is the one above the join: its balloon ends on its own last row,
-            // and the one below starts on row 0. A box of the whole page on both sides would be an element most of the
-            // page - carried on the strip band it was planned with, never on a canvas of its own - and these tests are
-            // about the canvas.
+            // The chapter is two pages read in order, so the first of every pair is the one above the join: it carries
+            // the box that ends on the join, and the page below carries the box that starts on it.
             if (bitmap !== lastPage) {
                 lastPage = bitmap
                 pageAt++
             }
-            val rows = (bitmap.height * balloonShare).toInt().coerceAtLeast(1)
-            val box = if (pageAt % 2 == 0) IntRect(balloonBox.left, bitmap.height - rows, balloonBox.right, bitmap.height)
-            else IntRect(balloonBox.left, 0, balloonBox.right, rows)
+            val box = if (pageAt % 2 == 0) aboveBox else belowBox
             // Four letters: lettering on the art is held to his ladder's four, and this region carries no balloon.
             return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめんね"))
         }
