@@ -2726,16 +2726,24 @@ class StudioTranslator @Inject constructor(
             // own plan, which the scan rebuilds from the pages it already holds - five milliseconds from memory on a
             // seventy-seven page chapter. A plan that cannot be rebuilt refuses the save: a layer that looks right in the
             // database and wrong on the page is worse than an honest failure.
+            // A refusal is one line in the run's log, and it says what it was: a press that reads a line and stores
+            // nothing is otherwise a press that did nothing, and the reason is the plan the chapter's own pages give.
+            fun refuse(): Boolean {
+                RunLog.add(
+                    "seam: the unit of page ${host.index} has a line but the chapter's plan could not be rebuilt: not stored",
+                )
+                return false
+            }
             val chapterPages = repo.pageList(host.chapterId)
             val place = chapterPages.indexOfFirst { it.id == host.id }
-            if (place < 0) return@withLock false
-            val scanned = scanSeams(chapterPages, cfg, on = true, asked = false) ?: return@withLock false
+            if (place < 0) return@withLock refuse()
+            val scanned = scanSeams(chapterPages, cfg, on = true, asked = false) ?: return@withLock refuse()
             val seams = bindSeams(scanned, chapterPages, reading = chapterPages.mapTo(HashSet()) { it.id })
-                ?: return@withLock false
+                ?: return@withLock refuse()
             val work = seams.plan.workFor(place).firstOrNull {
                 sameJoin(IntRect(row.boxLeft, row.boxTop, row.boxRight, row.boxBottom), it.tight)
-            } ?: return@withLock false
-            val crop = cropOf(work) ?: return@withLock false
+            } ?: return@withLock refuse()
+            val crop = cropOf(work) ?: return@withLock refuse()
             repo.saveSeam(host, below, SeamLayer(
                 // The box in the page's own columns, which is what a cropped layer's box is: the export maps it into the
                 // band by subtracting the crop's left column.

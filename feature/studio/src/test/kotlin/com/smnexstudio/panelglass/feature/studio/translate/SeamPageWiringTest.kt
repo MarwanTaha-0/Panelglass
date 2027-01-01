@@ -39,11 +39,14 @@ import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
 import com.smnexstudio.panelglass.core.ocr.seam.SeamAmbiguity
+import com.smnexstudio.panelglass.core.ocr.seam.EdgeImage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
 import com.smnexstudio.panelglass.core.ocr.seam.SeamCrossingInk
 import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPageWork
+import com.smnexstudio.panelglass.core.ocr.seam.SeamTextLine
+import com.smnexstudio.panelglass.core.ocr.seam.SeamTextSource
 import com.smnexstudio.panelglass.core.ocr.seam.SeamUnit
 import com.smnexstudio.panelglass.core.ocr.seam.SeamUnitSource
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
@@ -1610,6 +1613,24 @@ class SeamPageWiringTest {
             detects++
             val box = IntRect(10, 10, 90, 60)
             return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめん"))
+        }
+
+        /**
+         * The line detector a retry's plan is rebuilt with: one line whose halves are on the two pages.
+         *
+         * A unit's retry does not only read the line - it saves the layer a pass saves, and the crop, the balloon and the
+         * cleaned half all come from the chapter's own plan, rebuilt from the pages the chapter still holds. A plan
+         * cannot be rebuilt without a text source, and a retry that cannot rebuild one refuses to save the layer: the
+         * right answer for a chapter whose pages are gone, and not what any of these tests is about. The columns are the
+         * detector's own box, so the balloon the unit is cut at is the balloon the reader reported.
+         */
+        override fun seamTextSource(lang: Lang): SeamTextSource? = object : SeamTextSource {
+            override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = listOf(
+                SeamTextLine(IntRect(10, 0, 90, above.height), "ごめんね"),
+                SeamTextLine(IntRect(10, above.height, 90, above.height + below.height), "ごめんね"),
+            )
+
+            override fun missedLettering(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = emptyList()
         }
 
         override suspend fun detectWithSeam(
