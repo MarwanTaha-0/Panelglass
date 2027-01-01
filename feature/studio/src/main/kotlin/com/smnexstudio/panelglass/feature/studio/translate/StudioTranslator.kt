@@ -2467,7 +2467,9 @@ class StudioTranslator @Inject constructor(
         // drew it, and a half written anyway would cover it with pixels that have nothing in them.
         if (layer.target.isBlank()) return false
         val unit = unitCanvas(work) ?: return false
-        val cleaned = cleanCanvas(work, unit.canvas, unit.canvasTop, unit.left) ?: return false
+        // The page row the canvas's first row is, not the band row: the region built inside is the reader's own box moved
+        // into the canvas, and the reader's box is in the page's rows.
+        val cleaned = cleanCanvas(work, unit.canvas, unit.aboveTop, unit.left) ?: return false
         val (abovePatch, belowPatch) = splitAtSeam(cleaned.pixels, unit.band, dilateRadiusPx = 0)
         // A half left by an earlier run is a clean of pixels this run never saw: it goes before this run's is written.
         repo.files.file(SeamLayers.cleanPathOf(page.file, unitId, SeamLayerRole.ABOVE)).delete()

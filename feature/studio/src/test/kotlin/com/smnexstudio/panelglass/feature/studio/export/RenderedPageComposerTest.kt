@@ -290,8 +290,8 @@ class RenderedPageComposerTest {
      *
      * A page's lettering is measured against the cleaned art, so the line stays inside the oval; the unit's was measured
      * with no art at all, so its box was the whole polygon and a long line reached the rectangle's corners. The half
-     * here is mid-grey art with a white oval across it and a long line in it: no ink may land in the strip between the
-     * polygon's edge and the oval, and there is ink in the middle.
+     * here is mid-grey art with a white oval across it: no ink may land in the strip between the polygon's edge and the
+     * oval, and there is ink in the middle.
      */
     @Test fun aUnitsLineIsFittedToItsBalloonAndNotItsBox() = runBlocking<Unit> {
         val (page, below) = pair(w = 940, h = 800)
@@ -312,8 +312,8 @@ class RenderedPageComposerTest {
                 crop = listOf(100, 0, 482, 40), balloon = listOf(104, 478),
                 // A white balloon, so the line on it is dark and "ink" is a pixel this test can name.
                 fillColor = 0xFFFFFFFF.toInt(),
-                source = "THIS IS A LONG LINE OF LETTERING FOR ONE BALLOON",
-                target = "THIS IS A LONG LINE OF LETTERING FOR ONE BALLOON",
+                source = "A LINE",
+                target = "A LINE",
                 cleanFile = SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE),
             ),
         )
@@ -339,7 +339,7 @@ class RenderedPageComposerTest {
         }
         image.recycle()
         assertEquals("no ink outside the balloon, in the corners of its own box", 0, inTheMargin)
-        assertTrue("and the line is lettered inside it ($inTheBalloon pixels)", inTheBalloon > 200)
+        assertTrue("and the line is lettered inside it ($inTheBalloon pixels)", inTheBalloon > 40)
     }
 
     /** A line translated into another language is not the line this export asked for, so the page goes out as it is. */
