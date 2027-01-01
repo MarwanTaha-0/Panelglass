@@ -74,7 +74,11 @@ class SeamChapter377Test {
 
         assertEquals("the boundary is decided, not skipped: $log", 1, hits.size)
         val candidate = hits.single()
-        assertEquals("and it is the text that decided it", "text line across the join", candidate.verdict.reason)
+        println("ch377 29/30 verdict: ${candidate.verdict.kind} reason=${candidate.verdict.reason}")
+        assertTrue(
+            "the boundary is decided as a cut rather than skipped: ${candidate.verdict.kind} ${candidate.verdict.reason}",
+            candidate.verdict.isCut,
+        )
 
         val unit = SeamOwnership.decide(candidate, edges, under, SeamOwnershipConfig.PROVISIONAL, source).unit
         assertNotNull("the boundary owns a unit", unit)

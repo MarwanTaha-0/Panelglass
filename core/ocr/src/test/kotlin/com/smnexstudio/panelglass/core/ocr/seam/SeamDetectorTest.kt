@@ -484,14 +484,19 @@ class SeamDetectorTest {
         assertTrue(verdict.crossings.isEmpty())
     }
 
-    /** Two pages of different widths cannot be two slices of one page. */
+    /**
+     * Two strips of very different widths are still one boundary: cut to their common width, centred, compared.
+     *
+     * This replaces the skip this test was written for. Skipped on a width difference, the boundary was one nothing was
+     * ever decided about, and the log could not tell that from a page with no seam in it at all.
+     */
     @Test
-    fun widthsThatCannotBeOnePageAreSkipped() {
+    fun stripsOfVeryDifferentWidthsAreAlignedNotSkipped() {
         val above = EdgeImage(200, 64, strip(200))
-        val below = EdgeImage(198, 64, strip(198))
+        val below = EdgeImage(120, 64, strip(120))
         val verdict = SeamDetector.compare(above, below, config, lines = oneLine)
-        assertEquals(SeamVerdict.Kind.SKIPPED, verdict.kind)
-        assertTrue(verdict.reason.orEmpty().contains("widths differ"), verdict.reason)
+        assertTrue("the two are compared, not skipped: ${verdict.kind} ${verdict.reason}", verdict.kind != SeamVerdict.Kind.SKIPPED)
+        assertTrue("and the line says what was cut: ${verdict.reason}", verdict.reason.orEmpty().contains("aligned 200x120->120"))
     }
 
     /** Until the thresholds are real, nothing is decided: the app's behaviour does not change. */
