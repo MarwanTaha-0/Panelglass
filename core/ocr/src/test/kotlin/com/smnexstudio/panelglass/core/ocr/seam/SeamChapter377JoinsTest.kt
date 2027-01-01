@@ -144,9 +144,10 @@ class SeamChapter377JoinsTest {
         assertNotNull("and the join owns a unit: ${answer.reason}", answer.unit)
         val unit = answer.unit!!
         assertTrue("the unit's box spans the join: ${unit.line}", unit.line.top < 64 && unit.line.bottom > 64)
-        // Pinned as the scan answers it today, not derived: the rows are the balloon's three lines, but the columns are
-        // 560..829 - the first and third lines' - and not the widest of them (530..869). Whatever decides those columns,
-        // it is not the union of the lettering, and this test now says so instead of passing on "it spans the join".
-        assertEquals("the unit's box, as the scan gives it for this balloon", IntRect(560, 0, 830, 126), unit.line)
+        // The middle line is the one that crosses the join, and it is wider than the pair that ends and starts beside it:
+        // the box is all three lines' columns, 530..869, not the outer pair's 560..829.
+        assertEquals(
+            "the unit is that balloon's lettering, the line crossing the join included", IntRect(530, 0, 870, 126), unit.line,
+        )
     }
 }

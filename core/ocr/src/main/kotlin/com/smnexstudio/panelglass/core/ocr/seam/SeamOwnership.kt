@@ -225,7 +225,8 @@ object SeamOwnership {
     }
 
     /**
-     * A line on each side of the join, in the same columns, neither of them touching it.
+     * A line on each side of the join, in the same columns, neither of them touching it - and every line between them
+     * that shares those columns, the one crossing the join included.
      *
      * Read on pages 36 and 37 of his chapter 377: the balloon's line ends eight rows above the join on one page and starts
      * eight rows below it on the next, the balloon itself spans the join, and the ink that crossed is the balloon's
@@ -251,9 +252,26 @@ object SeamOwnership {
                 val share = shared.toFloat() / narrower
                 if (share < SPLIT_MIN_SHARE || share <= bestShare) continue
                 bestShare = share
+                // The pair is the outer two lines, and the lettering between them belongs to the same balloon: a box
+                // built from the pair alone dropped the middle line's columns, which is the line that actually crosses
+                // the join - on 60/61 it lost 30 columns on the left and 40 on the right, and the crop and the ignore
+                // box were cut short by exactly that much. Every line whose rows sit between the pair and whose columns
+                // meet theirs is in the unit.
+                val columnLeft = maxOf(a.rect.left, b.rect.left)
+                val columnRight = minOf(a.rect.right, b.rect.right)
+                val inside = lines.filter { line ->
+                    line.rect.top >= a.rect.top && line.rect.bottom <= b.rect.bottom &&
+                        minOf(line.rect.right, columnRight) - maxOf(line.rect.left, columnLeft) > 0
+                }.sortedBy { it.rect.top }
+                val box = inside.fold(IntRect(a.rect.left, a.rect.top, a.rect.right, b.rect.bottom)) { acc, line ->
+                    IntRect(
+                        minOf(acc.left, line.rect.left), minOf(acc.top, line.rect.top),
+                        maxOf(acc.right, line.rect.right), maxOf(acc.bottom, line.rect.bottom),
+                    )
+                }
                 best = OwnedLine(
-                    IntRect(minOf(a.rect.left, b.rect.left), a.rect.top, maxOf(a.rect.right, b.rect.right), b.rect.bottom),
-                    a.text + b.text,
+                    box,
+                    inside.joinToString("") { it.text },
                     SeamUnitSource.LINE_BOX,
                     maxOf(distanceFromSeam(a.rect, seam), distanceFromSeam(b.rect, seam)),
                 )
