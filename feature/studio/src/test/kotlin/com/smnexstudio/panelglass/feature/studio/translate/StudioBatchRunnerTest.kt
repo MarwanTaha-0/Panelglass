@@ -953,6 +953,38 @@ class StudioBatchRunnerTest {
     }
 
     /**
+     * A cancel he pressed on the batch does not cancel a run of his own for one of its chapters.
+     *
+     * The stop walks the batch's chapters and cancels their runs. A chapter id is not a run: his own press writes a row
+     * of its own with `batchOwned` false, and stopping the batch is not stopping that.
+     */
+    @Test fun aBatchsCancelLeavesHisOwnRunOfTheSameChapterAlone() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val translator = translator()
+        val gate = CompletableDeferred<Unit>()
+        stages.hold = gate
+        stages.holdChapters = setOf(first)
+        val runner = runnerFor(translator)
+        runner.start(listOf(first, second))
+        withTimeout(20_000) { stages.held.first { it } }
+        // His own press for the chapter behind the one the batch is on: it waits for the one run slot.
+        translator.start(second)
+        assertEquals(RunPhase.QUEUED, translator.runs.value[second]?.phase)
+        assertEquals("his press, not the batch's", false, translator.runs.value[second]?.batchOwned)
+
+        runner.cancelNow()
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        assertNotEquals(
+            "his own run is not the batch's to cancel",
+            RunPhase.CANCELLED, translator.runs.value[second]?.phase,
+        )
+        gate.complete(Unit)
+        stages.hold = null
+        withTimeout(30_000) { translator.runs.first { it[second]?.phase == RunPhase.DONE } }
+    }
+
+    /**
      * A batch whose driver died on something no chapter describes leaves no chapter of it working or waiting.
      *
      * The record is written as stopped, and the chapter the driver was on may still have a run of its own: a row left

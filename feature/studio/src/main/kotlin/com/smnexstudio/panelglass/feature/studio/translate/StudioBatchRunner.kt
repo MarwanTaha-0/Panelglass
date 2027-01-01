@@ -963,7 +963,10 @@ class StudioBatchRunner @Inject constructor(
         // run slot when the batch was stopped kept saying "waiting its turn" with nothing left to give it one. The
         // chapter in progress is one of them, and the record below and the removal after it still happen when there is
         // none, because a cancel that leaves the record saying otherwise is worse than a no-op stop.
-        queue.items.map { it.chapterId }.filter { translator.runs.value[it] != null }.forEach { translator.cancel(it) }
+        // Only the runs this batch wrote. A chapter of it can also be running because he pressed it himself: the same
+        // chapter id is not the same run, and a stop he pressed on the batch is not a stop of his own chapter.
+        queue.items.map { it.chapterId }.filter { translator.runs.value[it]?.batchOwned == true }
+            .forEach { translator.cancel(it) }
         val stopped = queue.items.indices.fold(queue) { q, i ->
             when (q.items[i].status) {
                 // NEEDS_COPY belongs here with the other two: a batch the user stopped has nothing left to do, and a

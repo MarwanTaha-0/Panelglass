@@ -1864,7 +1864,10 @@ class StudioTranslator @Inject constructor(
         // be drawn over the page he said to leave alone. Read before anything is cut or sent, so his answer costs him no
         // call and no clean: cutting the crop cleans the canvas and writes the two halves of the export layer, and a join
         // that is already answered has nothing to clean for.
-        val answeredUnit = joinId != null && repo.seamRow(page.id, joinId)?.accepted == true
+        // Matched by the join, not by the id the box is written into: a re-read moves a box by a pixel or two, and his
+        // answer is about the join. Asked by id, the moved box read as a unit nobody had answered, so the run cut it,
+        // asked for it and lettered a line over the answer he gave.
+        val answeredUnit = joinId != null && work?.let { seamRowFor(page, nextPage, it.tight)?.accepted == true } == true
         // The element's own rows when the pass gave it an extent, the scan's strip slices otherwise.
         val crop = if (joinId == null || stored != null || answeredUnit) null
         else work?.let { canvasCrop(it, page, nextPage, place, seams) } ?: seams?.crops?.get(place)
@@ -2356,7 +2359,8 @@ class StudioTranslator @Inject constructor(
         val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
         // A unit he accepted is not carried either: nothing is owed across that join, and the page below would pay for a
         // line he has already said he does not want drawn.
-        if (repo.seamRow(page.id, id)?.accepted == true) return null
+        // By the join again, for the same reason: the id carries the box, and the box moves between reads.
+        if (seamRowFor(page, below, work.tight)?.accepted == true) return null
         return SeamCarry(place, page, below, id, work, crop, held = judgedInABalloon(place, seams))
     }
 

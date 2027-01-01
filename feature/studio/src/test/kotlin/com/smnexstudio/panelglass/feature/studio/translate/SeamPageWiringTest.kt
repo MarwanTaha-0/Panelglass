@@ -1238,6 +1238,49 @@ class SeamPageWiringTest {
     }
 
     /**
+     * A unit he accepted is still his answer when the reading moves its box.
+     *
+     * The row is filed under an id that carries the box, so asking for it by id asks about a box rather than about the
+     * join: two pixels of movement and the run read his answer as no answer, cut the unit, asked for it and lettered a
+     * line over the page he said to leave alone. The acceptance is looked up the way the stored line is - by the join.
+     */
+    @Test fun aUnitHeAcceptedIsStillHisAnswerWhenTheReadingMovesItsBox() = runBlocking<Unit> {
+        settings.setSeamsEnabled(true)
+        val pages = chapter(2, pictures = true)
+        val host = pages[0]
+        val below = pages[1]
+        val tight = IntRect(10, 10, 60, 40)
+        val id = unitId(host, tight)
+        val stages = SeamStages().apply { merges = tight }
+        val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
+        fun plan(box: IntRect) = seams(
+            host, below, box, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES,
+            plannedHosts = setOf(host.id),
+            plannedJoins = listOf(StudioTranslator.ChapterSeams.PlannedJoin(host.id, below.id, box)),
+        )
+
+        val first = plan(tight)
+        translator.readPage(host, config(), read = true, seams = first, place = 0)
+        translator.recordUnitNotAsked(pages, 0, host, config(), first)
+        assertEquals("the merge left the unit unfinished", 1, repo.unfinishedSeams(host.chapterId))
+        // His answer: leave that join alone.
+        repo.acceptSeam(repo.seamRow(host.id, id)!!.id)
+        assertEquals("and the chapter has nothing left to answer", 0, repo.unfinishedSeams(host.chapterId))
+        val lettered = SeamLayers(repo.files).read(host.file).size
+
+        // The run that follows reads the same join with its box two pixels over.
+        val second = plan(IntRect(12, 12, 62, 42))
+        translator.readPage(host, config(), read = true, seams = second, place = 0)
+        assertEquals(
+            "nothing is lettered across a join he accepted, whatever box the reading gives it",
+            lettered, SeamLayers(repo.files).read(host.file).size,
+        )
+        translator.recordUnitNotAsked(pages, 0, host, config(), second)
+        assertEquals("the moved box does not put an answered join back in the list", 0, repo.unfinishedSeams(host.chapterId))
+        assertTrue("so the chapter is still clear to be written", repo.chapterIsClear(host.chapterId))
+    }
+
+    /**
      * The unit's line is read from the page's own pixels, never from the canvas after it was cleaned.
      *
      * The crop the reader is handed and the crop a picture engine is sent are the same one, and it used to be cut from
