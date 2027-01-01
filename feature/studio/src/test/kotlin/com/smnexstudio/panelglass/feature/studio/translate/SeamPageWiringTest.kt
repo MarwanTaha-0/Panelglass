@@ -1252,18 +1252,22 @@ class SeamPageWiringTest {
         val tight = IntRect(10, 10, 60, 40)
         // A cleaner that paints the whole canvas one flat colour: the page's own pixels are black, so the pixel the
         // reader is handed says which of the two crops it came from.
-        val stages = SeamStages().apply { cleanPaints = 0xFFFFFFFF.toInt() }
+        val paint = 0xFFFFFFFF.toInt()
+        val stages = SeamStages().apply {
+            cleanPaints = paint
+            blindToPaint = paint
+        }
         val plan = seams(host, below, tight, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES)
         plan.recordExtent(0, SeamAmbiguity.Extent(IntRect(0, 260, 200, 300), IntRect(0, 0, 200, 40)))
 
-        translator(stages).translatePage(host, config(), emptyList(), seams = plan, place = 0, nextPage = below)
+        val result = translator(stages).translatePage(host, config(), emptyList(), seams = plan, place = 0, nextPage = below)
 
-        val seen = stages.readPixel
-        assertNotNull("the unit's line was read", seen)
-        assertNotEquals(
-            "the line is read from the page's own pixels, not from the cleaned canvas",
-            0xFFFFFFFF.toInt(), seen,
-        )
+        assertNotEquals("the reader was handed a picture, not the cleaner's flat colour", paint, stages.readPixel)
+        assertFalse("the unit is not refused for reading no letters", result.unitMissing)
+        val layer = SeamLayers(repo.files).read(host.file).singleOrNull()
+        assertNotNull("the unit's line was stored, so its text was read", layer)
+        assertEquals("and the line is the one the page carries", "EN:ごめん", layer!!.target)
+        assertEquals("with the text the page's own pixels gave the reader", "ごめん", layer.source)
     }
 
     /** The page's own call, with a seam riding on it when it carries one. */
@@ -1287,6 +1291,13 @@ class SeamPageWiringTest {
         var cleanPaints: Int? = null
         /** The pixel the reader was handed, at the corner of the box it was asked about. */
         var readPixel: Int? = null
+        /**
+         * A colour the reader cannot read: a picture painted flat with it answers no letters at all.
+         *
+         * The reader a real page goes through answers what is on the picture, so a crop cut from a canvas the cleaner
+         * painted flat reads as nothing - which is exactly what happened to every unit on a real chapter.
+         */
+        var blindToPaint: Int? = null
         val translatedTexts = mutableListOf<String>()
 
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
@@ -1332,10 +1343,10 @@ class SeamPageWiringTest {
 
         override suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind): TextRegion {
             reads++
-            readPixel = bitmap.getPixel(
-                rect.left.coerceIn(0, bitmap.width - 1), rect.top.coerceIn(0, bitmap.height - 1),
-            )
-            return TextRegion(bbox = rect, kind = kind, text = ocrText)
+            val pixel = bitmap.getPixel(rect.left.coerceIn(0, bitmap.width - 1), rect.top.coerceIn(0, bitmap.height - 1))
+            readPixel = pixel
+            val text = if (blindToPaint != null && pixel == blindToPaint) "" else ocrText
+            return TextRegion(bbox = rect, kind = kind, text = text)
         }
 
         override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>): Bitmap {

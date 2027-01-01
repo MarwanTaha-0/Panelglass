@@ -231,6 +231,11 @@ object SeamOwnership {
      * eight rows below it on the next, the balloon itself spans the join, and the ink that crossed is the balloon's
      * outline - which sits in the columns beside the lettering, not under it. Neither rule above answers it and the join
      * is still one line to letter.
+     *
+     * Lettering on one side only is not this case: that is a page's own balloon the edge ran into, and carrying it would
+     * put a canvas around a line that was never cut. Nor is the unit decided here. What this answers is whether the join
+     * is worth asking about; the balloon itself is the answer, and it is asked where the balloons are - the pass that
+     * reads both pages, which carries the join only when one container on each side reaches it with lettering inside.
      */
     private fun bothSides(lines: List<SeamTextLine>, seam: Int): OwnedLine? {
         val ends = lines.filter { it.rect.bottom < seam }

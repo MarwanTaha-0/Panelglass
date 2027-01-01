@@ -1446,6 +1446,13 @@ class StudioTranslator @Inject constructor(
          * this positionally keeps building it the way it always did.
          */
         val canvasCrops: MutableMap<Int, IntArray> = HashMap(),
+        /**
+         * The paper colour each of those canvases was lettered on, by the place of the page that hosts it.
+         *
+         * Sampled from the cleaned canvas, not from the crop: the crop is the page's own pixels - what the reader reads and
+         * what the engine is sent - and its border can be lettering, which is the one colour a fill must not be.
+         */
+        val canvasFills: MutableMap<Int, Int> = HashMap(),
     ) {
         val dropped = HashSet<Int>()
 
@@ -1809,40 +1816,45 @@ class StudioTranslator @Inject constructor(
         // The unit this page carries: its own id (the page's, the seam's box and the band it came from), so the reply
         // cannot be confused with one of the page's own items. The bitmap is the crop the scan cut, nothing re-read.
         val work = seams?.plan?.workFor(place)?.firstOrNull()
-        // The element's own rows when the pass gave it an extent, the scan's strip slices otherwise.
-        val crop = work?.let { canvasCrop(it, page, nextPage, place, seams) } ?: seams?.crops?.get(place)
         // The join carries a unit only when it separated something: a line with half of itself on each page, or a balloon
         // it cut with lettering on both sides. The answer was asked at the end of the read pass, where both pages' text is
         // in hand, and is read here: a boundary nothing answered keeps the behaviour it has today and the run says so in
         // its log. Art crossing a join belongs to its page, which is what this guard leaves it as.
         val crossingsAreArt = work != null && seams?.plan?.judgedCut(place) == false
-        val unit = work?.takeIf { crop != null && place !in (seams?.dropped ?: emptySet<Int>()) && !crossingsAreArt }
         // A unit the pass took out before building anything, for one of two reasons. A boundary with no crop is neither:
         // it is a unit that could not be cut, and it has its own row.
         // A merge and a verdict are two different answers: the detector gave the unit's box to a neighbouring region, or
         // the reader judged the crossing art and the page keeps it. Both leave nothing built here, and the count keeps
         // them apart because they mean different things about the page.
         val merged = place in (seams?.dropped ?: emptySet<Int>())
-        if (work != null && unit == null) {
-            when {
-                merged -> exposure.record(SeamExposure.Kind.MERGED, seamUnitId(page, work.tight), page.index)
-                crossingsAreArt -> exposure.record(SeamExposure.Kind.ART_REMOVED, seamUnitId(page, work.tight), page.index)
-            }
-        }
-        val unitId = unit?.let { seamUnitId(page, it.tight) }
+        // The join this page hosts, before anything is cut: its id is its two pages and its box, and both are known here.
+        val joinId = work?.takeIf { !merged && !crossingsAreArt }?.let { seamUnitId(page, it.tight) }
         // A unit this page already carries, in the language being read, is not read again: a retry of a page is a retry
         // of the page's own work, and a line already at the join is a line already answered.
         // The line this join already has, whatever box it was filed under: a re-read moves a box by a pixel or two, and a
         // unit answered at the old box is still answered at the new one.
-        val stored = unit?.let { work ->
+        val stored = work?.takeIf { joinId != null }?.let { it ->
             SeamLayers(repo.files).read(page.file).firstOrNull { layer ->
-                layer.tgt == cfg.tgt.code && sameJoin(boxOf(layer), work.tight)
+                layer.tgt == cfg.tgt.code && sameJoin(boxOf(layer), it.tight)
             }
         }
-        if (stored != null) exposure.record(SeamExposure.Kind.STORED, unitId.orEmpty(), page.index)
+        if (stored != null) exposure.record(SeamExposure.Kind.STORED, joinId.orEmpty(), page.index)
         // A unit he accepted as it is is his answer about that join: nothing is asked for it, and a line built here would
-        // be drawn over the page he said to leave alone. Read before anything is sent, so his answer costs him no call.
-        val answeredUnit = unitId != null && repo.seamRow(page.id, unitId)?.accepted == true
+        // be drawn over the page he said to leave alone. Read before anything is cut or sent, so his answer costs him no
+        // call and no clean: cutting the crop cleans the canvas and writes the two halves of the export layer, and a join
+        // that is already answered has nothing to clean for.
+        val answeredUnit = joinId != null && repo.seamRow(page.id, joinId)?.accepted == true
+        // The element's own rows when the pass gave it an extent, the scan's strip slices otherwise.
+        val crop = if (joinId == null || stored != null || answeredUnit) null
+        else work?.let { canvasCrop(it, page, nextPage, place, seams) } ?: seams?.crops?.get(place)
+        val unit = work?.takeIf { crop != null && joinId != null }
+        if (work != null && unit == null) {
+            when {
+                merged -> exposure.record(SeamExposure.Kind.MERGED, joinId.orEmpty(), page.index)
+                crossingsAreArt -> exposure.record(SeamExposure.Kind.ART_REMOVED, joinId.orEmpty(), page.index)
+            }
+        }
+        val unitId = if (unit != null) joinId else null
         var seamJob: SeamJob? = null
         var seamBitmap: Bitmap? = null
         // The paper colour the unit's line is lettered on, sampled from the crop's own border here, where the crop is
@@ -1864,7 +1876,9 @@ class StudioTranslator @Inject constructor(
         // so a retry can apply the same floor without a plan or a read pass.
         val held = judgedInABalloon(place, seams)
         if (unit != null && crop != null && stored == null && !answeredUnit) {
-            seamFill = fillColour(crop, unit.tight.width, unit.tight.height)
+            // The paper the line is lettered on, from the cleaned canvas where the lettering was inpainted away: the
+            // crop is the page's own pixels now, and a fill sampled from those can land on the very ink it replaces.
+            seamFill = seams?.canvasFills?.get(place) ?: fillColour(crop, unit.tight.width, unit.tight.height)
             // The crop is read once, for every engine, before the branch that decides how the unit travels: the floor
             // and the exposure count are the same policy whether the engine is sent a picture or the text the app read
             // for it. Read inside the branch, a picture engine would have had neither, and the policy would have
@@ -2217,6 +2231,10 @@ class StudioTranslator @Inject constructor(
         // The cleaned pixels are the two halves the export draws, and they are written above, where they belong.
         val cut = bandCrop(canvas.luminance(), work.band, work.tight)
         seams?.canvasCrops?.put(place, cut)
+        val cleanedCut = cleaned?.let { bandCrop(it.luminance(), work.band, work.tight) }
+        if (cleanedCut != null) {
+            seams?.canvasFills?.put(place, fillColour(cleanedCut, work.tight.width, work.tight.height))
+        }
         return cut
     }
 

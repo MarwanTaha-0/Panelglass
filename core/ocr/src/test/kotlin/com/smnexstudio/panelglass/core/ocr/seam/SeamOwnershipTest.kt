@@ -70,6 +70,24 @@ class SeamOwnershipTest {
         assertNotNull(marks.unit, "marks alone are the balloon's lettering, and the read pass decides: ${marks.reason}")
     }
 
+    /**
+     * Lettering on one side of the join only owns nothing, however many lines it is.
+     *
+     * The exception for a balloon whose lettering stops short of the row is a question about the join: text on each side
+     * of it, in the same columns. Read on one side alone it is a page's own balloon the edge ran into, and carrying it
+     * would put a canvas around a line that was never cut.
+     */
+    @Test
+    fun letteringOnOneSideOnlyOwnsNothing() {
+        val (above, below, candidate) = crossingSeam()
+        val result = SeamOwnership.decide(
+            candidate, above, below, own,
+            source(IntRect(85, 8, 125, 20), IntRect(85, 28, 125, 40)),
+        )
+        assertNull(result.unit, "two lines above the join and none below are not a join cut in two: ${result.reason}")
+        assertTrue(result.reason.startsWith("art:"), result.reason)
+    }
+
     @Test
     fun aLineAcrossTheSeamOwnsIt() {
         val (above, below, candidate) = crossingSeam()
