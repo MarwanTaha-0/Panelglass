@@ -203,6 +203,25 @@ class SeamUnitTest {
         assertEquals(0xFFFFFFFF.toInt(), fillColour(pixels, width, 5))
     }
 
+    /**
+     * The unit's fill is the balloon's own colour, not a grey of its luma.
+     *
+     * The fill is what the export draws under a line whose half was not cleaned, and the line's ink is picked against it:
+     * a dark balloon measured as a grey of its luma got dark lettering on a dark fill. The band here is the balloon
+     * Marwan pointed at - (56, 60, 107) - with one dark stroke through it.
+     */
+    @Test
+    fun theFillIsTheBalloonsOwnColourNotAGreyOfItsLuma() {
+        val width = 5
+        val darkBalloon = 0xFF383C6B.toInt()
+        val pixels = IntArray(25) { darkBalloon }
+        for (x in 0 until width) pixels[2 * width + x] = 0xFF101010.toInt()
+        val fill = fillColourInArgb(pixels, width, IntRect(0, 0, width, 5))
+        assertEquals(darkBalloon, fill, "the balloon's own colour")
+        // Its luma is 64, which the old measurement packed as 0xFF404040.
+        assertNotEquals("and not a grey of its luma", luminanceToArgb(intArrayOf(64))[0], fill)
+    }
+
     @Test
     fun aCropOfOnePixelIsItsOwnFill() {
         // The crop is luminance and the fill is the colour the export draws: opaque, the same grey. Passed through as it
