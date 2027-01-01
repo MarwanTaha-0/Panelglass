@@ -2355,12 +2355,14 @@ class StudioTranslator @Inject constructor(
         // next page would be a second copy of a line that was never split.
         if (seams.plan.judgedCut(place) == false) return null
         val work = seams.plan.workFor(place).firstOrNull() ?: return null
+        // A unit he accepted is not carried: nothing is owed across that join, and the page below would pay for a line he
+        // has already said he does not want drawn. Asked before the crop, not after it: cutting the crop cleans the
+        // canvas and writes the two halves of the export layer, so an answered join asked here would have been cut and
+        // cleaned for nothing - and the page it was cut from may be one this run could not read.
+        // By the join, because the id carries the box and the box moves between reads.
+        if (seamRowFor(page, below, work.tight)?.accepted == true) return null
         val crop = canvasCrop(work, page, below, place, seams) ?: seams.crops[place] ?: return null
         val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
-        // A unit he accepted is not carried either: nothing is owed across that join, and the page below would pay for a
-        // line he has already said he does not want drawn.
-        // By the join again, for the same reason: the id carries the box, and the box moves between reads.
-        if (seamRowFor(page, below, work.tight)?.accepted == true) return null
         return SeamCarry(place, page, below, id, work, crop, held = judgedInABalloon(place, seams))
     }
 
@@ -2374,7 +2376,7 @@ class StudioTranslator @Inject constructor(
      */
     private suspend fun dropCarriedUnit(c: SeamCarry) {
         runCatching {
-            if (!repo.forgetSeamUnit(c.hostPage.id, c.belowPage.id, c.unitId)) {
+            if (!repo.forgetSeamUnit(c.hostPage.id, c.belowPage.id, c.unitId, c.work.tight)) {
                 RunLog.add("seam: carried unit ${c.unitId} was accepted, so its row stays")
             }
             // The unit's refusal answers the failure the unit itself left on its host, and nothing else. A host page can

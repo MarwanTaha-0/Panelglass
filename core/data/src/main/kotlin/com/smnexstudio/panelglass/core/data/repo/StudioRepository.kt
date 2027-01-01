@@ -383,8 +383,17 @@ class StudioRepository @Inject constructor(
      * boundary - does not overrule it, and erasing the row and both halves of its layer would take a line out of the
      * export he had already looked at. Answers [false] when the unit was kept, so the run can say so.
      */
-    suspend fun forgetSeamUnit(hostPageId: Long, belowPageId: Long, unitId: String): Boolean {
+    suspend fun forgetSeamUnit(
+        hostPageId: Long, belowPageId: Long, unitId: String,
+        /**
+         * The box the unit is at now, when the caller has it: his acceptance is looked for by the join as well as by
+         * the id, because the id carries the box and a re-read moves it. Without it a unit he answered at a box the
+         * reader has since moved was deleted, row and both halves, by a pass that could not see the answer.
+         */
+        tight: IntRect? = null,
+    ): Boolean {
         if (seamDao.unit(hostPageId, unitId)?.accepted == true) return false
+        if (tight != null && seamRowForJoin(hostPageId, belowPageId, tight)?.accepted == true) return false
         val layers = SeamLayers(files)
         runCatching {
             dao.page(hostPageId)?.let { layers.remove(it.file, unitId) }
