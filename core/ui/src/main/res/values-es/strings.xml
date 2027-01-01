@@ -392,6 +392,8 @@
     <string name="studio_translating_progress">Traduciendo… página %1$d de %2$d</string>
     <string name="studio_run_cached">%1$d desde la caché</string>
     <string name="studio_waiting">Esperando a que termine otro capítulo…</string>
+    <string name="studio_starting">Iniciando…</string>
+    <string name="studio_queued">Esperando su turno…</string>
     <string name="studio_translated_count">%1$d/%2$d traducidas</string>
     <string name="studio_pages_failed">Páginas sin traducir: %1$d. Toca Continuar para intentarlo de nuevo.</string>
     <string name="studio_series_failed">Páginas sin terminar: %1$d</string>
@@ -838,6 +840,7 @@
     <string name="studio_seam_accepted">Aceptada tal cual</string>
     <string name="studio_seam_review_title">Empalme</string>
     <string name="studio_seam_gone">La unidad ya no está</string>
+    <string name="studio_seam_changed">Las páginas se leyeron de nuevo, así que este empalme cambió. Este es el par que pulsaste y la línea que aún tiene.</string>
     <string name="studio_seam_source">Original</string>
     <string name="studio_seam_target">Traducción</string>
     <string name="studio_seam_state">Estado</string>

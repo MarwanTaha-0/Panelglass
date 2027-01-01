@@ -385,6 +385,8 @@
     <string name="studio_translating_progress">Đang dịch… trang %1$d/%2$d</string>
     <string name="studio_run_cached">%1$d từ bộ nhớ đệm</string>
     <string name="studio_waiting">Đang chờ chương khác xong…</string>
+    <string name="studio_starting">Đang bắt đầu…</string>
+    <string name="studio_queued">Đang chờ lượt…</string>
     <string name="studio_translated_count">Đã dịch %1$d/%2$d</string>
     <string name="studio_pages_failed">Số trang chưa dịch: %1$d. Chạm Tiếp tục để thử lại.</string>
     <string name="studio_series_failed">Trang chưa hoàn tất: %1$d</string>
@@ -822,6 +824,7 @@
     <string name="studio_seam_accepted">Chấp nhận nguyên bản</string>
     <string name="studio_seam_review_title">Mối nối</string>
     <string name="studio_seam_gone">Đơn vị không còn nữa</string>
+    <string name="studio_seam_changed">Các trang đã được đọc lại nên mối nối này đã thay đổi. Đây là cặp trang bạn đã nhấn và dòng vẫn còn trong đó.</string>
     <string name="studio_seam_source">Gốc</string>
     <string name="studio_seam_target">Bản dịch</string>
     <string name="studio_seam_state">Trạng thái</string>

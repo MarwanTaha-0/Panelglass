@@ -385,6 +385,8 @@
     <string name="studio_translating_progress">Menerjemahkan… halaman %1$d dari %2$d</string>
     <string name="studio_run_cached">%1$d dari cache</string>
     <string name="studio_waiting">Menunggu bab lain selesai…</string>
+    <string name="studio_starting">Memulai…</string>
+    <string name="studio_queued">Menunggu gilirannya…</string>
     <string name="studio_translated_count">%1$d/%2$d diterjemahkan</string>
     <string name="studio_pages_failed">Halaman yang belum diterjemahkan: %1$d. Ketuk Lanjutkan untuk mencoba lagi.</string>
     <string name="studio_series_failed">Halaman belum selesai: %1$d</string>
@@ -822,6 +824,7 @@
     <string name="studio_seam_accepted">Diterima apa adanya</string>
     <string name="studio_seam_review_title">Sambungan</string>
     <string name="studio_seam_gone">Unit ini sudah tidak ada</string>
+    <string name="studio_seam_changed">Halaman dibaca ulang, jadi sambungan ini berubah. Ini pasangan yang kamu tekan dan baris yang masih ada di dalamnya.</string>
     <string name="studio_seam_source">Asli</string>
     <string name="studio_seam_target">Terjemahan</string>
     <string name="studio_seam_state">Status</string>

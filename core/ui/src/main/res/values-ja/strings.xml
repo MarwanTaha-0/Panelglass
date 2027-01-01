@@ -385,6 +385,8 @@
     <string name="studio_translating_progress">翻訳中… %1$d / %2$d ページ</string>
     <string name="studio_run_cached">%1$d 件はキャッシュから</string>
     <string name="studio_waiting">ほかの章が終わるのを待っています…</string>
+    <string name="studio_starting">開始しています…</string>
+    <string name="studio_queued">順番を待っています…</string>
     <string name="studio_translated_count">%1$d/%2$d 翻訳済み</string>
     <string name="studio_pages_failed">翻訳できなかったページ: %1$d。「続ける」をタップすると再試行します。</string>
     <string name="studio_series_failed">未完了のページ: %1$d</string>
@@ -822,6 +824,7 @@
     <string name="studio_seam_accepted">そのまま承認</string>
     <string name="studio_seam_review_title">継ぎ目</string>
     <string name="studio_seam_gone">この単位はありません</string>
+    <string name="studio_seam_changed">ページが読み直されたため、この継ぎ目は変わりました。これはあなたが押した組と、まだ残っている行です。</string>
     <string name="studio_seam_source">原文</string>
     <string name="studio_seam_target">翻訳</string>
     <string name="studio_seam_state">状態</string>

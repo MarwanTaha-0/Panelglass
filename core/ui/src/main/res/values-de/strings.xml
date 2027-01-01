@@ -392,6 +392,8 @@
     <string name="studio_translating_progress">Übersetzung… Seite %1$d von %2$d</string>
     <string name="studio_run_cached">%1$d aus dem Cache</string>
     <string name="studio_waiting">Warte, bis ein anderes Kapitel fertig ist…</string>
+    <string name="studio_starting">Startet…</string>
+    <string name="studio_queued">Wartet, bis es an der Reihe ist…</string>
     <string name="studio_translated_count">%1$d/%2$d übersetzt</string>
     <string name="studio_pages_failed">Nicht übersetzte Seiten: %1$d. Tippe auf Fortsetzen, um es erneut zu versuchen.</string>
     <string name="studio_series_failed">Nicht fertige Seiten: %1$d</string>
@@ -838,6 +840,7 @@
     <string name="studio_seam_accepted">So übernommen</string>
     <string name="studio_seam_review_title">Naht</string>
     <string name="studio_seam_gone">Die Einheit ist fort</string>
+    <string name="studio_seam_changed">Die Seiten wurden neu gelesen, deshalb hat sich diese Naht geändert. Das ist das Paar, das du angetippt hast, und die Zeile, die es noch hat.</string>
     <string name="studio_seam_source">Original</string>
     <string name="studio_seam_target">Übersetzung</string>
     <string name="studio_seam_state">Status</string>

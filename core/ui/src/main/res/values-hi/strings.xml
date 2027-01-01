@@ -392,6 +392,8 @@
     <string name="studio_translating_progress">अनुवाद हो रहा है… %2$d में से पेज %1$d</string>
     <string name="studio_run_cached">%1$d कैश से</string>
     <string name="studio_waiting">किसी दूसरे अध्याय के पूरा होने का इंतज़ार…</string>
+    <string name="studio_starting">शुरू हो रहा है…</string>
+    <string name="studio_queued">अपनी बारी का इंतज़ार…</string>
     <string name="studio_translated_count">%1$d/%2$d अनुवादित</string>
     <string name="studio_pages_failed">जिन पेजों का अनुवाद नहीं हुआ: %1$d। फिर से कोशिश करने के लिए जारी रखें दबाएँ।</string>
     <string name="studio_series_failed">अधूरे पेज: %1$d</string>
@@ -838,6 +840,7 @@
     <string name="studio_seam_accepted">जैसी है वैसी स्वीकार</string>
     <string name="studio_seam_review_title">जोड़</string>
     <string name="studio_seam_gone">यह इकाई अब नहीं है</string>
+    <string name="studio_seam_changed">पेज दोबारा पढ़े गए, इसलिए यह जोड़ बदल गया। यह वही जोड़ी है जिसे आपने दबाया था और यह वह पंक्ति है जो अब भी इसमें है।</string>
     <string name="studio_seam_source">मूल</string>
     <string name="studio_seam_target">अनुवाद</string>
     <string name="studio_seam_state">स्थिति</string>

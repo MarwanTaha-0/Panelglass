@@ -406,6 +406,8 @@
     <string name="studio_translating_progress">Перевод… страница %1$d из %2$d</string>
     <string name="studio_run_cached">%1$d из кэша</string>
     <string name="studio_waiting">Ожидание завершения другой главы…</string>
+    <string name="studio_starting">Запуск…</string>
+    <string name="studio_queued">Ждёт своей очереди…</string>
     <string name="studio_translated_count">Переведено %1$d/%2$d</string>
     <string name="studio_pages_failed">Непереведённых страниц: %1$d. Нажмите «Продолжить», чтобы попробовать снова.</string>
     <string name="studio_series_failed">Незавершённые страницы: %1$d</string>
@@ -870,6 +872,7 @@
     <string name="studio_seam_accepted">Принято как есть</string>
     <string name="studio_seam_review_title">Стык</string>
     <string name="studio_seam_gone">Единицы больше нет</string>
+    <string name="studio_seam_changed">Страницы прочитаны заново, поэтому этот стык изменился. Это пара, которую вы открыли, и строка, которая в ней ещё есть.</string>
     <string name="studio_seam_source">Оригинал</string>
     <string name="studio_seam_target">Перевод</string>
     <string name="studio_seam_state">Состояние</string>

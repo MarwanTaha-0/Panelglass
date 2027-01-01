@@ -385,6 +385,8 @@
     <string name="studio_translating_progress">正在翻譯… 第 %1$d/%2$d 頁</string>
     <string name="studio_run_cached">%1$d 來自快取</string>
     <string name="studio_waiting">正在等待其他章節完成…</string>
+    <string name="studio_starting">正在開始…</string>
+    <string name="studio_queued">正在排隊等待…</string>
     <string name="studio_translated_count">已翻譯 %1$d/%2$d</string>
     <string name="studio_pages_failed">未翻譯的頁面：%1$d。點「繼續」重試。</string>
     <string name="studio_series_failed">未完成的頁面：%1$d</string>
@@ -822,6 +824,7 @@
     <string name="studio_seam_accepted">已按原樣接受</string>
     <string name="studio_seam_review_title">接縫</string>
     <string name="studio_seam_gone">該單元已不存在</string>
+    <string name="studio_seam_changed">頁面被重新讀取了，所以這個接縫變了。這是你點的那一對頁面，以及它仍然帶有的那一行。</string>
     <string name="studio_seam_source">原文</string>
     <string name="studio_seam_target">譯文</string>
     <string name="studio_seam_state">狀態</string>

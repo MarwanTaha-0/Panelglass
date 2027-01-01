@@ -392,6 +392,8 @@
     <string name="studio_translating_progress">Traduzindo… página %1$d de %2$d</string>
     <string name="studio_run_cached">%1$d da cache</string>
     <string name="studio_waiting">Aguardando outro capítulo terminar…</string>
+    <string name="studio_starting">A iniciar…</string>
+    <string name="studio_queued">À espera da sua vez…</string>
     <string name="studio_translated_count">%1$d/%2$d traduzidas</string>
     <string name="studio_pages_failed">Páginas não traduzidas: %1$d. Toque em Continuar para tentar de novo.</string>
     <string name="studio_series_failed">Páginas por terminar: %1$d</string>
@@ -838,6 +840,7 @@
     <string name="studio_seam_accepted">Aceita como está</string>
     <string name="studio_seam_review_title">Junta</string>
     <string name="studio_seam_gone">A unidade já não existe</string>
+    <string name="studio_seam_changed">As páginas foram lidas de novo, por isso esta junta mudou. Este é o par que tocaste e a linha que ainda tem.</string>
     <string name="studio_seam_source">Original</string>
     <string name="studio_seam_target">Tradução</string>
     <string name="studio_seam_state">Estado</string>

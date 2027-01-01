@@ -385,6 +385,8 @@
     <string name="studio_translating_progress">กำลังแปล… หน้า %1$d จาก %2$d</string>
     <string name="studio_run_cached">%1$d จากแคช</string>
     <string name="studio_waiting">กำลังรอให้ตอนอื่นเสร็จ…</string>
+    <string name="studio_starting">กำลังเริ่ม…</string>
+    <string name="studio_queued">กำลังรอคิว…</string>
     <string name="studio_translated_count">แปลแล้ว %1$d/%2$d</string>
     <string name="studio_pages_failed">หน้าที่ยังไม่ได้แปล: %1$d แตะ ทำต่อ เพื่อลองอีกครั้ง</string>
     <string name="studio_series_failed">หน้าที่ไม่เสร็จ: %1$d</string>
@@ -822,6 +824,7 @@
     <string name="studio_seam_accepted">ยอมรับตามเดิม</string>
     <string name="studio_seam_review_title">รอยต่อ</string>
     <string name="studio_seam_gone">หน่วยนี้ไม่มีแล้ว</string>
+    <string name="studio_seam_changed">หน้าถูกอ่านใหม่ รอยต่อนี้จึงเปลี่ยนไป นี่คือคู่หน้าที่คุณกดและบรรทัดที่ยังอยู่ในนั้น</string>
     <string name="studio_seam_source">ต้นฉบับ</string>
     <string name="studio_seam_target">คำแปล</string>
     <string name="studio_seam_state">สถานะ</string>
