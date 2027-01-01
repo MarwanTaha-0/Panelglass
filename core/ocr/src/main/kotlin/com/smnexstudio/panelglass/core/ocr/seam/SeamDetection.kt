@@ -1184,17 +1184,19 @@ data class SeamCandidate(val above: SeamPage, val below: SeamPage, val verdict: 
 class SeamScanner(
     private val config: SeamConfig,
     private val lines: SeamLineMapper = SeamLineMapper.NONE,
-    private val read: (SeamPage, Boolean, Int) -> EdgeImage? = { page, fromBottom, rows ->
-        readEdge(page.file, fromBottom, rows)
-    },
     /**
      * One line per boundary this scan decided, filled as it goes.
      *
      * A boundary that carried nothing and a boundary that was never decided used to read the same from outside - both
      * were simply absent - and that is what made a switch that went nowhere look like a chapter with no seam in it. The
      * run writes these beside its own numbers, with the verdict and the reason the detector gave.
+     *
+     * Before [read], so the reader a caller hands in as a trailing lambda is still the last parameter it binds to.
      */
     private val boundaryLog: MutableList<String>? = null,
+    private val read: (SeamPage, Boolean, Int) -> EdgeImage? = { page, fromBottom, rows ->
+        readEdge(page.file, fromBottom, rows)
+    },
 ) {
     /**
      * Scans the boundaries of [pages] that [wanted] includes, by the place of the page above each one.
