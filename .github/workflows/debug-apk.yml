@@ -610,6 +610,7 @@ jobs:
                 --tests '*ChapterPagesEnglishScreenshotTest*' \
                 --tests '*SeamReviewScreenshotTest*' \
                 --tests '*SeamReviewEnglishScreenshotTest*' \
+                --tests '*SeamReviewIgnoredScreenshotTest*' \
                 --no-configuration-cache --stacktrace \
                 -Dorg.gradle.internal.repository.max.retries=10 \
                 -Dorg.gradle.internal.repository.initial.backoff=3000 > "$log" 2>&1 || drew=0
