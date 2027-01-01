@@ -2667,12 +2667,13 @@ class StudioBatchRunnerTest {
         val exporter = StudioExporter(repo, targets, FakeComposer { "page" }, settings, SaveDestination(targets), hold)
         val mangaId = repo.getChapter(chapter)!!.mangaId
         exporter.start(mangaId, listOf(chapter), null, ExportFormat.IMAGES, PageQuality.PNG)
+        // The export runs on its own coroutine, so the phase is read after it has settled rather than the moment start
+        // returns: read immediately, the refusal and the read raced, and the test went red on a run where the export had
+        // simply not answered yet.
+        val settled = withTimeout(10_000) { exporter.run.first { it?.phase != ExportPhase.RUNNING } }
 
-        assertEquals(
-            "the export is refused while the batch holds the chapter",
-            ExportPhase.FAILED, exporter.run.value?.phase,
-        )
-        assertEquals(ExportError.BATCH_RUNNING, exporter.run.value?.error)
+        assertEquals("the export is refused while the batch holds the chapter", ExportPhase.FAILED, settled?.phase)
+        assertEquals(ExportError.BATCH_RUNNING, settled?.error)
         store.release()
         gate.open.complete(Unit)
     }
