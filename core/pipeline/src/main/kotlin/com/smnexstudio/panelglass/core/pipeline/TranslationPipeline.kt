@@ -724,13 +724,15 @@ class TranslationPipeline @Inject constructor(
             // miss, so this can never hand the reader an empty page.
             // The page's own lines, and the unit's when this call carried one: kept together so the next run finds the
             // unit where it finds the page.
-            val unit = seam?.result?.takeIf { it.isCompleted }?.let { runCatching { it.getCompleted() }.getOrNull() }
+            val answered = seam?.result?.takeIf { job -> job.isCompleted }
+                ?.let { job -> runCatching { job.getCompleted() }.getOrNull() } as? Reading
+            val unitReading = answered?.takeIf { reading -> reading.text.isNotBlank() }
             val readings = work.mapIndexedNotNull { i, r ->
                 val text = texts[i]?.takeIf { it.isNotBlank() } ?: return@mapIndexedNotNull null
                 CachedReading(r.bbox, r.text, text)
             } + listOfNotNull(
-                (unit as? Reading)?.takeIf { it.text.isNotBlank() && unitRegion != null }?.let {
-                    CachedReading(unitRegion!!.bbox, it.source.orEmpty(), it.text)
+                unitReading?.let { reading ->
+                    unitRegion?.let { region -> CachedReading(region.bbox, reading.source.orEmpty(), reading.text) }
                 },
             )
             if (readings.isNotEmpty()) {
