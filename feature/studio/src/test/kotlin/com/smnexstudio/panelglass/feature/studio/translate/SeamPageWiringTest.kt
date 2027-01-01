@@ -280,7 +280,7 @@ class SeamPageWiringTest {
                 ovalOnArt(200, 300, cx = 120, cy = 0, rx = 60, ry = 60, balloon = darkBalloon, art = darkArt),
             ),
         )
-        val tight = IntRect(60, 2, 180, 38)
+        val tight = IntRect(70, 6, 170, 34)
         val stages = SeamStages()
         // The reader's own glyphs for the upper half, at the page's pixels: the cleaner masks what it is given, so the
         // unit's region has to carry them, not a box.
@@ -322,6 +322,36 @@ class SeamPageWiringTest {
         val fill = SeamLayers(repo.files).read(first.file).first { it.id == id }.fillColor
         val luma = (((fill shr 16) and 0xFF) * 299 + ((fill shr 8) and 0xFF) * 587 + (fill and 0xFF) * 114) / 1000
         assertTrue("the fill is the balloon's colour, not the art's: luma $luma", luma in 44..84)
+    }
+
+    /**
+     * (3) The reader is handed the unit's own pixels, in colour, not a grey of their luminance.
+     *
+     * A unit's line is read from its crop, and the crop used to be cut from the canvas's luminance: a dark balloon came
+     * to the reader as a grey of its luma - 0xFF404040 for the balloon Marwan pointed at - which is the same picture
+     * only on a page with no colour in it. The pixel the reader is handed at the crop's own first corner is the
+     * balloon's (56, 60, 107), and a picture engine is sent the same pixels.
+     */
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun theReaderIsHandedTheUnitsOwnPixels() = runBlocking<Unit> {
+        val darkBalloon = 0xFF383C6B.toInt()
+        val (first, second) = paintedChapter(
+            listOf(
+                ovalOnArt(200, 300, cx = 120, cy = 300, rx = 60, ry = 60, balloon = darkBalloon, art = 0xFF1A1A1A.toInt()),
+                ovalOnArt(200, 300, cx = 120, cy = 0, rx = 60, ry = 60, balloon = darkBalloon, art = 0xFF1A1A1A.toInt()),
+            ),
+        )
+        // A box whose own first corner is inside the balloon, so the pixel the reader is handed is the balloon's.
+        val tight = IntRect(70, 6, 170, 34)
+        val stages = SeamStages()
+
+        translator(stages).readPage(first, config(), read = true, seams = seamsWithExtent(first, second, tight), place = 0)
+
+        assertEquals(
+            "the reader saw the balloon's own pixels, not a grey of their luma",
+            darkBalloon, stages.readPixel,
+        )
     }
 
     /** A chapter whose pages are real pictures in their files: the canvas is cut from these pixels. */

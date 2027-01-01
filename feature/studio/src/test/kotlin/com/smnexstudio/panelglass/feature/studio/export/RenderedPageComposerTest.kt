@@ -285,6 +285,63 @@ class RenderedPageComposerTest {
         image.recycle()
     }
 
+    /**
+     * (7a) The unit's line is fitted to the balloon, the way a page's own line is, not to the box around it.
+     *
+     * A page's lettering is measured against the cleaned art, so the line stays inside the oval; the unit's was measured
+     * with no art at all, so its box was the whole polygon and a long line reached the rectangle's corners. The half
+     * here is mid-grey art with a white oval across it and a long line in it: no ink may land in the strip between the
+     * polygon's edge and the oval, and there is ink in the middle.
+     */
+    @Test fun aUnitsLineIsFittedToItsBalloonAndNotItsBox() = runBlocking<Unit> {
+        val (page, below) = pair(w = 940, h = 800)
+        val half = Bitmap.createBitmap(382, 40, Bitmap.Config.ARGB_8888)
+        for (y in 0 until 40) for (x in 0 until 382) {
+            val dx = (x - 191f) / 170f
+            val dy = (y - 20f) / 16f
+            half.setPixel(x, y, if (dx * dx + dy * dy <= 1f) 0xFFFFFFFF.toInt() else 0xFF808080.toInt())
+        }
+        val target = repo.files.file(SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE))
+        target.parentFile?.mkdirs()
+        target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        half.recycle()
+        repo.saveSeam(
+            page, below,
+            unit(Lang.EN).copy(
+                box = listOf(100, 0, 482, 40), bandWidth = 382, bandRows = 40, seamRow = 40, abovePageHeight = 800,
+                crop = listOf(100, 0, 482, 40), balloon = listOf(104, 478),
+                // A white balloon, so the line on it is dark and "ink" is a pixel this test can name.
+                fillColor = 0xFFFFFFFF.toInt(),
+                source = "THIS IS A LONG LINE OF LETTERING FOR ONE BALLOON",
+                target = "THIS IS A LONG LINE OF LETTERING FOR ONE BALLOON",
+                cleanFile = SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE),
+            ),
+        )
+
+        val bytes = written(page)
+        val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        val top = 800 - 40
+        fun ink(x: Int, y: Int): Boolean {
+            val c = image.getPixel(x, y)
+            val luma = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
+            return luma < 100
+        }
+        var inTheMargin = 0
+        var inTheBalloon = 0
+        for (y in top until 800) {
+            for (x in 100 until 482) {
+                if (!ink(x, y)) continue
+                // The oval's own columns at this row: outside them is the polygon's corner, which the line must not reach.
+                val dy = (y - top - 20f) / 16f
+                val reach = if (dy in -1f..1f) 170f * kotlin.math.sqrt(1f - dy * dy) else 0f
+                if (kotlin.math.abs(x - 291f) > reach) inTheMargin++ else inTheBalloon++
+            }
+        }
+        image.recycle()
+        assertEquals("no ink outside the balloon, in the corners of its own box", 0, inTheMargin)
+        assertTrue("and the line is lettered inside it ($inTheBalloon pixels)", inTheBalloon > 200)
+    }
+
     /** A line translated into another language is not the line this export asked for, so the page goes out as it is. */
     @Test fun aUnitForAnotherLanguageIsNotDrawn() = runBlocking<Unit> {
         val (page, below) = pair(w = 600, h = 800)
