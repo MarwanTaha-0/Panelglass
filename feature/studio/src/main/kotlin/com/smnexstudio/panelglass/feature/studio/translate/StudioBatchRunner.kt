@@ -965,7 +965,11 @@ class StudioBatchRunner @Inject constructor(
         // none, because a cancel that leaves the record saying otherwise is worse than a no-op stop.
         // Only the runs this batch wrote. A chapter of it can also be running because he pressed it himself: the same
         // chapter id is not the same run, and a stop he pressed on the batch is not a stop of his own chapter.
-        queue.items.map { it.chapterId }.filter { translator.runs.value[it]?.batchOwned == true }
+        // Only the runs this batch wrote, and only the ones still going: a chapter of it can also be running because he
+        // pressed it himself, and a row that already finished must not be rewritten as cancelled by a stop that came
+        // after it.
+        queue.items.map { it.chapterId }
+            .filter { translator.runs.value[it]?.let { row -> row.batchOwned && row.active } == true }
             .forEach { translator.cancel(it) }
         val stopped = queue.items.indices.fold(queue) { q, i ->
             when (q.items[i].status) {
