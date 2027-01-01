@@ -272,7 +272,7 @@ interface SeamDao {
           JOIN studio_page p ON p.id = s.hostPageId
           JOIN studio_page b ON b.id = s.belowPageId
           JOIN studio_chapter c ON c.id = p.chapterId
-        WHERE c.mangaId = :mangaId AND s.failed IS NOT NULL AND s.accepted = 0
+        WHERE c.mangaId = :mangaId AND s.failed IS NOT NULL AND s.accepted = 0 AND s.ignored = 0
         ORDER BY c.sortOrder, c.id, p.`index`, s.boxTop, s.boxLeft
         """,
     )

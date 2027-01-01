@@ -373,6 +373,27 @@ class SeamPageWiringTest {
     }
 
     /**
+     * A picture engine answers with the translation and no source, and the unit still knows the line it was written for.
+     *
+     * The engine is sent the crop and returns a translation; what it read is not part of its answer. The app read the
+     * same crop itself for the floor, so that reading is what the layer keeps - a unit stored with an empty source is a
+     * unit the review screen shows with a translation and nothing it came from.
+     */
+    @Test fun aPictureEnginesUnitKeepsTheLineTheAppRead() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val stages = SeamStages(answer = Reading(text = "sorry", source = null))
+
+        val answer = translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second)
+
+        assertEquals("the unit went as a picture", 1, stages.seamJobs)
+        val layer = SeamLayers(repo.files).read(first.file).single()
+        assertEquals("the source is the line the app read off the crop", "ごめん", layer.source)
+        assertEquals("and the translation is the engine's", "sorry", layer.target)
+        assertFalse("the unit is not an unfinished item", answer.unitMissing)
+    }
+
+    /**
      * A balloon carries its lettering from one letter: two characters inside one are still the unit's line.
      *
      * The floor that keeps a stray mark from being a unit is about a line no balloon holds, and it is applied where the

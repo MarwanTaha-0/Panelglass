@@ -1834,6 +1834,10 @@ class StudioTranslator @Inject constructor(
         // An engine that does not read pictures is sent the unit's line as text, read off the same crop by the app's own
         // OCR - the reader every bubble already goes through. The line then rides the page's own call as one more region.
         var unitText: String? = null
+        // The same line, kept whatever the engine is: a picture engine answers with the translation and no source, and a
+        // unit whose source is empty is a unit the review screen shows with a translation and nothing it was written for.
+        // The OCR reading is already here for every engine, so it is what the layer stores when the engine says nothing.
+        var unitSource: String? = null
         // A unit refused for carrying too short a line on art: the page keeps its box, and the run does not record the
         // unit as one that was asked and came back empty.
         var refusedShort = false
@@ -1849,6 +1853,7 @@ class StudioTranslator @Inject constructor(
             // for it. Read inside the branch, a picture engine would have had neither, and the policy would have
             // changed with the engine the chapter happened to use.
             val read = readUnitText(crop, unit, cfg)
+            unitSource = read
             val letters = read?.let { SeamAmbiguity.lettersIn(it) } ?: 0
             // The floor is the policy's own ladder, applied here because this is the pass that knows the balloons: a
             // balloon carries from one letter, lettering on the art needs four, and a crop with no letters at all carries
@@ -2093,7 +2098,9 @@ class StudioTranslator @Inject constructor(
                             bandRows = unit.band.rows,
                             seamRow = unit.band.seamRowInBand,
                             abovePageHeight = unit.band.abovePageHeight,
-                            source = reading.source.orEmpty(),
+                            // What the engine read, or the line the app read for it: a picture engine returns the
+                            // translation alone, and a layer with no source is a unit nobody can tell the line of.
+                            source = reading.source?.takeIf { it.isNotBlank() } ?: unitSource.orEmpty(),
                             target = reading.text,
                             fillColor = seamFill,
                             tgt = cfg.tgt.code,
