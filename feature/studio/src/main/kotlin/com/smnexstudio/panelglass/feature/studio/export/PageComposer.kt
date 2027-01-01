@@ -199,6 +199,15 @@ class RenderedPageComposer @Inject constructor(
                 // keeps the centred band its columns were measured in.
                 val cropLeft = layer.crop?.getOrNull(0)?.coerceIn(0, pageW - 1)
                 val bandLeft = cropLeft ?: bandLeftOn(pageW, bandWidth)
+                // One line per unit drawn, for the case a line lands on the wrong pixels: the column its band was
+                // placed at, and whether that column is the crop the layer carries or the page's middle, which is all a
+                // layer written before the crop has to go on. A unit drawn on the wrong columns and one lettered into
+                // the wrong box read the same in a screenshot, and this line is what tells them apart without guessing.
+                RunLog.add(
+                    "export: page ${page.index} unit ${layer.id} half ${layer.role.name.lowercase()} " +
+                        (if (cropLeft != null) "at its crop column $cropLeft" else "centred at $bandLeft") +
+                        " in a band ${bandWidth}x$bandRows",
+                )
                 // A column of the page as a column of the band this layer draws in: the crop's own zero on a cropped
                 // layer, and the column itself on the band that was cut centred.
                 fun intoBand(column: Int): Int = if (cropLeft != null) column - cropLeft else column
