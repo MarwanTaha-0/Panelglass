@@ -174,8 +174,15 @@ class StudioRepository @Inject constructor(
         hostPage: StudioPage, belowPage: StudioPage, layer: SeamLayer, now: Long = System.currentTimeMillis(),
     ) {
         val layers = SeamLayers(files)
-        layers.write(hostPage.file, layer)
-        layers.write(belowPage.file, layer.copy(role = SeamLayerRole.BELOW))
+        // Each page draws its own half of the unit, and a half the pass cleaned names its own PNG: the two are written
+        // where the canvas was cleaned, and a layer only points at one that is really there. A layer with no half - every
+        // layer from before the canvas, and a unit whose canvas could not be cleaned - keeps the flat fill it always had.
+        val hostClean = SeamLayers.cleanPathOf(hostPage.file, layer.id, SeamLayerRole.ABOVE)
+            .takeIf { files.file(it).isFile }
+        val belowClean = SeamLayers.cleanPathOf(belowPage.file, layer.id, SeamLayerRole.BELOW)
+            .takeIf { files.file(it).isFile }
+        layers.write(hostPage.file, layer.copy(cleanFile = hostClean ?: layer.cleanFile))
+        layers.write(belowPage.file, layer.copy(role = SeamLayerRole.BELOW, cleanFile = belowClean))
         val existing = seamDao.unit(hostPage.id, layer.id)
         val row = SeamRow(
             id = existing?.id ?: 0,
