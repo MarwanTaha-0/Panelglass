@@ -53,24 +53,46 @@ class SeamThumbTest {
     }
 
     /**
-     * A page wider than the band is cut at the column the band was cut at, not at the band's own zero.
+     * A page wider than the band: the picture is cut at the column the band was cut at, on the pixels.
      *
      * The band is the narrower page's columns, cut from the centre of both: band column 0 is page column
-     * (pageW - bandWidth)/2, which is 70 on a 940 page joined to an 800 one. The box here is band columns 300..500, so
-     * the crop is cut at 370..580 on the wide page and at 300..510 on the one that is the band - and read at the band's
-     * own zero on the wide page it came from seventy columns to the left of the element.
+     * (pageW - bandWidth)/2, which is 70 on a 940 page joined to an 800 one. The wide page carries a red stripe at its
+     * columns 370..379, which is band column 300 - the box's own first column - so a crop taken at the band's own zero
+     * would have the stripe seventy columns in and its first columns would be white.
      */
-    @Test fun aPageWiderThanTheBandIsCutAtTheColumnTheBandWasCutAt() {
+    @Test fun aPageWiderThanTheBandIsReadAtTheColumnTheBandWasCutAt() {
+        val above = File(root, "narrow.png")
+        val below = File(root, "wide.png")
+        for ((file, width) in listOf(above to 800, below to 940)) {
+            val bitmap = Bitmap.createBitmap(width, HEIGHT, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.WHITE)
+            if (file == below) canvas.drawRect(370f, 0f, 380f, HEIGHT.toFloat(), Paint().apply { color = Color.RED })
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
         val row = unit().copy(boxLeft = 300, boxTop = 15, boxRight = 500, boxBottom = 25, bandWidth = 800)
 
-        val box = SeamThumbs.cropBox(row, aboveWidth = 940, belowWidth = 800)
+        val crop = SeamThumbs.load(row, above, below, 800)
 
-        assertNotNull("the box is a box", box)
-        assertEquals("the crop on the 940 page starts seventy columns in", 360, box!!.above.left)
-        assertEquals("and is as wide as the box with its margin", 580, box.above.right)
-        assertEquals("the page that is the band starts at the band's own zero", 290, box.below.left)
-        assertEquals(510, box.below.right)
-        assertEquals("both halves are the same width", 220, box.width)
+        val what = "crop=${crop?.width}x${crop?.height} " +
+            "regionDecodes=${SeamThumbs.regionDecodes} wholePageDecodes=${SeamThumbs.wholePageDecodes} " +
+            "pageBelow=${File(root, "wide.png").length()}B"
+        assertNotNull("the picture is drawn: $what", crop)
+        // Both halves are drawn: an empty half is the picture the cell would show as a hole, and the reason this test
+        // exists is that it caught one.
+        var abovePainted = 0
+        var belowPainted = 0
+        for (y in 0 until 15) for (x in 0 until crop!!.width) if (crop.getPixel(x, y) != 0) abovePainted++
+        for (y in 15 until crop.height) for (x in 0 until crop.width) if (crop.getPixel(x, y) != 0) belowPainted++
+        assertTrue("the page above is drawn ($abovePainted pixels): $what", abovePainted > 0)
+        assertTrue("the page below is drawn ($belowPainted pixels): $what", belowPainted > 0)
+        assertEquals(
+            "the stripe at page column 370 is band column 300, ten columns into a crop that starts at the box less its margin: $what",
+            Color.RED, crop.getPixel(10, 17),
+        )
+        assertEquals("and the crop's first column is not the stripe: $what", Color.WHITE, crop.getPixel(0, 17))
+        crop.recycle()
     }
 
     private fun unit(seamRow: Int = 20, id: Long = 1) = SeamRow(
