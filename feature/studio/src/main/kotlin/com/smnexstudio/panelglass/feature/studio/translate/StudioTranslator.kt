@@ -2111,17 +2111,13 @@ class StudioTranslator @Inject constructor(
             )
             return null
         }
-        // The canvas is the page's width and the unit's band is the element's own columns: cut it to them here, before the
-        // crop and the split are expressed in a band it does not match.
-        val element = canvas.cropped(extent.above.left, extent.above.right)
         RunLog.add(
-            "seam: page ${work.unit.above.label} crop from canvas ${element.width}x${element.rows} " +
-                "seam=${element.seamRow}",
+            "seam: page ${work.unit.above.label} crop from canvas ${canvas.width}x${canvas.rows} seam=${canvas.seamRow}",
         )
         // The join's own balloon is cleaned on the canvas with the cleaner the pages already use - the same call, on one
         // bubble - and what the engine reads and the two halves are drawn from is the cleaned pixels, not the original
         // ones. No cleaner of its own: a unit that needed a different one would be a page that needs it too.
-        val cleaned = cleanCanvas(work, element)
+        val cleaned = cleanCanvas(work, canvas)
         // The two halves of the cleaned canvas, written beside their own page's unit: the export draws them instead of the
         // flat colour it used to fill the strip with, and they are cut at the join on finished pixels so the halves line up.
         if (cleaned != null) {
@@ -2130,7 +2126,7 @@ class StudioTranslator @Inject constructor(
             writeCleanHalf(host.file, unitId, SeamLayerRole.ABOVE, abovePatch)
             writeCleanHalf(below?.file, unitId, SeamLayerRole.BELOW, belowPatch)
         }
-        return bandCrop(if (cleaned != null) cleaned.luminance() else element.luminance(), work.band, work.tight)
+        return bandCrop(if (cleaned != null) cleaned.luminance() else canvas.luminance(), work.band, work.tight)
     }
 
     /**
@@ -2178,10 +2174,12 @@ class StudioTranslator @Inject constructor(
         fun mapped(box: IntRect, lower: Boolean): IntRect {
             val top = if (lower) box.top + extent.above.height else box.top - extent.above.top
             val bottom = if (lower) box.bottom + extent.above.height else box.bottom - extent.above.top
-            // The canvas starts at the element's own left column, so a box in page columns is shifted by it.
-            val left = (box.left - extent.above.left).coerceIn(0, canvas.width)
-            val right = (box.right - extent.above.left).coerceIn(left, canvas.width)
-            return IntRect(left, top.coerceIn(0, canvas.rows), right, bottom.coerceIn(0, canvas.rows))
+            return IntRect(
+                box.left.coerceIn(0, canvas.width),
+                top.coerceIn(0, canvas.rows),
+                box.right.coerceIn(0, canvas.width),
+                bottom.coerceIn(0, canvas.rows),
+            )
         }
         val textAbove = mapped(above.box, lower = false)
         val textBelow = mapped(below.box, lower = true)

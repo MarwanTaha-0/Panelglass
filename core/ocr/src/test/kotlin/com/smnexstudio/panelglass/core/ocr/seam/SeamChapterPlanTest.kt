@@ -27,6 +27,34 @@ class SeamChapterPlanTest {
 
     private fun unitOn(above: SeamPage, below: SeamPage, box: IntRect) = SeamUnit(above, below, box, SeamUnitSource.LINE_BOX)
 
+    /**
+     * The element's extent keeps the band as wide as the page and puts the unit's box on the element's own columns.
+     *
+     * A band narrower than the canvas is two different rectangles - the crop and the split compare them and throw on a
+     * real page - and a box at the band's left edge would letter and clean at the page's left edge instead of where the
+     * element is.
+     */
+    @Test
+    fun theExtentKeepsThePagesWidthAndMovesTheBox() {
+        val a = SeamPage(java.io.File("/tmp/a.png"), 940, 1733, "a")
+        val b = SeamPage(java.io.File("/tmp/b.png"), 940, 1733, "b")
+        val plan = planChapterSeams(
+            listOf(hit(a, b, unitOn(a, b, IntRect(300, 1, 660, 126)))),
+            { 0 },
+            stripRows = 64,
+            marginPx = 4,
+        )
+        plan.recordExtent(
+            0,
+            SeamAmbiguity.Extent(IntRect(300, 1600, 660, 1733), IntRect(300, 0, 660, 120)),
+        )
+        val work = plan.workFor(0).single()
+        assertEquals(940, work.band.width, "the band is the page's width")
+        assertEquals(253, work.band.rows, "and the element's rows end to end")
+        assertEquals(1733, work.band.abovePageHeight)
+        assertEquals(IntRect(300, 0, 660, 253), work.tight, "the box is the element's own columns")
+    }
+
     @Test
     fun thePageAboveCarriesTheUnitAndBothPagesGiveUpTheirHalf() {
         val a = page(1)

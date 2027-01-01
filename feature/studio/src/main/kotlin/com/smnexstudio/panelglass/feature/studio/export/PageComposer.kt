@@ -186,10 +186,11 @@ class RenderedPageComposer @Inject constructor(
                     layer.cleanFile?.let { path ->
                         val clean = runCatching { BitmapFactory.decodeFile(repo.files.file(path).path) }.getOrNull()
                         if (clean != null) {
-                            Canvas(band).drawBitmap(
-                                clean, Rect(0, 0, clean.width, clean.height),
-                                Rect(0, 0, pageW, rows.coerceAtMost(bandRows)), null,
-                            )
+                            // Its own size and its own place: the upper half's rows are the band's first and the lower
+                            // half's the band's last, which is where drawSeamStrip reads each of them from. Stretching it
+                            // to the band would hide a half that does not match, which is the one thing this has to show.
+                            val at = if (layer.role == SeamLayerRole.ABOVE) 0 else (bandRows - clean.height).coerceAtLeast(0)
+                            Canvas(band).drawBitmap(clean, left.toInt(), at, null)
                             clean.recycle()
                         }
                     }

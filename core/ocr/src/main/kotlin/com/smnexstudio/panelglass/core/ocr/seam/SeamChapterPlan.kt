@@ -114,15 +114,24 @@ class SeamChapterPlan(work: Map<Int, List<SeamPageWork>>, private val ignores: M
             } else {
                 // The unit's band becomes the element's own rows, and its box the whole of them: the crop, the layer and
                 // the split are all cut in the band, so a unit whose band is the canvas needs no other change anywhere.
+                // The band stays as wide as the page the canvas is read from - a canvas and a band of two different widths
+                // are two different rectangles, and every require() in the seam helpers compares them - and the unit's box
+                // is the element's own columns inside it. That box is also what the export places the strip by, so the
+                // lettering and the cleaned half land on the element's columns and not at the page's left edge.
                 unit.copy(
                     extent = extent,
                     band = SeamBandGeometry(
-                        width = extent.width,
+                        width = unit.band.width,
                         rows = extent.rows,
                         seamRowInBand = extent.above.height,
                         abovePageHeight = unit.band.abovePageHeight,
                     ),
-                    tight = IntRect(0, 0, extent.width, extent.rows),
+                    tight = IntRect(
+                        extent.above.left.coerceIn(0, unit.band.width - 1),
+                        0,
+                        extent.above.right.coerceIn(1, unit.band.width),
+                        extent.rows,
+                    ),
                 )
             }
         }

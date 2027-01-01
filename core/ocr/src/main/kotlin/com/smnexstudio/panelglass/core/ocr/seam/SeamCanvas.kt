@@ -36,23 +36,6 @@ class SeamCanvas(
     fun band(abovePageHeight: Int): SeamBandGeometry =
         SeamBandGeometry(width = width, rows = rows, seamRowInBand = seamRow, abovePageHeight = abovePageHeight)
 
-    /**
-     * The same rows, cut to the columns `left until right`.
-     *
-     * A canvas read from the pages is as wide as the page; the unit's band is the element's own columns. Everything the
-     * seam helpers cut - the crop, the split - is expressed in the band, so the canvas has to be the band before any of
-     * them sees it, or each of them is talking about a different rectangle.
-     */
-    fun cropped(left: Int, right: Int): SeamCanvas {
-        val l = left.coerceIn(0, width - 1)
-        val r = right.coerceIn(l + 1, width)
-        if (l == 0 && r == width) return this
-        val w = r - l
-        val out = IntArray(w * rows)
-        for (y in 0 until rows) System.arraycopy(pixels, y * width + l, out, y * w, w)
-        return SeamCanvas(w, rows, seamRow, out)
-    }
-
     /** The canvas as luminance, row-major: what the engine's crop and the seam detector read. */
     fun luminance(): IntArray = IntArray(pixels.size) { i -> lum(pixels[i]) }
 
