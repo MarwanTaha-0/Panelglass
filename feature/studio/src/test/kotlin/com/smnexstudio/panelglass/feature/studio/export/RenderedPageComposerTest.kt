@@ -210,6 +210,61 @@ class RenderedPageComposerTest {
     }
 
     /**
+     * Two pages of different widths: each half is drawn at the column the band was cut at on that page.
+     *
+     * The band is the narrower page's columns and it is centred in the wider one, so band column 0 is page column
+     * (pageW - bandWidth)/2 - 70 on a 940 page joined to an 800 one, and 0 on the 800 page itself. Drawn at the band's
+     * own zero on both, the wider page's half lands 70 columns left of where it was cut and the line no longer meets
+     * itself at the join. The half here is black with a red strip at its own first ten columns, and the box sits at band
+     * columns 300..500: the red is at 70..79 on the 940 page and at 0..9 on the 800 one.
+     */
+    @Test fun eachHalfIsDrawnAtTheColumnTheBandWasCutAt() = runBlocking<Unit> {
+        val above = page(w = 940, h = 1733, cleanScale = 1f)
+        val below = page(w = 800, h = 1700, cleanScale = 1f)
+        // The two pages the unit joins, as the plan saw them: 940 above, 800 below, so the band is 800 wide.
+        // The two halves first: a layer only points at a half that is really there, which is what saveSeam checks.
+        for (role in listOf(SeamLayerRole.ABOVE, SeamLayerRole.BELOW)) {
+            val half = Bitmap.createBitmap(800, 120, Bitmap.Config.ARGB_8888)
+            half.eraseColor(0xFF000000.toInt())
+            for (y in 0 until 120) for (x in 0 until 10) half.setPixel(x, y, 0xFFFF0000.toInt())
+            val file = if (role == SeamLayerRole.ABOVE) above else below
+            val target = repo.files.file(SeamLayers.cleanPathOf(file.file, "seam-widths", role))
+            target.parentFile?.mkdirs()
+            target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
+            half.recycle()
+        }
+        // One unit across both halves: 120 rows above the join and 120 below it, so each page draws one.
+        repo.saveSeam(
+            above, below,
+            unit(Lang.EN).copy(
+                box = listOf(300, 0, 500, 120), bandWidth = 800, bandRows = 240, seamRow = 120,
+                abovePageHeight = 1733,
+                cleanFile = SeamLayers.cleanPathOf(above.file, "seam-widths", SeamLayerRole.ABOVE),
+            ),
+        )
+
+        val bytes = written(above)
+        val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        val row = 1733 - 60
+        assertEquals(
+            "the half's first column is 70 columns into a 940 page", 0xFFFF0000.toInt(), image.getPixel(70, row),
+        )
+        assertNotEquals(
+            "and not at the band's own zero, where it would be 70 columns left of the cut",
+            0xFFFF0000.toInt(), image.getPixel(0, row),
+        )
+        image.recycle()
+
+        // The narrower page is the band: its half starts at its own first column, with nothing to shift.
+        val under = written(below)
+        val underImage = BitmapFactory.decodeByteArray(under, 0, under.size)
+        assertEquals(
+            "and the 800 page draws it at its own first column", 0xFFFF0000.toInt(), underImage.getPixel(0, 60),
+        )
+        underImage.recycle()
+    }
+
+    /**
      * A layer file with no row behind it is not a unit, and it is not drawn.
      *
      * A file can outlive its row: the partner page deleted, the row pruned, the unit accepted. Drawn anyway, the page

@@ -110,7 +110,7 @@ class RenderedPageComposer @Inject constructor(
                 renderer.draw(canvas, repo.bubbleList(page.id), tgt, scale, art = base)
                 val strips = seamStrips(fresh, base.width, base.height, tgt)
                 try {
-                    for (strip in strips) drawSeamStrip(canvas, strip, base.width, base.height)
+                    for (strip in strips) drawSeamStrip(canvas, strip, base.height)
                 } finally {
                     strips.forEach { it.bitmap.recycle() }
                 }
@@ -128,7 +128,13 @@ class RenderedPageComposer @Inject constructor(
     }
 
     /** One unit's band, lettered once: the rows above the seam and the rows below it come out of this one picture. */
-    private class SeamStrip(val above: Boolean, val rows: Int, val bitmap: Bitmap)
+    /**
+     * One page's half of a unit, lettered and cut: the rows it draws, the pixels, and the column they start at.
+     *
+     * [left] is where the band sits on this page - `(pageW - bandWidth)/2`, the rule the two pages were cut to their
+     * common columns by. The bitmap is band-wide, so the page's own pixels outside the band are not covered by it.
+     */
+    private class SeamStrip(val above: Boolean, val rows: Int, val bitmap: Bitmap, val left: Int)
 
     /**
      * The strips this page draws, lettered once each: the line a unit carries, set over the whole band and cut at the join.
@@ -170,15 +176,23 @@ class RenderedPageComposer @Inject constructor(
                 // The box is read before anything is allocated - a box that is not four numbers is not a unit to draw, and a
                 // bitmap made first would be left behind by the `continue` - and it is clipped to the band, so a box that
                 // reaches past it cannot letter outside the picture the rows come from.
-                val left = layer.box.getOrNull(0)?.coerceIn(0, pageW)?.toFloat() ?: continue
-                val right = (layer.box.getOrNull(2) ?: continue).coerceIn(left.toInt() + 1, pageW).toFloat()
+                // The band's own columns, which is what the box was measured in - and the band is never wider than the page.
+                val bandWidth = layer.bandWidth.coerceIn(1, pageW)
+                val left = layer.box.getOrNull(0)?.coerceIn(0, bandWidth)?.toFloat() ?: continue
+                val right = (layer.box.getOrNull(2) ?: continue).coerceIn(left.toInt() + 1, bandWidth).toFloat()
                 val top = (layer.box.getOrNull(1) ?: continue).coerceIn(0, bandRows - 1).toFloat()
                 val bottom = (layer.box.getOrNull(3) ?: continue).coerceIn(top.toInt() + 1, bandRows).toFloat()
                 // A fill written by a build that stored a luminance here is a colour with no alpha: the export would draw
                 // nothing under the line and the source lettering would stay visible through it. Packed where it is read, the
                 // layers written before the packing still draw their fill.
                 val fill = layer.fillColor.let { if (Color.alpha(it) == 0 && it != 0) luminanceToArgb(intArrayOf(it))[0] else it }
-                val band = Bitmap.createBitmap(pageW, bandRows, Bitmap.Config.ARGB_8888)
+                // The band is the narrower page's columns, and it sits centred in the page it is drawn on: band column 0
+                // is page column (pageW - bandWidth)/2, which is the rule SeamCanvas.join cut the two pages by. The bitmap
+                // is the band's own size, so everything in it is in band columns - the half at 0, the lettering at the
+                // box - and the page's pixels outside the band are not covered by a wider transparent strip.
+                val bandLeft = ((pageW - bandWidth) / 2).coerceAtLeast(0)
+                val band = Bitmap.createBitmap(bandWidth, bandRows, Bitmap.Config.ARGB_8888)
+                val strip = Canvas(band)
                 try {
                     // The half the pass cleaned, over the page's own pixels and under the lettering: the join's balloon is
                     // covered by the cleaner's own work rather than by a flat colour, and the two halves were cut at the
@@ -192,7 +206,7 @@ class RenderedPageComposer @Inject constructor(
                             // them from. Drawn at the unit's column it would be shifted right by that column and clipped at
                             // the page's edge, and stretched to the band it would hide a half that does not match.
                             val at = if (layer.role == SeamLayerRole.ABOVE) 0 else (bandRows - clean.height).coerceAtLeast(0)
-                            Canvas(band).drawBitmap(clean, 0f, at.toFloat(), null)
+                            strip.drawBitmap(clean, 0f, at.toFloat(), null)
                             clean.recycle()
                         }
                     }
@@ -210,8 +224,8 @@ class RenderedPageComposer @Inject constructor(
                         // fill covers it before the line is drawn, the way the cleaner covers a balloon.
                         style = BubbleStyle(fillColor = fill),
                     )
-                    renderer.draw(Canvas(band), listOf(bubble), tgt, 1f, art = null)
-                    out += SeamStrip(layer.role == SeamLayerRole.ABOVE, rows.coerceAtMost(bandRows), band)
+                    renderer.draw(strip, listOf(bubble), tgt, 1f, art = null)
+                    out += SeamStrip(layer.role == SeamLayerRole.ABOVE, rows.coerceAtMost(bandRows), band, bandLeft)
                 } catch (e: Exception) {
                     band.recycle()
                     throw e
@@ -227,13 +241,14 @@ class RenderedPageComposer @Inject constructor(
     }
 
     /** One strip's own rows, set on the page's own edge: the top of it for the page above, the bottom for the page below. */
-    private fun drawSeamStrip(canvas: Canvas, strip: SeamStrip, pageW: Int, pageH: Int) {
+    private fun drawSeamStrip(canvas: Canvas, strip: SeamStrip, pageH: Int) {
         val srcTop = if (strip.above) 0 else (strip.bitmap.height - strip.rows).coerceAtLeast(0)
         val dstTop = if (strip.above) (pageH - strip.rows).coerceAtLeast(0) else 0
+        val width = strip.bitmap.width
         canvas.drawBitmap(
             strip.bitmap,
-            Rect(0, srcTop, pageW, (srcTop + strip.rows).coerceAtMost(strip.bitmap.height)),
-            Rect(0, dstTop, pageW, (dstTop + strip.rows).coerceAtMost(pageH)),
+            Rect(0, srcTop, width, (srcTop + strip.rows).coerceAtMost(strip.bitmap.height)),
+            Rect(strip.left, dstTop, strip.left + width, (dstTop + strip.rows).coerceAtMost(pageH)),
             null,
         )
     }
@@ -344,7 +359,7 @@ class RenderedPageComposer @Inject constructor(
                     if (strips.isNotEmpty()) {
                         canvas.save()
                         canvas.translate(0f, -top.toFloat())
-                        for (strip in strips) drawSeamStrip(canvas, strip, pageW, pageH)
+                        for (strip in strips) drawSeamStrip(canvas, strip, pageH)
                         canvas.restore()
                     }
                     if (accepted && top + height >= pageH) drawAcceptedMark(canvas, pageW)
