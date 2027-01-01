@@ -919,6 +919,7 @@
     <string name="studio_seam_accepted">مقبولة كما هي</string>
     <string name="studio_seam_review_title">خط الوصل</string>
     <string name="studio_seam_gone">الوحدة مش موجودة</string>
+    <string name="studio_seam_changed">الصفحات اتقرأت تاني فالوصلة دي اتغيّرت. دي الصفحتين اللي ضغطت عليها والسطر اللي لسه فيها.</string>
     <string name="studio_seam_source">الأصل</string>
     <string name="studio_seam_target">الترجمة</string>
     <string name="studio_seam_state">الحالة</string>

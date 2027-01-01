@@ -11,6 +11,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.unit.LayoutDirection
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.model.SeamRow
@@ -25,6 +26,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
+import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
  * The unit's own screen as it draws: the two pictures, the two lines, the pair it joins, and its state.
@@ -53,6 +55,38 @@ class SeamReviewScreenshotTest {
         }
         compose.waitForIdle()
         SeamReviewFixture.save("seam-review-ar", compose.activity.window.decorView)
+    }
+
+    /**
+     * A unit whose row is gone: the screen says the pages were read again, names the pair he pressed, and does not say
+     * the unit was never there.
+     *
+     * This is what a re-read that pruned the row leaves behind. Before, the screen had nothing but the id, so the lookup
+     * came back empty and the whole screen was one line saying the unit was not found.
+     */
+    @Test
+    fun theUnitScreenOfAChangedUnit() {
+        val pages = SeamReviewFixture.pages()
+        val state = SeamReview(
+            unit = null, above = pages[0], below = pages[1], source = "What are you doing here?",
+            changed = true, loaded = true,
+        )
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color.White)) {
+                        SeamReviewContent(state, onBack = {})
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        SeamReviewFixture.save("seam-review-changed-ar", compose.activity.window.decorView)
+
+        val activity = compose.activity
+        compose.onNodeWithText(activity.getString(UiR.string.studio_seam_changed)).assertExists()
+        compose.onNodeWithText(activity.getString(UiR.string.studio_seam_between, "2", "3")).assertExists()
+        compose.onNodeWithText(activity.getString(UiR.string.studio_seam_gone)).assertDoesNotExist()
     }
 }
 

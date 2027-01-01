@@ -909,6 +909,7 @@
     <string name="studio_seam_accepted">Accepted as it is</string>
     <string name="studio_seam_review_title">Seam</string>
     <string name="studio_seam_gone">The unit is gone</string>
+    <string name="studio_seam_changed">The pages were read again, so this join changed. This is the pair you pressed and the line it still has.</string>
     <string name="studio_seam_source">Original</string>
     <string name="studio_seam_target">Translation</string>
     <string name="studio_seam_state">State</string>

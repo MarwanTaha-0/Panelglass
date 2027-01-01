@@ -408,7 +408,7 @@ fun ChapterScreen(
     onOpenSettings: (keyFor: EngineId?) -> Unit,
     /** The review editor at a page (0-based). */
     onReview: (chapterId: Long, pageIndex: Int) -> Unit,
-    onOpenSeam: (chapterId: Long, unitId: String) -> Unit = { _, _ -> },
+    onOpenSeam: (chapterId: Long, unitId: String, hostPageId: Long, belowPageId: Long) -> Unit = { _, _, _, _ -> },
     /** The export flow with this chapter ticked. */
     onExport: (mangaId: Long, chapterId: Long) -> Unit,
     vm: ChapterViewModel = hiltViewModel(),
@@ -569,7 +569,7 @@ fun ChapterScreen(
                         // A press opens the unit on its own light screen - its crop, both lines, its state and its two
                         // answers - and nothing at all while he is selecting pages: a unit is not one of them, and it is
                         // not dragged either.
-                        onClick = { if (sel == null) onOpenSeam(c.id, entry.unitId) },
+                        onClick = { if (sel == null) onOpenSeam(c.id, entry.unitId, entry.hostPageId, entry.belowPageId) },
                         aboveFile = pages.firstOrNull { it.id == entry.hostPageId }?.let { vm.file(it.file) },
                         belowFile = pages.firstOrNull { it.id == entry.belowPageId }?.let { vm.file(it.file) },
                         onRetry = { vm.retryUnit(entry) }.takeIf { sel == null },

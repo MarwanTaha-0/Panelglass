@@ -73,6 +73,8 @@ import com.smnexstudio.panelglass.feature.browser.PrivateWipePending
 import com.smnexstudio.panelglass.feature.library.LibraryScreen
 import com.smnexstudio.panelglass.feature.settings.SettingsScreen
 import com.smnexstudio.panelglass.feature.studio.ChapterScreen
+import com.smnexstudio.panelglass.feature.studio.SEAM_BELOW_ARG
+import com.smnexstudio.panelglass.feature.studio.SEAM_HOST_ARG
 import com.smnexstudio.panelglass.feature.studio.SEAM_UNIT_ARG
 import com.smnexstudio.panelglass.feature.studio.translate.BatchResumeDialog
 import com.smnexstudio.panelglass.feature.studio.translate.ChapterResumeDialog
@@ -452,7 +454,8 @@ internal object Routes {
     const val STUDIO_IMPORT = "studio/import?source={source}&manga={manga}&chapter={chapter}"
     const val STUDIO_REVIEW = "studio/review/{chapterId}?page={page}"
     /** One seam unit on its own screen; `unit` is the unit id, which is what the row and its layer are keyed by. */
-    const val STUDIO_SEAM = "studio/seam/{chapterId}?$SEAM_UNIT_ARG={$SEAM_UNIT_ARG}"
+    const val STUDIO_SEAM =
+        "studio/seam/{chapterId}?$SEAM_UNIT_ARG={$SEAM_UNIT_ARG}&$SEAM_HOST_ARG={$SEAM_HOST_ARG}&$SEAM_BELOW_ARG={$SEAM_BELOW_ARG}"
     const val STUDIO_FONTS = "studio/fonts"
 
     /** The trash: what a delete removed, with restore and permanent delete. */
@@ -464,7 +467,13 @@ internal object Routes {
     fun studioExport(mangaId: Long, chapterId: Long? = null) = "studio/export/$mangaId" + (chapterId?.let { "?chapter=$it" } ?: "")
     fun studioManga(id: Long) = "studio/manga/$id"
     fun studioReview(chapterId: Long, page: Int) = "studio/review/$chapterId?page=$page"
-    fun studioSeam(chapterId: Long, unitId: String) = "studio/seam/$chapterId?$SEAM_UNIT_ARG=" + Uri.encode(unitId)
+    /**
+     * The unit's own screen, carrying the pair it joins as well as its id: the list that pressed it already knew the two
+     * pages, and the screen must not have to find the unit again to know which pair it is looking at.
+     */
+    fun studioSeam(chapterId: Long, unitId: String, hostPageId: Long, belowPageId: Long) =
+        "studio/seam/$chapterId?$SEAM_UNIT_ARG=" + Uri.encode(unitId) +
+            "&$SEAM_HOST_ARG=$hostPageId&$SEAM_BELOW_ARG=$belowPageId"
     fun studioChapter(id: Long) = "studio/chapter/$id"
     fun studioImport(source: ImportSource, mangaId: Long? = null, chapterId: Long? = null) =
         "studio/import?source=${source.name}" + (mangaId?.let { "&manga=$it" } ?: "") + (chapterId?.let { "&chapter=$it" } ?: "")
@@ -677,7 +686,9 @@ private fun PanelglassMain(
                             onBack = { nav.popBackStack() },
                             onAddImages = { nav.open(Routes.studioImport(ImportSource.IMAGES, chapterId = it)) },
                             onReview = { chapterId, page -> nav.open(Routes.studioReview(chapterId, page)) },
-                            onOpenSeam = { chapterId, unitId -> nav.open(Routes.studioSeam(chapterId, unitId)) },
+                            onOpenSeam = { chapterId, unitId, hostPageId, belowPageId ->
+                                nav.open(Routes.studioSeam(chapterId, unitId, hostPageId, belowPageId))
+                            },
                             onExport = { mangaId, chapterId -> nav.open(Routes.studioExport(mangaId, chapterId)) },
                             onOpenSettings = { engine -> nav.navigate(Routes.settings(engine?.name)) },
                         )

@@ -75,6 +75,16 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 const val SEAM_UNIT_ARG = "unit"
 
 /**
+ * The two pages the join sits between, carried in the route beside its id.
+ *
+ * The list that draws the unit already knows them, and the screen must not go looking for the unit to find out which
+ * pages it joins: a unit whose row was pruned by a re-read is still a pair of pages he pressed, and the screen shows
+ * that pair rather than nothing.
+ */
+const val SEAM_HOST_ARG = "host"
+const val SEAM_BELOW_ARG = "below"
+
+/**
  * What the review screen shows about one seam unit: the two pages it joins, the row that holds its state, the line it
  * carries, and the two pictures - the pages as they are, and the pages as the export writes them.
  */
@@ -87,8 +97,39 @@ data class SeamReview(
     val before: Bitmap? = null,
     val after: Bitmap? = null,
     val composing: Boolean = false,
+    /**
+     * The unit changed under the screen: the row it was opened with is not in the chapter any more, because a run read
+     * the pages again. What is drawn is the pair the list named and the line the file still holds, with the screen
+     * saying so - never "not found".
+     */
+    val changed: Boolean = false,
     val loaded: Boolean = false,
 )
+
+/**
+ * What the screen shows before any picture is drawn: the unit the list pressed, or the honest state it is in when the
+ * row is gone.
+ *
+ * The pair comes from the route, not from a search by the unit's id: the list that drew the row knew which pages it
+ * joined, and a re-read that pruned the row leaves those pages exactly where they were. When the row is still there it
+ * is the row, as it is now; when it is not, the screen says the unit changed instead of saying it was never there.
+ */
+internal suspend fun seamReviewOf(
+    repo: StudioRepository, chapterId: Long, hostPageId: Long, belowPageId: Long, unitId: String,
+): SeamReview {
+    val row = runCatching { repo.seamRow(hostPageId, unitId) }.getOrNull()
+    val above = runCatching { repo.getPage(row?.hostPageId ?: hostPageId) }.getOrNull()
+    val below = runCatching { repo.getPage(row?.belowPageId ?: belowPageId) }.getOrNull()
+    // The line lives beside the host page, in the language it was written for: what the export draws, or nothing.
+    val layer = above?.let { page ->
+        runCatching { SeamLayers(repo.files).read(page.file).firstOrNull { it.id == unitId } }.getOrNull()
+    }
+    return SeamReview(
+        unit = row, above = above, below = below,
+        source = layer?.source ?: row?.sourceText.orEmpty(), target = layer?.target.orEmpty(),
+        changed = row == null, loaded = true,
+    )
+}
 
 /**
  * One unit, on its own screen.
@@ -108,24 +149,18 @@ class SeamReviewViewModel @Inject constructor(
 ) : ViewModel() {
     private val chapterId: Long = handle.get<String>("chapterId")?.toLongOrNull() ?: 0L
     private val unitId: String = handle.get<String>(SEAM_UNIT_ARG).orEmpty()
+    private val hostPageId: Long = handle.get<String>(SEAM_HOST_ARG)?.toLongOrNull() ?: 0L
+    private val belowPageId: Long = handle.get<String>(SEAM_BELOW_ARG)?.toLongOrNull() ?: 0L
 
     private val _state = MutableStateFlow(SeamReview())
     val state: StateFlow<SeamReview> = _state
 
     init {
         viewModelScope.launch {
-            val row = runCatching { repo.seamsOf(chapterId).firstOrNull { it.unitId == unitId } }.getOrNull()
-            val above = row?.let { repo.getPage(it.hostPageId) }
-            val below = row?.let { repo.getPage(it.belowPageId) }
-            // The line lives beside the host page, in the language it was written for: what the export draws, or nothing.
-            val layer = above?.let { page ->
-                runCatching { SeamLayers(repo.files).read(page.file).firstOrNull { it.id == unitId } }.getOrNull()
-            }
-            _state.value = SeamReview(
-                unit = row, above = above, below = below,
-                source = layer?.source ?: row?.sourceText.orEmpty(), target = layer?.target.orEmpty(), loaded = true,
-            )
-            if (row != null) pictures(row, above, below)
+            val review = seamReviewOf(repo, chapterId, hostPageId, belowPageId, unitId)
+            _state.value = review
+            val row = review.unit
+            if (row != null) pictures(row, review.above, review.below)
         }
     }
 
@@ -239,6 +274,38 @@ fun SeamReviewScreen(onBack: () -> Unit, vm: SeamReviewViewModel = hiltViewModel
 }
 
 /**
+ * A unit whose row is gone: the pair it joined, the line the file still holds, and the one honest sentence about it.
+ *
+ * There is nothing to answer here - the row that carried its state is not in the chapter any more - so the two answers
+ * are not drawn at all rather than drawn dead.
+ */
+@Composable
+private fun ChangedUnit(state: SeamReview) {
+    Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Text(
+            stringResource(UiR.string.studio_seam_changed), fontSize = 13.sp, color = Tokens.Ink,
+            fontFamily = Jakarta, fontWeight = FontWeight.W600,
+        )
+        if (state.above != null || state.below != null) {
+            Text(
+                stringResource(
+                    UiR.string.studio_seam_between,
+                    ((state.above?.index ?: 0) + 1).toString(),
+                    ((state.below?.index ?: 0) + 1).toString(),
+                ),
+                fontSize = 13.sp, color = Tokens.InkSoft,
+            )
+        } else {
+            // Neither page is in the chapter any more: there is no pair left to name.
+            Text(stringResource(UiR.string.studio_seam_gone), fontSize = 13.sp, color = Tokens.InkSoft)
+        }
+        if (state.source.isNotBlank()) {
+            Text(state.source, fontSize = 14.sp, color = Tokens.Ink)
+        }
+    }
+}
+
+/**
  * The screen without its model: the unit, the two pictures and the two answers, drawn from [state] alone.
  *
  * Kept apart from the model so the same drawing can be captured and looked at, which is the only way a picture that is
@@ -272,10 +339,9 @@ internal fun SeamReviewContent(
         }
         val unit = state.unit
         if (unit == null) {
-            Text(
-                stringResource(UiR.string.studio_seam_gone), fontSize = 13.sp, color = Tokens.InkSoft,
-                modifier = Modifier.padding(16.dp),
-            )
+            // The row the list pressed is gone - a run read the pages again - so the screen shows the pair he pressed and
+            // says what happened, rather than a screen that says the unit was never there.
+            ChangedUnit(state)
             return@Column
         }
         // The two pictures as a choice rather than as two half-width pictures: the join is one element, and what changes
