@@ -188,6 +188,41 @@ class SeamChapterRunTest {
     }
 
     /**
+     * A unit answered on its own is saved as the layer a pass saves: its crop, its balloon, and its cleaned half.
+     *
+     * This is the press that put a strip on his page: a retry that stored only a line left the export to place the band
+     * at the page's middle and to letter over the source text, because neither the columns the canvas was cut at nor the
+     * cleaned half were in the layer. Both are read off the chapter's own plan, rebuilt from the pages the chapter still
+     * holds, and the half written for the export is the crop's own width - the balloon's 534 columns and the cleaner's
+     * margin either side - not the page's 940.
+     */
+    @Test fun aUnitAnsweredOnItsOwnIsSavedAsTheLayerAPassSaves() = runBlocking<Unit> {
+        val pages = cutChapter()
+        val host = pages[0]
+        val translator = StudioTranslator(repo, CutStages(), Loader, WorkingResolver, settings)
+        // The pass that leaves the unit without a line: the state his press on the unit's row answers.
+        translator.run(host.chapterId)
+        translator.run(host.chapterId, sheetSeams = true)
+        val row = repo.seamRows(host.id).firstOrNull() ?: error("the pass left no unit on the page that hosts it")
+        assertTrue(
+            "the unit has no line yet",
+            SeamLayers(repo.files).read(host.file).none { it.target.isNotBlank() },
+        )
+
+        RunLog.clear()
+        assertTrue("his press answered the unit: ${RunLog.snapshot()}", translator.retryUnit(host.id, row.unitId))
+
+        val layer = SeamLayers(repo.files).read(host.file).single { it.id == row.unitId }
+        val crop = layer.crop
+        assertNotNull("the layer keeps the columns its canvas was cut at", crop)
+        assertNotNull("and the balloon its line is lettered inside", layer.balloon)
+        assertNotNull("and the cleaned half the export draws over the source lettering", layer.cleanFile)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(repo.files.file(layer.cleanFile!!).path, bounds)
+        assertEquals("the half is the crop's own width, not the page's", crop!![2] - crop[0], bounds.outWidth)
+    }
+
+    /**
      * One chapter, one order: the pages are read, the units are planned, their lettering is read, they are translated,
      * cleaned, and only then is the page exported.
      *

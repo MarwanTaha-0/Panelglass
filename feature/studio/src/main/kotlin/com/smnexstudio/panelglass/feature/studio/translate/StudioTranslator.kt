@@ -2461,7 +2461,19 @@ class StudioTranslator @Inject constructor(
     internal suspend fun cleanSeamUnit(page: StudioPage, below: StudioPage?, place: Int, seams: ChapterSeams?): Boolean {
         if (seams == null || place < 0) return false
         val work = seams.plan.workFor(place).firstOrNull() ?: return false
-        val unitId = seamUnitId(page, work.tight)
+        return cleanSeamWork(page, below, work, seamUnitId(page, work.tight))
+    }
+
+    /**
+     * One unit's canvas cleaned and its two halves written, under the id its layer is stored as.
+     *
+     * The work and the id are the caller's. The pass names the unit its own plan built; a retry names the row he answered
+     * - the layer it has just saved - with the work that layer's box matched in the plan it rebuilt. A page can host more
+     * than one unit, so cleaning the page's first unit for a press on the second writes a half over a balloon nobody
+     * asked about, and cleaning under the plan's own id for a row filed under another leaves the retry's layer with no
+     * half at all - the unit drawn as a strip again.
+     */
+    private suspend fun cleanSeamWork(page: StudioPage, below: StudioPage?, work: SeamPageWork, unitId: String): Boolean {
         val layer = SeamLayers(repo.files).read(page.file).firstOrNull { it.id == unitId } ?: return false
         // A unit with no line is not drawn, so there is nothing to clean for it: its balloon stays exactly as the pages
         // drew it, and a half written anyway would cover it with pixels that have nothing in them.
@@ -2735,7 +2747,7 @@ class StudioTranslator @Inject constructor(
             ))
             // The canvas is cleaned here, in the same press: the halves are what the export draws over the source, and a
             // retry that only stored a line left the original lettering on the page under it.
-            if (!cleanSeamUnit(host, below, place, seams)) {
+            if (!cleanSeamWork(host, below, work, unitId)) {
                 RunLog.add("seam: the unit of page ${host.index} has a line but its canvas could not be cleaned")
             }
             repo.clearSeamFailure(hostPageId, unitId)
