@@ -92,7 +92,8 @@ class SeamReviewStateTest {
      */
     @Test fun aUnitWhoseRowWasPrunedOpensOnThePairAndTheLine() = runBlocking {
         val (chapterId, host, below) = chapterWithAUnit()
-        db.seamDao().deleteUnit(host.id, "seam:test")
+        // The prune a re-read does: the row and the layer beside the pages go, and the pages stay where they were.
+        repo.forgetSeamUnit(host.id, below.id, "seam:test")
 
         val review = seamReviewOf(repo, chapterId, host.id, below.id, "seam:test")
 
