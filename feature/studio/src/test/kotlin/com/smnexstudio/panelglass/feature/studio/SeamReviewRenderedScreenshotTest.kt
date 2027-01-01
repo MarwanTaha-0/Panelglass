@@ -119,6 +119,8 @@ class SeamReviewRenderedScreenshotTest {
     private fun bandHalves(): Pair<Bitmap, Bitmap> {
         val band = Bitmap.createBitmap(bandWidth, bandRows, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(band)
+        // The paper first: a half that is transparent where the bubble is not is a half the crop shows as a hole.
+        canvas.drawColor(0xFFF2EDE3.toInt())
         val oval = RectF(150f, 20f, 650f, 220f)
         canvas.drawOval(oval, Paint().apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.FILL })
         canvas.drawOval(
