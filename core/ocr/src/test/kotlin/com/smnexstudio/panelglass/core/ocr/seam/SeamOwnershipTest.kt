@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.core.ocr.seam
 
 import com.smnexstudio.panelglass.core.model.IntRect
 import org.junit.jupiter.api.Assertions.assertEquals
+import org.junit.jupiter.api.Assertions.assertFalse
 import org.junit.jupiter.api.Assertions.assertNotEquals
 import org.junit.jupiter.api.Assertions.assertNotNull
 import org.junit.jupiter.api.Assertions.assertNull
@@ -103,6 +104,52 @@ class SeamOwnershipTest {
         assertNotNull(unit, "no text line still owns the crossing: ${result.reason}")
         assertEquals(SeamUnitSource.CROSSING, unit!!.source)
         assertTrue(unit.line.top <= 63 && unit.line.bottom >= 64, "the unit's box is the ink: ${unit.line}")
+    }
+
+    /**
+     * A boundary the ink called clean, but whose text is cut across the join, owns the pair once it is handed over.
+     *
+     * This is the second witness the scanner asks for: the detector answers on shape alone, and a bubble with a thin
+     * outline and a light fill can read clean while its line is cut in two. The verdict that reaches this answer carries
+     * no crossing components - there was no ink to carry - so the unit is the two halves' own box, which is the whole
+     * bubble across the join.
+     */
+    @Test
+    fun aCleanBoundaryWithSplitTextOwnsThePair() {
+        val (above, below, candidate) = crossingSeam()
+        val byText = SeamCandidate(
+            candidate.above, candidate.below,
+            SeamVerdict(SeamVerdict.Kind.CUT, reason = "text line across the join"),
+        )
+        val justAbove = IntRect(80, 50, 130, 62)
+        val justBelow = IntRect(80, 66, 130, 78)
+        val lines = source(justAbove, justBelow)
+        assertTrue(
+            SeamOwnership.linesCrossTheJoin(lines.lines(above, below), above.height),
+            "the reader's lines are the second witness",
+        )
+        val result = SeamOwnership.decide(byText, above, below, own, lines)
+        assertNotNull(result.unit, result.reason)
+        assertEquals(SeamUnitSource.SPLIT_TEXT, result.unit!!.source)
+        assertEquals(IntRect(80, 50, 130, 78), result.unit!!.line, "the unit is the whole bubble, not the strip")
+    }
+
+    /** And a boundary whose lines are not one line cut in two is left as the ink found it. */
+    @Test
+    fun aCleanBoundaryWithNoSplitTextOwnsNothing() {
+        val (above, below, candidate) = crossingSeam()
+        val byText = SeamCandidate(
+            candidate.above, candidate.below,
+            SeamVerdict(SeamVerdict.Kind.CUT, reason = "text line across the join"),
+        )
+        val whole = IntRect(80, 30, 130, 40)
+        val lines = source(whole)
+        assertFalse(
+            SeamOwnership.linesCrossTheJoin(lines.lines(above, below), above.height),
+            "one line well above the join is not a split",
+        )
+        val result = SeamOwnership.decide(byText, above, below, own, lines)
+        assertNull(result.unit, "nothing to carry: ${result.reason}")
     }
 
     @Test

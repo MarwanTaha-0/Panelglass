@@ -68,6 +68,22 @@ class SeamDetectorTest {
         return EdgeImage(w, 64, above) to EdgeImage(w, 64, below)
     }
 
+    /**
+     * Two strips of different widths are the same boundary, not a boundary nothing is decided about.
+     *
+     * Scans of the same spread are rarely the same width - a trim of two pixels on one side - and a boundary skipped for
+     * that difference is a boundary the seam pass never looks at again. The strips are cut to their common width,
+     * centred, and the answer says it aligned them so the log can show it.
+     */
+    @Test
+    fun stripsOfDifferentWidthsAreAlignedNotSkipped() {
+        val (above, below) = crossingPair(200, 90, 120)
+        val narrower = above.cropped(0, 198)
+        val verdict = SeamDetector.compare(narrower, below, config, lines = oneLine)
+        assertEquals(SeamVerdict.Kind.CUT, verdict.kind, "the crossing is still a cut: $verdict")
+        assertTrue(verdict.reason.orEmpty().contains("aligned 198x200->198"), "and the answer says it aligned them: $verdict")
+    }
+
     @Test
     fun oneLineCutByTheBoundaryIsOneCut() {
         val (above, below) = crossingPair(200, 90, 120)

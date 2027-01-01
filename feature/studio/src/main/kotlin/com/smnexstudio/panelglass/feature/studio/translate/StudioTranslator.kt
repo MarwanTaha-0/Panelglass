@@ -1531,11 +1531,18 @@ class StudioTranslator @Inject constructor(
             return null
         }
         val detector = source as? DetectorSeamTextSource
+        // One line per boundary that had something to say, before the chapter's own line: the verdict and the reason it
+        // was reached. A clean boundary with nothing on it is the common case and says nothing; a skipped one, an aligned
+        // one, a cut and one decided by its text are exactly the boundaries a reader needs to see when the count is zero.
+        val verdicts = stage.boundaries
+        verdicts.filter { line -> !line.endsWith("verdict=clean") }.forEach { RunLog.add(it) }
+        val kinds = verdicts.groupingBy { it.substringAfter("verdict=").substringBefore(' ') }.eachCount()
         RunLog.add(
             // The source of the answer is named with the numbers: "the switch is off" is only useful beside which
             // switch was read, and a batch's answer and the stored setting are two different switches.
             "seam: scan on=${if (asked) "this batch" else "the setting"} pages=${seamPages.size} " +
                 "boundaries=$boundaries carried=${hits.size} " +
+                "verdicts=" + (if (kinds.isEmpty()) "none" else kinds.entries.sortedBy { it.key }.joinToString(",") { "${it.key}=${it.value}" }) + " " +
                 "(${System.currentTimeMillis() - startedAt}ms, ${stage.stats.fromMemory} from memory, " +
                 "${stage.stats.strips} strip(s) read, ${detector?.calls ?: 0} detector call(s))",
         )

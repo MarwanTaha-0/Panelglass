@@ -44,6 +44,15 @@ class SeamScanStage(
     /** What the last scan and its crops cost, for the run's own line. Read it after [crops]. */
     val stats = SeamScanner.Stats()
 
+    /**
+     * One line per boundary the last scan decided, with the verdict and the reason it reached it.
+     *
+     * Written for every boundary, including the ones that carried nothing: a boundary that was skipped or called clean
+     * and a boundary that was never looked at used to read the same from outside, and the difference is the whole reason
+     * the seam pass reports at all. Cleared by every [scan].
+     */
+    val boundaries = ArrayList<String>()
+
     /** One boundary that carries something across, with the ownership answer for it. */
     data class SeamHit(val candidate: SeamCandidate, val ownership: SeamOwnershipResult)
 
@@ -68,13 +77,14 @@ class SeamScanStage(
         if (pages.size < 2) return emptyList()
         val hits = ArrayList<SeamHit>()
         kept.clear()
+        boundaries.clear()
         stats.boundaries = 0
         stats.fromMemory = 0
         stats.strips = 0
         // The lines the scan found for a boundary, for that boundary's ownership answer: one detector pass per boundary,
         // and nothing kept once the boundary has been decided.
         val found = HashMap<SeamCandidate, List<SeamTextLine>>()
-        val scanner = SeamScanner(config)
+        val scanner = SeamScanner(config, boundaryLog = boundaries)
         val caching = cache != null && keyOf != null
         // What the scanner asks before it reads a page: a boundary decided before is not read again. A stored empty list
         // is a boundary that carried nothing, which is a real answer and the commonest one.

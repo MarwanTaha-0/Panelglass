@@ -137,6 +137,19 @@ class EdgeImage(val width: Int, val height: Int, val pixels: IntArray) {
 
     fun luminance(x: Int, y: Int): Int = pixels[y * width + x]
 
+    /**
+     * These columns [left] until `left + width`, for comparing two strips that are not the same width.
+     *
+     * Two scans of the same spread are rarely the same width, and a boundary skipped over two pixels is a boundary
+     * nothing is ever decided about: the strips are cut to their common width and compared instead.
+     */
+    fun cropped(left: Int, width: Int): EdgeImage {
+        if (left == 0 && width == this.width) return this
+        val out = IntArray(width * height)
+        for (y in 0 until height) System.arraycopy(pixels, y * this.width + left, out, y * width, width)
+        return EdgeImage(width, height, out)
+    }
+
     /** These rows as a bitmap's pixels: the page's ink, opaque, ready for anything that wants a picture. */
     fun argb(): IntArray = luminanceToArgb(pixels)
 }
@@ -253,9 +266,27 @@ object SeamDetector {
         lines: SeamLineMapper = SeamLineMapper.NONE,
     ): SeamVerdict {
         if (!config.isSet) return SeamVerdict.skipped("thresholds unset")
-        if (kotlin.math.abs(above.width - below.width) > config.widthTolerancePx) {
-            return SeamVerdict.skipped("widths differ: ${above.width} and ${below.width}")
-        }
+        // Two strips of different widths are the same boundary, cut from two scans that were trimmed differently. They
+        // are cut to their common width, centred, and compared: skipped on a two-pixel difference, the boundary was one
+        // nothing was ever decided about, and the log could not tell that from a page with no seam in it at all.
+        val width = minOf(above.width, below.width)
+        if (width <= 0) return SeamVerdict.skipped("no columns: ${above.width} and ${below.width}")
+        val a = above.cropped((above.width - width) / 2, width)
+        val b = below.cropped((below.width - width) / 2, width)
+        val verdict = compareStrips(a, b, config, pageHeight, lines)
+        if (a === above && b === below) return verdict
+        val aligned = "aligned ${above.width}x${below.width}->$width"
+        return verdict.copy(reason = listOfNotNull(verdict.reason, aligned).joinToString("; "))
+    }
+
+    /** [compare] on two strips already cut to the same width. */
+    private fun compareStrips(
+        above: EdgeImage,
+        below: EdgeImage,
+        config: SeamConfig,
+        pageHeight: Int = 0,
+        lines: SeamLineMapper = SeamLineMapper.NONE,
+    ): SeamVerdict {
         val seam = above.height
         val bands = bandsOf(above, below, config)
         if (bands.rows < 2) return SeamVerdict.skipped("band holds no rows")
@@ -1156,6 +1187,14 @@ class SeamScanner(
     private val read: (SeamPage, Boolean, Int) -> EdgeImage? = { page, fromBottom, rows ->
         readEdge(page.file, fromBottom, rows)
     },
+    /**
+     * One line per boundary this scan decided, filled as it goes.
+     *
+     * A boundary that carried nothing and a boundary that was never decided used to read the same from outside - both
+     * were simply absent - and that is what made a switch that went nowhere look like a chapter with no seam in it. The
+     * run writes these beside its own numbers, with the verdict and the reason the detector gave.
+     */
+    private val boundaryLog: MutableList<String>? = null,
 ) {
     /**
      * Scans the boundaries of [pages] that [wanted] includes, by the place of the page above each one.
@@ -1237,8 +1276,26 @@ class SeamScanner(
                     }
                 }
             }
-            val verdict = SeamDetector.compare(above, top, config, belowPage.height, mapper)
+            var verdict = SeamDetector.compare(above, top, config, belowPage.height, mapper)
             onScanned?.invoke(abovePage, belowPage, verdict)
+            // The ink is not the only witness. A bubble's outline is thin and its fill is light, so the detector can call
+            // a boundary clean while a line of text is cut across it - which is how three fragments of one bubble ended
+            // up on pages 29 and 30. When the ink says nothing, the reader is asked: a line against the join on each side
+            // is a boundary to decide, and the ownership answer (which weighs the two halves) says whether it carries a
+            // unit. Nothing is guessed here: a boundary with no such pair stays what the ink said it was.
+            if (!verdict.isCut && textSource != null) {
+                val asked = found.ifEmpty { textSource.lines(above, top) }
+                if (SeamOwnership.linesCrossTheJoin(asked, above.height)) {
+                    verdict = SeamVerdict(SeamVerdict.Kind.CUT, reason = "text line across the join")
+                    found.clear()
+                    found += asked
+                }
+            }
+            boundaryLog?.add(
+                "seam: boundary ${abovePage.label}/${belowPage.label} verdict=${verdict.kind.name.lowercase()}" +
+                    (verdict.reason?.let { " reason=\"$it\"" } ?: "") +
+                    " widths=${abovePage.width}/${belowPage.width}",
+            )
             if (verdict.isCut) {
                 val candidate = SeamCandidate(abovePage, belowPage, named(abovePage, belowPage, verdict))
                 out += candidate

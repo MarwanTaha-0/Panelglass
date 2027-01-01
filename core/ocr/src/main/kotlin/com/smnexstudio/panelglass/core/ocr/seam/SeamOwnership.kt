@@ -127,6 +127,19 @@ object SeamOwnership {
     /** How much of the narrower half a split pair must share to be one line rather than two that sit at the edges. */
     private const val SPLIT_MIN_SHARE = 0.5f
 
+    /**
+     * Whether the reader's lines are one line cut in two by the join: one against the row on each side of it.
+     *
+     * The ink detector answers on shape alone, so a bubble whose outline is thin and whose fill is light can read clean
+     * while its line is cut across the join. This is that boundary's second witness, and it is the same test the
+     * ownership answer uses below - a line ending on the row and a line starting on it - so the two cannot disagree
+     * about what counts as split text. Whether the two halves are one line is still [splitPair]'s question, with the
+     * overlap it needs; this only says the boundary is worth deciding at all.
+     */
+    fun linesCrossTheJoin(lines: List<SeamTextLine>, seam: Int): Boolean =
+        lines.any { it.rect.bottom in (seam - SPLIT_TOUCH_ROWS)..seam } &&
+            lines.any { it.rect.top in seam..(seam + SPLIT_TOUCH_ROWS) }
+
     fun decide(
         candidate: SeamCandidate,
         above: EdgeImage,
