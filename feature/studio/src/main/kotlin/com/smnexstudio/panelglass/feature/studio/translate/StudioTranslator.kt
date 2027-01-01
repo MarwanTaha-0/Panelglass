@@ -246,7 +246,14 @@ class StudioTranslator @Inject constructor(
         host.started(chapterId)
         jobs[chapterId] = scope.launch {
             try {
+                // How long this chapter stood in the queue before it got the one run slot, and nothing else. A card that
+                // says "waiting its turn" with nothing on the screen behind it has no other evidence: the run's own log
+                // starts when the run does, so the wait is invisible in it. This is the line that makes the next one
+                // answerable - it names the wait, and the line before it in the log names what was still going.
+                val queuedAt = System.currentTimeMillis()
                 one.withLock {
+                    val waited = System.currentTimeMillis() - queuedAt
+                    if (waited >= 250) Log.i(TAG, "chapter $chapterId waited ${waited}ms for the one run slot")
                     // Remembered once this run actually holds the one run slot, and not before: a chapter still waiting
                     // behind another used to write its id first, and the run that finished ahead of it cleared the
                     // record, so a kill during this chapter offered nothing to carry on. A run the system stopped (the
