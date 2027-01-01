@@ -477,8 +477,7 @@ class SeamPageWiringTest {
      * The same boundary with a line under the floor owns nothing: a line no balloon holds has to be worth reading.
      *
      * The unit is left on its page - nothing is sent, nothing is drawn, and it is not recorded as a unit that came back
-     * empty - which is the floor doing its work now that a boundary with one crossing is answered too. Two characters on
-     * the art: the floor is the general short-text rule's three, so this is the case it refuses.
+     * empty - which is the floor doing its work now that a boundary with one crossing is answered too.
      */
     @Test fun aCutBoundaryJudgedAsArtLosesAShortLine() = runBlocking<Unit> {
         val (first, second) = chapter()
@@ -492,7 +491,7 @@ class SeamPageWiringTest {
                 region = TextRegion(bbox = IntRect(5, 50, 65, 90), kind = RegionKind.ENCLOSED, text = "ごめん"),
             ),
         )
-        val stages = SeamStages(ocrText = "はい")
+        val stages = SeamStages(ocrText = "はい！")
 
         val answer = translator(stages)
             .translatePage(
@@ -505,31 +504,6 @@ class SeamPageWiringTest {
         assertFalse("a refused unit does not hold the chapter open", answer.unitMissing)
         assertFalse("and it is not a unit that came back empty", answer.unitEmpty)
         assertNull("the page is not a failed one", repo.getPage(first.id)!!.failed)
-    }
-
-    /**
-     * A line of three on the art is a unit and is sent: the art's floor is the general short-text rule, not four.
-     *
-     * Marwan's call on 1 January: the general rule wins outside a balloon, so a line the page's own bubbles would be
-     * asked about is asked at the join too. Two characters on the same boundary are refused (the test above); three are
-     * the first length that is sent.
-     */
-    @Test fun aLineOfThreeOnTheArtIsCarried() = runBlocking<Unit> {
-        val (first, second) = chapter()
-        val tight = IntRect(10, 10, 60, 40)
-        val stages = SeamStages(ocrText = "はいか")
-
-        val answer = translator(stages)
-            .translatePage(
-                first, textConfig(), emptyList(),
-                seams(first, second, tight, ambiguous = false, cut = true, why = SeamAmbiguity.Why.TEXT_ACROSS),
-                0, second,
-            )
-
-        val layer = SeamLayers(repo.files).read(first.file).single()
-        assertEquals("the three characters are the unit's line", "はいか", layer.source)
-        assertEquals("and it was translated", "EN:はいか", layer.target)
-        assertFalse("the unit is not an unfinished item", answer.unitMissing)
     }
 
     /**
@@ -984,13 +958,12 @@ class SeamPageWiringTest {
      * A retry holds the unit's line to the same ladder the pass does, answered from the row.
      *
      * The pass decides whether a crossing sits in a balloon when both pages' balloons are in hand, and the row carries
-     * that answer because a retry has neither the plan nor the read pass to ask again. The cases are the ladder's: a blank
-     * read and a line of no letters build nothing anywhere, one or two letters build only inside a balloon, and three
-     * build anywhere - the art's floor is the general short-text rule, and the balloon keeps its own floor of one. The
-     * three-letter line here is "はいか", the two-letter one "はい".
+     * that answer because a retry has neither the plan nor the read pass to ask again. So the four cases are the ladder's:
+     * a blank read and a line of no letters build nothing anywhere, one to three letters build only inside a balloon, and
+     * four build anywhere. The three-letter line here is "はいか".
      */
     @Test fun aRetryHoldsTheLineToTheSameLadder() = runBlocking<Unit> {
-        val pages = chapter(10, pictures = true)
+        val pages = chapter(8, pictures = true)
         val tight = IntRect(10, 10, 60, 40)
         suspend fun rowOf(n: Int, held: Boolean): StudioPage {
             val host = pages[n]
@@ -1012,9 +985,7 @@ class SeamPageWiringTest {
         assertFalse("a line of no letters is not a unit, in a balloon either", retry(lettersNone, "……！！"))
 
         val art = rowOf(4, held = false)
-        assertFalse("two letters on the art are not a word", retry(art, "はい"))
-        val artThree = rowOf(8, held = false)
-        assertTrue("three letters on the art are a line the general rule sends", retry(artThree, "はいか"))
+        assertFalse("three letters on the art are not a word", retry(art, "はいか"))
 
         val balloon = rowOf(6, held = true)
         assertTrue("and the same three letters in a balloon are the unit's line", retry(balloon, "はいか"))

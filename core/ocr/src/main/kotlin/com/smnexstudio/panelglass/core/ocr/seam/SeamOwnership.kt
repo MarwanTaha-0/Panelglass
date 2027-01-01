@@ -105,18 +105,19 @@ data class SeamOwnershipResult(val unit: SeamUnit?, val reason: String, val shor
 object SeamOwnership {
 
     /**
-     * The shortest line a unit carries when no balloon holds it: three characters, which is the general short-text rule
-     * the page's own bubbles are held to - one or two are left as the page drew them, and so is a line with no letter in
-     * it however long.
+     * The shortest line a unit carries when no balloon holds it: four characters, counted after the width is folded and
+     * the punctuation, the whitespace and the symbols are dropped.
      *
-     * The floor is not applied here. A balloon's lettering is carried at any length (one character is still a balloon,
-     * Marwan's call on 1 January), and whether a unit sits in a balloon is known only after the two pages are read - so
-     * the pass that reads them owns this rule, and this is where its number is written down.
+     * The floor is not applied here. A balloon's lettering is carried at any length, and whether a unit sits in a balloon
+     * is known only after the two pages are read - so the pass that reads them owns this number, and this is where it is
+     * written down for it to use.
      *
-     * It is not the only three in the seam pass: [SeamAmbiguity.MIN_LETTERS_ON_THE_ART] is the same number for the same
-     * rule at the ambiguity judgement, which decides whether the join is a cut at all.
+     * It is not the only four in the seam pass: [SeamAmbiguity.MIN_LETTERS_ON_THE_ART] is the same number for the same
+     * rule at the ambiguity judgement. The count itself is one function, [SeamAmbiguity.lettersIn], and every place that
+     * asks how many letters a line has goes through it: the judgement, the read pass and the carried units. A change to
+     * the count is a change in one place; a change to either four is a change to both.
      */
-    const val MIN_UNIT_CHARS = 3
+    const val MIN_UNIT_CHARS = 4
 
     /** How far from the seam row a split line's half may end or start and still be that line's half. */
     private const val SPLIT_TOUCH_ROWS = 2

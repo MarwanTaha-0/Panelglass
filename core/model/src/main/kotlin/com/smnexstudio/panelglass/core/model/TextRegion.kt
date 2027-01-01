@@ -95,16 +95,6 @@ data class TextRegion(
     }
 
     companion object {
-        /**
-         * The general short-text rule on its own: what [tooShortToAsk] asks of a region, and what a seam unit's line no
-         * balloon holds is asked, so the page's bubbles and the join are held to one rule rather than to two copies.
-         */
-        fun isTooShortToAsk(text: String, kind: RegionKind = RegionKind.ENCLOSED): Boolean {
-            val trimmed = text.trim()
-            val characters = trimmed.count { !it.isWhitespace() }
-            return if (kind == RegionKind.SFX) characters < 2 else characters < 3 || trimmed.none { it.isLetter() }
-        }
-
         /** A region the engine will read from its crop: [bbox] is also its balloon. */
         fun unread(bbox: IntRect, kind: RegionKind) = TextRegion(
             bbox = bbox, kind = kind, text = TextLine.UNREAD, lines = listOf(TextLine.unread(bbox)), container = bbox,
@@ -136,7 +126,9 @@ data class TextRegion(
         // A seam's line is asked about however short it is: the page gave its box up for it, and a line left unasked is a
         // hole at the join that nothing else in the chapter fills.
         if (unread || seam) return false
-        return isTooShortToAsk(text, kind)
+        val trimmed = text.trim()
+        val characters = trimmed.count { !it.isWhitespace() }
+        return if (kind == RegionKind.SFX) characters < 2 else characters < 3 || trimmed.none { it.isLetter() }
     }
 
     val fontSizePx: Float
