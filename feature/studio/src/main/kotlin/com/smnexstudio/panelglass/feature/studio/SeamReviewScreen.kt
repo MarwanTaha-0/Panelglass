@@ -101,8 +101,9 @@ data class SeamReview(
     val composing: Boolean = false,
     /**
      * The unit changed under the screen: the row it was opened with is not in the chapter any more, because a run read
-     * the pages again. What is drawn is the pair the list named and the line the file still holds, with the screen
-     * saying so - never "not found".
+     * the pages again, or because the row that answered to that id belongs to another chapter. What is drawn is the pair
+     * the list named and the sentence that says so - no line, because the row that made the line this unit's is gone -
+     * and never "not found".
      */
     val changed: Boolean = false,
     val loaded: Boolean = false,

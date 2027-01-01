@@ -198,14 +198,6 @@ class SeriesFailureActions @Inject constructor(
      * [pageTargets] is empty for "the whole chapters", and names the pages per chapter for a selection.
      */
     /**
-     * A unit's own solo ask, behind a field so a test can answer it without an engine: a unit that comes back with a line
-     * is what makes its chapter writable, and that is a state a press has to be tested in.
-     */
-    internal var askUnit: suspend (hostPageId: Long, unitId: String) -> Boolean = { host, unit ->
-        translator.retryUnit(host, unit)
-    }
-
-    /**
      * Whether a chapter's run is still going, behind a field so a test can answer it without starting one.
      *
      * The batch that is driving a chapter is the one whose run is going: a chapter started by hand is answered by the
@@ -224,6 +216,14 @@ class SeriesFailureActions @Inject constructor(
         // One launch, whatever it carries: whole chapters and page selections in the same press are one queue entry, so a
         // press can never stop the batch it started itself.
         runner.retryBoth(chapters, pageTargets, now = true)
+    }
+
+    /**
+     * A unit's own solo ask, behind a field so a test can answer it without an engine: a unit that comes back with a line
+     * is what makes its chapter writable, and that is a state a press has to be tested in.
+     */
+    internal var askUnit: suspend (hostPageId: Long, unitId: String) -> Boolean = { host, unit ->
+        translator.retryUnit(host, unit)
     }
 
     /**

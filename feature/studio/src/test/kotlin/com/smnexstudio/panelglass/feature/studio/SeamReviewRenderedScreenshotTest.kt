@@ -124,9 +124,10 @@ class SeamReviewRenderedScreenshotTest {
         canvas.drawColor(PAPER)
         val oval = RectF(150f, 20f, 650f, 220f)
         canvas.drawOval(oval, Paint().apply { color = 0xFFFFFFFF.toInt(); style = Paint.Style.FILL })
+        // A dark blue, not black: the line the renderer draws is black, and the outline must not be countable as one.
         canvas.drawOval(
             oval,
-            Paint().apply { color = 0xFF20242B.toInt(); style = Paint.Style.STROKE; strokeWidth = 4f },
+            Paint().apply { color = 0xFF1B3A6B.toInt(); style = Paint.Style.STROKE; strokeWidth = 4f },
         )
         return Bitmap.createBitmap(band, 0, 0, bandWidth, seamRow) to
             Bitmap.createBitmap(band, 0, seamRow, bandWidth, bandRows - seamRow)
@@ -182,7 +183,7 @@ class SeamReviewRenderedScreenshotTest {
             above, below,
             SeamLayer(
                 id = unitId,
-                // The box is the bubble's own rectangle: rows 30..210 of the band, so the crop shows the whole bubble and
+                // The box is the bubble's own rectangle: rows 20..220 of the band, so the crop shows the whole bubble and
                 // the line is split by the join itself.
                 box = listOf(150, 20, 650, 220),
                 bandWidth = bandWidth, bandRows = bandRows, seamRow = seamRow, abovePageHeight = 1733,
@@ -226,11 +227,10 @@ class SeamReviewRenderedScreenshotTest {
         if (ignored) {
             // A unit he said he does not want is not built: the export draws nothing across that join, so the picture is
             // the two pages as they are - and the screen still has the row, the answer and the way back.
-            assertEquals("an ignored unit is not drawn", 0, after?.let { ink(it) } ?: -1)
+            assertEquals("an ignored unit has no line on it", 0, after?.let { lineInk(it) } ?: -1)
         } else {
-            // A blank crop is the picture the screen would show as an empty panel: the capture has to be the drawn one,
-            // and the ink is what says so - counting paper counted the blank sheet as a picture.
-            assertTrue("the export's picture has its line drawn on it", after != null && ink(after) > 0)
+            // The crop is the picture the screen shows him: it has to carry the line itself, not just a bubble.
+            assertTrue("the export's picture has its line drawn on it", after != null && lineInk(after) > 0)
         }
 
         val state = SeamReview(
@@ -252,17 +252,17 @@ class SeamReviewRenderedScreenshotTest {
     }
 
     /**
-     * How many of the crop's pixels are ink: not the paper and not transparent.
+     * How many pixels of the line itself the crop holds.
      *
-     * Counting "not transparent" counted the paper itself, so a crop that came out as a plain sheet with no bubble and no
-     * line passed. What the capture is for is the drawn line, so the count is of pixels that are neither.
+     * The renderer letters a unit in black, and the fixture's own bubble is drawn in a dark blue, so a black pixel is a
+     * pixel of the line. The count stops short of the crop's edge, where the renderer strokes the box's border: counting
+     * "not the paper" counted the bubble's outline, and a crop with the bubble and no line passed as a drawn one.
      */
-    private fun ink(bitmap: Bitmap): Int {
+    private fun lineInk(bitmap: Bitmap): Int {
         var n = 0
-        for (y in 0 until bitmap.height) {
-            for (x in 0 until bitmap.width) {
-                val pixel = bitmap.getPixel(x, y)
-                if (pixel != 0 && pixel != PAPER) n++
+        for (y in EDGE until bitmap.height - EDGE) {
+            for (x in EDGE until bitmap.width - EDGE) {
+                if (bitmap.getPixel(x, y) == Color.BLACK) n++
             }
         }
         return n
@@ -271,6 +271,9 @@ class SeamReviewRenderedScreenshotTest {
     private companion object {
         /** The paper the fixture's pages and halves are: what is not ink. */
         const val PAPER = 0xFFF2EDE3.toInt()
+
+        /** How far inside the crop the count stops: the renderer strokes the box's border at the crop's own edge. */
+        const val EDGE = 10
     }
 
     private fun translator() = StudioTranslator(repo, NoStages, BitmapPageLoader(), NoResolver, settings)

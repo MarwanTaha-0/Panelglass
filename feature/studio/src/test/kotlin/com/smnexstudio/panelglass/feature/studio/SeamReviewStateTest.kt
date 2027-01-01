@@ -7,9 +7,12 @@ import com.smnexstudio.panelglass.core.data.db.PanelglassDb
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.repo.ImportTarget
 import com.smnexstudio.panelglass.core.data.repo.StudioRepository
+import com.smnexstudio.panelglass.core.data.studio.SeamLayer
+import com.smnexstudio.panelglass.core.data.studio.SeamLayers
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
 import com.smnexstudio.panelglass.core.model.StudioPage
@@ -116,10 +119,20 @@ class SeamReviewStateTest {
      */
     @Test fun aRowFromAnotherChapterIsNotThisScreensUnit() = runBlocking {
         val (chapterId, host, below) = chapterWithAUnit()
+        // A line beside the page, which is what the screen would show if it trusted the file rather than the row.
+        SeamLayers(repo.files).write(
+            host.file,
+            SeamLayer(
+                id = "seam:test", box = listOf(0, 0, 10, 10), bandWidth = 100, bandRows = 20, seamRow = 10,
+                abovePageHeight = 150, source = "ごめん", target = "sorry", tgt = Lang.EN.code,
+            ),
+        )
 
         val review = seamReviewOf(repo, chapterId = chapterId + 1, host.id, below.id, "seam:test")
 
         assertTrue("the row is not this chapter's", review.changed)
         assertNull("so there is nothing to answer", review.unit)
+        assertTrue("and the file's line is not shown as this unit's", review.source.isEmpty())
+        assertTrue("nor its translation", review.target.isEmpty())
     }
 }
