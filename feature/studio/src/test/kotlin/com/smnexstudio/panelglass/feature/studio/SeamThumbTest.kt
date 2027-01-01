@@ -146,7 +146,8 @@ class SeamThumbTest {
         var painted = 0
         for (y in 0 until 15) for (x in 0 until picture.width) if (picture.getPixel(x, y) != 0) painted++
         val asked = SeamThumbs.regionDecodes - regionsBefore
-        assertEquals("the region path answered", 1, asked)
+        // Two halves, two regions: one decode per page, and both through the region decoder.
+        assertEquals("the region path answered both halves", 2, asked)
         assertTrue(
             "and its pixels are there: crop=" + picture.width + "x" + picture.height + " painted=" + painted,
             painted > 0,
