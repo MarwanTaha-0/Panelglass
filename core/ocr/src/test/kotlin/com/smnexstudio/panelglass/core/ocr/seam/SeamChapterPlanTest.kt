@@ -40,13 +40,13 @@ class SeamChapterPlanTest {
             marginPx = 4,
         )
 
-        val work = plan.workFor(0)!!
+        val work = plan.workFor(0).single()
         assertEquals(unit, work.unit, "the host page is the one above the join")
         assertEquals(128, work.band.rows)
         assertEquals(64, work.band.seamRowInBand)
         assertEquals(1000, work.band.abovePageHeight)
         assertEquals(IntRect(96, 56, 304, 74), work.tight, "the crop is the element plus its margin")
-        assertNull(plan.workFor(1), "the page below carries nothing")
+        assertTrue(plan.workFor(1).isEmpty(), "the page below carries nothing")
 
         // The upper page ignores its own last rows; the lower page ignores the rows at its top.
         assertEquals(listOf(IntRect(100, 996, 300, 1000)), plan.ignoreFor(0))
@@ -65,7 +65,7 @@ class SeamChapterPlanTest {
         )
         assertTrue(plan.isEmpty, "art owns nothing, so nothing rides and no page changes")
         assertEquals(emptyList<IntRect>(), plan.ignoreFor(0))
-        assertNull(plan.workFor(0))
+        assertTrue(plan.workFor(0).isEmpty())
     }
 
     @Test
@@ -98,7 +98,7 @@ class SeamChapterPlanTest {
         // Page 1 carries the second unit and gives up the bottom half of the first one as well.
         assertEquals(2, plan.ignoreFor(1).size)
         assertEquals(listOf(IntRect(100, 0, 300, 6), IntRect(400, 976, 600, 1000)), plan.ignoreFor(1))
-        assertEquals(400, plan.workFor(1)!!.unit.line.left)
+        assertEquals(400, plan.workFor(1).single().unit.line.left)
         assertEquals(listOf(IntRect(400, 0, 600, 2)), plan.ignoreFor(2))
     }
 
@@ -112,7 +112,7 @@ class SeamChapterPlanTest {
             stripRows = strip,
             marginPx = 2,
         )
-        val band = plan.workFor(0)!!.band
+        val band = plan.workFor(0).single().band
         assertEquals(40, band.seamRowInBand, "the upper half cannot be taller than its page")
         assertEquals(104, band.rows)
         assertEquals(0, band.aboveBandTop, "a page no taller than the strip starts its band at its own row 0")
@@ -192,7 +192,7 @@ class SeamChapterPlanTest {
             stripRows = strip,
             marginPx = 4,
         )
-        assertTrue(plan.workFor(0)!!.ambiguous, "the boundary carries more than one crossing")
+        assertTrue(plan.workFor(0).single().ambiguous, "the boundary carries more than one crossing")
         assertEquals(listOf(0), plan.unjudged(), "and it is unanswered until the page below has been read")
         plan.judge(0, cut = false)
         assertEquals(false, plan.judgedCut(0))

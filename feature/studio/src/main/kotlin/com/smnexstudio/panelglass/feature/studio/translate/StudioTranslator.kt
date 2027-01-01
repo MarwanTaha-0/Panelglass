@@ -637,7 +637,7 @@ class StudioTranslator @Inject constructor(
         // The places whose unit this run builds: their pages are detected again even when they already carry a reading,
         // because the unit's box is one the page has to give up and an old reading never gave it up.
         val seamPlaces = seams?.let { s ->
-            chapterPages.indices.filter { s.plan.workFor(it) != null }.flatMap { listOf(it, it + 1) }.toSet()
+            chapterPages.indices.filter { s.plan.workFor(it).isNotEmpty() }.flatMap { listOf(it, it + 1) }.toSet()
         }.orEmpty()
         for ((i, page) in toRead.withIndex()) {
             ready(ChapterRun(chapterId, RunPhase.READING, i, toRead.size), at = placeOf.getValue(page.id))
@@ -656,36 +656,56 @@ class StudioTranslator @Inject constructor(
                     s.boxes[place] = read
                     // The boundary above this page is answered now, with both pages read: this page is the one below it.
                     val above = place - 1
-                    val work = s.plan.workFor(above)
-                    // Asked for every boundary: a boundary with one crossing is never dropped on the answer, but the
-                    // answer is what says whether its ink sits in a balloon - and that is the question the short-line
-                    // floor asks.
+                    val works = s.plan.workFor(above)
+                    // Asked for every boundary, and the answer decides it: the join carries a unit when it separated
+                    // something - a line with half of itself on each page, or a balloon it cut with lettering on both
+                    // sides - and nothing when it only ran past art. One answer per boundary, and a boundary can carry
+                    // more than one unit: the answer is about the join, and every unit on it takes the same one.
+                    val work = works.firstOrNull()
                     if (work != null && s.plan.judgedCut(above) == null) {
                         val aboveRead = s.boxes[above]
                         if (aboveRead != null) {
                             val decision = SeamAmbiguity.decide(
                                 work, aboveRead.detected(), read.detected(), cfg.sfxMode != SfxMode.SKIP,
                             )
+                            val extent = decision.extent
                             val record = "policy=${decision.why} count=${decision.count} regions=${decision.regions} " +
-                                "crossings=${decision.components} height=%.2f".format(decision.height)
+                                "crossings=${decision.components} height=%.2f".format(decision.height) +
+                                (extent?.let { " extent=${it.width}x${it.rows}" } ?: "")
                             s.plan.judge(above, decision.cut, record, decision.why)
+                            // The element the join cut, in each page's own rows: what the unit's canvas covers, and
+                            // null for the strip fallback below, which keeps the band it was planned with.
+                            s.plan.recordExtent(above, extent)
                             val hostPage = chapterPages.getOrNull(above)
                             if (hostPage != null) {
                                 RunLog.add(
                                     "seam: boundary ${hostPage.index}/${page.index} verdict=${if (decision.cut) "CUT" else "CLEAN"} " +
                                         record,
                                 )
+                                // A page can host more than one unit, and this pass carries the first: said out loud
+                                // rather than left to be discovered in the export. The list is the plan's shape, and
+                                // the rest are carried when the page's request can carry them one after the other.
+                                if (works.size > 1) {
+                                    RunLog.add(
+                                        "seam: page ${hostPage.index} carries ${works.size} units on this join; " +
+                                            "this pass carries the first and leaves the rest for a later one",
+                                    )
+                                }
+                                // An element that is most of the page is carried on its strip: a canvas that big is the
+                                // page, and the strip band was planned for exactly that shape. Said out loud, because a
+                                // unit that silently changed size is a crop nobody can explain from the log.
+                                if (decision.fallbackToStrip) {
+                                    RunLog.add(
+                                        "seam: page ${hostPage.index} falls back to the strip: its element is " +
+                                            "${decision.extentRows} rows of ${work.band.abovePageHeight}, over 60%",
+                                    )
+                                }
                             }
                             val cut = decision.cut
                             // Not a cut: the unit is not carried, so the boxes it took go back to their pages, in the
                             // order the reader gave them. The read pass finishes before any page's request, so the
                             // page's own call still sees its whole list.
-                            //
-                            // This is the art guard, and it belongs to a boundary with more than one crossing: that is
-                            // the boundary where "which element does the join carry" has no answer, and where art that
-                            // belongs to its own page was being carried as one. A boundary with one crossing keeps its
-                            // unit whatever the answer says - the answer is used for the balloon, not as a verdict.
-                            if (work.ambiguous && !cut) {
+                            if (!cut) {
                                 restoreBoxes(chapterPages[above], aboveRead, cfg)
                                 restoreBoxes(page, read, cfg)
                                 // A unit an earlier run built here belongs to a rule that no longer holds: its row and
@@ -718,7 +738,7 @@ class StudioTranslator @Inject constructor(
         // crossings art, whether the boundaries were answered at all, and whether anything was planned to begin with.
         seams?.let { s ->
             // The plan's own places, asked one by one: the map it was built from is the plan's business, not the run's.
-            val places = chapterPages.indices.filter { s.plan.workFor(it) != null }
+            val places = chapterPages.indices.filter { s.plan.workFor(it).isNotEmpty() }
             val by = places.groupingBy { s.plan.judgedWhy(it)?.name?.lowercase() ?: "unjudged" }.eachCount()
             RunLog.add(
                 "seam: verdicts " + by.entries.sortedBy { it.key }.joinToString(" ") { "${it.key}=${it.value}" } +
@@ -1598,7 +1618,7 @@ class StudioTranslator @Inject constructor(
             hostsOf.getOrPut(host) { mutableSetOf() } += host
         }
         val crops = scanned.stage.crops(scanned.seamPages, plan, usable)
-        val plannedHosts = pages.indices.filter { plan.workFor(it) != null }.mapTo(HashSet()) { pages[it].id }
+        val plannedHosts = pages.indices.filter { plan.workFor(it).isNotEmpty() }.mapTo(HashSet()) { pages[it].id }
         return ChapterSeams(plan, crops, hostsOf, plannedHosts)
     }
 
@@ -1709,13 +1729,13 @@ class StudioTranslator @Inject constructor(
         val bubbles = repo.bubbleList(page.id).filter { !it.ignored && it.translationOwner == TranslationOwner.AUTO }
         // The unit this page carries: its own id (the page's, the seam's box and the band it came from), so the reply
         // cannot be confused with one of the page's own items. The bitmap is the crop the scan cut, nothing re-read.
-        val work = seams?.plan?.workFor(place)
+        val work = seams?.plan?.workFor(place)?.firstOrNull()
         val crop = seams?.crops?.get(place)
-        // A boundary with more than one crossing is a cut only when one of them sits inside a balloon the reader found on
-        // one of the two pages; art crossing a join belongs to its page. The answer was asked at the end of the read pass,
-        // where both pages' balloons are in hand, and is read here: a boundary nothing answered keeps the behaviour it has
-        // today and the run says so in its log.
-        val crossingsAreArt = work != null && work.ambiguous && seams?.plan?.judgedCut(place) == false
+        // The join carries a unit only when it separated something: a line with half of itself on each page, or a balloon
+        // it cut with lettering on both sides. The answer was asked at the end of the read pass, where both pages' text is
+        // in hand, and is read here: a boundary nothing answered keeps the behaviour it has today and the run says so in
+        // its log. Art crossing a join belongs to its page, which is what this guard leaves it as.
+        val crossingsAreArt = work != null && seams?.plan?.judgedCut(place) == false
         val unit = work?.takeIf { crop != null && place !in (seams?.dropped ?: emptySet<Int>()) && !crossingsAreArt }
         // A unit the pass took out before building anything, for one of two reasons. A boundary with no crop is neither:
         // it is a unit that could not be cut, and it has its own row.
@@ -2048,7 +2068,10 @@ class StudioTranslator @Inject constructor(
      */
     private fun carryOf(page: StudioPage, below: StudioPage?, seams: ChapterSeams?, place: Int): SeamCarry? {
         if (seams == null || below == null || place < 0 || place in seams.dropped) return null
-        val work = seams.plan.workFor(place) ?: return null
+        // A boundary the pass answered as no cut carries nothing: the page kept its own line, and a unit ridden to the
+        // next page would be a second copy of a line that was never split.
+        if (seams.plan.judgedCut(place) == false) return null
+        val work = seams.plan.workFor(place).firstOrNull() ?: return null
         val crop = seams.crops[place] ?: return null
         val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
         return SeamCarry(place, page, below, id, work, crop, held = judgedInABalloon(place, seams))
@@ -2089,7 +2112,10 @@ class StudioTranslator @Inject constructor(
         pages: List<StudioPage>, place: Int, page: StudioPage, cfg: TranslateConfig, seams: ChapterSeams?,
     ) {
         if (seams == null) return
-        val work = seams.plan.workFor(place) ?: return
+        // Nothing is owed for a boundary the pass answered as no cut: there is no unit to ask for, and a row saying one
+        // could not be asked would hold the chapter open over a line the page kept.
+        if (seams.plan.judgedCut(place) == false) return
+        val work = seams.plan.workFor(place).firstOrNull() ?: return
         val below = pages.getOrNull(place + 1) ?: return
         val merged = place in seams.dropped
         val noCrop = seams.crops[place] == null
@@ -2291,7 +2317,9 @@ class StudioTranslator @Inject constructor(
      */
     private fun judgedInABalloon(place: Int, seams: StudioTranslator.ChapterSeams?): Boolean =
         when (seams?.plan?.judgedWhy(place)) {
-            null, SeamAmbiguity.Why.CONTAINER -> true
+            // A boundary the run never answered keeps the balloon's floor: a line carried at one letter is the cautious
+            // side, and an unanswered boundary is one the run could not judge rather than one it judged as art.
+            null, SeamAmbiguity.Why.CONTAINER_BOTH_SIDES -> true
             else -> false
         }
 

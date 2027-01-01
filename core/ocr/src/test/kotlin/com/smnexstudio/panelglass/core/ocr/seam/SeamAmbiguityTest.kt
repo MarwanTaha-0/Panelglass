@@ -4,34 +4,38 @@ import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.RegionKind
 import org.junit.jupiter.api.Assertions.assertEquals
 import org.junit.jupiter.api.Assertions.assertFalse
+import org.junit.jupiter.api.Assertions.assertNull
 import org.junit.jupiter.api.Assertions.assertTrue
 import org.junit.jupiter.api.Test
 
 /**
- * What a boundary with more than one crossing is worth once the pages' own detections are known.
+ * What a join is worth once both of its pages have been read.
  *
- * The question is asked by consequence: a crossing is a cut when the ink it is made of sits inside something this run
- * will translate or erase. A balloon cut by the join is the case the pass exists for, and it does not matter what the
- * reader called it - a bright balloon is ENCLOSED, a flat dark one CAPTION, dialogue with no balloon at all FREE, and all
- * three are lettered. A sound effect counts only when the run's own setting replaces them.
+ * The question is what the join separated, not what happens to sit against it. Two shapes own a unit: a line with half
+ * of itself on each page, and a balloon the join cut that holds lettering on both sides of it. Everything else owns
+ * nothing, and the case the rule was written against is the third test below - a balloon whose box touches the page's
+ * edge with its whole line on that one page. It is not a cut, and a canvas around it would be a page-sized unit over a
+ * line nobody cut.
  *
- * What is carried is a ladder of three steps, and the count is the one rule that decides it: no letters carries nothing
- * anywhere, one to three carry only inside a balloon, and four carry anywhere. Inside a balloon a balloon of one
- * character is still a balloon; outside one the count separates a word from what the reader makes of a sound effect it
- * misread. A region the reader could not read has no letters, so a failure lands on the bottom step.
+ * The count is the larger of the two halves, never their sum: the join cuts one line, and adding the halves would count
+ * it twice. A region the reader could not read has no letters, and a failure is not evidence of a line.
  */
 class SeamAmbiguityTest {
 
     /** A band of the two 200-row pages: rows 0..15 are the page above's last rows, 16..31 the page below's first. */
     private val band = SeamBandGeometry(width = 300, rows = 32, seamRowInBand = 16, abovePageHeight = 200)
 
-    /** A region with no balloon around it: lettering on the art, held to the letter count. */
+    /** A region with no balloon around it: lettering on the art. */
     private fun box(left: Int, top: Int, right: Int, bottom: Int, kind: RegionKind = RegionKind.FREE, letters: Int = 0) =
         SeamAmbiguity.Detected(kind, IntRect(left, top, right, bottom), null, letters)
 
-    /** A region inside a balloon: a line to carry whatever it says. */
-    private fun balloon(left: Int, top: Int, right: Int, bottom: Int, kind: RegionKind = RegionKind.ENCLOSED, letters: Int = 1) =
-        SeamAmbiguity.Detected(kind, IntRect(left, top, right, bottom), IntRect(left, top, right, bottom), letters)
+    /** A region inside a balloon: the text box, and the balloon's own box around it. */
+    private fun balloon(
+        left: Int, top: Int, right: Int, bottom: Int,
+        container: IntRect = IntRect(left - 10, top - 10, right + 10, bottom + 10),
+        kind: RegionKind = RegionKind.ENCLOSED,
+        letters: Int = 1,
+    ) = SeamAmbiguity.Detected(kind, IntRect(left, top, right, bottom), container, letters)
 
     /** The ink of a box, as the scan keeps it: band indices, row-major at the band's width. */
     private fun ink(rect: IntRect): SeamCrossingInk {
@@ -52,258 +56,139 @@ class SeamAmbiguityTest {
     )
 
     @Test
-    fun aCrossingWhoseInkIsInsideABalloonIsACut() {
-        // Band rows 8..13 of the upper page are its rows 192..197, inside a balloon that reaches the join.
-        val work = work(ink(IntRect(50, 8, 90, 14)), ink(IntRect(150, 18, 200, 24)))
-        val bubbleAbove = SeamAmbiguity.Detected(
-            RegionKind.ENCLOSED, IntRect(40, 186, 110, 200), IntRect(30, 170, 120, 200), letters = 1,
-        )
-        assertTrue(SeamAmbiguity.isCut(work, listOf(bubbleAbove), emptyList(), sfxTranslated = false), "the ink is in a balloon")
+    fun aLineWithHalfOnEachPageIsACut() {
+        // Page 29's last line runs to its bottom row; page 30's first line starts at its top row, same columns.
+        val above = box(300, 186, 660, 200, letters = 5)
+        val below = box(300, 0, 660, 14, letters = 5)
+        val decision = SeamAmbiguity.decide(work(), listOf(above), listOf(below), sfxTranslated = false)
+
+        assertTrue(decision.cut, "the join cut one line in two: ${decision.why}")
+        assertEquals(SeamAmbiguity.Why.TEXT_ACROSS, decision.why)
+        val extent = decision.extent!!
+        assertEquals(IntRect(300, 186, 660, 200), extent.above, "the upper half, in the upper page's own rows")
+        assertEquals(IntRect(300, 0, 660, 14), extent.below, "the lower half, in the lower page's own rows")
+        assertEquals(28, extent.rows)
+        assertEquals(5, decision.count, "the larger half's letters, never the two halves added")
     }
 
     @Test
-    fun aDarkBalloonIsABalloon() {
-        val work = work(ink(IntRect(50, 8, 90, 14)))
-        val dark = SeamAmbiguity.Detected(RegionKind.CAPTION, IntRect(40, 186, 110, 200), IntRect(30, 170, 120, 200), 1)
-        assertTrue(SeamAmbiguity.isCut(work, listOf(dark), emptyList(), sfxTranslated = false), "a caption box is lettered")
+    fun aBalloonTheJoinCutWithTextOnBothSidesIsACut() {
+        val above = balloon(40, 186, 110, 200, container = IntRect(30, 170, 120, 200), letters = 3)
+        val below = balloon(40, 0, 110, 30, container = IntRect(30, 0, 120, 30), letters = 3)
+        val decision = SeamAmbiguity.decide(work(), listOf(above), listOf(below), sfxTranslated = false)
+
+        assertTrue(decision.cut, "a balloon holding lettering on both sides: ${decision.why}")
+        assertEquals(SeamAmbiguity.Why.CONTAINER_BOTH_SIDES, decision.why)
+        val extent = decision.extent!!
+        assertEquals(IntRect(30, 170, 120, 200), extent.above, "the balloon, not the text box inside it")
+        assertEquals(IntRect(30, 0, 120, 30), extent.below)
     }
 
     @Test
-    fun freeDialogueCrossingIsACut() {
-        // Dialogue drawn straight on the art has no balloon and is translated and cleaned like any bubble: a word is a
-        // word.
-        val work = work(ink(IntRect(50, 8, 90, 14)))
-        val free = box(40, 186, 110, 200, RegionKind.FREE, letters = 7)
-        assertTrue(SeamAmbiguity.isCut(work, listOf(free), emptyList(), sfxTranslated = false), "free dialogue is content")
-    }
+    fun theBalloonIsTheExtentEvenWhenTheBareTextWouldAlsoAnswer() {
+        // The same columns, a line that ends on the join and a line that starts on it, both inside their balloons.
+        val above = balloon(40, 186, 110, 200, container = IntRect(30, 170, 120, 200), letters = 2)
+        val below = balloon(40, 0, 110, 14, container = IntRect(30, 0, 120, 14), letters = 2)
+        val decision = SeamAmbiguity.decide(work(), listOf(above), listOf(below), sfxTranslated = false)
 
-    @Test
-    fun aShortLineOnTheArtIsNotACut() {
-        // Three letters on the art is what the reader makes of a sound effect it misread, and the join is left alone.
-        val work = work(ink(IntRect(50, 8, 90, 14)))
-        assertFalse(
-            SeamAmbiguity.isCut(work, listOf(box(40, 186, 110, 200, letters = 3)), emptyList(), sfxTranslated = false),
-            "three letters on the art is not a word",
-        )
-        assertTrue(
-            SeamAmbiguity.isCut(work, listOf(box(40, 186, 110, 200, letters = 4)), emptyList(), sfxTranslated = false),
-            "four letters is",
-        )
-    }
-
-    /**
-     * The whole policy in one table: what the ink is inside, and how much the reader got out of it.
-     *
-     * Every row is a decision the rule makes, so a change to the precedence shows up as a row that flips rather than as
-     * a case nobody thought to write.
-     */
-    @Test
-    fun thePolicyIsOneTable() {
-        data class Case(val balloon: Boolean, val letters: Int, val expected: Boolean, val why: String)
-        val cases = listOf(
-            Case(balloon = true, letters = 0, expected = false, why = "a balloon with no letters carries nothing"),
-            Case(balloon = true, letters = 1, expected = true, why = "one character in a balloon"),
-            Case(balloon = true, letters = 2, expected = true, why = "two characters in a balloon"),
-            Case(balloon = true, letters = 3, expected = true, why = "three characters in a balloon"),
-            Case(balloon = true, letters = 40, expected = true, why = "a long line in a balloon"),
-            Case(balloon = false, letters = 0, expected = false, why = "nothing readable on the art"),
-            Case(balloon = false, letters = 1, expected = false, why = "one letter on the art"),
-            Case(balloon = false, letters = 3, expected = false, why = "three letters on the art"),
-            Case(balloon = false, letters = 4, expected = true, why = "four letters is a word"),
-            Case(balloon = false, letters = 6, expected = true, why = "six letters on the art"),
-        )
-        val work = work(ink(IntRect(50, 8, 90, 14)))
-        for (case in cases) {
-            val box = if (case.balloon) {
-                balloon(40, 186, 110, 200, letters = case.letters)
-            } else {
-                box(40, 186, 110, 200, letters = case.letters)
-            }
-            assertEquals(
-                case.expected,
-                SeamAmbiguity.isCut(work, listOf(box), emptyList(), sfxTranslated = false),
-                case.why,
-            )
-        }
-    }
-
-    @Test
-    fun theCountIsOneRegionsAndNotTheirSum() {
-        // The seam cuts the line itself, so each page may hold a fragment of the same line: two fragments of two
-        // characters are one line of two, not a line of four. The ink straddles the seam - band rows 14..19 around row
-        // 16 - so each box really does hold half of it; ink sitting wholly on one page would have tested nothing.
-        val work = work(ink(IntRect(50, 14, 90, 20)))
-        val aboveHalf = box(40, 186, 110, 200, letters = 2)
-        val belowHalf = box(40, 0, 110, 10, letters = 2)
-        assertFalse(
-            SeamAmbiguity.isCut(work, listOf(aboveHalf), listOf(belowHalf), sfxTranslated = false),
-            "two halves of one short line are one short line",
-        )
-        assertTrue(
-            SeamAmbiguity.isCut(work, listOf(aboveHalf), listOf(box(40, 0, 110, 10, letters = 5)), sfxTranslated = false),
-            "and the longer of the two answers",
-        )
-    }
-
-    @Test
-    fun aBalloonOfOneCharacterIsStillABalloon() {
-        // The count is for lettering on the art. A balloon of one character is a line the reader put in a balloon, and
-        // the join is cut through it just the same.
-        val work = work(ink(IntRect(50, 8, 90, 14)))
-        assertTrue(
-            SeamAmbiguity.isCut(work, listOf(balloon(40, 186, 110, 200, letters = 1)), emptyList(), sfxTranslated = false),
-            "one character in a balloon is a balloon",
-        )
-    }
-
-    @Test
-    fun artWithNoTextIsNotACut() {
-        // Nothing readable on the crossing at all: nothing to carry, and the join belongs to the page.
-        val work = work(ink(IntRect(50, 8, 90, 14)))
-        assertFalse(
-            SeamAmbiguity.isCut(work, listOf(box(40, 186, 110, 200, letters = 0)), emptyList(), sfxTranslated = false),
-            "no letters, no unit",
-        )
+        assertEquals(SeamAmbiguity.Why.CONTAINER_BOTH_SIDES, decision.why, "the balloon answers, and it is the bigger box")
+        assertEquals(IntRect(30, 170, 120, 200), decision.extent!!.above)
     }
 
     /**
-     * A balloon whose text neither half could read is a balloon with no letters in it, and it builds nothing.
+     * The case the rule was written against: a balloon touching the page's edge, its whole line on that one page.
      *
-     * Marwan's rule (31 December, 6:53 PM): "لو صفر حرف ميعملش وحدة" - a unit whose line is nothing is a unit the run
-     * pays for and cannot letter. The container is still where the ink is, which is why the answer is [Why.CONTAINER]
-     * with a cut of false rather than "not a balloon": the pass reads that word to know which floor to apply, and a
-     * letterless balloon is the one place the floor itself is what refuses it.
+     * His words (1 January, 6:56): a bubble whose box touches the edge but whose whole text sits on one page must not
+     * gather a canvas. It is a balloon the page's edge ran into, not one the join cut.
      */
     @Test
-    fun anEmptyContainerBuildsNothing() {
-        val work = work(ink(IntRect(50, 8, 90, 14)))
-        val empty = SeamAmbiguity.Detected(RegionKind.CAPTION, IntRect(0, 0, 1, 1), IntRect(35, 180, 120, 200), 0)
-        val decision = SeamAmbiguity.decide(work, listOf(empty), emptyList(), sfxTranslated = false)
-        assertFalse(decision.cut, "a balloon with no letters in it carries nothing")
-        assertEquals(SeamAmbiguity.Why.CONTAINER, decision.why, "the ink is still in a balloon")
+    fun aBalloonTouchingTheEdgeWithItsWholeLineOnOnePageOwnsNothing() {
+        val above = balloon(40, 186, 110, 200, container = IntRect(30, 170, 120, 200), letters = 6)
+        val decision = SeamAmbiguity.decide(work(ink(IntRect(40, 8, 120, 16))), listOf(above), emptyList(), false)
+
+        assertFalse(decision.cut, "nothing of this balloon is on the page below")
+        assertEquals(SeamAmbiguity.Why.INK_ONLY, decision.why)
+        assertNull(decision.extent, "and no canvas is gathered for it")
+    }
+
+    @Test
+    fun inkWithNoTextOnEitherPageIsNotACut() {
+        val decision = SeamAmbiguity.decide(work(ink(IntRect(40, 8, 120, 16))), emptyList(), emptyList(), false)
+        assertFalse(decision.cut, "art belongs to its page")
+        assertEquals(SeamAmbiguity.Why.INK_ONLY, decision.why)
+    }
+
+    @Test
+    fun nothingAcrossTheJoinIsNoCrossing() {
+        val decision = SeamAmbiguity.decide(work(), listOf(box(40, 186, 110, 200, letters = 5)), emptyList(), false)
+        assertFalse(decision.cut)
+        assertEquals(SeamAmbiguity.Why.NO_CROSSING, decision.why, "the word says which way it came to nothing")
     }
 
     /**
-     * A balloon's answer survives a boundary's other crossings, whichever order they are asked in.
+     * An element most of the page is carried on its strip, not on a canvas of its own.
      *
-     * A boundary can have several crossings, and the answer the pass acts on is a single word. A balloon whose own region
-     * held no letters answers [SeamAmbiguity.Why.CONTAINER] with a cut of false - the ink is in a balloon and there is
-     * nothing in it to carry - and the pass reads that word to choose the floor: one letter inside a balloon, four on the
-     * art. Read as "not long enough" instead, a letterless balloon would be held to the art's floor, and the record would
-     * say the ink was on the art when it was in a balloon.
+     * Above six tenths the canvas is the page: the crop is most of a page of pixels and the join is a line somewhere
+     * inside it. The unit is still a unit - the line is still cut - and the run says so in its log.
      */
     @Test
-    fun aBalloonsAnswerOutlastsTheBoundarysOtherCrossings() {
-        val balloonInk = ink(IntRect(50, 8, 90, 14))
-        val artInk = ink(IntRect(150, 18, 200, 24))
-        val letterlessBalloon = balloon(40, 186, 110, 200, letters = 0)
-        val shortArt = box(140, 0, 210, 10, letters = 3)
+    fun anElementMostOfThePageFallsBackToTheStrip() {
+        val above = box(40, 60, 110, 200, letters = 5)
+        val below = box(40, 0, 110, 60, letters = 5)
+        val decision = SeamAmbiguity.decide(work(), listOf(above), listOf(below), sfxTranslated = false)
 
-        val balloonFirst = SeamAmbiguity.decide(
-            work(balloonInk, artInk), listOf(letterlessBalloon), listOf(shortArt), sfxTranslated = false,
-        )
-        assertEquals(SeamAmbiguity.Why.CONTAINER, balloonFirst.why, "the balloon's answer is the one kept")
-        assertFalse(balloonFirst.cut, "and it still builds nothing")
+        assertTrue(decision.cut, "the line is still cut")
+        assertEquals(SeamAmbiguity.Why.TOO_TALL, decision.why)
+        assertTrue(decision.fallbackToStrip)
+        assertNull(decision.extent, "no canvas: the unit keeps the strip band it was planned with")
+        assertEquals(200, decision.extentRows, "and the run's line still says how tall the element was")
+    }
 
-        val artFirst = SeamAmbiguity.decide(
-            work(artInk, balloonInk), listOf(letterlessBalloon), listOf(shortArt), sfxTranslated = false,
-        )
-        assertEquals(SeamAmbiguity.Why.CONTAINER, artFirst.why, "and the order they are asked in does not change it")
-        assertFalse(artFirst.cut, "and it still builds nothing")
+    @Test
+    fun twoLinesAtTheTwoEdgesThatDoNotShareColumnsAreNotOneLine() {
+        val above = box(10, 186, 60, 200, letters = 5)
+        val below = box(150, 0, 200, 14, letters = 5)
+        val decision = SeamAmbiguity.decide(work(), listOf(above), listOf(below), sfxTranslated = false)
+        assertFalse(decision.cut, "two bubbles at the two edges are not one line")
+    }
 
-        // The same boundary with no balloon at all: the short line on the art is what the answer is then.
-        val noBalloon = SeamAmbiguity.decide(
-            work(artInk, balloonInk), listOf(box(40, 186, 110, 200, letters = 0)), listOf(shortArt), sfxTranslated = false,
-        )
-        assertEquals(SeamAmbiguity.Why.LENGTH_SKIP, noBalloon.why, "with no balloon the answer is the floor")
-        assertFalse(noBalloon.cut, "and it builds nothing either")
+    @Test
+    fun aLineThatStopsShortOfTheJoinIsNotCut() {
+        // The box ends twenty rows above the join: this line is whole on its own page.
+        val above = box(300, 160, 660, 180, letters = 5)
+        val below = box(300, 0, 660, 14, letters = 5)
+        val decision = SeamAmbiguity.decide(work(), listOf(above), listOf(below), sfxTranslated = false)
+        assertFalse(decision.cut, "nothing of the upper line reaches the join")
     }
 
     @Test
     fun aSoundEffectCountsOnlyWhenTheRunReplacesIt() {
-        val work = work(ink(IntRect(50, 8, 90, 14)))
-        val sfx = SeamAmbiguity.Detected(RegionKind.SFX, IntRect(40, 186, 110, 200), IntRect(35, 180, 120, 200), 1)
-        assertFalse(SeamAmbiguity.isCut(work, listOf(sfx), emptyList(), sfxTranslated = false), "left alone, an effect is not carried")
-        assertTrue(SeamAmbiguity.isCut(work, listOf(sfx), emptyList(), sfxTranslated = true), "replaced, it is")
-    }
-
-    @Test
-    fun aBalloonThatDoesNotHoldTheInkIsNotThisCrossings() {
-        // The box overlaps the crossing's box, and none of its ink: a balloon beside the boundary is not this element.
-        val work = work(ink(IntRect(50, 8, 90, 14)))
-        val elsewhere = SeamAmbiguity.Detected(RegionKind.ENCLOSED, IntRect(0, 180, 60, 200), IntRect(0, 175, 60, 200), 9)
-        assertFalse(SeamAmbiguity.isCut(work, listOf(elsewhere), emptyList(), sfxTranslated = false), "the ink is not inside it")
-    }
-
-    @Test
-    fun artCrossingAJoinBelongsToItsPage() {
-        val work = work(ink(IntRect(50, 8, 90, 14)), ink(IntRect(150, 18, 200, 24)))
-        assertFalse(SeamAmbiguity.isCut(work, emptyList(), emptyList(), sfxTranslated = false), "no box holds the ink")
-    }
-
-    @Test
-    fun theBelowPageCountsToo() {
-        val work = work(ink(IntRect(150, 18, 200, 24)))
-        val below = SeamAmbiguity.Detected(RegionKind.ENCLOSED, IntRect(140, 0, 210, 10), IntRect(135, 0, 215, 12), 5)
-        assertTrue(SeamAmbiguity.isCut(work, emptyList(), listOf(below), sfxTranslated = false), "a balloon on the page below is a balloon")
-    }
-
-    @Test
-    fun theInkLandsOnTheRowItCameFrom() {
-        // Band row 0 is the upper page's row 200 - 16 = 184, so ink at band row 4 is page row 188.
-        val work = work(ink(IntRect(50, 4, 90, 6)))
-        assertTrue(
-            SeamAmbiguity.isCut(work, listOf(balloon(40, 185, 110, 195)), emptyList(), sfxTranslated = false),
-            "band rows above the seam are the upper page's last rows",
-        )
+        val above = balloon(40, 186, 110, 200, kind = RegionKind.SFX, letters = 2)
+        val below = balloon(40, 0, 110, 30, kind = RegionKind.SFX, letters = 2)
         assertFalse(
-            SeamAmbiguity.isCut(work, listOf(box(40, 4, 110, 6)), emptyList(), sfxTranslated = false),
-            "the page's own row 4 is not where the ink is",
+            SeamAmbiguity.isCut(work(), listOf(above), listOf(below), sfxTranslated = false),
+            "left alone, an effect is not carried",
         )
-    }
-
-    @Test
-    fun aCrossingWithNoInkFallsBackToItsMiddle() {
-        // A work built by hand or restored from a store carries no ink; the middle of the box is the weaker question it
-        // can still answer.
-        val work = work(SeamCrossingInk(IntRect(50, 8, 90, 14)))
         assertTrue(
-            SeamAmbiguity.isCut(work, listOf(balloon(40, 186, 110, 200)), emptyList(), sfxTranslated = false),
-            "the middle of the crossing is inside the box",
+            SeamAmbiguity.isCut(work(), listOf(above), listOf(below), sfxTranslated = true),
+            "replaced, it is content like the rest",
         )
     }
 
-    /**
-     * The count is letters and digits, and nothing else: the one rule every site counts by.
-     *
-     * "CAPTAIN..." is seven - the dots are not letters - and "P!" is one, which is the whole reason a misread question
-     * mark is not a line. A count of nothing is a line of punctuation, and a region nothing could read counts nothing.
-     */
     @Test
-    fun theLetterCountIsLettersAndDigits() {
+    fun aRegionNothingCouldReadHasNoLetters() {
+        val above = balloon(40, 186, 110, 200, letters = 0)
+        val below = balloon(40, 0, 110, 30, letters = 0)
+        val decision = SeamAmbiguity.decide(work(), listOf(above), listOf(below), sfxTranslated = false)
+        assertFalse(decision.cut, "a failure is not evidence of a line")
+        assertEquals(0, decision.count)
+    }
+
+    @Test
+    fun lettersAreLettersAndDigitsOnly() {
         assertEquals(7, SeamAmbiguity.lettersIn("CAPTAIN..."))
         assertEquals(1, SeamAmbiguity.lettersIn("P!"))
-        assertEquals(0, SeamAmbiguity.lettersIn("……！！……"))
-        assertEquals(4, SeamAmbiguity.lettersIn("12 34"))
-        // The full-width exclamation mark is punctuation like its narrow form: two letters, not three.
-        assertEquals(2, SeamAmbiguity.lettersIn("はい！"))
+        assertEquals(0, SeamAmbiguity.lettersIn("?! …"))
         assertEquals(3, SeamAmbiguity.lettersIn("はいか"))
-    }
-
-    /**
-     * A region the reader could not read builds nothing: a failure is not evidence of a line.
-     *
-     * This replaces the rule it was written against, at Marwan's decision (31 December, 6:53 PM): "لو صفر حرف ميعملش
-     * وحدة" - zero letters builds nothing, and a failed read is zero letters. Reading a failure as "unknown, so build"
-     * spent a call on every unread box and drew a translation over art nothing had ever read.
-     */
-    @Test
-    fun anUnreadableRegionBuildsNothing() {
-        val unread = SeamAmbiguity.Detected(
-            RegionKind.CAPTION, IntRect(40, 186, 110, 200), null, letters = 0,
-        )
-        val decision = SeamAmbiguity.decide(work(ink(IntRect(50, 8, 90, 14))), listOf(unread), emptyList(), false)
-        assertFalse(decision.cut, "a region nothing could read has no letters")
-        assertEquals(SeamAmbiguity.Why.LENGTH_SKIP, decision.why)
     }
 }

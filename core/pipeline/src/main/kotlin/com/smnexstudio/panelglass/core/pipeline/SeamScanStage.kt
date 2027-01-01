@@ -157,7 +157,7 @@ class SeamScanStage(
         val byIndex = hits.associateBy { indexOf[it.candidate.above] }
         val out = HashMap<Int, IntArray>()
         for (pageIndex in pages.indices) {
-            val work = plan.workFor(pageIndex) ?: continue
+            val work = plan.workFor(pageIndex).firstOrNull() ?: continue
             val hit = byIndex[pageIndex] ?: continue
             val pair = kept[hit.candidate]
             val above = pair?.first ?: readEdge(hit.candidate.above.file, fromBottom = true, rows = config.stripRows) ?: continue

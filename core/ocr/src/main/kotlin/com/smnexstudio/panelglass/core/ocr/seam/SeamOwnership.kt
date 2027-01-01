@@ -49,9 +49,6 @@ enum class SeamUnitSource {
     /** A text line's box reaches the seam row. */
     LINE_BOX,
 
-    /** No text line sits on the ink: the unit is the crossing itself, carried as the drawing it is. */
-    CROSSING,
-
     /** Two recognised lines sit against the row on either side: the text itself is split. */
     SPLIT_TEXT,
 
@@ -84,9 +81,9 @@ data class SeamOwnershipResult(val unit: SeamUnit?, val reason: String, val shor
  * 3. Two recognised lines that sit against the row on either side, overlapping horizontally, mean the text itself is
  *    split: the seam owns the pair's box. This is the case the unit exists for - the text is not on one page, it is one
  *    line with half of it on each - so it stands although neither half's box crosses the row.
- * 4. No text line on the ink: the unit is the crossing itself, with no text. A drawing cut by the join is still a mark
- *    cut in two, and the unit is what erases the join on both pages; whether it carries a line is a separate question
- *    from whether the boundary owns a unit at all.
+ * 4. No text line holds the ink: no unit. Ink alone is art, and art belongs to its page. Whether the join separated
+ *    anything at all is asked again once both pages are read, of the text the reader found on each of them - a balloon
+ *    the join cut is a unit only when it holds lettering on both sides.
  * 5. Sound-effect lettering is artwork unless [SeamOwnershipConfig.sfxUnits] is on, and even then it owns the seam only
  *    when the missed-text pass actually found it. Nothing is guessed.
  *
@@ -96,7 +93,8 @@ data class SeamOwnershipResult(val unit: SeamUnit?, val reason: String, val shor
  *
  * Doubt resolves the other way here than it does in detection. Detection doubt means not cut, because a false cut costs
  * a whole element. Ownership doubt means unit, because a false unit costs one small item while a false single owner
- * reproduces the broken line this work exists to fix.
+ * reproduces the broken line this work exists to fix - and that doubt is about *which* text a crossing belongs to, never
+ * about whether a crossing with no text on it is one.
  *
  * Length is not weighed here at all. A unit's text may be one character: the floor that keeps a stray mark from being a
  * unit is about a line no balloon holds, and the balloons are known after the read pass, not at the join. The unit is
@@ -197,25 +195,15 @@ object SeamOwnership {
             if (missed != null) return unit(missed.rect, SeamUnitSource.MISSED_LETTERING, candidate, missed.text)
         }
 
-        // No text line on the ink at all: the unit is the crossing. A drawing cut by the join is still a mark cut in
-        // two, and the unit is what erases the join on both pages. The box is the LARGEST single component's, not the
-        // union of them: the unit is cropped as one picture and the largest mark is the one the join cut in two.
-        //
-        // It carries no line from here - there was no line to carry - but the read pass still runs its own reader over
-        // the crop, so a unit built this way can come back with a line and be sent and drawn like any other. That is the
-        // exposure the counter in the read pass exists to measure.
-        val ink = verdict.components.maxByOrNull { it.area }?.rect
-        if (ink != null) {
-            return SeamOwnershipResult(
-                SeamUnit(candidate.above, candidate.below, ink, SeamUnitSource.CROSSING), "crossing",
-            )
-        }
+        // No text line holds the ink: no unit. Ink alone is art, and art belongs to its page - a unit built from a
+        // crossing alone is a canvas around something nobody is going to letter, and on a page of speed lines it is the
+        // whole page. Whether the join separated anything is asked again after both pages are read, of their own text.
         return SeamOwnershipResult(
             null,
             if (config.sfxUnits) {
-                "art: the verdict carries no crossing to build a unit from"
+                "art: no text line holds the crossing"
             } else {
-                "art: the verdict carries no crossing to build a unit from, and sound effects are not carried"
+                "art: no text line holds the crossing, and sound effects are not carried"
             },
         )
     }
@@ -277,7 +265,6 @@ object SeamOwnership {
         SeamUnitSource.SPLIT_TEXT -> 0
         SeamUnitSource.LINE_BOX -> 1
         SeamUnitSource.MISSED_LETTERING -> 2
-        SeamUnitSource.CROSSING -> 3
     }
 
     /**

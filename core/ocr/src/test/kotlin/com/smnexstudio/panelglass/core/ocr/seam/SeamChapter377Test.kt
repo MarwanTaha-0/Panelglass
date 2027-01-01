@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.ocr.seam
 
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.RegionKind
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
@@ -90,6 +91,49 @@ class SeamChapter377Test {
         assertTrue(
             "so it is both halves and not one strip: ${unit.line}",
             unit.line.height > config.stripRows,
+        )
+    }
+
+    /**
+     * The same pair through the pass that decides whether a join carries anything: the answer, and the extent it gives.
+     *
+     * This is the acceptance case he is going to run on his own chapter 377, so the numbers it prints are the numbers to
+     * read first when something is off: the decision's word, the letters it counted, and the box the canvas would cover
+     * on each of the two pages.
+     */
+    @Test
+    fun theJoinCarriesTheWholeBubbleOnBothPages() {
+        val above = page("029")
+        val below = page("030")
+        val source = textSource()
+        val edges = requireNotNull(readEdge(above.file, fromBottom = true, rows = config.stripRows))
+        val under = requireNotNull(readEdge(below.file, fromBottom = false, rows = config.stripRows))
+        val hits = SeamScanner(config, boundaryLog = ArrayList()).scan(listOf(above, below), textSource = source)
+        val owned = hits.map { hit -> hit to SeamOwnership.decide(hit, edges, under, SeamOwnershipConfig.PROVISIONAL, source) }
+        val plan = planChapterSeams(owned, { 0 }, stripRows = config.stripRows, marginPx = 4)
+        val work = plan.workFor(0).single()
+
+        // What the reader found on each page, in that page's own rows: page 29's last line ends on its bottom row, and
+        // page 30's first line starts on its top row, in the same columns - one line, cut.
+        val lineAbove = IntRect(300, above.height - 63, 660, above.height)
+        val lineBelow = IntRect(300, 0, 660, 62)
+        val foundAbove = listOf(SeamAmbiguity.Detected(RegionKind.ENCLOSED, lineAbove, IntRect(300, above.height - 140, 660, above.height), letters = 6))
+        val foundBelow = listOf(SeamAmbiguity.Detected(RegionKind.ENCLOSED, lineBelow, IntRect(300, 0, 660, 120), letters = 6))
+
+        val decision = SeamAmbiguity.decide(work, foundAbove, foundBelow, sfxTranslated = false)
+        println(
+            "ch377 29/30 decision: cut=${decision.cut} why=${decision.why} count=${decision.count} " +
+                "height=%.2f extent=${decision.extent?.width}x${decision.extent?.rows} " +
+                "fallback=${decision.fallbackToStrip}".format(decision.height),
+        )
+        assertTrue(decision.cut, "the join cut one line: ${decision.why}")
+        assertEquals(SeamAmbiguity.Why.CONTAINER_BOTH_SIDES, decision.why, "and the balloon it sits in is what is carried")
+        val extent = decision.extent!!
+        assertTrue("the canvas starts inside page 29: ${extent.above}", extent.above.top >= 0 && extent.above.bottom == above.height)
+        assertTrue("and ends inside page 30: ${extent.below}", extent.below.top == 0 && extent.below.bottom <= below.height)
+        assertEquals(
+            "the two halves are the same columns: ${extent.above} ${extent.below}",
+            extent.above.left, extent.below.left,
         )
     }
 }

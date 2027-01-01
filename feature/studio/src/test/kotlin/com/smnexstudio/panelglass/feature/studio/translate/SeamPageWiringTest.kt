@@ -141,8 +141,11 @@ class SeamPageWiringTest {
         )
         val plan = SeamChapterPlan(
             work = mapOf(
-                0 to SeamPageWork(
-                    band = band, tight = tight, unit = unit, crossings = listOf(SeamCrossingInk(tight)), ambiguous = ambiguous,
+                0 to listOf(
+                    SeamPageWork(
+                        band = band, tight = tight, unit = unit, crossings = listOf(SeamCrossingInk(tight)),
+                        ambiguous = ambiguous,
+                    ),
                 ),
             ),
             ignores = mapOf(0 to listOf(tight), 1 to listOf(tight)),
@@ -196,7 +199,7 @@ class SeamPageWiringTest {
 
         val answer = translator(stages).translatePage(
             first, config(), emptyList(),
-            seams(first, second, tight, ambiguous = true, cut = true, why = SeamAmbiguity.Why.CONTAINER), 0, second,
+            seams(first, second, tight, ambiguous = true, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES), 0, second,
         )
 
         assertEquals("the unit rode the page's own call", 1, stages.seamCalls)
@@ -255,7 +258,7 @@ class SeamPageWiringTest {
     @Test fun aBoundaryNothingCouldJudgeIsSaidInTheRunLog() = runBlocking<Unit> {
         val pages = chapter(count = 3)
         val plan = SeamChapterPlan(
-            work = mapOf(0 to seams(pages[0], pages[1], IntRect(10, 10, 60, 40), ambiguous = true).plan.workFor(0)!!),
+            work = mapOf(0 to listOf(seams(pages[0], pages[1], IntRect(10, 10, 60, 40), ambiguous = true).plan.workFor(0).single())),
             ignores = emptyMap(),
         )
 
@@ -440,7 +443,7 @@ class SeamPageWiringTest {
         val answer = translator(stages)
             .translatePage(
                 first, textConfig(), emptyList(),
-                seams(first, second, tight, ambiguous = false, cut = false, why = SeamAmbiguity.Why.LENGTH_SKIP),
+                seams(first, second, tight, ambiguous = false, cut = false, why = SeamAmbiguity.Why.INK_ONLY),
                 0, second,
             )
 
@@ -472,7 +475,7 @@ class SeamPageWiringTest {
         val answer = translator(stages)
             .translatePage(
                 first, textConfig(), emptyList(),
-                seams(first, second, tight, ambiguous = false, cut = false, why = SeamAmbiguity.Why.LENGTH_SKIP),
+                seams(first, second, tight, ambiguous = false, cut = false, why = SeamAmbiguity.Why.INK_ONLY),
                 0, second,
             )
 
@@ -497,7 +500,7 @@ class SeamPageWiringTest {
         val answer = translator(stages)
             .translatePage(
                 first, textConfig(), emptyList(),
-                seams(first, second, tight, ambiguous = true, cut = false, why = SeamAmbiguity.Why.LENGTH_SKIP), 0, second,
+                seams(first, second, tight, ambiguous = true, cut = false, why = SeamAmbiguity.Why.INK_ONLY), 0, second,
             )
 
         assertTrue("nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
@@ -610,7 +613,7 @@ class SeamPageWiringTest {
         val plan = seams(first, second, tight)
         val carry = StudioTranslator.SeamCarry(
             hostPlace = 0, hostPage = first, belowPage = second, unitId = unitId(first, tight),
-            work = plan.plan.workFor(0)!!, crop = IntArray(200 * 40),
+            work = plan.plan.workFor(0).single(), crop = IntArray(200 * 40),
         )
 
         val answer = translator(stages).translatePage(second, textConfig(), emptyList(), null, 1, null, listOf(carry))
@@ -649,7 +652,7 @@ class SeamPageWiringTest {
 
         val carry = StudioTranslator.SeamCarry(
             hostPlace = 0, hostPage = first, belowPage = second, unitId = unitId(first, tight),
-            work = plan.plan.workFor(0)!!, crop = IntArray(200 * 40),
+            work = plan.plan.workFor(0).single(), crop = IntArray(200 * 40),
         )
         val answer = translator(SeamStages(ocrText = ""))
             .translatePage(second, textConfig(), emptyList(), null, 1, null, listOf(carry))
@@ -716,7 +719,7 @@ class SeamPageWiringTest {
         // And it rides the two pages after it, under the same id.
         val carry = StudioTranslator.SeamCarry(
             hostPlace = 0, hostPage = first, belowPage = second, unitId = unitId(first, tight),
-            work = plan.plan.workFor(0)!!, crop = IntArray(200 * 40),
+            work = plan.plan.workFor(0).single(), crop = IntArray(200 * 40),
         )
         counting.translatePage(second, textConfig(), emptyList(), null, 1, third, listOf(carry))
         counting.translatePage(third, textConfig(), emptyList(), null, 2, null, listOf(carry))
@@ -847,7 +850,7 @@ class SeamPageWiringTest {
 
         val carry = StudioTranslator.SeamCarry(
             hostPlace = 0, hostPage = first, belowPage = second, unitId = unitId(first, tight),
-            work = plan.plan.workFor(0)!!, crop = IntArray(200 * 40),
+            work = plan.plan.workFor(0).single(), crop = IntArray(200 * 40),
         )
         val answer = translator(SeamStages(ocrText = ""))
             .translatePage(second, textConfig(), emptyList(), null, 1, null, listOf(carry))
@@ -919,7 +922,7 @@ class SeamPageWiringTest {
         assertFalse("it was judged art, and its row says so", row!!.held)
 
         // The same merge on a boundary whose crossing sits inside a balloon: the row is a balloon's.
-        val balloon = seams(first, second, tight, ambiguous = true, cut = true, why = SeamAmbiguity.Why.CONTAINER)
+        val balloon = seams(first, second, tight, ambiguous = true, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES)
         balloon.dropped.add(0)
         val other = chapter()
         val otherFirst = other[0]
@@ -997,8 +1000,8 @@ class SeamPageWiringTest {
             ),
         )
         val stages = SeamStages()
-        val workA = seams(first, second, tightA).plan.workFor(0)!!
-        val workB = seams(second, third, tightB).plan.workFor(0)!!
+        val workA = seams(first, second, tightA).plan.workFor(0).single()
+        val workB = seams(second, third, tightB).plan.workFor(0).single()
         val carryA = StudioTranslator.SeamCarry(0, first, second, unitId(first, tightA), workA, IntArray(200 * 40))
         val carryB = StudioTranslator.SeamCarry(1, second, third, unitId(second, tightB), workB, IntArray(200 * 40))
 

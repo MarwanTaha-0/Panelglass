@@ -86,12 +86,11 @@ class SeamOwnershipTest {
     /**
      * The 377 72-73 shape: pale speed lines that cross the join, and no lettering anywhere.
      *
-     * The boundary owns a unit all the same, and the unit is the crossing itself with no line: a drawing cut by the
-     * join is a mark cut in two, and the unit is what erases the join on both pages. It carries no text, so it is never
-     * sent and never drawn.
+     * The boundary owns nothing. A drawing cut by the join is art, and art belongs to its page: a unit built from ink
+     * alone is a canvas around something nobody is going to letter, and on a page of speed lines it is the whole page.
      */
     @Test
-    fun aSeamWithNoTextLineOwnsTheCrossing() {
+    fun aSeamWithNoTextLineOwnsNothing() {
         val w = 200
         val above = EdgeImage(w, 64, strip(w).also { it.stroke(w, 40..63, 60, 80, value = 200) })
         val below = EdgeImage(w, 64, strip(w).also { it.stroke(w, 0..20, 60, 80, value = 200) })
@@ -100,10 +99,8 @@ class SeamOwnershipTest {
         assertTrue(verdict.crossings.isEmpty(), "and they carry no line")
         val pages = SeamPage(File("/tmp/377-072.png"), w, 1000, "072") to SeamPage(File("/tmp/377-073.png"), w, 1000, "073")
         val result = SeamOwnership.decide(SeamCandidate(pages.first, pages.second, verdict), above, below, own, source())
-        val unit = result.unit
-        assertNotNull(unit, "no text line still owns the crossing: ${result.reason}")
-        assertEquals(SeamUnitSource.CROSSING, unit!!.source)
-        assertTrue(unit.line.top <= 63 && unit.line.bottom >= 64, "the unit's box is the ink: ${unit.line}")
+        assertNull(result.unit, "ink alone is art, and art belongs to its page: ${result.reason}")
+        assertTrue(result.reason.startsWith("art:"), "and the answer says so: ${result.reason}")
     }
 
     /**

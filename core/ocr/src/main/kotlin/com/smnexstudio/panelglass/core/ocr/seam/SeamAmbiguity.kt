@@ -7,20 +7,24 @@ import com.smnexstudio.panelglass.core.model.RegionKind
 data class SeamCrossingInk(val rect: IntRect, val pixels: IntArray = IntArray(0))
 
 /**
- * What a boundary with more than one crossing is worth, once the two pages' own detections are known.
+ * Whether a boundary cut something the run has to carry, asked once both of its pages have been read.
  *
- * More than one line over one seam has no single element to carry, and the verdict says so rather than quietly taking the
- * biggest one. But the crossings are not all elements: on a page that is a slice of a larger picture, art, lettering and
- * a balloon's edge can all meet the join. What separates them is what the app's own reader found there, and the question
- * is asked by consequence rather than by kind: a crossing is a cut when the ink it is made of sits inside something this
- * run will translate or erase. A balloon cut by the join is the case this whole pass exists for, and it is a cut whether
- * the reader called it ENCLOSED (a bright balloon), CAPTION (a flat dark one) or FREE (lettering with no balloon at all,
- * which is common in manhwa and is translated and cleaned just the same).
+ * The question used to be asked of the ink alone: a boundary whose ink sat inside a balloon the reader found on one of
+ * its pages was a cut. That is not enough, and the way it failed is the reason this pass exists in this shape. A balloon
+ * whose box touches the page's edge is a balloon the page's edge ran into, and the join did not cut it - its text is
+ * whole on one page, and carrying it would put a canvas around a line nobody cut. The rule is about what the join
+ * separated, not about what happens to sit against it:
  *
- * A sound effect is the one kind that is not automatically content: it is a kind the reader assigns from the text it
- * read, and English lettering never becomes one, so a rule built on the kind alone would miss every English sound effect
- * in a chapter and take every Japanese one. It counts when the run's own setting replaces sound effects, because then
- * the run will erase it, and it does not count when the setting leaves them alone.
+ * 1. **Text across the join.** A line with half of itself on each page: a box that ends on the join on the page above and
+ *    a box that starts on it on the page below, in the same columns. This is the case the whole pass exists for.
+ * 2. **A container across the join, with text on both sides.** A balloon the page's edge ran into, holding lettering on
+ *    the page above and lettering on the page below. The canvas carries the balloon and both halves of its line.
+ * 3. **Anything else owns nothing.** Ink alone is art: a drawing cut by the join belongs to its page, and the page keeps
+ *    it. A balloon touching the edge with its whole line on one page is not a cut for the same reason.
+ *
+ * Doubt resolves towards no unit here, which is the opposite of [SeamOwnership]: that pass answers what a crossing is
+ * worth once the boundary is already a cut, and a false single owner reproduces the broken line. This pass decides
+ * whether the join separated anything at all, and a false canvas is a page-sized unit over art.
  */
 object SeamAmbiguity {
 
@@ -28,14 +32,14 @@ object SeamAmbiguity {
      * The letters in a region's text, by the one rule the whole seam pass counts by: letters and digits, nothing else.
      *
      * "CAPTAIN..." is seven, "P!" is one, and a line of punctuation is nothing however long it is drawn. One definition,
-     * because the same number is asked in three places and they have to agree.
+     * because the same number is asked in more than one place and they have to agree.
      */
     fun lettersIn(text: String): Int = text.count { it.isLetterOrDigit() }
 
     /**
      * One box the page's reader found: the kind it gave it, its text box, and the balloon around that text when it found
      * one. A balloon whose text neither half could read has no text box worth the name and only its container survives,
-     * so the container is what the crossing is measured against.
+     * so the container is what the join is measured against.
      */
     data class Detected(
         val kind: RegionKind,
@@ -44,8 +48,8 @@ object SeamAmbiguity {
         /**
          * The letters the reader got out of it: spaces and punctuation are not letters, and a sound effect has few.
          *
-         * A region the reader could not read has none. A failure is not evidence of a line, so it takes the bottom step
-         * of the ladder with every other line of nothing, rather than passing for want of a count.
+         * A region the reader could not read has none. A failure is not evidence of a line, so it counts as no text
+         * rather than passing for want of a count.
          */
         val letters: Int = 0,
     ) {
@@ -57,21 +61,47 @@ object SeamAmbiguity {
     }
 
     /**
-     * Why a boundary was or was not built, in one word a row can hold.
+     * The element the join cut, in each page's own rows: the box the unit's canvas has to cover.
      *
-     * [CONTAINER] is about where the ink is, not about what came of it: a balloon whose own region held no letters answers
-     * [CONTAINER] and still builds nothing, because a unit with no line in it is a unit the run would pay for and could
-     * not letter.
+     * Page rows, not band rows, because the two boxes are on different pages and the band is the thing this extent is
+     * meant to stop deciding: the canvas joins the two boxes at the join and the crop comes from there.
      */
-    enum class Why { CONTAINER, LENGTH_PASS, LENGTH_SKIP, CONFIG_VETO, NO_CROSSING }
+    data class Extent(val above: IntRect, val below: IntRect) {
+        /** How many rows the joined element is: the two boxes end to end, which is what the canvas has to hold. */
+        val rows: Int get() = above.height + below.height
+
+        /** The wider of the two boxes: the canvas is one rectangle, and the narrower side is paper either way. */
+        val width: Int get() = maxOf(above.width, below.width)
+    }
+
+    /** Why a boundary was or was not carried, in one word a row can hold. */
+    enum class Why {
+        /** A line of text has half of itself on each page. */
+        TEXT_ACROSS,
+
+        /** A balloon the join cut, holding lettering on both sides of it. */
+        CONTAINER_BOTH_SIDES,
+
+        /** The join cut ink, and nothing the reader found holds it on both sides: art belongs to its page. */
+        INK_ONLY,
+
+        /** Nothing crossed the join at all. */
+        NO_CROSSING,
+
+        /**
+         * The element is most of the page. It is carried, but on the strip band it was planned with rather than on a
+         * canvas of its own, and the run says so in its log: a canvas that big is the page, and a unit that big is a
+         * copy of the page with a line somewhere in it.
+         */
+        TOO_TALL,
+    }
 
     /**
-     * What the policy decided, and on what numbers.
+     * What the pass decided, and on what numbers.
      *
-     * [count] is the largest single region's letters over the crossing's ink - never a sum, because the seam cuts the
-     * line itself - and [regions] is how many regions held that ink at all. [components] and [height] are the detector's
-     * own numbers, kept beside the count so a later change to the threshold can be judged from what was recorded
-     * instead of from another pass over the chapters.
+     * [count] is the letters the answering element carries - the larger of its two halves, never their sum, because the
+     * join cuts one line and adding the halves would count it twice. [regions] is how many boxes answered, [components]
+     * is the detector's own count of crossings, and [height] is the extent against the page.
      */
     data class Decision(
         val cut: Boolean,
@@ -80,134 +110,133 @@ object SeamAmbiguity {
         val regions: Int = 0,
         val components: Int = 0,
         val height: Float = 0f,
+        /** The element's box on each page, when the join cut one; null for no unit and for the strip fallback. */
+        val extent: Extent? = null,
+        /** The element was most of the page: the unit keeps the strip band, and the run logs it. */
+        val fallbackToStrip: Boolean = false,
+        /** How many rows the element is end to end, kept for the run's line even when it is not carried as a canvas. */
+        val extentRows: Int = 0,
     )
 
     /**
-     * Whether an ambiguous boundary is a cut: the ink of one of its crossings sits inside something the run will
-     * translate or erase on one of the two pages.
+     * Whether the join cut something worth carrying: a line with half of itself on each page, or a balloon the join cut
+     * that holds lettering on both sides of it.
      *
      * [above] and [below] are the boxes the two pages' readers found, in their own page pixels, and [work] carries the
-     * band's geometry, so a band pixel lands on the page row it really came from. [sfxTranslated] is the run's own sound
+     * band's geometry, which is what says where the join sits in those pixels. [sfxTranslated] is the run's own sound
      * effect setting: when it replaces them, a sound effect is content like the rest and counts.
      */
     fun isCut(work: SeamPageWork, above: List<Detected>, below: List<Detected>, sfxTranslated: Boolean): Boolean =
         decide(work, above, below, sfxTranslated).cut
 
-    /** The decision itself, with the reason and the numbers it was made on. */
+    /** The decision itself, with the reason, the numbers it was made on and the extent it carries. */
     fun decide(work: SeamPageWork, above: List<Detected>, below: List<Detected>, sfxTranslated: Boolean): Decision {
-        if (work.crossings.isEmpty()) return Decision(false, Why.NO_CROSSING)
-        // The crossings are asked in order and the first one that answers decides; a boundary is a cut when any of them
-        // is. The record is the answering crossing's, which is the one the unit is being built for.
-        var skipped = Decision(false, Why.NO_CROSSING)
-        for (crossing in work.crossings) {
-            val d = judge(work.band, crossing, above, below, sfxTranslated)
-            if (d.cut) return d.copy(components = work.crossings.size, height = heightShare(crossing, work.band))
-            // Any crossing that answered keeps its answer, including the one that says where the ink is and still builds
-            // nothing: a balloon holding no letters is [Why.CONTAINER] with a cut of false, and the pass reads that word
-            // to know which floor to apply. Only a crossing that found no holder at all leaves the initial answer.
-            if (d.why == Why.NO_CROSSING) continue
-            // A balloon's answer is never overwritten by a later crossing that answered "not long enough": the ink is in
-            // a balloon, and that is the fact the floor is chosen on, whichever crossing answered last.
-            if (skipped.why == Why.CONTAINER) continue
-            skipped = d
+        // The join, in the upper page's own rows: the first row of the lower page is the row after it.
+        val seam = work.band.abovePageHeight
+        val a = above.filter { content(it, sfxTranslated) }
+        val b = below.filter { content(it, sfxTranslated) }
+        val crossed = work.crossings.isNotEmpty()
+        // Nothing holds the join on both sides: the page keeps what the join cut. The count is zero and the word says
+        // which of the two ways it came to nothing, because a chapter of art joins and a chapter of nothing are two
+        // different chapters to look at.
+        val nothing = Decision(false, if (crossed) Why.INK_ONLY else Why.NO_CROSSING, components = work.crossings.size)
+
+        // The balloon first: a line cut across the join inside a balloon is a balloon the join cut, and the balloon is
+        // both the canvas's extent and the answer to the floor a retry holds the unit's line to.
+        val cut = containerBothSides(a, b, seam) ?: textAcross(a, b, seam) ?: return nothing
+        val height = cut.extent.rows.toFloat() / seam.coerceAtLeast(1)
+        // Most of the page is not a canvas. The unit is still carried - the line is still cut - and it rides the strip
+        // band it was planned with, which is what a unit did before the extent existed.
+        if (cut.extent.rows >= (seam * MOST_OF_THE_PAGE).toInt()) {
+            return Decision(
+                true, Why.TOO_TALL, cut.letters, cut.regions, work.crossings.size, height, null,
+                fallbackToStrip = true, extentRows = cut.extent.rows,
+            )
         }
-        return skipped.copy(components = work.crossings.size, height = heightShare(work.crossings.first(), work.band))
+        return Decision(
+            true, cut.why, cut.letters, cut.regions, work.crossings.size, height, cut.extent,
+            extentRows = cut.extent.rows,
+        )
     }
 
-    /** How tall the crossing is against the band: the detector's own number, recorded beside the count. */
-    private fun heightShare(crossing: SeamCrossingInk, band: SeamBandGeometry): Float =
-        if (band.rows <= 0) 0f else (crossing.rect.bottom - crossing.rect.top).toFloat() / band.rows
+    /** What the pass found: the element, why it was carried, and the numbers its row keeps. */
+    private class Cut(val why: Why, val extent: Extent, val letters: Int, val regions: Int)
 
-    /** Whether the ink of one crossing sits inside a box the run will translate or erase. */
-    fun insideABalloon(
-        band: SeamBandGeometry,
-        crossing: SeamCrossingInk,
-        above: List<Detected>,
-        below: List<Detected>,
-        sfxTranslated: Boolean,
-    ): Boolean = judge(band, crossing, above, below, sfxTranslated).cut
-
-    /** One crossing's answer, with the reason it got it. */
-    fun judge(
-        band: SeamBandGeometry,
-        crossing: SeamCrossingInk,
-        above: List<Detected>,
-        below: List<Detected>,
-        sfxTranslated: Boolean,
-    ): Decision {
-        // The ink, not the box: a balloon near the boundary that does not hold the crossing's ink is not this crossing's
-        // balloon, and a crossing box that merely overlaps one would take it.
-        if (crossing.pixels.isEmpty()) {
-            val inside = middleInside(band, crossing.rect, above, below, sfxTranslated)
-            return Decision(inside, if (inside) Why.CONTAINER else Why.LENGTH_SKIP)
+    /**
+     * A line of text with half of itself on each page.
+     *
+     * The two halves end and start **on the join**, within [TOUCH_ROWS] rows of it, and they share at least
+     * [MIN_SHARE] of the narrower one's columns. Asked as "each box is near its own edge and they overlap at all", two
+     * separate bubbles at the two edges were merged into one unit carrying both texts run together.
+     */
+    private fun textAcross(a: List<Detected>, b: List<Detected>, seam: Int): Cut? {
+        // A line with no letters on it is not a line: the bottom of his ladder is the same here as everywhere else in
+        // the pass, and a region nothing could read has no letters to offer.
+        val ends = a.filter { it.letters > 0 && it.box.bottom in (seam - TOUCH_ROWS)..seam }
+        val starts = b.filter { it.letters > 0 && it.box.top <= TOUCH_ROWS }
+        return pair(ends, starts, { it.box })?.let { (x, y) ->
+            Cut(Why.TEXT_ACROSS, extentOf(x, y), maxOf(x.letters, y.letters), 2)
         }
-        var inside = 0
-        val holders = LinkedHashSet<Detected>()
-        for (pixel in crossing.pixels) {
-            val x = pixel % band.width
-            val row = pixel / band.width
-            val (side, pageRow) = if (row < band.seamRowInBand) {
-                above to band.abovePageHeight - band.seamRowInBand + row
-            } else {
-                below to row - band.seamRowInBand
-            }
-            val here = side.filter { content(it, sfxTranslated) && it.space.contains(x, pageRow) }
-            if (here.isNotEmpty()) {
-                inside++
-                holders.addAll(here)
-            }
-        }
-        if (inside * 2 <= crossing.pixels.size) return Decision(false, Why.NO_CROSSING)
-        // The count is the largest single region's, never their sum: the seam cuts the line itself, so each page may
-        // hold a fragment of the same line, and adding the two would count one line twice. Digits count, spaces and
-        // punctuation do not, so a region of "?!" is a region of nothing.
-        val count = if (holders.isEmpty()) 0 else holders.maxOf { it.letters }
-        val ballooned = holders.any { it.ballooned }
-        // The ladder, and it starts below the balloon question: nothing is carried for a line of no letters at all, in a
-        // balloon or out. A unit whose line is nothing is a unit the run pays for and cannot letter, and a balloon is
-        // exempt from the floor rather than from this.
-        if (count == 0) return Decision(false, if (ballooned) Why.CONTAINER else Why.LENGTH_SKIP, count, holders.size)
-        // The ink is in something this run will letter. Inside a balloon that is a line to carry whatever it says - a
-        // balloon of one character is a balloon. Outside one it is lettering on the art, and there the count decides:
-        // four letters is a word, three is what the reader makes of a sound effect it misread.
-        if (ballooned) return Decision(true, Why.CONTAINER, count, holders.size)
-        val pass = count >= MIN_LETTERS_ON_THE_ART
-        return Decision(pass, if (pass) Why.LENGTH_PASS else Why.LENGTH_SKIP, count, holders.size)
     }
 
     /**
-     * The middle of the crossing box, for a caller that kept no ink.
+     * A balloon the join cut, holding lettering on both sides of it.
      *
-     * The scan keeps the ink with every crossing, so this is the shape a stored or hand-built work falls back to; it is
-     * the weaker question - a box can overlap a balloon without being in it - and it is only ever asked when there is
-     * nothing better to ask.
+     * Both halves have to carry letters: a balloon cut by the join with its whole line on one page is a balloon the page
+     * kept, and that is the shape this rule was written against - a canvas around a line nobody cut.
      */
-    private fun middleInside(
-        band: SeamBandGeometry,
-        box: IntRect,
-        above: List<Detected>,
-        below: List<Detected>,
-        sfxTranslated: Boolean,
-    ): Boolean {
-        val x = (box.left + box.right) / 2
-        val middle = (box.top + box.bottom) / 2
-        val (side, pageRow) = if (middle < band.seamRowInBand) {
-            above to band.abovePageHeight - band.seamRowInBand + middle
-        } else {
-            below to middle - band.seamRowInBand
+    private fun containerBothSides(a: List<Detected>, b: List<Detected>, seam: Int): Cut? {
+        val ends = a.filter { it.ballooned && it.letters > 0 && it.space.bottom >= seam - TOUCH_ROWS }
+        val starts = b.filter { it.ballooned && it.letters > 0 && it.space.top <= TOUCH_ROWS }
+        return pair(ends, starts, { it.space })?.let { (x, y) ->
+            Cut(Why.CONTAINER_BOTH_SIDES, extentOf(x.space, y.space), maxOf(x.letters, y.letters), 2)
         }
-        return side.any { content(it, sfxTranslated) && it.space.contains(x, pageRow) }
     }
 
+    /** The two boxes with the best column overlap, when they share at least [MIN_SHARE] of the narrower one. */
+    private fun pair(
+        above: List<Detected>,
+        below: List<Detected>,
+        boxOf: (Detected) -> IntRect,
+    ): Pair<Detected, Detected>? {
+        var best: Pair<Detected, Detected>? = null
+        var bestShare = 0f
+        for (x in above) {
+            val xb = boxOf(x)
+            for (y in below) {
+                val yb = boxOf(y)
+                val shared = minOf(xb.right, yb.right) - maxOf(xb.left, yb.left)
+                if (shared <= 0) continue
+                val narrower = minOf(xb.width, yb.width)
+                if (narrower <= 0) continue
+                val share = shared.toFloat() / narrower
+                if (share < MIN_SHARE || share <= bestShare) continue
+                bestShare = share
+                best = x to y
+            }
+        }
+        return best
+    }
+
+    /** The two boxes as one element: the same columns on both pages, each page's own rows. */
+    private fun extentOf(above: IntRect, below: IntRect): Extent = Extent(
+        IntRect(minOf(above.left, below.left), above.top, maxOf(above.right, below.right), above.bottom),
+        IntRect(minOf(above.left, below.left), below.top, maxOf(above.right, below.right), below.bottom),
+    )
+
+    /** How far from the join a half may end or start and still be that line's half. */
+    private const val TOUCH_ROWS = 2
+
+    /** How much of the narrower half the two halves must share to be one line rather than two at the two edges. */
+    private const val MIN_SHARE = 0.5f
+
     /**
-     * How many letters lettering on the art needs before it is worth a unit.
+     * How much of the page an element may be before the unit keeps its strip band instead of a canvas of its own.
      *
-     * His rule, and it is about what the reader does with a sound effect: English lettering on the art comes back as one
-     * or two characters, and a word does not. A balloon is not held to it - a balloon of one character is still a
-     * balloon - but a balloon of no letters is not a line, and that is the step below this one rather than an exception
-     * to it.
+     * Six tenths. Above it the canvas is the page, the crop is most of a page of pixels, and the join is a line
+     * somewhere inside it: the strip band was planned for exactly that shape and is what the unit falls back to.
      */
-    private const val MIN_LETTERS_ON_THE_ART = 4
+    private const val MOST_OF_THE_PAGE = 0.6f
 
     /** Whether the run will translate or erase a box of this kind. */
     private fun content(box: Detected, sfxTranslated: Boolean): Boolean = when (box.kind) {

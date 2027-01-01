@@ -22,6 +22,13 @@ data class SeamPageWork(
     val crossings: List<SeamCrossingInk> = emptyList(),
     /** More than one line crossed: a cut only when the ink of one of [crossings] sits in something the run will letter. */
     val ambiguous: Boolean = false,
+    /**
+     * The element the join cut, in each page's own rows, once both pages have been read and the answer was asked.
+     *
+     * Null until then, and null for a unit that falls back to the strip band because the element is most of the page:
+     * the canvas that covers it is the page, and a page-sized unit is a copy of the page with a line inside it.
+     */
+    val extent: SeamAmbiguity.Extent? = null,
 )
 
 /**
@@ -34,7 +41,10 @@ data class SeamPageWork(
  * A page with no seam answers an empty list and null, which is every page today: the plan is built only when the scan
  * found something, and an empty plan is the app as it behaves now.
  */
-class SeamChapterPlan(private val work: Map<Int, SeamPageWork>, private val ignores: Map<Int, List<IntRect>>) {
+class SeamChapterPlan(work: Map<Int, List<SeamPageWork>>, private val ignores: Map<Int, List<IntRect>>) {
+
+    /** The plan as it stands: the scan's units, and the extent each boundary was answered with once it was asked. */
+    private val work: MutableMap<Int, List<SeamPageWork>> = LinkedHashMap(work)
 
     /**
      * The answer to each ambiguous boundary, once both of its pages have been read.
@@ -58,7 +68,7 @@ class SeamChapterPlan(private val work: Map<Int, SeamPageWork>, private val igno
         // the short-line floor asks too, and a boundary with one crossing has an answer to it like any other. What the
         // answer is *used* for is the caller's business - an ambiguous boundary is dropped on it, a single-crossing one
         // keeps its unit and only lends the answer to the floor.
-        if (work[pageIndex] == null) return
+        if (work[pageIndex].isNullOrEmpty()) return
         judged[pageIndex] = cut
         if (why != null) reasons[pageIndex] = why
         if (record.isNotEmpty()) records[pageIndex] = record
@@ -81,18 +91,36 @@ class SeamChapterPlan(private val work: Map<Int, SeamPageWork>, private val igno
     fun judgedCut(pageIndex: Int): Boolean? = judged[pageIndex]
 
     /** The host pages whose boundary is ambiguous and still unanswered: what a run reports and leaves as it is. */
-    fun unjudged(): List<Int> = work.filterValues { it.ambiguous }.keys.filter { it !in judged }.sorted()
+    fun unjudged(): List<Int> = work.filterValues { list -> list.any { it.ambiguous } }.keys.filter { it !in judged }.sorted()
+
+    /**
+     * Records the element a boundary cut: the box its unit's canvas covers on each of the two pages.
+     *
+     * Asked once per boundary, at the end of the read pass, and written over every unit the boundary carries - the extent
+     * is about the join, and a page can host more than one unit on it. A boundary with no unit is not in the plan and
+     * this does nothing for it.
+     */
+    fun recordExtent(pageIndex: Int, extent: SeamAmbiguity.Extent?) {
+        val units = work[pageIndex] ?: return
+        work[pageIndex] = units.map { it.copy(extent = extent) }
+    }
 
     /** The boxes the page's detector must ignore, in the page's own rows. */
     fun ignoreFor(pageIndex: Int): List<IntRect> = ignores[pageIndex].orEmpty()
 
-    /** The unit this page carries, or null when it carries none. */
-    fun workFor(pageIndex: Int): SeamPageWork? = work[pageIndex]
+    /**
+     * The units this page carries, in the order they were planned; empty when it carries none.
+     *
+     * A list and not one unit: a page is the host of the boundary below it, and one boundary can cut more than one element
+     * - two balloons over one join is a page of a comic, not a fault. Each unit carries its own box and its own crop, and
+     * the page's request carries them one after the other.
+     */
+    fun workFor(pageIndex: Int): List<SeamPageWork> = work[pageIndex].orEmpty()
 
     val isEmpty: Boolean get() = work.isEmpty() && ignores.isEmpty()
 
-    /** How many units the chapter carries: one per host page, and the number a run reports finding. */
-    val unitCount: Int get() = work.size
+    /** How many units the chapter carries: the number a run reports finding, and one more than a page can host. */
+    val unitCount: Int get() = work.values.sumOf { it.size }
 
     /** How many pages gave a box up for a unit: the page above the join and, when it has ink, the page below it. */
     val pageCount: Int get() = ignores.size
@@ -119,7 +147,7 @@ fun planChapterSeams(
     marginPx: Int,
 ): SeamChapterPlan {
     if (hits.isEmpty() || stripRows <= 0) return SeamChapterPlan.EMPTY
-    val work = HashMap<Int, SeamPageWork>()
+    val work = HashMap<Int, MutableList<SeamPageWork>>()
     val ignores = HashMap<Int, MutableList<IntRect>>()
     for ((candidate, ownership) in hits) {
         val unit = ownership.unit ?: continue
@@ -134,7 +162,7 @@ fun planChapterSeams(
             seamRowInBand = aboveRows,
             abovePageHeight = candidate.above.height,
         )
-        work[aboveIndex] = SeamPageWork(
+        work.getOrPut(aboveIndex) { ArrayList() } += SeamPageWork(
             band = band,
             tight = tightBand(unit.line, band, marginPx),
             unit = unit,
