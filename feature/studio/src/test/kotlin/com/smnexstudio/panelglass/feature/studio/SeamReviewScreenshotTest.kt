@@ -80,6 +80,35 @@ class SeamReviewEnglishScreenshotTest {
     }
 }
 
+/**
+ * The unit he answered as not wanted: the screen says so, and the one action left is the one that takes the answer back.
+ *
+ * Captured because it is the only answer on this screen that can be undone, and a button that only exists on a state the
+ * other two captures never draw is a button nobody looks at.
+ */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "en-rUS-ldltr-w411dp-h900dp-xxhdpi")
+class SeamReviewIgnoredScreenshotTest {
+    @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()
+
+    @Test
+    fun theUnitScreenOfAnIgnoredUnit() {
+        val state = SeamReviewFixture.state(File(compose.activity.cacheDir, "seam-review-ignored"), failed = false, ignored = true)
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                PanelglassTheme(AppTheme.DEFAULT) {
+                    androidx.compose.foundation.layout.Box(Modifier.fillMaxSize().background(Color.White)) {
+                        SeamReviewContent(state, onBack = {})
+                    }
+                }
+            }
+        }
+        compose.waitForIdle()
+        SeamReviewFixture.save("seam-review-ignored", compose.activity.window.decorView)
+    }
+}
+
 /** The unit, its two pages and the two pictures both captures draw: one picture per locale, the same content. */
 internal object SeamReviewFixture {
     fun pages() = listOf(
@@ -93,7 +122,7 @@ internal object SeamReviewFixture {
         ),
     )
 
-    fun unit(failed: Boolean) = SeamRow(
+    fun unit(failed: Boolean, ignored: Boolean = false) = SeamRow(
         id = 1, unitId = "seam:2:20,14,200,26", hostPageId = 2, belowPageId = 3,
         boxLeft = 20, boxTop = 14, boxRight = 220, boxBottom = 26,
         bandWidth = 240, bandRows = 40, seamRow = 20, abovePageHeight = 360,
@@ -106,17 +135,17 @@ internal object SeamReviewFixture {
         } else {
             null
         },
-        attempts = 1, accepted = false, sourceText = "ماذا تفعل هنا؟", at = 0,
+        attempts = 1, accepted = false, ignored = ignored, sourceText = "ماذا تفعل هنا؟", at = 0,
     )
 
     /** The state the screen draws: the unit between pages 2 and 3, with its two pictures. */
-    fun state(root: File, failed: Boolean): SeamReview {
+    fun state(root: File, failed: Boolean, ignored: Boolean = false): SeamReview {
         val pages = pages()
         root.apply { deleteRecursively(); mkdirs() }
         val before = picture(File(root, "before.png"), translated = false)
         val after = picture(File(root, "after.png"), translated = true)
         return SeamReview(
-            unit = unit(failed), above = pages[0], below = pages[1],
+            unit = unit(failed, ignored), above = pages[0], below = pages[1],
             // The way round a manhwa is read: the page is English and the line the screen shows under "translation" is
             // the Arabic one. Written the other way round, the capture showed an Arabic original and an English
             // translation, which is not a case this screen ever draws.

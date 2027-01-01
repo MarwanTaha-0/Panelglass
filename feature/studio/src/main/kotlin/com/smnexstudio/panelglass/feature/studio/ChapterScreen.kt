@@ -706,6 +706,9 @@ internal fun SeamTile(
             }
             Badge(
                 when {
+                    // His answer that the join is not wanted: the cell says so instead of calling it ready or line-less,
+                    // because neither is what it is - the run will not build it again.
+                    unit.ignored -> stringResource(UiR.string.studio_page_ignore)
                     unit.accepted -> stringResource(UiR.string.studio_seam_accepted)
                     unit.failed != null -> stringResource(UiR.string.studio_seam_no_line)
                     else -> stringResource(UiR.string.studio_seam_ready)

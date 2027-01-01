@@ -191,11 +191,16 @@ class SeamReviewViewModel @Inject constructor(
         pictures(latest, above, below)
     }
 
-    /** He accepts the unit as it is: it leaves the unfinished list, and the export draws nothing across that join. */
-    fun accept() {
+    /**
+     * He takes the ignore back: the join is the chapter's again, and the next run builds it.
+     *
+     * The answer is the only one on this screen he can undo - an acceptance is a page's answer and belongs to the page's
+     * own sheet - so it is the one the screen offers back.
+     */
+    fun unignore() {
         val row = _state.value.unit ?: return
         viewModelScope.launch {
-            repo.acceptSeam(row.id)
+            repo.unignoreSeam(row.id)
             refresh(row)
         }
     }
@@ -228,7 +233,9 @@ class SeamReviewViewModel @Inject constructor(
 @Composable
 fun SeamReviewScreen(onBack: () -> Unit, vm: SeamReviewViewModel = hiltViewModel()) {
     val state by vm.state.collectAsStateWithLifecycle()
-    SeamReviewContent(state, onBack = onBack, onRetry = vm::retry, onAccept = vm::accept, onIgnore = vm::ignore)
+    SeamReviewContent(
+        state, onBack = onBack, onRetry = vm::retry, onIgnore = vm::ignore, onUnignore = vm::unignore,
+    )
 }
 
 /**
@@ -242,8 +249,8 @@ internal fun SeamReviewContent(
     state: SeamReview,
     onBack: () -> Unit,
     onRetry: () -> Unit = {},
-    onAccept: () -> Unit = {},
     onIgnore: () -> Unit = {},
+    onUnignore: () -> Unit = {},
     /** Which picture opens: the export's, because that is the question the screen was opened to answer. */
     startOnAfter: Boolean = true,
 ) {
@@ -301,17 +308,27 @@ internal fun SeamReviewContent(
                 // The stored reason is an encoded failure, not a sentence: the tile decodes it the same way, so the
                 // screen says "the engine could not be used" rather than printing the JSON at him. Read through the
                 // property rather than a smart cast - `failed` is another module's, and Kotlin will not narrow it.
-                if (unit.accepted) {
-                    stringResource(UiR.string.studio_seam_accepted)
-                } else {
-                    unit.failed?.let { pageFailureLabel(it) } ?: stringResource(UiR.string.studio_seam_ready)
+                when {
+                    // An ignored unit has an answer of its own: it is not a page kept as it is, and it is not a line
+                    // waiting to be read either. Without this it read "ready" while the run would never build it.
+                    unit.ignored -> stringResource(UiR.string.studio_page_ignore)
+                    unit.accepted -> stringResource(UiR.string.studio_seam_accepted)
+                    else -> unit.failed?.let { pageFailureLabel(it) } ?: stringResource(UiR.string.studio_seam_ready)
                 },
             )
-            if (unit.failed != null && !unit.accepted) {
+            if (unit.ignored) {
+                // The one answer on this screen he can take back: the join is the chapter's again and the next run
+                // builds it, which is what "not wanted" has to be able to stop being.
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    TextAction(stringResource(UiR.string.action_retry), onClick = onRetry)
+                    TextAction(stringResource(UiR.string.studio_restore_bubble), onClick = onUnignore)
+                }
+            } else if (!unit.accepted) {
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    // Retrying is only a question for a unit with no line: a unit that has one has nothing to ask again.
+                    if (unit.failed != null) TextAction(stringResource(UiR.string.action_retry), onClick = onRetry)
                     // Ignore is not accept: accept keeps the page as it is for this export, ignore says the join is not
-                    // wanted at all - the run does not build it again, and both pages stay exactly as they are.
+                    // wanted at all - the run does not build it again, and both pages stay exactly as they are. It is
+                    // offered on every unit, not only on one that failed: a line he does not want is not a failure.
                     TextAction(stringResource(UiR.string.studio_page_ignore), Tokens.InkSoft, onClick = onIgnore)
                 }
             }
