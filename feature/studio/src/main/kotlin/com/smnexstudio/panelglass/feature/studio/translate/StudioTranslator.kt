@@ -1521,7 +1521,13 @@ class StudioTranslator @Inject constructor(
             stage.scan(seamPages, source, neighbour, seamScanCache, keyOf)
         }.getOrElse {
             // A chapter whose strips cannot be read is a chapter with no seams, never a chapter that does not run.
-            RunLog.add("seam: scan failed: ${it.javaClass.simpleName} on ${seamPages.size} page(s)")
+            // What failed and where: a scan that threw is a fact about this chapter, and the class alone sent a hunt
+            // through the whole scan the last time it happened.
+            val where = it.stackTrace.firstOrNull { f -> f.fileName != null }?.let { f -> " at ${f.fileName}:${f.lineNumber}" }
+            RunLog.add(
+                "seam: scan failed: ${it.javaClass.simpleName}${it.message?.let { m -> ": $m" } ?: ""}" +
+                    " on ${seamPages.size} page(s)${where ?: ""}",
+            )
             return null
         }
         val detector = source as? DetectorSeamTextSource
