@@ -1013,10 +1013,10 @@ class StudioTranslator @Inject constructor(
                     // A failure that stops the whole run is never asked again: a missing key, an empty quota or a
                     // language pack that is not there answers the same way the second time. What it does instead is move
                     // on his ladder, because every one of these is this model's answer and not the chapter's: a spent
-                    // key, a spent quota, a rate limit that outlived its waits, an overloaded provider. It moves from the
-                    // page it landed on, not after three of them - three pages is what a model that answers badly costs
-                    // before the batch moves, and these say it in one. A network failure is the phone's, and never moves
-                    // him.
+                    // key, a spent quota, a model that is not there. It moves from the page it landed on, not after three
+                    // of them - three pages is what a model that answers badly costs before the batch moves, and these
+                    // say it in one. A network failure is the phone's, and never moves him; a rate limit and a busy
+                    // provider are the page's own ([stopsTheRun]) and get here through three pages in a row instead.
                     if (stopsTheRun(f)) {
                         if (f !is EngineFailure.Network && moveOn("page ${page.index}: ${failureName(f)}")) {
                             // This page, and the pages that failed before it at the model the batch just left.
