@@ -106,7 +106,9 @@ class PageCleaner @Inject constructor(private val eraser: TextEraser, private va
     fun cleans(b: Bubble): Boolean = cleansable(b)
 
     private fun cleanBubble(out: Raster, b: Bubble, timing: CleanTiming) {
-        val poly = b.polygon
+        // A balloon the page was cut through runs to the page's edge, and its fill has to as well: the traced outline
+        // stops at the ink, a row or two short, and the rows between it and the edge kept their lettering.
+        val poly = PolygonFit.atPageEdge(b.polygon, out.width, out.height)
         val bounds = PolygonFit.bounds(poly)
         val shape = IntRect(floor(bounds.left).toInt(), floor(bounds.top).toInt(), ceil(bounds.right).toInt(), ceil(bounds.bottom).toInt())
             .clamp(out.width, out.height)

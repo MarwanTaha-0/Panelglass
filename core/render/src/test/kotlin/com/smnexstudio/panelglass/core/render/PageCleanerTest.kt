@@ -65,6 +65,30 @@ class PageCleanerTest {
         assertEquals(0, inkLeft(out, IntRect(100, 105, 148, 195)))
     }
 
+    /**
+     * A balloon the page was cut through is cleaned to the page's edge, not to the outline drawn inside it.
+     *
+     * Seen on a real page: the bubble sits at the bottom, the traced outline stops a row or two short of the edge, and
+     * the lettering on those rows stayed under the translation - a sliver of English at the very bottom. The shape is
+     * pushed out to the edge on every side it already reaches.
+     */
+    @Test fun aBalloonAtThePagesEdgeIsCleanedToTheEdge() {
+        // A page whose balloon runs off the bottom: white to the last row, its outline on the sides only.
+        val r = Raster(300, 300, IntArray(300 * 300) { Raster.rgb(90, 90, 90) })
+        for (y in 60 until 300) for (x in 60 until 240) r.set(x, y, white)
+        for (i in 60 until 300) { r.set(60, i, black); r.set(239, i, black) }
+        // Lettering on the page's last two rows, inside the balloon.
+        var x = 104
+        while (x < 196) { for (y in 298 until 300) for (k in 0 until 4) r.set(x + k, y, black); x += 12 }
+        // The traced outline as a trace leaves it: two rows short of the bottom, where the ink it followed stopped.
+        val traced = rect(70f, 70f, 230f, 298f)
+        val edge = region.copy(bbox = IntRect(100, 296, 200, 300), container = IntRect(60, 60, 240, 300))
+        val unit = bubble(traced).copy(region = edge)
+        val out = cleaner.clean(r, listOf(unit), emptyList())
+        val darkOnTheLastRow = (100 until 200).count { px -> Raster.lum(out[px, 299]) < 80 }
+        assertEquals(0, darkOnTheLastRow, "the page's last row is the balloon's paper, not the last sliver of its lettering")
+    }
+
     @Test fun dismissedBubblesAndUnreplacedSoundEffectsAreKept() {
         val original = page()
         assertTrue(cleaner.clean(original, listOf(bubble(ignored = true)), emptyList()).argb.contentEquals(original.argb))

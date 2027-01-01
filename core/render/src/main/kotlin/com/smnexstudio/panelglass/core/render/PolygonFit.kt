@@ -24,6 +24,38 @@ object PolygonFit {
     fun bounds(polygon: List<Pt>): FRect =
         FRect(polygon.minOf { it.x }, polygon.minOf { it.y }, polygon.maxOf { it.x }, polygon.maxOf { it.y })
 
+    /**
+     * The same shape, pushed out to the page's own edge on every side the shape already reaches.
+     *
+     * A balloon at the edge of a page has no border there: the page was cut through it, so its paper runs to the last
+     * row. A traced outline stops where the ink it followed stops, a pixel or two inside the page, and a fill drawn
+     * inside that outline leaves those rows as they were - the sliver of source lettering at the very bottom of a page
+     * that sits under the translation. [touch] is how close counts as reaching: a shape whose side is within it of the
+     * edge is a shape the page cut.
+     */
+    fun atPageEdge(polygon: List<Pt>, w: Int, h: Int, touch: Float = 2f): List<Pt> {
+        if (polygon.size < 3 || w <= 0 || h <= 0) return polygon
+        val b = bounds(polygon)
+        val left = b.left <= touch
+        val top = b.top <= touch
+        val right = b.right >= w - touch
+        val bottom = b.bottom >= h - touch
+        if (!left && !top && !right && !bottom) return polygon
+        return polygon.map { p ->
+            val x = when {
+                left && p.x <= b.left + touch -> 0f
+                right && p.x >= b.right - touch -> w.toFloat()
+                else -> p.x
+            }
+            val y = when {
+                top && p.y <= b.top + touch -> 0f
+                bottom && p.y >= b.bottom - touch -> h.toFloat()
+                else -> p.y
+            }
+            if (x == p.x && y == p.y) p else Pt(x, y)
+        }
+    }
+
     /** Even-odd ray casting. */
     fun contains(polygon: List<Pt>, x: Float, y: Float): Boolean {
         if (polygon.size < 3) return false

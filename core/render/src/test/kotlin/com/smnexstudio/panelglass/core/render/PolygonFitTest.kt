@@ -42,6 +42,22 @@ class PolygonFitTest {
         assertTrue(!(r.right > 40f && r.top < 60f))
     }
 
+    @Test fun aShapeThePageCutIsPushedToTheEdge() {
+        // The bottom side stops two rows short of a 300-tall page: the page cut through the balloon there.
+        val p = listOf(Pt(70f, 60f), Pt(230f, 60f), Pt(230f, 298f), Pt(70f, 298f))
+        val e = PolygonFit.atPageEdge(p, 300, 300)
+        assertEquals(300f, e.maxOf { it.y }, 0.01f)
+        // The sides that were nowhere near an edge are left exactly where they were.
+        assertEquals(70f, e.minOf { it.x }, 0.01f)
+        assertEquals(230f, e.maxOf { it.x }, 0.01f)
+        assertEquals(60f, e.minOf { it.y }, 0.01f)
+    }
+
+    @Test fun aShapeAwayFromEveryEdgeIsUnchanged() {
+        val p = listOf(Pt(70f, 60f), Pt(230f, 60f), Pt(230f, 240f), Pt(70f, 240f))
+        assertEquals(p, PolygonFit.atPageEdge(p, 300, 300))
+    }
+
     @Test fun degenerateShapesGiveNothing() {
         assertNull(PolygonFit.innerRect(listOf(Pt(0f, 0f), Pt(10f, 10f))))
         assertNull(PolygonFit.innerRect(listOf(Pt(0f, 0f), Pt(10f, 0f), Pt(20f, 0f))))

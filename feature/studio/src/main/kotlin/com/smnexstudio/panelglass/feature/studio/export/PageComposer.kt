@@ -22,6 +22,7 @@ import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.render.PageCleaner
+import com.smnexstudio.panelglass.core.render.PolygonFit
 import com.smnexstudio.panelglass.core.render.StreamingJpeg
 import com.smnexstudio.panelglass.core.render.StreamingPng
 import com.smnexstudio.panelglass.core.render.StudioRenderer
@@ -266,7 +267,15 @@ class RenderedPageComposer @Inject constructor(
                         for (b in cleaned) {
                             if (b.polygon.size < 3) continue
                             if (bottomOf(b) < top || topOf(b) > top + height) continue
-                            clip.op(renderer.shapePath(b.polygon, b.style.cornerRoundness, 1f), Path.Op.UNION)
+                            // The shape the cleaner filled: a balloon the page was cut through reaches the page's edge,
+                            // and a clip drawn inside the traced outline would put the original lettering back over the
+                            // last rows of it.
+                            clip.op(
+                                renderer.shapePath(
+                                    PolygonFit.atPageEdge(b.polygon, pageW, pageH), b.style.cornerRoundness, 1f,
+                                ),
+                                Path.Op.UNION,
+                            )
                         }
                         for (s in strokes) {
                             if (s.points.isEmpty()) continue
