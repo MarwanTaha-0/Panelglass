@@ -68,7 +68,7 @@ class SeamChapter377Test {
 
         val log = ArrayList<String>()
         val scanner = SeamScanner(config, boundaryLog = log)
-        val hits = scanner.scan(listOf(above, below), source, { true })
+        val hits = scanner.scan(listOf(above, below), textSource = source)
         println("ch377 29/30 boundary log: $log")
 
         assertEquals("the boundary is decided, not skipped: $log", 1, hits.size)
