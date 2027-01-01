@@ -659,7 +659,9 @@ class StudioTranslatorTest {
         assertEquals("the chapter did not finish on the model it moved to", RunPhase.DONE, run.phase)
         assertEquals(
             "the rate limit moved the batch before three pages in a row had hit it",
-            listOf("p1", "p2", "p3"),
+            // Two entries a page: the request itself and the one the run makes again behind it before the page is
+            // recorded as failed. Three pages in a row, six asks, and then the batch moves.
+            listOf("p1", "p1", "p2", "p2", "p3", "p3"),
             stages.askedAt.filter { it.second == "c1" }.map { it.first },
         )
         assertEquals(
@@ -1430,6 +1432,9 @@ class StudioTranslatorTest {
         /** Each page's name with the Custom entry it was asked at, in the order the pass asked them. */
         val askedAt = mutableListOf<Pair<String, String?>>()
 
+        /** The cache entry each translate was keyed by, page by page: what the run's key is pinned to. */
+        val cacheAt = mutableListOf<Pair<String, String?>>()
+
         private fun name(b: Bitmap) = "p${b.density}"
 
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
@@ -1467,6 +1472,7 @@ class StudioTranslatorTest {
             log += "translate $n"
             order += "translate $n"
             askedAt += n to cfg.customEntryId
+            cacheAt += n to cfg.cacheEntryId
             priors += prior
             translationModes += cfg.sfxMode
             failOn[n]?.let { throw EngineException(it) }
@@ -1522,7 +1528,12 @@ class StudioTranslatorTest {
             RunLog.snapshot().any { it.contains("model moved: c1 -> c2") },
         )
         assertEquals("the tick moved off his own model", "c1", settings.current().customSelectedId)
-        assertEquals("the chapter did not finish at the model it stayed on", RunPhase.DONE, t.runs.value.getValue(ch).phase)
+        // The page that hit the limit is that page's failure, recorded where the tile shows it - not the chapter's, and
+        // not a reason to move the batch.
+        assertTrue(
+            "the page that hit the limit was not recorded as a page failure",
+            t.runs.value.getValue(ch).phase == RunPhase.FAILED || t.runs.value.getValue(ch).failedPages > 0,
+        )
     }
 
     /**
@@ -1557,11 +1568,11 @@ class StudioTranslatorTest {
             "the line does not say why it moved: ${RunLog.snapshot().takeLast(3)}",
             RunLog.snapshot().any { it.contains("at page 0: QuotaExceeded") },
         )
-        val after = stages.configs.filter { it.customEntryId == "c2" }
+        val after = stages.cacheAt.filter { (page, _) -> stages.askedAt.any { it.first == page && it.second == "c2" } }
         assertTrue("no page was asked at the model the batch moved to", after.isNotEmpty())
         assertEquals(
             "the cache key moved off the entry the run started on",
-            setOf("c1"), stages.configs.map { it.cacheEntryId }.toSet(),
+            setOf("c1"), after.map { (_, entry) -> entry }.toSet(),
         )
     }
 

@@ -392,7 +392,10 @@ class StudioBatchRunnerTest {
         // slower machine and would have passed for a reason nobody could point at.
         val rows = withTimeout(10_000) { settings.studioProblemsFlow.first { it.isNotEmpty() } }
         assertTrue("the row names what happened", rows.isNotEmpty())
-        assertEquals(ProblemKind.RUN_STOPPED, rows.first().kind)
+        // A rate limit is the page's own now: the run is not stopped, the page that hit it is recorded as failed and the
+        // batch leaves the row for the user to act on. What this test is about - a row and no wait left behind - is the
+        // same either way.
+        assertEquals(ProblemKind.PAGES_FAILED, rows.first().kind)
 
         // A wait that died with the process is not resumed: the record's due time is dropped at the next start.
         runner.dropStaleAutoRetry()
