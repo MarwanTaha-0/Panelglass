@@ -79,20 +79,21 @@ class SeamThumbTest {
             "regionDecodes=${SeamThumbs.regionDecodes} wholePageDecodes=${SeamThumbs.wholePageDecodes} " +
             "pageBelow=${File(root, "wide.png").length()}B"
         assertNotNull("the picture is drawn: $what", crop)
+        val picture = crop ?: error("the picture is drawn: $what")
         // Both halves are drawn: an empty half is the picture the cell would show as a hole, and the reason this test
         // exists is that it caught one.
         var abovePainted = 0
         var belowPainted = 0
-        for (y in 0 until 15) for (x in 0 until crop!!.width) if (crop.getPixel(x, y) != 0) abovePainted++
-        for (y in 15 until crop.height) for (x in 0 until crop.width) if (crop.getPixel(x, y) != 0) belowPainted++
+        for (y in 0 until 15) for (x in 0 until picture.width) if (picture.getPixel(x, y) != 0) abovePainted++
+        for (y in 15 until picture.height) for (x in 0 until picture.width) if (picture.getPixel(x, y) != 0) belowPainted++
         assertTrue("the page above is drawn ($abovePainted pixels): $what", abovePainted > 0)
         assertTrue("the page below is drawn ($belowPainted pixels): $what", belowPainted > 0)
         assertEquals(
             "the stripe at page column 370 is band column 300, ten columns into a crop that starts at the box less its margin: $what",
-            Color.RED, crop.getPixel(10, 17),
+            Color.RED, picture.getPixel(10, 17),
         )
-        assertEquals("and the crop's first column is not the stripe: $what", Color.WHITE, crop.getPixel(0, 17))
-        crop.recycle()
+        assertEquals("and the crop's first column is not the stripe: $what", Color.WHITE, picture.getPixel(0, 17))
+        picture.recycle()
     }
 
     private fun unit(seamRow: Int = 20, id: Long = 1) = SeamRow(
