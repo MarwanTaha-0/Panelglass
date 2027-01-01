@@ -12,6 +12,8 @@ import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamAmbiguity
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPageWork
+import com.smnexstudio.panelglass.core.ocr.seam.SeamPatch
+import com.smnexstudio.panelglass.core.ocr.seam.splitAtSeam
 import com.smnexstudio.panelglass.core.ocr.seam.bandCrop
 import com.smnexstudio.panelglass.core.ocr.seam.fillColour
 import com.smnexstudio.panelglass.core.ocr.seam.fillColourInArgb
@@ -1743,7 +1745,7 @@ class StudioTranslator @Inject constructor(
         // cannot be confused with one of the page's own items. The bitmap is the crop the scan cut, nothing re-read.
         val work = seams?.plan?.workFor(place)?.firstOrNull()
         // The element's own rows when the pass gave it an extent, the scan's strip slices otherwise.
-        val crop = work?.let { canvasCrop(it) } ?: seams?.crops?.get(place)
+        val crop = work?.let { canvasCrop(it, page, nextPage) } ?: seams?.crops?.get(place)
         // The join carries a unit only when it separated something: a line with half of itself on each page, or a balloon
         // it cut with lettering on both sides. The answer was asked at the end of the read pass, where both pages' text is
         // in hand, and is read here: a boundary nothing answered keeps the behaviour it has today and the run says so in
@@ -2089,14 +2091,14 @@ class StudioTranslator @Inject constructor(
      * Null when the unit has no extent - it keeps the strip crop - or when its rows cannot be read, which is said out
      * loud: a crop that silently changed size is a unit nobody can explain from the log.
      */
-    private suspend fun canvasCrop(work: SeamPageWork): IntArray? {
+    private suspend fun canvasCrop(work: SeamPageWork, host: StudioPage, below: StudioPage?): IntArray? {
         val extent = work.extent ?: return null
-        val above = SeamCanvas.readRows(work.unit.above.file, extent.above.top, extent.above.bottom)
-        val below = SeamCanvas.readRows(work.unit.below.file, extent.below.top, extent.below.bottom)
-        val canvas = if (above != null && below != null) {
+        val abovePixels = SeamCanvas.readRows(work.unit.above.file, extent.above.top, extent.above.bottom)
+        val belowPixels = SeamCanvas.readRows(work.unit.below.file, extent.below.top, extent.below.bottom)
+        val canvas = if (abovePixels != null && belowPixels != null) {
             SeamCanvas.join(
-                above, work.unit.above.width, extent.above.height,
-                below, work.unit.below.width, extent.below.height,
+                abovePixels, work.unit.above.width, extent.above.height,
+                belowPixels, work.unit.below.width, extent.below.height,
             )
         } else {
             null
@@ -2115,7 +2117,36 @@ class StudioTranslator @Inject constructor(
         // bubble - and what the engine reads and the two halves are drawn from is the cleaned pixels, not the original
         // ones. No cleaner of its own: a unit that needed a different one would be a page that needs it too.
         val cleaned = cleanCanvas(work, canvas)
+        // The two halves of the cleaned canvas, written beside their own page's unit: the export draws them instead of the
+        // flat colour it used to fill the strip with, and they are cut at the join on finished pixels so the halves line up.
+        if (cleaned != null) {
+            val unitId = seamUnitId(host, work.tight)
+            val (abovePatch, belowPatch) = splitAtSeam(cleaned.pixels, work.band, dilateRadiusPx = 0)
+            writeCleanHalf(host.file, unitId, SeamLayerRole.ABOVE, abovePatch)
+            writeCleanHalf(below?.file, unitId, SeamLayerRole.BELOW, belowPatch)
+        }
         return bandCrop(if (cleaned != null) cleaned.luminance() else canvas.luminance(), work.band, work.tight)
+    }
+
+    /**
+     * One half of a unit's cleaned canvas, written as a PNG beside that page's unit.
+     *
+     * The name comes from the unit's own id, so a re-run writes over its half; a half that cannot be written leaves the
+     * layer without one, and the export falls back to the colour it always filled with.
+     */
+    private fun writeCleanHalf(pageFile: String?, unitId: String, role: SeamLayerRole, patch: SeamPatch) {
+        if (pageFile == null || patch.width <= 0 || patch.height <= 0) return
+        val target = repo.files.file(SeamLayers.cleanPathOf(pageFile, unitId, role))
+        target.parentFile?.mkdirs()
+        val bitmap = Bitmap.createBitmap(patch.width, patch.height, Bitmap.Config.ARGB_8888)
+        try {
+            bitmap.setPixels(patch.pixels, 0, patch.width, 0, 0, patch.width, patch.height)
+            target.outputStream().use { out -> bitmap.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        } catch (e: Exception) {
+            RunLog.add("seam: the cleaned half of $unitId could not be written (${e.javaClass.simpleName})")
+        } finally {
+            bitmap.recycle()
+        }
     }
 
     /**
@@ -2171,7 +2202,7 @@ class StudioTranslator @Inject constructor(
         // next page would be a second copy of a line that was never split.
         if (seams.plan.judgedCut(place) == false) return null
         val work = seams.plan.workFor(place).firstOrNull() ?: return null
-        val crop = canvasCrop(work) ?: seams.crops[place] ?: return null
+        val crop = canvasCrop(work, page, below) ?: seams.crops[place] ?: return null
         val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
         return SeamCarry(place, page, below, id, work, crop, held = judgedInABalloon(place, seams))
     }

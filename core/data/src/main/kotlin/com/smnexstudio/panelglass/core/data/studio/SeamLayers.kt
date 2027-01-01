@@ -118,6 +118,15 @@ class SeamLayers(private val files: StudioFiles) {
         fun pathOf(pageFile: String, id: String): String =
             StudioFiles.layer(pageFile, PREFIX + hash(id) + SUFFIX)
 
+        /**
+         * The Studio-relative path of one half's cleaned pixels: beside the unit's own file, named from the same hash.
+         *
+         * Derived from [pathOf] so the two can never disagree about which unit they belong to, and stable across runs so a
+         * re-run overwrites its half instead of leaving the last one to be found first.
+         */
+        fun cleanPathOf(pageFile: String, id: String, role: SeamLayerRole): String =
+            StudioFiles.layer(pageFile, PREFIX + hash(id) + "-clean-" + role.name.lowercase() + ".png")
+
         /** A stable name for an id that holds ':', ',' and 'x', none of which belong in a file name. */
         private fun hash(id: String): String {
             var h = 0x811C9DC5.toInt()
