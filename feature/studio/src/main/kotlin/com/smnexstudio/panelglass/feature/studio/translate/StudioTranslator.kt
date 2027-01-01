@@ -4,6 +4,7 @@ import com.smnexstudio.panelglass.core.render.BalloonFit
 import com.smnexstudio.panelglass.core.render.CleanTiming
 import com.smnexstudio.panelglass.core.render.PageCleaner
 import com.smnexstudio.panelglass.core.ocr.UnreadableCrops
+import com.smnexstudio.panelglass.core.ocr.seam.SeamCanvas
 import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
 import com.smnexstudio.panelglass.core.ocr.seam.SeamConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnership
@@ -11,6 +12,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamAmbiguity
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPageWork
+import com.smnexstudio.panelglass.core.ocr.seam.bandCrop
 import com.smnexstudio.panelglass.core.ocr.seam.fillColour
 import com.smnexstudio.panelglass.core.ocr.seam.fillColourInArgb
 import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
@@ -1737,7 +1739,8 @@ class StudioTranslator @Inject constructor(
         // The unit this page carries: its own id (the page's, the seam's box and the band it came from), so the reply
         // cannot be confused with one of the page's own items. The bitmap is the crop the scan cut, nothing re-read.
         val work = seams?.plan?.workFor(place)?.firstOrNull()
-        val crop = seams?.crops?.get(place)
+        // The element's own rows when the pass gave it an extent, the scan's strip slices otherwise.
+        val crop = work?.let { canvasCrop(it) } ?: seams?.crops?.get(place)
         // The join carries a unit only when it separated something: a line with half of itself on each page, or a balloon
         // it cut with lettering on both sides. The answer was asked at the end of the read pass, where both pages' text is
         // in hand, and is read here: a boundary nothing answered keeps the behaviour it has today and the run says so in
@@ -2073,13 +2076,48 @@ class StudioTranslator @Inject constructor(
      * Null when the page hosts no unit, when its box was dropped for a merge on the page below, or when there is no page
      * below it - there is nothing to carry then, and the chapter's own record already says what became of it.
      */
+    /**
+     * The unit's crop cut from its own canvas: the element's rows on both pages, joined at the join.
+     *
+     * The scan's crop is two slices of the pages' edges, which is right for a unit whose element is the strip and wrong
+     * for one the join cut out of the middle of a page: that one is cropped from its own rows, read with a region decoder
+     * here, where the answer that produced the extent is already in hand.
+     *
+     * Null when the unit has no extent - it keeps the strip crop - or when its rows cannot be read, which is said out
+     * loud: a crop that silently changed size is a unit nobody can explain from the log.
+     */
+    private fun canvasCrop(work: SeamPageWork): IntArray? {
+        val extent = work.extent ?: return null
+        val above = SeamCanvas.readRows(work.unit.above.file, extent.above.top, extent.above.bottom)
+        val below = SeamCanvas.readRows(work.unit.below.file, extent.below.top, extent.below.bottom)
+        val canvas = if (above != null && below != null) {
+            SeamCanvas.join(
+                above, work.unit.above.width, extent.above.height,
+                below, work.unit.below.width, extent.below.height,
+            )
+        } else {
+            null
+        }
+        if (canvas == null) {
+            RunLog.add(
+                "seam: page ${work.unit.above.label} crop falls back to the strips: its canvas " +
+                    "(${extent.width}x${extent.rows}) could not be read",
+            )
+            return null
+        }
+        RunLog.add(
+            "seam: page ${work.unit.above.label} crop from canvas ${canvas.width}x${canvas.rows} seam=${canvas.seamRow}",
+        )
+        return bandCrop(canvas.luminance(), work.band, work.tight)
+    }
+
     private fun carryOf(page: StudioPage, below: StudioPage?, seams: ChapterSeams?, place: Int): SeamCarry? {
         if (seams == null || below == null || place < 0 || place in seams.dropped) return null
         // A boundary the pass answered as no cut carries nothing: the page kept its own line, and a unit ridden to the
         // next page would be a second copy of a line that was never split.
         if (seams.plan.judgedCut(place) == false) return null
         val work = seams.plan.workFor(place).firstOrNull() ?: return null
-        val crop = seams.crops[place] ?: return null
+        val crop = canvasCrop(work) ?: seams.crops[place] ?: return null
         val id = "${SEAM_ITEM_ID}${page.id}:${work.tight.left},${work.tight.top},${work.tight.width}x${work.tight.height}"
         return SeamCarry(place, page, below, id, work, crop, held = judgedInABalloon(place, seams))
     }

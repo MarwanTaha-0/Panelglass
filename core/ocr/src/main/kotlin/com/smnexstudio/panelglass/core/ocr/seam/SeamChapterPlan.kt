@@ -102,7 +102,26 @@ class SeamChapterPlan(work: Map<Int, List<SeamPageWork>>, private val ignores: M
      */
     fun recordExtent(pageIndex: Int, extent: SeamAmbiguity.Extent?) {
         val units = work[pageIndex] ?: return
-        work[pageIndex] = units.map { it.copy(extent = extent) }
+        work[pageIndex] = units.map { unit ->
+            if (extent == null) {
+                // No extent: the unit keeps the strip band the scan planned for it, which is the fallback for an element
+                // that is most of the page and the shape every unit had before the canvas existed.
+                unit.copy(extent = null)
+            } else {
+                // The unit's band becomes the element's own rows, and its box the whole of them: the crop, the layer and
+                // the split are all cut in the band, so a unit whose band is the canvas needs no other change anywhere.
+                unit.copy(
+                    extent = extent,
+                    band = SeamBandGeometry(
+                        width = extent.width,
+                        rows = extent.rows,
+                        seamRowInBand = extent.above.height,
+                        abovePageHeight = unit.band.abovePageHeight,
+                    ),
+                    tight = IntRect(0, 0, extent.width, extent.rows),
+                )
+            }
+        }
     }
 
     /** The boxes the page's detector must ignore, in the page's own rows. */
