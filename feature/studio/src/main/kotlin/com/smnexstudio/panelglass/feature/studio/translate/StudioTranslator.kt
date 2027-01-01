@@ -4,6 +4,7 @@ import com.smnexstudio.panelglass.core.render.BalloonFit
 import com.smnexstudio.panelglass.core.render.CleanTiming
 import com.smnexstudio.panelglass.core.render.PageCleaner
 import com.smnexstudio.panelglass.core.ocr.UnreadableCrops
+import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
 import com.smnexstudio.panelglass.core.ocr.seam.SeamCanvas
 import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
 import com.smnexstudio.panelglass.core.ocr.seam.SeamConfig
@@ -2273,8 +2274,11 @@ class StudioTranslator @Inject constructor(
         // the margin the cleaner's own grow needs, and only the rows are the extent's. A page-wide strip is what made
         // the unit a band of the page it was read, cleaned and drawn as.
         val columns = cropColumns(work)
+        val pageWidth = minOf(work.unit.above.width, work.unit.below.width)
         val left = columns?.first ?: 0
-        val right = columns?.last?.plus(1) ?: minOf(work.unit.above.width, work.unit.below.width)
+        // The range's last column is inclusive, and a balloon against the page's right edge would ask for one column past
+        // it: the join is told the width of the bitmap it is handed, not the width the range named.
+        val right = minOf(columns?.last?.plus(1) ?: pageWidth, pageWidth)
         // The rows are the balloon's own as well as its columns: the extent runs from the source line to the join, and a
         // canvas cut to that is missing the top of the balloon - the cleaner's outline pass needs the whole balloon to
         // trace it, and a line lettered into a shape it cannot see is lettered into a guess.
@@ -2308,11 +2312,26 @@ class StudioTranslator @Inject constructor(
         val unitId = seamUnitId(host, work.tight)
         repo.files.file(SeamLayers.cleanPathOf(host.file, unitId, SeamLayerRole.ABOVE)).delete()
         below?.let { repo.files.file(SeamLayers.cleanPathOf(it.file, unitId, SeamLayerRole.BELOW)).delete() }
-        val cleaned = cleanCanvas(work, canvas, aboveTop)
+        // The canvas is the balloon, not the band: the helpers that cut it are given its own geometry and the line's box
+        // in its own coordinates, or every one of them refuses a canvas that is narrower than the page.
+        val canvasTop = aboveTop - extent.above.bottom + work.band.seamRowInBand
+        val canvasBand = SeamBandGeometry(
+            width = canvas.width,
+            rows = canvas.rows,
+            seamRowInBand = canvas.seamRow,
+            abovePageHeight = work.band.abovePageHeight,
+        )
+        val tightInCanvas = IntRect(
+            work.tight.left - left,
+            work.tight.top - canvasTop,
+            work.tight.right - left,
+            work.tight.bottom - canvasTop,
+        )
+        val cleaned = cleanCanvas(work, canvas, aboveTop, left)
         // The two halves of the cleaned canvas, written beside their own page's unit: the export draws them instead of the
         // flat colour it used to fill the strip with, and they are cut at the join on finished pixels so the halves line up.
         if (cleaned != null) {
-            val (abovePatch, belowPatch) = splitAtSeam(cleaned.pixels, work.band, dilateRadiusPx = 0)
+            val (abovePatch, belowPatch) = splitAtSeam(cleaned.pixels, canvasBand, dilateRadiusPx = 0)
             writeCleanHalf(host.file, unitId, SeamLayerRole.ABOVE, abovePatch)
             writeCleanHalf(below?.file, unitId, SeamLayerRole.BELOW, belowPatch)
         }
@@ -2320,9 +2339,9 @@ class StudioTranslator @Inject constructor(
         // line and what a picture engine is sent to translate, and the cleaned canvas has that lettering erased - so a
         // unit whose crop came from it read zero letters on every engine and was refused as a line no balloon holds.
         // The cleaned pixels are the two halves the export draws, and they are written above, where they belong.
-        val cut = bandCrop(canvas.luminance(), work.band, work.tight)
+        val cut = bandCrop(canvas.luminance(), canvasBand, tightInCanvas)
         seams?.canvasCrops?.put(place, cut)
-        val cleanedCut = cleaned?.let { bandCrop(it.luminance(), work.band, work.tight) }
+        val cleanedCut = cleaned?.let { bandCrop(it.luminance(), canvasBand, tightInCanvas) }
         if (cleanedCut != null) {
             seams?.canvasFills?.put(place, fillColour(cleanedCut, work.tight.width, work.tight.height))
         }
@@ -2358,7 +2377,7 @@ class StudioTranslator @Inject constructor(
      * region for the element, and the canvas is then used as it was read: a unit cleaned by a guess is worse than one
      * drawn as it came off the pages.
      */
-    private suspend fun cleanCanvas(work: SeamPageWork, canvas: SeamCanvas, aboveTop: Int): SeamCanvas? {
+    private suspend fun cleanCanvas(work: SeamPageWork, canvas: SeamCanvas, aboveTop: Int, cropLeft: Int): SeamCanvas? {
         val extent = work.extent ?: return null
         val above = extent.aboveRegion
         val below = extent.belowRegion
@@ -2376,10 +2395,11 @@ class StudioTranslator @Inject constructor(
         fun mapped(box: IntRect, lower: Boolean): IntRect {
             val top = if (lower) box.top + seamRow else box.top - aboveTop
             val bottom = if (lower) box.bottom + seamRow else box.bottom - aboveTop
+            // The columns are the crop's own too: the canvas's column zero is the crop's left column of the page.
             return IntRect(
-                box.left.coerceIn(0, canvas.width),
+                (box.left - cropLeft).coerceIn(0, canvas.width),
                 top.coerceIn(0, canvas.rows),
-                box.right.coerceIn(0, canvas.width),
+                (box.right - cropLeft).coerceIn(0, canvas.width),
                 bottom.coerceIn(0, canvas.rows),
             )
         }
