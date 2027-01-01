@@ -245,13 +245,24 @@ class SeamChapterRunTest {
         /** How many pages were detected: two runs of two pages is four, and a run that skipped the re-read is fewer. */
         var detects = 0
 
+        /** The bitmap the last detection was on, and how many of the chapter's pages have been read so far. */
+        private var lastPage: Bitmap? = null
+        private var pageAt = -1
+
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
             detects++
-            // The balloon ends on the join and starts [balloonShare] of the page above it, on both pages: each page here
-            // is the strip the join cut, so a line cut by the join reaches the last row of the page above and starts on
-            // row 0 of the page below, and the balloon is the box around it.
+            // The balloon reaches the join on both pages and is a balloon, not the page. The chapter here is two pages
+            // read in order, so the first of every pair is the one above the join: its balloon ends on its own last row,
+            // and the one below starts on row 0. A box of the whole page on both sides would be an element most of the
+            // page - carried on the strip band it was planned with, never on a canvas of its own - and these tests are
+            // about the canvas.
+            if (bitmap !== lastPage) {
+                lastPage = bitmap
+                pageAt++
+            }
             val rows = (bitmap.height * balloonShare).toInt().coerceAtLeast(1)
-            val box = IntRect(balloonBox.left, bitmap.height - rows, balloonBox.right, bitmap.height)
+            val box = if (pageAt % 2 == 0) IntRect(balloonBox.left, bitmap.height - rows, balloonBox.right, bitmap.height)
+            else IntRect(balloonBox.left, 0, balloonBox.right, rows)
             // Four letters: lettering on the art is held to his ladder's four, and this region carries no balloon.
             return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめんね"))
         }
