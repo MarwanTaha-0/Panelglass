@@ -70,6 +70,7 @@ import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.model.LegacyTranslations
 import com.smnexstudio.panelglass.core.model.TranslationOwner
+import com.smnexstudio.panelglass.core.model.TextLine
 import com.smnexstudio.panelglass.core.model.TextRegion
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslateConfig
@@ -2192,6 +2193,7 @@ class StudioTranslator @Inject constructor(
                             crop = cropOf(c.work),
                             balloon = balloonOf(c.work),
                             glyphPx = glyphOf(c.work),
+                            lines = linesOf(c.work),
                             tgt = cfg.tgt.code,
                         ))
                     }.onFailure {
@@ -2238,6 +2240,7 @@ class StudioTranslator @Inject constructor(
                             crop = cropOf(work),
                             balloon = balloonOf(work),
                             glyphPx = work?.let { glyphOf(it) },
+                            lines = work?.let { linesOf(it) },
                             tgt = cfg.tgt.code,
                         ))
                     }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be stored (${it.javaClass.simpleName})") }
@@ -2294,7 +2297,8 @@ class StudioTranslator @Inject constructor(
                         // is lettering to erase, and the source a press on the row stores beside its own line.
                         source = unitLine.orEmpty(), target = "",
                         kind = (w.extent?.aboveRegion?.kind ?: RegionKind.ENCLOSED).name,
-                        crop = crop, balloon = balloon, glyphPx = glyphOf(w), tgt = cfg.tgt.code,
+                        crop = crop, balloon = balloon, glyphPx = glyphOf(w),
+                        lines = linesOf(w), tgt = cfg.tgt.code,
                     ))
                 }
             }.onFailure {
@@ -2341,6 +2345,19 @@ class StudioTranslator @Inject constructor(
         val aboveTop = minOf(extent.above.top, extent.aboveRegion?.space?.top ?: extent.above.top).coerceAtLeast(0)
         val belowBottom = maxOf(extent.below.bottom, extent.belowRegion?.space?.bottom ?: extent.below.bottom)
         return listOf(columns.first, 0, columns.last + 1, (extent.above.bottom - aboveTop) + (belowBottom - extent.below.top))
+    }
+
+    /**
+     * The reader's own lines for the element, from the two regions the join cut: what a page's bubble keeps.
+     *
+     * The unit is lettered by the same numbers a page bubble is, so the lines travel with it and the export hands them
+     * to the renderer as they are. Null when neither page's region kept its lines, and the export then falls back to the
+     * size the layer kept, or to the box.
+     */
+    private fun linesOf(work: SeamPageWork): List<TextLine>? {
+        val extent = work.extent ?: return null
+        val lines = listOfNotNull(extent.aboveRegion, extent.belowRegion).flatMap { it.lines }
+        return lines.takeIf { it.isNotEmpty() }
     }
 
     /**

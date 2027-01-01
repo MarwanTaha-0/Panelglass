@@ -341,17 +341,16 @@ class RenderedPageComposer @Inject constructor(
                                 halfFill != 0 -> halfFill
                                 else -> Color.WHITE
                             },
-                            lines = listOf(
+                            // The lines the reader found, as a page's own bubble keeps them: the unit is lettered by the
+                            // same numbers, so the size it gets is the size a page bubble of this balloon gets. One
+                            // line built from the box is the defect this removes - the box is the element, and on a
+                            // balloon of three lines it is three lines tall, so a short line was handed three times a
+                            // page bubble's ceiling and grew until it left the balloon. A layer written before the
+                            // lines were kept has none, and its size or half its box is the estimate.
+                            lines = layer.lines?.takeIf { it.isNotEmpty() } ?: listOf(
                                 TextLine(
                                     bbox = lettering,
                                     text = layer.source,
-                                    // The size the source's own lines measured, not the height of the box they were
-                                    // found in: the box is the element, and on a balloon of three lines it is three
-                                    // lines tall - read as one glyph, a short Arabic line was given a ceiling three
-                                    // times a normal bubble's and grew until it left the balloon. A layer written
-                                    // before the size was kept has none, and half the box is the conservative estimate:
-                                    // it can never hand a line the whole block's height, and the readable floor below
-                                    // recovers the one it makes too small.
                                     fontSizePx = layer.glyphPx
                                         ?: ((bottom - top) * OLD_LAYER_GLYPH_OF_BOX).coerceAtLeast(1f),
                                 ),

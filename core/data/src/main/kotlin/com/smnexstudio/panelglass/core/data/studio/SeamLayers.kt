@@ -1,6 +1,7 @@
 package com.smnexstudio.panelglass.core.data.studio
 
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.TextLine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import java.io.File
@@ -60,6 +61,17 @@ data class SeamLayer(
      * draws the half where it always did and letters the unit's own box.
      */
     val crop: List<Int>? = null,
+    /**
+     * The lines the reader found for the element, as a page's own bubble keeps them.
+     *
+     * A unit is a bubble of its page: the reader's lines are what a page bubble is lettered from, and the size it is
+     * lettered at is the average of their heights. The unit used to carry one line - its whole box - so a balloon of
+     * three lines handed the export a glyph three times a page bubble's, and a short Arabic line grew until it left the
+     * balloon. Kept here so the unit is lettered by the same numbers a page bubble is, with no case of its own.
+     *
+     * The boxes are the reader's own, in each page's rows and columns; only their sizes are read for the lettering.
+     */
+    val lines: List<TextLine>? = null,
     /**
      * The size the source's own lines measured, in page pixels: the average height of the lettering the join cut.
      *

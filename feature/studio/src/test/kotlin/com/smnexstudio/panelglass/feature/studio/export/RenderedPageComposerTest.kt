@@ -685,15 +685,45 @@ class RenderedPageComposerTest {
     }
 
     /**
-     * A unit whose box holds a balloon's whole lettering is lettered at the size of one line, not of all of them.
+     * A unit is lettered exactly as a page bubble of the same balloon is: one number, one ceiling, one line.
      *
-     * The box is the element the join cut, and on a balloon of three lines that is the whole text block - 110 rows
-     * here, the shape of the balloon on his page 28. Read as one glyph, the line's ceiling was the block times 1.4,
-     * clamped to the renderer's own 140, while a page's own bubble of the same lettering gets 42: a short Arabic line
-     * grew until it left the balloon. The size the source's lines measured is kept on the layer and is what the export
-     * letters with, and what is measured here is the ink the export actually draws.
+     * His instruction tonight was that a unit is treated as a page, precisely. The reader's lines are what a page bubble
+     * is lettered from - the size is the average of their heights - so the unit carries those same lines, and the size
+     * falls out of the same average. Here the same three-line balloon is lettered twice: once as the page's own bubble,
+     * once as a seam unit. The ink each draws has to be the same height.
+     *
+     * Before this the unit carried one line built from its box, and the box of a three-line balloon is three lines tall:
+     * the glyph became 110, the renderer's ceiling 110 x 1.4 clamped to 140, and a short Arabic line came out most of
+     * the balloon tall against the 42 a page bubble of the same lettering gets.
      */
-    @Test fun aUnitOfThreeSourceLinesIsLetteredAtTheSizeOfOne() = runBlocking<Unit> {
+    @Test fun aUnitIsLetteredExactlyAsAPageBubbleOfTheSameBalloonIs() = runBlocking<Unit> {
+        // The balloon's own lettering, three lines of 30 px, in the 534 x 110 box the join cut on his page 28.
+        val lines = listOf(
+            TextLine(IntRect(340, 8, 840, 38), "これはテストの", fontSizePx = 30f),
+            TextLine(IntRect(340, 44, 840, 74), "行です", fontSizePx = 30f),
+            TextLine(IntRect(340, 80, 840, 110), "とても", fontSizePx = 30f),
+        )
+
+        // (1) The balloon as the page's own bubble, at the top of its page.
+        val (bubblePage, _) = pair(w = 940, h = 1200)
+        repo.addBubble(
+            Bubble(
+                pageId = bubblePage.id, order = 0, kind = RegionKind.ENCLOSED,
+                polygon = listOf(Pt(325f, 0f), Pt(859f, 0f), Pt(859f, 110f), Pt(325f, 110f)),
+                sourceText = "これはテストの行です", translatedText = "أهلاً",
+                region = TextRegion(
+                    bbox = IntRect(325, 0, 859, 110), kind = RegionKind.ENCLOSED, text = "これはテストの行です",
+                    lines = lines,
+                ),
+                style = BubbleStyle(),
+            ),
+        )
+        // Both halves are exported into Arabic, so the two are drawn with the same typeface and the same text.
+        val bubbleOut = ByteArrayOutputStream()
+        composer().write(bubblePage, Lang.AR, bubbleOut, PageQuality.PNG, ExportContent.TRANSLATED)
+        val bubbleInk = inkRows(bitmapOf(bubbleOut.toByteArray()), from = 0, to = 120, left = 325, right = 859)
+
+        // (2) The same balloon as a seam unit, in the band at the bottom of its page.
         val (page, below) = pair(w = 940, h = 1200)
         repo.saveSeam(
             page, below,
@@ -702,27 +732,36 @@ class RenderedPageComposerTest {
                 balloon = listOf(325, 859), crop = listOf(325, 0, 859, 414),
                 // A white balloon, so the line on it is dark and "ink" is a pixel this test can name.
                 fillColor = 0xFFFFFFFF.toInt(),
-                glyphPx = 30f,
-                source = "これはテストの", target = "أهلاً",
+                lines = lines,
+                source = "これはテストの行です", target = "أهلاً",
             ),
         )
-
         val out = ByteArrayOutputStream()
         composer().write(page, Lang.AR, out, PageQuality.PNG, ExportContent.TRANSLATED)
-        val image = bitmapOf(out.toByteArray())
+        val unitInk = inkRows(bitmapOf(out.toByteArray()), from = 1200 - 414, to = 1200, left = 325, right = 859)
+
+        assertTrue("the page's bubble has ink ($bubbleInk rows)", bubbleInk > 0)
+        assertTrue("and so does the unit ($unitInk rows)", unitInk > 0)
+        assertTrue(
+            "the unit is lettered at the size the page's bubble is ($unitInk against $bubbleInk rows)",
+            kotlin.math.abs(unitInk - bubbleInk) <= 2,
+        )
+        // The ceiling both of them are held to: a 30 px glyph is capped at 42, and a short line's ink stays under it.
+        assertTrue("and neither outgrows the ceiling ($unitInk rows)", unitInk <= 60)
+    }
+
+    /** The rows of dark pixels inside one box of a written page: the height the lettering actually drew at. */
+    private fun inkRows(image: Bitmap, from: Int, to: Int, left: Int, right: Int): Int {
         var top = -1
         var bottom = -1
-        for (y in 1200 - 414 until 1200) {
+        for (y in from until to) {
             var row = false
-            for (x in 325 until 859) if (Color.red(image.getPixel(x, y)) < 100) row = true
+            for (x in left until right) if (Color.red(image.getPixel(x, y)) < 100) row = true
             if (row) { if (top < 0) top = y; bottom = y }
         }
-        assertTrue("the unit has ink on the page", top >= 0)
-        val drawn = bottom - top + 1
-        // The glyph the reader measured is 30 px, so the renderer's own cap is 42 - what a page's bubble of the same
-        // lettering gets. The box read as one glyph allowed 140, and the line came out most of the balloon tall.
-        assertTrue("the line is lettered at one line's size, not the block's (${drawn}px tall)", drawn <= 60)
+        val rows = if (top < 0) 0 else bottom - top + 1
         image.recycle()
+        return rows
     }
 
     /**
