@@ -39,14 +39,11 @@ import com.smnexstudio.panelglass.core.model.TranslateConfig
 import com.smnexstudio.panelglass.core.model.TranslateRequest
 import com.smnexstudio.panelglass.core.model.TranslatedItem
 import com.smnexstudio.panelglass.core.ocr.seam.SeamAmbiguity
-import com.smnexstudio.panelglass.core.ocr.seam.EdgeImage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
 import com.smnexstudio.panelglass.core.ocr.seam.SeamCrossingInk
 import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPageWork
-import com.smnexstudio.panelglass.core.ocr.seam.SeamTextLine
-import com.smnexstudio.panelglass.core.ocr.seam.SeamTextSource
 import com.smnexstudio.panelglass.core.ocr.seam.SeamUnit
 import com.smnexstudio.panelglass.core.ocr.seam.SeamUnitSource
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
@@ -179,6 +176,22 @@ class SeamPageWiringTest {
 
     private fun translator(stages: StudioStages) =
         StudioTranslator(repo, stages, Loader, NoResolver, settings)
+
+    /**
+     * The layer a pass leaves for a unit it could not answer: where its canvas is, and the cleaned half, with no line.
+     *
+     * A press on the unit's row adds only the line to this layer - it has no plan, no reader's regions and no canvas of
+     * its own, and the pass is the only place that ever holds any of them. So a test that presses the row starts from
+     * the layer the phone would have left, not from a plan it would have to rebuild.
+     */
+    private fun geometryLeftByThePass(host: StudioPage, tight: IntRect) {
+        val id = unitId(host, tight)
+        SeamLayers(repo.files).write(host.file, layer(host, tight, "ごめんね", "", Lang.EN).copy(
+            crop = listOf(0, 0, 200, 40),
+            balloon = listOf(10, 90),
+            cleanFile = SeamLayers.cleanPathOf(host.file, id, SeamLayerRole.ABOVE),
+        ))
+    }
 
     /**
      * The box a seam unit takes is still in the page's snapshot, so a boundary can be asked about its own balloon.
@@ -1030,6 +1043,7 @@ class SeamPageWiringTest {
         repo.recordSeamFailure(
             first, second, unitId(first, tight), "seam: no line", null, tight, 200, 40, 20, 300, held = true,
         )
+        geometryLeftByThePass(first, tight)
         val retrying = StudioTranslator(repo, SeamStages(), Loader, WorkingResolver, settings)
 
         RunLog.clear()
@@ -1236,6 +1250,7 @@ class SeamPageWiringTest {
             repo.recordSeamFailure(
                 host, below, unitId(host, tight), "seam: no line", null, tight, 200, 40, 20, 300, held = held,
             )
+            geometryLeftByThePass(host, tight)
             return host
         }
         suspend fun retry(host: StudioPage, ocr: String): Boolean {
@@ -1346,6 +1361,7 @@ class SeamPageWiringTest {
         repo.recordSeamFailure(
             first, second, unitId(first, tight), "seam: no line in 5 replies", null, tight, 200, 40, 20, 300,
         )
+        geometryLeftByThePass(first, tight)
 
         val ok = StudioTranslator(repo, stages, Loader, WorkingResolver, settings).retryUnit(first.id, unitId(first, tight))
 
@@ -1385,6 +1401,7 @@ class SeamPageWiringTest {
         translator.readPage(host, config(), read = true, seams = first, place = 0)
         translator.recordUnitNotAsked(pages, 0, host, config(), first)
         assertEquals("the merge left the unit unfinished", 1, repo.unfinishedSeams(host.chapterId))
+        geometryLeftByThePass(host, tight)
 
         // His press on its row: one call of its own, and the line lands beside the page that hosts it.
         assertTrue("the unit was asked on its own and answered", translator.retryUnit(host.id, id))
@@ -1475,6 +1492,7 @@ class SeamPageWiringTest {
         translator.readPage(host, config(), read = true, seams = first, place = 0)
         translator.recordUnitNotAsked(pages, 0, host, config(), first)
         assertEquals("the merge left the unit unfinished", 1, repo.unfinishedSeams(host.chapterId))
+        geometryLeftByThePass(host, tight)
         assertTrue("his press answered it", translator.retryUnit(host.id, id))
         assertEquals("and the chapter has nothing left to answer", 0, repo.unfinishedSeams(host.chapterId))
 
@@ -1613,24 +1631,6 @@ class SeamPageWiringTest {
             detects++
             val box = IntRect(10, 10, 90, 60)
             return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめん"))
-        }
-
-        /**
-         * The line detector a retry's plan is rebuilt with: one line whose halves are on the two pages.
-         *
-         * A unit's retry does not only read the line - it saves the layer a pass saves, and the crop, the balloon and the
-         * cleaned half all come from the chapter's own plan, rebuilt from the pages the chapter still holds. A plan
-         * cannot be rebuilt without a text source, and a retry that cannot rebuild one refuses to save the layer: the
-         * right answer for a chapter whose pages are gone, and not what any of these tests is about. The columns are the
-         * detector's own box, so the balloon the unit is cut at is the balloon the reader reported.
-         */
-        override fun seamTextSource(lang: Lang): SeamTextSource? = object : SeamTextSource {
-            override fun lines(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = listOf(
-                SeamTextLine(IntRect(10, 0, 90, above.height), "ごめんね"),
-                SeamTextLine(IntRect(10, above.height, 90, above.height + below.height), "ごめんね"),
-            )
-
-            override fun missedLettering(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = emptyList()
         }
 
         override suspend fun detectWithSeam(

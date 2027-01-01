@@ -1905,7 +1905,9 @@ class StudioTranslator @Inject constructor(
         // unit answered at the old box is still answered at the new one.
         val stored = work?.takeIf { joinId != null }?.let { it ->
             SeamLayers(repo.files).read(page.file).firstOrNull { layer ->
-                layer.tgt == cfg.tgt.code && sameJoin(boxOf(layer), it.tight)
+                // A layer with no line is the geometry a pass left for a unit it could not answer, not an answer: read
+                // as one, the next run would skip the unit it still owes a line and leave it unfinished forever.
+                layer.target.isNotBlank() && layer.tgt == cfg.tgt.code && sameJoin(boxOf(layer), it.tight)
             }
         }
         if (stored != null) exposure.record(SeamExposure.Kind.STORED, workId.orEmpty(), page.index)
@@ -2204,17 +2206,6 @@ class StudioTranslator @Inject constructor(
         } finally {
             loaded.bitmap.recycle()
         }
-        if (unit != null && unitReading == null && stored == null) {
-            // A unit with no line leaves no layer behind, on either page: the page below would draw the rest of a line
-            // the page above never drew, and a layer from an earlier run would keep drawing a line that is not there.
-            val id = unitId.orEmpty()
-            runCatching {
-                val layers = SeamLayers(repo.files)
-                layers.remove(page.file, id)
-                nextPage?.let { layers.remove(it.file, id) }
-            }
-            seamBitmap?.recycle()
-        }
         // The unit's line, read once by the engine and never by the page: it joins this page's context at its end, which
         // is where the line sits in the chapter, so the next page reads it as continuity. A seam that came back with
         // nothing legible adds nothing, and the page's own text is unaffected either way.
@@ -2269,6 +2260,45 @@ class StudioTranslator @Inject constructor(
         val record = if (work != null && work.ambiguous) seams?.plan?.judgedRecord(place).orEmpty() else ""
         if (missing) {
             recordUnitMissing(page, cfg, unit, unitId.orEmpty(), unitLine.orEmpty(), nextPage, notJudged, record, held)
+        }
+        // The unit's layer, on the page that hosts it. A unit the chapter is still owed a line for keeps the geometry of
+        // its canvas - the columns it was cut at, the balloon its line is lettered inside, the element's own rows - and
+        // the clean pass adds the half the export draws over the source lettering. This pass is the only place that ever
+        // holds any of it: the scan that plans a unit runs before the pages are read, and the element's rows are only
+        // known once both pages are, so a press on the unit's row has no plan of its own to ask. The layer's line stays
+        // blank, so nothing is drawn from it ([PageComposer] skips a layer with no target), and the row is untouched, so
+        // the unit stays unfinished.
+        //
+        // A unit that is not owed a line - the engine answered with nothing, or its line was under the floor - leaves no
+        // layer at all: the page below would draw the rest of a line the page above never drew, and a layer from an
+        // earlier run would keep drawing a line that is not there.
+        if (unit != null && unitReading == null && stored == null) {
+            val id = unitId
+            val geometry = if (missing) work?.let { w -> cropOf(w)?.let { crop -> Triple(crop, balloonOf(w), w) } } else null
+            runCatching {
+                val layers = SeamLayers(repo.files)
+                if (id == null || geometry == null) {
+                    val gone = id.orEmpty()
+                    layers.remove(page.file, gone)
+                    nextPage?.let { layers.remove(it.file, gone) }
+                } else {
+                    val (crop, balloon, w) = geometry
+                    layers.write(page.file, SeamLayer(
+                        id = id,
+                        box = listOf(unit.unit.line.left, unit.unit.line.top, unit.unit.line.right, unit.unit.line.bottom),
+                        bandWidth = unit.band.width, bandRows = unit.band.rows,
+                        seamRow = unit.band.seamRowInBand, abovePageHeight = unit.band.abovePageHeight,
+                        // The line the app read off the crop, when it read one: what the cleaner is handed to know there
+                        // is lettering to erase, and the source a press on the row stores beside its own line.
+                        source = unitLine.orEmpty(), target = "",
+                        kind = (w.extent?.aboveRegion?.kind ?: RegionKind.ENCLOSED).name,
+                        crop = crop, balloon = balloon, tgt = cfg.tgt.code,
+                    ))
+                }
+            }.onFailure {
+                RunLog.add("seam: the unit on page ${page.index} left no geometry (${it.javaClass.simpleName})")
+            }
+            seamBitmap?.recycle()
         }
         val context = contextOf(saved).ifEmpty { prior }
         val carriedFirst = if (carriedPairs.isEmpty()) context else carriedPairs + context
@@ -2467,21 +2497,24 @@ class StudioTranslator @Inject constructor(
     /**
      * One unit's canvas cleaned and its two halves written, under the id its layer is stored as.
      *
-     * The work and the id are the caller's. The pass names the unit its own plan built; a retry names the row he answered
-     * - the layer it has just saved - with the work that layer's box matched in the plan it rebuilt. A page can host more
-     * than one unit, so cleaning the page's first unit for a press on the second writes a half over a balloon nobody
-     * asked about, and cleaning under the plan's own id for a row filed under another leaves the retry's layer with no
-     * half at all - the unit drawn as a strip again.
+     * The work and the id are the caller's, and the clean pass is the only caller: it names the unit its own plan built.
+     * A page can host more than one unit, so the id is what keeps the half on the balloon it belongs to rather than on
+     * whichever the plan listed first.
      */
     private suspend fun cleanSeamWork(page: StudioPage, below: StudioPage?, work: SeamPageWork, unitId: String): Boolean {
         val layer = SeamLayers(repo.files).read(page.file).firstOrNull { it.id == unitId } ?: return false
-        // A unit with no line is not drawn, so there is nothing to clean for it: its balloon stays exactly as the pages
-        // drew it, and a half written anyway would cover it with pixels that have nothing in them.
-        if (layer.target.isBlank()) return false
+        // A unit with no line yet is cleaned here too, and this is the only place it can be: the reader's own regions
+        // for the element are this pass's, not a file's, and the half a retry needs has to exist before he presses the
+        // row - a retry has no plan, no regions and no canvas of its own. Nothing is drawn from a layer with no line:
+        // the export skips it. The text the cleaner erases is the source's, so the source is what it is handed when the
+        // line has not come: `cleansable` refuses a bubble whose text is blank, and a blank source means the reader found
+        // no lettering to erase in the first place.
+        val forCleaner = layer.target.ifBlank { layer.source }
+        if (forCleaner.isBlank()) return false
         val unit = unitCanvas(work) ?: return false
         // The page row the canvas's first row is, not the band row: the region built inside is the reader's own box moved
         // into the canvas, and the reader's box is in the page's rows.
-        val cleaned = cleanCanvas(work, unit.canvas, unit.aboveTop, unit.left, layer.target) ?: return false
+        val cleaned = cleanCanvas(work, unit.canvas, unit.aboveTop, unit.left, forCleaner) ?: return false
         val (abovePatch, belowPatch) = splitAtSeam(cleaned.pixels, unit.band, dilateRadiusPx = 0)
         // A half left by an earlier run is a clean of pixels this run never saw: it goes before this run's is written.
         repo.files.file(SeamLayers.cleanPathOf(page.file, unitId, SeamLayerRole.ABOVE)).delete()
@@ -2492,16 +2525,18 @@ class StudioTranslator @Inject constructor(
         // page's own bubbles get, and what a dark balloon's line is lettered on.
         val fill = fillColourInArgb(cleaned.pixels, cleaned.width, unit.tight)
         if (below == null) return true
+        val hostHalf = SeamLayers.cleanPathOf(page.file, unitId, SeamLayerRole.ABOVE)
+            .takeIf { repo.files.file(it).isFile } ?: layer.cleanFile
+        val updated = layer.copy(
+            cleanFile = hostHalf, fillColor = fill, crop = cropOf(work), balloon = balloonOf(work),
+        )
         runCatching {
-            repo.saveSeam(
-                page, below,
-                layer.copy(
-                    cleanFile = SeamLayers.cleanPathOf(page.file, unitId, SeamLayerRole.ABOVE),
-                    fillColor = fill,
-                    crop = cropOf(work),
-                    balloon = balloonOf(work),
-                ),
-            )
+            // A unit whose line has come is answered by its layer: the row stops being unfinished, and the page below
+            // gets its own half. A unit still waiting for its line is not answered by its geometry - the row has to stay
+            // unfinished, or the press that would answer it has nothing to press - so its layer is written as a file and
+            // the row is left exactly as the run recorded it.
+            if (layer.target.isBlank()) SeamLayers(repo.files).write(page.file, updated)
+            else repo.saveSeam(page, below, updated)
         }.onFailure {
             RunLog.add("seam: the unit on page ${page.index} could not be marked cleaned (${it.javaClass.simpleName})")
         }
@@ -2687,10 +2722,12 @@ class StudioTranslator @Inject constructor(
      *
      * This is the only path that makes a call for a unit alone, and his press is what starts it. The band is rebuilt from
      * the row itself - the bottom of the page above, the top of the page below, joined - so nothing has to be scanned
-     * again, and the line is read off that band by the reader every bubble goes through. The answer is stored once, under
-     * the unit's own id, beside its host page, and the row stops being unfinished.
+     * again, and the line is read off that band by the reader every bubble goes through. The answer goes onto the layer
+     * the pass left for the unit: its own crop, its own balloon and its own cleaned half, untouched, under the unit's own
+     * id, beside its host page. The row stops being unfinished.
      *
-     * False when there is nothing to ask with: no page, no row, no engine, or a band the crop no longer fits.
+     * False when there is nothing to ask with: no page, no row, no engine, a band the crop no longer fits, or no layer
+     * left to store the line on.
      */
     suspend fun retryUnit(hostPageId: Long, unitId: String): Boolean = one.withLock {
         val host = repo.getPage(hostPageId) ?: return@withLock false
@@ -2719,45 +2756,26 @@ class StudioTranslator @Inject constructor(
             val target = out.translations.firstOrNull()?.takeIf { it.isNotBlank() } ?: return@withLock false
             val pixels = IntArray(band.width * band.height)
             band.getPixels(pixels, 0, band.width, 0, 0, band.width, band.height)
-            // The layer a retry saves has to be the layer a pass saves: the columns its canvas was cut at, and the
-            // cleaned half the export draws over the source lettering. Without the crop the export places the band at the
-            // page's middle ([bandLeftOn]) and reads the box as band columns, so a unit off to one side is drawn in the
-            // wrong place; without the cleaned half the source text stays under the line. Both are read off the chapter's
-            // own plan, which the scan rebuilds from the pages it already holds - five milliseconds from memory on a
-            // seventy-seven page chapter. A plan that cannot be rebuilt refuses the save: a layer that looks right in the
-            // database and wrong on the page is worse than an honest failure.
-            // A refusal is one line in the run's log, and it says what it was: a press that reads a line and stores
-            // nothing is otherwise a press that did nothing, and the reason is the plan the chapter's own pages give.
-            fun refuse(): Boolean {
+            // The layer a retry saves has to be the layer a pass saves, and the pass is the only place that could ever
+            // measure it: the columns the canvas was cut at, the balloon the line is lettered inside and the cleaned
+            // half the export draws over the source lettering all come from the element's own rows on both pages, which
+            // are known only after both pages are read. So the pass leaves them on disk for the unit it could not answer,
+            // and this press only adds the line to that layer - nothing is recomputed, and the page it is drawn on is the
+            // page the pass measured. A unit with no such layer (one recorded before the pass kept its geometry, or one
+            // whose canvas could not be cleaned) refuses: a layer that looks right in the database and wrong on the page
+            // is worse than an honest failure, and the refusal is one line in the run's log so a press that stored
+            // nothing is never a press that did nothing.
+            val kept = SeamLayers(repo.files).read(host.file).firstOrNull { it.id == unitId }
+            if (kept == null || kept.crop == null || kept.cleanFile == null) {
                 RunLog.add(
-                    "seam: the unit of page ${host.index} has a line but the chapter's plan could not be rebuilt: not stored",
+                    "seam: the unit of page ${host.index} has a line but no geometry was left for it: not stored",
                 )
-                return false
+                return@withLock false
             }
-            val chapterPages = repo.pageList(host.chapterId)
-            val place = chapterPages.indexOfFirst { it.id == host.id }
-            if (place < 0) return@withLock refuse()
-            val scanned = scanSeams(chapterPages, cfg, on = true, asked = false) ?: return@withLock refuse()
-            val seams = bindSeams(scanned, chapterPages, reading = chapterPages.mapTo(HashSet()) { it.id })
-                ?: return@withLock refuse()
-            val work = seams.plan.workFor(place).firstOrNull {
-                sameJoin(IntRect(row.boxLeft, row.boxTop, row.boxRight, row.boxBottom), it.tight)
-            } ?: return@withLock refuse()
-            val crop = cropOf(work) ?: return@withLock refuse()
-            repo.saveSeam(host, below, SeamLayer(
-                // The box in the page's own columns, which is what a cropped layer's box is: the export maps it into the
-                // band by subtracting the crop's left column.
-                id = unitId, box = listOf(work.tight.left, work.tight.top, work.tight.right, work.tight.bottom),
-                bandWidth = band.width, bandRows = band.height, seamRow = row.seamRow,
-                abovePageHeight = row.abovePageHeight, source = line, target = target,
-                fillColor = fillColourInArgb(pixels, band.width, box), tgt = cfg.tgt.code,
-                crop = crop, balloon = balloonOf(work),
+            repo.saveSeam(host, below, kept.copy(
+                source = line, target = target, tgt = cfg.tgt.code,
+                fillColor = fillColourInArgb(pixels, band.width, box),
             ))
-            // The canvas is cleaned here, in the same press: the halves are what the export draws over the source, and a
-            // retry that only stored a line left the original lettering on the page under it.
-            if (!cleanSeamWork(host, below, work, unitId)) {
-                RunLog.add("seam: the unit of page ${host.index} has a line but its canvas could not be cleaned")
-            }
             repo.clearSeamFailure(hostPageId, unitId)
             RunLog.add("seam: the unit of page ${host.index} was asked on its own and has a line")
             true

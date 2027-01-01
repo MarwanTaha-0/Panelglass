@@ -43,8 +43,10 @@ import java.io.ByteArrayOutputStream
 import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -188,15 +190,15 @@ class SeamChapterRunTest {
     }
 
     /**
-     * A unit answered on its own is saved as the layer a pass saves: its crop, its balloon, and its cleaned half.
+     * The pass leaves a unit it could not answer its own geometry, and the press on its row adds only the line.
      *
-     * This is the press that put a strip on his page: a retry that stored only a line left the export to place the band
-     * at the page's middle and to letter over the source text, because neither the columns the canvas was cut at nor the
-     * cleaned half were in the layer. Both are read off the chapter's own plan, rebuilt from the pages the chapter still
-     * holds, and the half written for the export is the crop's own width - the balloon's 534 columns and the cleaner's
-     * margin either side - not the page's 940.
+     * The columns the canvas was cut at, the balloon the line is lettered inside and the cleaned half the export draws
+     * over the source lettering all come from the element's own rows on both pages, which are known only after both
+     * pages are read - so the pass is the only place that can ever measure them, and it leaves them on disk. The press
+     * on the unit's row has no plan, no reader's regions and no canvas of its own: it reads the line and stores it on
+     * that same layer, and what the page is drawn with is what the pass measured.
      */
-    @Test fun aUnitAnsweredOnItsOwnIsSavedAsTheLayerAPassSaves() = runBlocking<Unit> {
+    @Test fun aUnitThePassCouldNotAnswerKeepsItsGeometryForThePressThatWill() = runBlocking<Unit> {
         val pages = cutChapter()
         val host = pages[0]
         val translator = StudioTranslator(repo, CutStages(), Loader, WorkingResolver, settings)
@@ -204,22 +206,76 @@ class SeamChapterRunTest {
         translator.run(host.chapterId)
         translator.run(host.chapterId, sheetSeams = true)
         val row = repo.seamRows(host.id).firstOrNull() ?: error("the pass left no unit on the page that hosts it")
-        assertTrue(
-            "the unit has no line yet",
-            SeamLayers(repo.files).read(host.file).none { it.target.isNotBlank() },
-        )
+
+        // What the pass left behind: the geometry, the half, and no line - so the page goes out as it is.
+        val left = SeamLayers(repo.files).read(host.file).single { it.id == row.unitId }
+        assertTrue("the unit has no line yet", left.target.isBlank())
+        val crop = left.crop
+        assertNotNull("the pass left the columns its canvas was cut at", crop)
+        assertNotNull("and the balloon its line is lettered inside", left.balloon)
+        assertNotNull("and the cleaned half the export draws over the source lettering", left.cleanFile)
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(repo.files.file(left.cleanFile!!).path, bounds)
+        // 534 columns of balloon and the cleaner's margin either side: the half is the crop's width, not the page's 940.
+        assertEquals("the half is the crop's own width", crop!![2] - crop[0], bounds.outWidth)
 
         RunLog.clear()
         assertTrue("his press answered the unit: ${RunLog.snapshot()}", translator.retryUnit(host.id, row.unitId))
 
-        val layer = SeamLayers(repo.files).read(host.file).single { it.id == row.unitId }
-        val crop = layer.crop
-        assertNotNull("the layer keeps the columns its canvas was cut at", crop)
-        assertNotNull("and the balloon its line is lettered inside", layer.balloon)
-        assertNotNull("and the cleaned half the export draws over the source lettering", layer.cleanFile)
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeFile(repo.files.file(layer.cleanFile!!).path, bounds)
-        assertEquals("the half is the crop's own width, not the page's", crop!![2] - crop[0], bounds.outWidth)
+        val after = SeamLayers(repo.files).read(host.file).filter { it.id == row.unitId }
+        assertEquals("one record for the unit, not two", 1, after.size)
+        val kept = after.single()
+        assertTrue("with the line his press read", kept.target.isNotBlank())
+        assertEquals("and the crop the pass measured, not a recomputed one", crop, kept.crop)
+        assertEquals("and the balloon", left.balloon, kept.balloon)
+        assertEquals("and the half the pass cleaned", left.cleanFile, kept.cleanFile)
+        assertNull("and the row is not unfinished any more", repo.seamRow(host.id, row.unitId)?.failed)
+    }
+
+    /**
+     * A layer with no line draws nothing: writing the geometry before the line is not drawing a line.
+     *
+     * The pass writes a unit's crop, balloon and cleaned half the moment it knows it cannot answer it, and the page has
+     * to go out exactly as it was read until his press gives it a line. The half is painted flat red first, so anything
+     * the export took from it would show on the page.
+     */
+    @Test fun aLayerWithNoLineDrawsNothingOnThePage() = runBlocking<Unit> {
+        val pages = cutChapter()
+        val host = pages[0]
+        val translator = StudioTranslator(repo, CutStages(), Loader, WorkingResolver, settings)
+        translator.run(host.chapterId)
+        translator.run(host.chapterId, sheetSeams = true)
+        val row = repo.seamRows(host.id).firstOrNull() ?: error("the pass left no unit on the page that hosts it")
+        val half = SeamLayers(repo.files).read(host.file).single { it.id == row.unitId }.cleanFile
+        assertNotNull("the pass left a half for the unit", half)
+        // Painted over the half the pass wrote: the pixels are the test's, so a page drawn from them is red.
+        Bitmap.createBitmap(40, 20, Bitmap.Config.ARGB_8888).apply {
+            eraseColor(0xFFFF0000.toInt())
+            repo.files.file(half!!).outputStream().use { out -> compress(Bitmap.CompressFormat.PNG, 100, out) }
+            recycle()
+        }
+
+        val withGeometry = render(host, translator)
+        SeamLayers(repo.files).remove(host.file, row.unitId)
+        val withoutIt = render(host, translator)
+
+        assertArrayEquals(
+            "a layer with no line draws nothing: the page is the page it was read as",
+            withoutIt, withGeometry,
+        )
+    }
+
+    /** The page as the export writes it, as pixels, so two renders can be compared without a file. */
+    private suspend fun render(page: StudioPage, translator: StudioTranslator): IntArray {
+        val out = ByteArrayOutputStream()
+        RenderedPageComposer(repo, translator, Loader, StudioRenderer())
+            .write(repo.getPage(page.id)!!, Lang.EN, out, PageQuality.PNG, ExportContent.TRANSLATED)
+        val bitmap = BitmapFactory.decodeByteArray(out.toByteArray(), 0, out.size())
+            ?: error("the export wrote no page")
+        val pixels = IntArray(bitmap.width * bitmap.height)
+        bitmap.getPixels(pixels, 0, bitmap.width, 0, 0, bitmap.width, bitmap.height)
+        bitmap.recycle()
+        return pixels
     }
 
     /**
