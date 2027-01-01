@@ -905,6 +905,41 @@ class StudioBatchRunnerTest {
      * fails, and the message carries the queue's own state, so a failure says whether the batch was still running,
      * paused, or stuck on a chapter instead of only saying that the clock ran out.
      */
+    /**
+     * A batch that is cancelled leaves no chapter of it saying it is waiting its turn.
+     *
+     * The row on the chapter's card is the translator's, written when a run is enqueued and settled when the run ends. A
+     * chapter whose run never got the one run slot - the batch was stopped first - has a job that is gone and a row that
+     * still reads as a queue: the card then offers to pause a batch that is not there, and the chapter is never started
+     * by hand either, because it reads as one a batch is about to run.
+     */
+    @Test fun aCancelledBatchLeavesNoChapterSayingItIsWaitingItsTurn() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val translator = translator()
+        val runner = runnerFor(translator)
+        // The batch is stopped at a page it cannot pass until this test lets it: the cancel is given from a state the
+        // test put it in, not from one it hopes to catch between two emissions of the queue.
+        val gate = CompletableDeferred<Unit>()
+        stages.hold = gate
+        stages.holdChapters = setOf(first)
+        runner.start(listOf(first, second))
+        withTimeout(20_000) { stages.held.first { it } }
+
+        runner.cancelNow()
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+        gate.complete(Unit)
+        stages.hold = null
+
+        val left = translator.runs.value.filterKeys { it == first || it == second }
+            .filterValues { it.phase == RunPhase.QUEUED }
+        assertTrue("no chapter of a stopped batch reads as waiting its turn: $left", left.isEmpty())
+        assertEquals(
+            "and the chapter it was on says it was stopped, not that it is waiting",
+            RunPhase.CANCELLED, translator.runs.value[first]?.phase,
+        )
+    }
+
     @Test fun aBatchHeCancelledCanBeCarriedOnFromWhereItStopped() = runBlocking<Unit> {
         val first = chapter(1)
         val second = chapter(1)

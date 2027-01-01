@@ -534,8 +534,12 @@ class StudioBatchRunner @Inject constructor(
                 Log.w(TAG, "batch stopped by an unexpected error", t)
                 stop(t)
             } finally {
-                // Whatever ended the drive, the batch behind it gets its turn. In a finally so a failure cannot leave a
-                // queued batch waiting on a drive that will never run again.
+                // Whatever ended the drive, no chapter of this batch is left saying "waiting its turn": the turn it was
+                // waiting for was this drive's, and the drive is over. A row left there reads on the chapter's card as a
+                // batch that is about to run it, with nothing anywhere about to run it.
+                settleQueued(from)
+                // And the batch behind it gets its turn. In a finally so a failure cannot leave a queued batch waiting
+                // on a drive that will never run again.
                 startNextWaiting()
             }
         }.also { ended ->
@@ -854,6 +858,20 @@ class StudioBatchRunner @Inject constructor(
         }
     }
 
+    /**
+     * Leaves no chapter of [batch] saying it is waiting its turn, once nothing is waiting for it.
+     *
+     * The row is the translator's, and it is written when a run is enqueued and settled when the run ends. A batch's
+     * chapter whose run never got the one run slot - the drive ended first, or the batch was stopped - has a job that is
+     * gone and a row that still reads as a queue: the card then offers to pause a batch and nothing else, and the
+     * chapter is never started by hand either, because it belongs to a batch that is not running.
+     */
+    private fun settleQueued(batch: BatchQueue) {
+        batch.items.map { it.chapterId }.forEach { id ->
+            if (translator.runs.value[id]?.phase == RunPhase.QUEUED) translator.cancel(id)
+        }
+    }
+
     /** Set while a press is standing a batch aside, so a press landing in that window queues instead of yielding. */
     private var yielding = false
 
@@ -928,9 +946,11 @@ class StudioBatchRunner @Inject constructor(
         val driver = job
         beforeCancelStops?.invoke()
         driver?.cancel()
-        // The chapter in progress is stopped when there is one; the record below and the removal after it still happen
-        // when there is not, because a cancel that leaves the record saying otherwise is worse than a no-op stop.
-        queue.items.getOrNull(queue.current)?.chapterId?.let { translator.cancel(it) }
+        // Every chapter of it that still has a run, not only the one it was on: a chapter whose run was waiting for the
+        // run slot when the batch was stopped kept saying "waiting its turn" with nothing left to give it one. The
+        // chapter in progress is one of them, and the record below and the removal after it still happen when there is
+        // none, because a cancel that leaves the record saying otherwise is worse than a no-op stop.
+        queue.items.map { it.chapterId }.filter { translator.runs.value[it] != null }.forEach { translator.cancel(it) }
         val stopped = queue.items.indices.fold(queue) { q, i ->
             when (q.items[i].status) {
                 // NEEDS_COPY belongs here with the other two: a batch the user stopped has nothing left to do, and a
