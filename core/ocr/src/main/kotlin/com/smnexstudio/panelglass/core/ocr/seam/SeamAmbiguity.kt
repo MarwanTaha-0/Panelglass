@@ -156,18 +156,25 @@ object SeamAmbiguity {
         // The balloon first: a line cut across the join inside a balloon is a balloon the join cut, and the balloon is
         // both the canvas's extent and the answer to the floor a retry holds the unit's line to.
         val cut = containerBothSides(a, b, seam) ?: textAcross(a, b, seam) ?: return nothing
-        val height = cut.extent.rows.toFloat() / seam.coerceAtLeast(1)
+        // The extent is stretched to the join itself: a traced balloon stops a few rows inside the page's edge, and a
+        // canvas joined on the trace rather than on the edge loses those rows between its two halves - the cut would then
+        // fall a few rows away from the join it is meant to be, on both pages.
+        val extent = cut.extent.copy(
+            above = IntRect(cut.extent.above.left, cut.extent.above.top, cut.extent.above.right, seam),
+            below = IntRect(cut.extent.below.left, 0, cut.extent.below.right, cut.extent.below.bottom),
+        )
+        val height = extent.rows.toFloat() / seam.coerceAtLeast(1)
         // Most of the page is not a canvas. The unit is still carried - the line is still cut - and it rides the strip
         // band it was planned with, which is what a unit did before the extent existed.
-        if (cut.extent.rows >= (seam * MOST_OF_THE_PAGE).toInt()) {
+        if (extent.rows >= (seam * MOST_OF_THE_PAGE).toInt()) {
             return Decision(
                 true, Why.TOO_TALL, cut.letters, cut.regions, work.crossings.size, height, null,
-                fallbackToStrip = true, extentRows = cut.extent.rows,
+                fallbackToStrip = true, extentRows = extent.rows,
             )
         }
         return Decision(
-            true, cut.why, cut.letters, cut.regions, work.crossings.size, height, cut.extent,
-            extentRows = cut.extent.rows,
+            true, cut.why, cut.letters, cut.regions, work.crossings.size, height, extent,
+            extentRows = extent.rows,
         )
     }
 

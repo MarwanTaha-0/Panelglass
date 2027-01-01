@@ -205,6 +205,25 @@ class SeamAmbiguityTest {
         assertTrue(decision.cut, "three rows short is still a balloon the join cut: ${decision.why}")
     }
 
+    /**
+     * The extent reaches the join itself, even when the trace stopped a few rows short of the page's edge.
+     *
+     * The canvas is joined on the extent, so an extent that stops short loses the rows between the two halves: the cut
+     * would fall a few rows away from the join on both pages, which is a hairline of source lettering at the bottom of one
+     * and the top of the other.
+     */
+    @Test
+    fun theExtentReachesTheJoinEvenWhenTheTraceStopsShort() {
+        val above = balloon(40, 186, 110, 197, container = IntRect(30, 170, 120, 197), letters = 5)
+        val below = balloon(40, 5, 110, 30, container = IntRect(30, 5, 120, 30), letters = 5)
+        val decision = SeamAmbiguity.decide(work(), listOf(above), listOf(below), sfxTranslated = false)
+        assertTrue(decision.cut, "a trace four rows short is still a balloon the join cut: ${decision.why}")
+        val extent = decision.extent!!
+        assertEquals(200, extent.above.bottom, "the upper half reaches the join")
+        assertEquals(0, extent.below.top, "and the lower half starts on it")
+        assertEquals(60, extent.rows, "so no row falls between them")
+    }
+
     /** His ladder's art step: one to three letters on the art build nothing, four build a unit. */
     @Test
     fun letteringOnTheArtIsHeldToFourLetters() {
