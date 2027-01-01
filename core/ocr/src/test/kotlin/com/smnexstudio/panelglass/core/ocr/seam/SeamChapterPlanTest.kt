@@ -55,6 +55,41 @@ class SeamChapterPlanTest {
         assertEquals(IntRect(300, 0, 660, 253), work.tight, "the box is the element's own columns")
     }
 
+    /**
+     * The box the plan gives a unit is the box [unitGeometryOf] gives for the same hit, to the pixel.
+     *
+     * The plan and the ignore's match both ask this arithmetic: the plan builds the unit's box, and the match builds it
+     * again to compare a stored answer against the join a re-read found. Two copies is how an answer stops matching the
+     * join it was given on, so the two are one function and this holds them together.
+     */
+    @Test
+    fun theUnitsBoxIsTheOneTheGeometryGives() {
+        val a = SeamPage(java.io.File("/tmp/a.png"), 940, 1733, "a")
+        val b = SeamPage(java.io.File("/tmp/b.png"), 800, 1700, "b")
+        val line = IntRect(300, 60, 660, 70)
+        val plan = planChapterSeams(
+            listOf(hit(a, b, unitOn(a, b, line))),
+            { 0 },
+            stripRows = 64,
+            marginPx = 4,
+        )
+
+        val work = plan.workFor(0).single()
+        val geometry = unitGeometryOf(940, 1733, 800, 1700, line, 64, 4)
+
+        assertEquals(geometry!!.band, work.band, "the plan's band is the geometry's")
+        assertEquals(geometry.tight, work.tight, "and so is the box the ignore is matched by")
+        assertEquals(800, work.band.width, "the narrower page's columns, which is what the join is cut on")
+    }
+
+    /** A page with no rows or no columns gives no band, so no unit: the match and the plan agree on that too. */
+    @Test
+    fun aPageWithNothingToGiveHasNoGeometry() {
+        assertNull(unitGeometryOf(940, 0, 800, 1700, IntRect(0, 0, 10, 10), 64, 4), "no rows above")
+        assertNull(unitGeometryOf(0, 1733, 800, 1700, IntRect(0, 0, 10, 10), 64, 4), "no columns")
+        assertNull(unitGeometryOf(940, 1733, 800, 1700, IntRect(0, 0, 10, 10), 0, 4), "no strip")
+    }
+
     @Test
     fun thePageAboveCarriesTheUnitAndBothPagesGiveUpTheirHalf() {
         val a = page(1)

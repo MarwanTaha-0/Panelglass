@@ -185,18 +185,16 @@ fun planChapterSeams(
         val unit = ownership.unit ?: continue
         val aboveIndex = pageIndex(candidate.above) ?: continue
         val belowIndex = pageIndex(candidate.below) ?: continue
-        val aboveRows = stripRows.coerceAtMost(candidate.above.height)
-        val belowRows = stripRows.coerceAtMost(candidate.below.height)
-        if (aboveRows <= 0 || belowRows <= 0) continue
-        val band = SeamBandGeometry(
-            width = minOf(candidate.above.width, candidate.below.width),
-            rows = aboveRows + belowRows,
-            seamRowInBand = aboveRows,
-            abovePageHeight = candidate.above.height,
-        )
+        // The band and the box come from one function, which is what the ignore's match asks too: two copies of this
+        // arithmetic is how a stored answer stops matching the join it was answered on.
+        val geometry = unitGeometryOf(
+            candidate.above.width, candidate.above.height,
+            candidate.below.width, candidate.below.height,
+            unit.line, stripRows, marginPx,
+        ) ?: continue
         work.getOrPut(aboveIndex) { ArrayList() } += SeamPageWork(
-            band = band,
-            tight = tightBand(unit.line, band, marginPx),
+            band = geometry.band,
+            tight = geometry.tight,
             unit = unit,
             crossings = candidate.verdict.components.map { SeamCrossingInk(it.rect, it.pixels) },
             ambiguous = candidate.verdict.kind == SeamVerdict.Kind.AMBIGUOUS,

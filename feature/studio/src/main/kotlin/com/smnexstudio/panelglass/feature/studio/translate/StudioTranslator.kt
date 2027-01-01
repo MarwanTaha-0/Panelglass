@@ -6,9 +6,7 @@ import com.smnexstudio.panelglass.core.render.PageCleaner
 import com.smnexstudio.panelglass.core.ocr.UnreadableCrops
 import com.smnexstudio.panelglass.core.ocr.seam.SeamCanvas
 import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
-import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
 import com.smnexstudio.panelglass.core.ocr.seam.SeamConfig
-import com.smnexstudio.panelglass.core.ocr.seam.tightBand
 import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnership
 import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
@@ -21,6 +19,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.fillColour
 import com.smnexstudio.panelglass.core.ocr.seam.fillColourInArgb
 import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
 import com.smnexstudio.panelglass.core.ocr.seam.planChapterSeams
+import com.smnexstudio.panelglass.core.ocr.seam.unitGeometryOf
 import com.smnexstudio.panelglass.core.ocr.seam.sameJoin
 import com.smnexstudio.panelglass.core.ocr.seam.withSeamPair
 import com.smnexstudio.panelglass.core.pipeline.DetectorSeamTextSource
@@ -1604,16 +1603,11 @@ class StudioTranslator @Inject constructor(
      */
     private fun tightOf(hit: SeamScanStage.SeamHit): IntRect? {
         val unit = hit.ownership.unit ?: return null
-        val aboveRows = minOf(SeamConfig.PROVISIONAL.stripRows, hit.candidate.above.height)
-        val belowRows = minOf(SeamConfig.PROVISIONAL.stripRows, hit.candidate.below.height)
-        if (aboveRows <= 0 || belowRows <= 0) return null
-        val band = SeamBandGeometry(
-            width = minOf(hit.candidate.above.width, hit.candidate.below.width),
-            rows = aboveRows + belowRows,
-            seamRowInBand = aboveRows,
-            abovePageHeight = hit.candidate.above.height,
-        )
-        return tightBand(unit.line, band, SEAM_CROP_MARGIN_PX)
+        return unitGeometryOf(
+            hit.candidate.above.width, hit.candidate.above.height,
+            hit.candidate.below.width, hit.candidate.below.height,
+            unit.line, SeamConfig.PROVISIONAL.stripRows, SEAM_CROP_MARGIN_PX,
+        )?.tight
     }
 
     /**

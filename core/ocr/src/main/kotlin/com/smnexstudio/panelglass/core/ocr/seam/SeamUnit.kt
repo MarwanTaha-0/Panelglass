@@ -90,6 +90,42 @@ fun tightBand(element: IntRect, band: SeamBandGeometry, marginPx: Int): IntRect 
     return IntRect(left, top, right.coerceAtLeast(left + 1), bottom.coerceAtLeast(top + 1))
 }
 
+/**
+ * One unit's band and the box it is cropped to inside it.
+ *
+ * Both together, because they are one piece of arithmetic: the box is the element's line grown by the crop margin and
+ * clipped to the band, and a band built from other rows would put the same box somewhere else.
+ */
+data class SeamUnitGeometry(val band: SeamBandGeometry, val tight: IntRect)
+
+/**
+ * The band one unit is cut in and the box it is cropped to: the single source of both.
+ *
+ * [planChapterSeams] builds it for every unit it plans, and the ignore's match builds it for a hit whose stored answer it
+ * has to compare against - so a change to the arithmetic moves both, and a stored answer cannot start matching a
+ * different join because one of the two copies moved.
+ *
+ * Null when there is no band to cut: no strip rows, a page with no rows to give, or a page with no columns.
+ */
+fun unitGeometryOf(
+    aboveWidth: Int, aboveHeight: Int, belowWidth: Int, belowHeight: Int,
+    line: IntRect, stripRows: Int, marginPx: Int,
+): SeamUnitGeometry? {
+    if (stripRows <= 0) return null
+    val width = minOf(aboveWidth, belowWidth)
+    if (width <= 0) return null
+    val aboveRows = stripRows.coerceAtMost(aboveHeight)
+    val belowRows = stripRows.coerceAtMost(belowHeight)
+    if (aboveRows <= 0 || belowRows <= 0) return null
+    val band = SeamBandGeometry(
+        width = width,
+        rows = aboveRows + belowRows,
+        seamRowInBand = aboveRows,
+        abovePageHeight = aboveHeight,
+    )
+    return SeamUnitGeometry(band, tightBand(line, band, marginPx))
+}
+
 /** What a detected region is, relative to the box the seam unit owns. */
 enum class SeamRegionRole {
     /** Nothing to do with the seam: the page keeps it. */
