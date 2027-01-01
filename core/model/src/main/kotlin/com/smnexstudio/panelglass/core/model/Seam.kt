@@ -70,6 +70,14 @@ data class SeamRow(
     /** He answered for this unit: it is not an unfinished item and the export draws nothing for it. */
     val accepted: Boolean = false,
     /**
+     * He answered that this unit is not wanted: it is not built again in this chapter, it is not an unfinished item, and
+     * the export leaves the original balloon exactly as it was on both pages - no fill and no empty oval.
+     *
+     * Kept on the row, not in the run: the answer is about the chapter's own join, and a re-run of the same files reads
+     * it here. A row whose pages have changed underneath it is a different join, and the pass drops the answer there.
+     */
+    val ignored: Boolean = false,
+    /**
      * Whether the crossing sits in a balloon, decided once where both pages' balloons were in hand.
      *
      * It travels with the row because a retry has no plan and no read pass: the floor a unit's line is held to is one
