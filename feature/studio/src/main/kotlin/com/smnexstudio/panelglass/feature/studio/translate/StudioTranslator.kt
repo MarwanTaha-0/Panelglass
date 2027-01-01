@@ -1595,6 +1595,17 @@ class StudioTranslator @Inject constructor(
         return ScannedSeams(stage, seamPages, seamPlaces, indexOf, hits, boundaries, startedAt)
     }
 
+    /** Whether a stored row's box and a hit's box are the same join, with the slack an ordinary re-read costs. */
+    private fun sameJoin(row: SeamRow, tight: IntRect): Boolean {
+        val overlapW = minOf(row.boxRight, tight.right) - maxOf(row.boxLeft, tight.left)
+        val overlapH = minOf(row.boxBottom, tight.bottom) - maxOf(row.boxTop, tight.top)
+        if (overlapW <= 0 || overlapH <= 0) return false
+        val rowW = row.boxRight - row.boxLeft
+        val rowH = row.boxBottom - row.boxTop
+        val half = 0.5f
+        return overlapW >= minOf(rowW, tight.width) * half && overlapH >= minOf(rowH, tight.height) * half
+    }
+
     /**
      * The box the plan would give one hit's unit: the element's line grown by the crop margin, inside the strip band.
      *
@@ -1636,10 +1647,10 @@ class StudioTranslator @Inject constructor(
             val ignored = repo.seamRows(host.id).filter { it.ignored }
             if (ignored.isEmpty()) return@filter true
             val tight = tightOf(hit) ?: return@filter true
-            ignored.none { row ->
-                row.boxLeft == tight.left && row.boxTop == tight.top &&
-                    row.boxRight == tight.right && row.boxBottom == tight.bottom
-            }
+            // By overlap, not by the box to the pixel: an ordinary re-read moves a box a few pixels, and his answer about
+            // the join must survive that. The two boxes have to be mostly the same box - half of the smaller one, in both
+            // directions - which is the same join and not the one beside it.
+            ignored.none { row -> sameJoin(row, tight) }
         }
         if (usable.isEmpty()) {
             // Said even when nothing came of it: a chapter with no seam and a scan that saw no boundary look the same in
