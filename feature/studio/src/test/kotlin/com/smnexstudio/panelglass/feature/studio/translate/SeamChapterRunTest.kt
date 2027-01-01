@@ -156,6 +156,11 @@ class SeamChapterRunTest {
         val stages = CutStages(balloonBox = IntRect(100, 0, 460, 0), columns = 100..460)
         val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
 
+        // The chapter as the app reads it without the switch - the pages and their boxes stored - and then the run this
+        // test is about: the boundary's verdict is asked of pages the reader has already answered for, and a fresh read
+        // is a band it calls ambiguous.
+        translator.run(host.chapterId)
+        RunLog.clear()
         translator.run(host.chapterId, sheetSeams = true)
 
         val log = RunLog.snapshot()
@@ -189,6 +194,9 @@ class SeamChapterRunTest {
             repo, CutStages(unitAnswer = Reading(text = "EN:これはテストの", source = "これはテストの")),
             Loader, WorkingResolver, settings,
         )
+        // Read as the app reads without the switch first: a fresh read leaves the boundary ambiguous and builds no unit,
+        // and this test is about the order of the stages a unit that exists goes through.
+        translator.run(host.chapterId)
         RunLog.clear()
 
         translator.run(host.chapterId, sheetSeams = true)
