@@ -19,6 +19,7 @@ workflow publishes the version's section as the GitHub Release notes.
 ### Changed
 
 - **A line in another language keeps its own direction** (Studio › a unit): an English line in an Arabic screen put its closing question mark at the front of it, because the paragraph took the screen's direction and the punctuation is a neutral character that follows it. The two lines on that screen are the pages' words, so they take the direction of what they say.
+
 ### Fixed
 
 - **A unit that lost its join is forgotten alone** (Studio › a chapter): forgetting was done by page, so a unit that kept its join went with the one beside it that did not. Units are named one by one now, and only a unit whose two pages no longer meet is removed.
