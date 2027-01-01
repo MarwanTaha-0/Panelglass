@@ -131,8 +131,24 @@ class SeamReviewRenderedScreenshotTest {
             Bitmap.createBitmap(band, 0, seamRow, bandWidth, bandRows - seamRow)
     }
 
+    /** The unit's screen with the export's own picture, in the state the unit is in. */
     @Test
     fun theUnitScreenDrawnFromTheExportersOwnPicture() = runBlocking<Unit> {
+        draw(ignored = false, name = "seam-review-rendered-ar")
+    }
+
+    /**
+     * The same screen for the unit he answered as not wanted, drawn the same way.
+     *
+     * The ignored capture was the only one drawn from the hand-made fixture: the answer and the action that takes it back
+     * are on the screen, so it is drawn from the export's picture like the rest.
+     */
+    @Test
+    fun theIgnoredUnitDrawnFromTheExportersOwnPicture() = runBlocking<Unit> {
+        draw(ignored = true, name = "seam-review-rendered-ignored-ar")
+    }
+
+    private suspend fun draw(ignored: Boolean, name: String) {
         val abovePng = pageImage(940, 1733)
         val belowPng = pageImage(800, 1700)
         val (aboveRel, aboveDir) = repo.files.newPageDir()
@@ -165,10 +181,13 @@ class SeamReviewRenderedScreenshotTest {
             above, below,
             SeamLayer(
                 id = unitId,
-                // The box sits inside the bubble: rows 60..180 of the band, so the line is split by the join itself.
-                box = listOf(170, 60, 630, 180),
+                // The box is the bubble's own rectangle: rows 30..210 of the band, so the crop shows the whole bubble and
+                // the line is split by the join itself.
+                box = listOf(150, 20, 650, 220),
                 bandWidth = bandWidth, bandRows = bandRows, seamRow = seamRow, abovePageHeight = 1733,
-                source = "ごめん", target = "ماذا تفعل هنا؟", role = SeamLayerRole.ABOVE,
+                // A Latin original: the test renderer carries no CJK font, and what this capture is about is where the
+                // line lands, not which script it came from. The app on a phone falls back to the system's own font.
+                source = "What are you doing here?", target = "ماذا تفعل هنا؟", role = SeamLayerRole.ABOVE,
                 fillColor = 0xFFFFFFFF.toInt(), tgt = Lang.AR.code,
                 cleanFile = SeamLayers.cleanPathOf(above.file, unitId, SeamLayerRole.ABOVE),
             ),
@@ -201,8 +220,8 @@ class SeamReviewRenderedScreenshotTest {
         assertTrue("the export's picture has something in it", after != null && painted(after) > 0)
 
         val state = SeamReview(
-            unit = unit, above = abovePage, below = belowPage,
-            source = "ごめん", target = "ماذا تفعل هنا؟",
+            unit = if (ignored) unit.copy(ignored = true) else unit, above = abovePage, below = belowPage,
+            source = "What are you doing here?", target = "ماذا تفعل هنا؟",
             before = before, after = after, composing = false, loaded = true,
         )
         compose.setContent {
@@ -215,7 +234,7 @@ class SeamReviewRenderedScreenshotTest {
             }
         }
         compose.waitForIdle()
-        SeamReviewFixture.save("seam-review-rendered-ar", compose.activity.window.decorView)
+        SeamReviewFixture.save(name, compose.activity.window.decorView)
     }
 
     /** How many of the bitmap's pixels are not transparent: a crop that decoded to nothing has none. */
