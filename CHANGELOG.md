@@ -5,6 +5,26 @@ versions follow [Semantic Versioning](https://semver.org/). A pull request adds 
 release time a maintainer renames that heading to the version and date (see CONTRIBUTING › Releases). The release
 workflow publishes the version's section as the GitHub Release notes.
 
+## [0.10.3] - 2027-01-01
+
+### Changed
+
+- **A join's unit is the balloon, not a band of the page** (Studio › a chapter, Studio › the export): the unit used to be the strip the scan planned - the page's whole width and a few dozen rows around the join - so the balloon was a sliver of a page-wide band, and everything measured off it (the crop, the clean, the lettering) was measured off the wrong shape. The unit is now the balloon the join crossed: its own columns plus the cleaner's margin either side, read at full resolution from both pages, cleaned as one balloon, and placed back where it was cut at exactly its own size. A balloon off to one side of a wide page is cut at its own columns and not at the page's.
+- **A unit's canvas is cleaned inside the balloon's outline, not inside its box** (Studio › a chapter): the page's own bubbles have always been cleaned inside the outline the cleaner traces, and the unit was the one thing that was not - its box was erased and inpainted as a rectangle, which is the rectangle over the balloon this whole pass exists to remove. The unit is cleaned the same way a bubble is, and a balloon is only cleaned when a line actually replaces it.
+- **A unit's region carries what a page bubble's region carries** (Studio › a chapter): the region a unit's translation was built from had a box and nothing else - no lines, no glyph mask, no background or foreground colour, no kind, no angle - and every one of those gaps showed up downstream as a rectangle, a wrong size or a wrong colour. It now carries the same facts a page's own bubble carries, measured on the page: the kind the bubble had, and the style stored on the page, with the readable floor only as a fallback when the page has none.
+- **The reader is handed the page's own pixels, and the fill is the balloon's own colour** (Studio › a chapter): the crop the reader and a picture engine were given was the canvas's luminance, so a coloured balloon was a grey picture to both. The crop is ARGB now, and the fill drawn under a line is the balloon's own colour rather than a grey of its luma - a dark balloon no longer comes back with dark lettering on a dark fill.
+- **A dark balloon is traced by its own colour** (Studio › a chapter): the balloon's outline was traced by luma, so a balloon whose paper is dark and whose art behind it is also dark lost its outline and was cleaned as its box. The trace follows the balloon's own colour, with a colour gap, a ladder of candidates and a guard for a balloon that runs off the page's edge.
+- **A unit is lettered in its balloon at a readable size** (Studio › the export): the readable floor now wins over the source-size cap, so a unit is not lettered at a size nobody can read because its source line was short, and a unit fills the rows it was given instead of the whole balloon.
+- **The run's log says what a unit did** (the run's log): which style its line was lettered with, when it fell back to the strip band because its element was most of the page, when its canvas could not be read, and whether it was cleaned inside the balloon's outline or inside its box. A unit that changed size or style is a fact in the log now, not a mystery in the export.
+- **A unit is read after the units are known and before anything is translated** (Studio › a chapter): the read used to sit inside the translating pass, behind a page that had not been translated yet - so a page the cache answered never read its unit at all, and the unit came back later as a call of its own. The unit's own clean now happens between its two pages, in the clean pass.
+
+### Fixed
+
+- **A unit's container is placed by the place its canvas was cut, and by nothing else** (Studio › a chapter): the region a unit's translation is built from is mapped from the page's own rows through the origin recorded where the crop was cut. Without it the container was placed as though the canvas began at the page's corner, which moved the line off the balloon it belongs to on any unit that was not cut at column zero.
+- **A batch is not moved off a model that only asked it to wait** (Studio › a batch): a provider answering "wait" was read as a failure, and the whole batch moved to the next model over an answer that was not a refusal. A wait is a wait, and the run says what did move it off a model when something does.
+- **A chapter's cache is keyed on the entry the run started with** (Studio › a chapter): a page inserted in front of a translated page changed every key behind it, so the cache missed and those pages were paid for a second time. The run's own entry is the key, and a cache miss says which model it was keyed under.
+- **A failure that stops the whole run says so** (Studio › a batch): a rate limit and a busy provider are the page's own moment and no longer stop the batch, while the failures that are the run's still do - and the log says which of the two a failure was.
+
 ## [0.10.2] - 2027-01-01
 
 ### Added
