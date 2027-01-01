@@ -201,7 +201,8 @@ class SeamChapterRunTest {
     @Test fun aUnitThePassCouldNotAnswerKeepsItsGeometryForThePressThatWill() = runBlocking<Unit> {
         val pages = cutChapter()
         val host = pages[0]
-        val translator = StudioTranslator(repo, CutStages(), Loader, WorkingResolver, settings)
+        val stages = CutStages()
+        val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
         // The pass that leaves the unit without a line: the state his press on the unit's row answers.
         translator.run(host.chapterId)
         translator.run(host.chapterId, sheetSeams = true)
@@ -220,7 +221,12 @@ class SeamChapterRunTest {
         assertEquals("the half is the crop's own width", crop!![2] - crop[0], bounds.outWidth)
 
         RunLog.clear()
-        assertTrue("his press answered the unit: ${RunLog.snapshot()}", translator.retryUnit(host.id, row.unitId))
+        // The engine the pass used left the unit unanswered; his press asks it on its own, and this time it answers.
+        stages.answersItsUnit()
+        // Asked first, so the message carries what the press itself wrote: a message built from the log before the call
+        // prints an empty log whatever the press said.
+        val answered = translator.retryUnit(host.id, row.unitId)
+        assertTrue("his press answered the unit: ${RunLog.snapshot()}", answered)
 
         val after = SeamLayers(repo.files).read(host.file).filter { it.id == row.unitId }
         assertEquals("one record for the unit, not two", 1, after.size)
@@ -339,6 +345,14 @@ class SeamChapterRunTest {
         /** What the engine answers for the unit: null leaves it without a line, which is a unit with nothing to draw. */
         private val unitAnswer: Reading? = null,
     ) : StudioStages {
+        /** Whether a call of its own for the unit answers it: false is the pass, which leaves it unanswered. */
+        private var answersUnits: Boolean = unitAnswer != null
+
+        /** The engine answers the unit when it is asked on its own, as his press on its row asks it. */
+        fun answersItsUnit() {
+            answersUnits = true
+        }
+
         /** How many pages were detected: two runs of two pages is four, and a run that skipped the re-read is fewer. */
         var detects = 0
 
@@ -369,8 +383,10 @@ class SeamChapterRunTest {
         ): TranslationPipeline.StudioTranslation {
             // The unit travels two ways: its own item in the page's call when the engine reads text, and the seam job's
             // deferred when it reads pictures. A unit this double leaves unanswered answers nothing either way, so a
-            // test that needs one without a line gets one - the unit is the only region marked as the seam's.
-            val answers = regions.map { if (it.seam && unitAnswer == null) "" else "EN:" + it.text }
+            // test that needs one without a line gets one - the unit is the only region marked as the seam's. A press on
+            // the unit's row is a call of its own made after the pass, and a test that presses it says so first with
+            // [answersItsUnit]: the same unit, asked again, answers.
+            val answers = regions.map { if (it.seam && !answersUnits) "" else "EN:" + it.text }
             return TranslationPipeline.StudioTranslation(regions, answers, prior)
         }
 
