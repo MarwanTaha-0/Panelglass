@@ -2495,12 +2495,30 @@ class StudioTranslator @Inject constructor(
         val box = textAbove.union(textBelow)
         val container = above.container?.let { mapped(it, lower = false) }
             ?.union(below.container?.let { mapped(it, lower = true) } ?: textBelow)
+        // Inside the crop the unit is one balloon, and the cleaner is given its shape the way it is on a page
+        // ([traceBalloons]): the paper flood-filled from the balloon's middle, its holes closed, traced round. The
+        // canvas's rectangle is not the balloon - its corners are the art the crop's margin kept - and a clean over them
+        // erases a neighbour that sits in the margin. A canvas with no balloon's paper in it (a caption on art, a dark
+        // panel) keeps its box, which is what the page's own balloons do.
+        val outline = BalloonFit.outline(canvas.pixels, canvas.width, canvas.rows)
+            ?.map { (x, y) -> Pt(x, y) }
+            ?.takeIf { it.size >= 3 && !isBox(it) }
+        if (outline != null) {
+            RunLog.add(
+                "seam: page ${work.unit.above.label} canvas cleaned inside the balloon's outline " +
+                    "(${outline.size} points of ${canvas.width}x${canvas.rows})",
+            )
+        } else {
+            RunLog.add(
+                "seam: page ${work.unit.above.label} canvas cleaned inside its box: no balloon's paper was found in it",
+            )
+        }
         val bubble = Bubble(
             id = 0,
             pageId = 0,
             order = 0,
             kind = above.kind,
-            polygon = listOf(
+            polygon = outline ?: listOf(
                 Pt(0f, 0f), Pt(canvas.width.toFloat(), 0f),
                 Pt(canvas.width.toFloat(), canvas.rows.toFloat()), Pt(0f, canvas.rows.toFloat()),
             ),

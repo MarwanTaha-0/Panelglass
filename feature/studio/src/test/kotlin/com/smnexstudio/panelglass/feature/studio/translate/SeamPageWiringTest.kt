@@ -216,6 +216,107 @@ class SeamPageWiringTest {
         )
     }
 
+    /**
+     * Inside its crop the unit is cleaned as one balloon, and the cleaner is given the balloon's own outline.
+     *
+     * The canvas is the balloon's box with a margin around it, so its corners are the art that margin kept: a clean over
+     * the whole rectangle erased a neighbour sitting in the margin. The polygon the cleaner is handed is the paper
+     * flood-filled from the balloon's middle and traced round ([com.smnexstudio.panelglass.core.render.BalloonFit.outline]),
+     * which is the shape a page's own balloons get, and it stops short of the canvas's edges.
+     */
+    @Test fun aUnitsCanvasIsCleanedInsideItsBalloonsOutline() = runBlocking<Unit> {
+        // Two pages of art with one white balloon across the join - the upper half of it on the page above, the lower on
+        // the page below - because the canvas is cut from these files, and the trace reads what a chapter would read.
+        val (first, second) = paintedChapter(
+            listOf(
+                ovalOnArt(200, 300, cx = 120, cy = 170, rx = 60, ry = 140),
+                ovalOnArt(200, 300, cx = 120, cy = -80, rx = 60, ry = 140),
+            ),
+        )
+        val tight = IntRect(60, 40, 180, 200)
+        val stages = SeamStages()
+        val seams = seamsWithExtent(first, second, tight)
+        val run = translator(stages)
+        repo.saveSeam(first, second, layer(first, tight, "ごめん", "EN:ごめん", Lang.EN))
+
+        run.cleanSeamUnit(first, second, 0, seams)
+
+        val polygon = stages.cleanedBubbles.single().single().polygon
+        val canvasWidth = run.cropColumns(seams.plan.workFor(0).single())!!.let { it.last - it.first + 1 }
+        assertTrue(
+            "the cleaner was given the balloon's traced outline, not the canvas's four corners: $polygon",
+            polygon.size > 4,
+        )
+        assertTrue("the outline stops inside the canvas's left edge: ${polygon.minOf { it.x }}", polygon.minOf { it.x } > 0f)
+        assertTrue("and inside its top edge: ${polygon.minOf { it.y }}", polygon.minOf { it.y } > 0f)
+        assertTrue("and inside its right edge: ${polygon.maxOf { it.x }}", polygon.maxOf { it.x } < canvasWidth.toFloat())
+        assertTrue(
+            "the unit's upper half is written from that clean",
+            repo.files.file(SeamLayers.cleanPathOf(first.file, unitId(first, tight), SeamLayerRole.ABOVE)).isFile,
+        )
+    }
+
+    /** A chapter whose pages are real pictures in their files: the canvas is cut from these pixels. */
+    private suspend fun paintedChapter(pages: List<IntArray>, width: Int = 200, height: Int = 300): List<StudioPage> {
+        val rows = pages.mapIndexed { n, pixels ->
+            val (rel, dir) = repo.files.newPageDir()
+            val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            bitmap.setPixels(pixels, 0, width, 0, 0, width, height)
+            File(dir, "original.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+            StudioPage(chapterId = 0, index = n, file = "$rel/original.png", width = width, height = height)
+        }
+        val id = repo.import(
+            ImportTarget.NewManga(Manga(title = "M", srcLang = Lang.JA, tgtLang = Lang.EN), Chapter(mangaId = 0)),
+            rows,
+        )
+        return repo.pageList(id)
+    }
+
+    /** Dark art with one white balloon in it: the paper the trace finds, and the corners the clean must not touch. */
+    private fun ovalOnArt(width: Int, height: Int, cx: Int, cy: Int, rx: Int, ry: Int): IntArray =
+        IntArray(width * height) { i ->
+            val dx = (i % width - cx).toFloat() / rx
+            val dy = (i / width - cy).toFloat() / ry
+            if (dx * dx + dy * dy <= 1f) 0xFFFFFFFF.toInt() else 0xFF202020.toInt()
+        }
+
+    /**
+     * One boundary's seams with the balloon the join cut, as a real pass plans it.
+     *
+     * [tight] is the unit's line, and the two halves' balloons - the space the line was drawn in - are what the canvas is
+     * cut from: the columns from both of them, the rows from the balloon's top to its bottom on the page below.
+     */
+    private fun seamsWithExtent(first: StudioPage, second: StudioPage, tight: IntRect): StudioTranslator.ChapterSeams {
+        val unit = SeamUnit(
+            above = SeamPage(repo.files.file(first.file), 200, 300, first.file),
+            below = SeamPage(repo.files.file(second.file), 200, 300, second.file),
+            line = tight,
+            source = SeamUnitSource.LINE_BOX,
+        )
+        val work = SeamPageWork(
+            band = SeamBandGeometry(width = 200, rows = 40, seamRowInBand = 20, abovePageHeight = 300),
+            tight = tight,
+            unit = unit,
+            extent = SeamAmbiguity.Extent(
+                above = IntRect(0, 10, 200, 300),
+                below = IntRect(0, 0, 200, 40),
+                aboveRegion = SeamAmbiguity.Detected(
+                    RegionKind.ENCLOSED, IntRect(60, 40, 180, 200), container = IntRect(60, 30, 180, 300),
+                ),
+                belowRegion = SeamAmbiguity.Detected(
+                    RegionKind.ENCLOSED, IntRect(60, 0, 180, 40), container = IntRect(60, 0, 180, 40),
+                ),
+            ),
+        )
+        val plan = SeamChapterPlan(
+            work = mapOf(0 to listOf(work)),
+            ignores = mapOf(0 to listOf(tight), 1 to listOf(tight)),
+        )
+        plan.judge(0, true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES)
+        return StudioTranslator.ChapterSeams(plan, mapOf(0 to IntArray(200 * 40)), mapOf(0 to setOf(0), 1 to setOf(0)))
+    }
+
     @Test fun aBoxTheUnitTookIsStillInThePagesSnapshot() = runBlocking<Unit> {
         val (first, second) = chapter()
         val tight = IntRect(10, 10, 60, 40)
@@ -1371,6 +1472,13 @@ class SeamPageWiringTest {
         var detects = 0
         /** What the cleaner paints the canvas it is given, when a test needs cleaning to change the pixels. */
         var cleanPaints: Int? = null
+        /**
+         * The bubbles the cleaner was handed, one list per call.
+         *
+         * The unit's canvas is cleaned as one balloon, so what the cleaner is given is the shape the clean is confined
+         * to - the traced outline when the crop has a balloon's paper in it, the canvas's four corners when it does not.
+         */
+        val cleanedBubbles = mutableListOf<List<Bubble>>()
         /** The pixel the reader was handed, at the corner of the box it was asked about. */
         var readPixel: Int? = null
         /**
@@ -1432,6 +1540,7 @@ class SeamPageWiringTest {
         }
 
         override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>): Bitmap {
+            cleanedBubbles += bubbles
             val paint = cleanPaints ?: return bitmap
             return Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).apply { eraseColor(paint) }
         }
