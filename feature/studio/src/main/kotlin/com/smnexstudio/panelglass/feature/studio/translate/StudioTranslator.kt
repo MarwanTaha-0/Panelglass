@@ -2692,12 +2692,37 @@ class StudioTranslator @Inject constructor(
             val target = out.translations.firstOrNull()?.takeIf { it.isNotBlank() } ?: return@withLock false
             val pixels = IntArray(band.width * band.height)
             band.getPixels(pixels, 0, band.width, 0, 0, band.width, band.height)
+            // The layer a retry saves has to be the layer a pass saves: the columns its canvas was cut at, and the
+            // cleaned half the export draws over the source lettering. Without the crop the export places the band at the
+            // page's middle ([bandLeftOn]) and reads the box as band columns, so a unit off to one side is drawn in the
+            // wrong place; without the cleaned half the source text stays under the line. Both are read off the chapter's
+            // own plan, which the scan rebuilds from the pages it already holds - five milliseconds from memory on a
+            // seventy-seven page chapter. A plan that cannot be rebuilt refuses the save: a layer that looks right in the
+            // database and wrong on the page is worse than an honest failure.
+            val chapterPages = repo.pageList(host.chapterId)
+            val place = chapterPages.indexOfFirst { it.id == host.id }
+            if (place < 0) return@withLock false
+            val scanned = scanSeams(chapterPages, cfg, on = true, asked = false) ?: return@withLock false
+            val seams = bindSeams(scanned, chapterPages, reading = chapterPages.mapTo(HashSet()) { it.id })
+                ?: return@withLock false
+            val work = seams.plan.workFor(place).firstOrNull {
+                sameJoin(IntRect(row.boxLeft, row.boxTop, row.boxRight, row.boxBottom), it.tight)
+            } ?: return@withLock false
+            val crop = cropOf(work) ?: return@withLock false
             repo.saveSeam(host, below, SeamLayer(
-                id = unitId, box = listOf(box.left, box.top, box.right, box.bottom),
+                // The box in the page's own columns, which is what a cropped layer's box is: the export maps it into the
+                // band by subtracting the crop's left column.
+                id = unitId, box = listOf(work.tight.left, work.tight.top, work.tight.right, work.tight.bottom),
                 bandWidth = band.width, bandRows = band.height, seamRow = row.seamRow,
                 abovePageHeight = row.abovePageHeight, source = line, target = target,
                 fillColor = fillColourInArgb(pixels, band.width, box), tgt = cfg.tgt.code,
+                crop = crop, balloon = balloonOf(work),
             ))
+            // The canvas is cleaned here, in the same press: the halves are what the export draws over the source, and a
+            // retry that only stored a line left the original lettering on the page under it.
+            if (!cleanSeamUnit(host, below, place, seams)) {
+                RunLog.add("seam: the unit of page ${host.index} has a line but its canvas could not be cleaned")
+            }
             repo.clearSeamFailure(hostPageId, unitId)
             RunLog.add("seam: the unit of page ${host.index} was asked on its own and has a line")
             true
