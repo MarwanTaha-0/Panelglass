@@ -685,6 +685,47 @@ class RenderedPageComposerTest {
     }
 
     /**
+     * A unit whose box holds a balloon's whole lettering is lettered at the size of one line, not of all of them.
+     *
+     * The box is the element the join cut, and on a balloon of three lines that is the whole text block - 110 rows
+     * here, the shape of the balloon on his page 28. Read as one glyph, the line's ceiling was the block times 1.4,
+     * clamped to the renderer's own 140, while a page's own bubble of the same lettering gets 42: a short Arabic line
+     * grew until it left the balloon. The size the source's lines measured is kept on the layer and is what the export
+     * letters with, and what is measured here is the ink the export actually draws.
+     */
+    @Test fun aUnitOfThreeSourceLinesIsLetteredAtTheSizeOfOne() = runBlocking<Unit> {
+        val (page, below) = pair(w = 940, h = 1200)
+        repo.saveSeam(
+            page, below,
+            unit(Lang.AR).copy(
+                box = listOf(325, 0, 859, 110), bandWidth = 940, bandRows = 414, seamRow = 414, abovePageHeight = 1200,
+                balloon = listOf(325, 859), crop = listOf(325, 0, 859, 414),
+                // A white balloon, so the line on it is dark and "ink" is a pixel this test can name.
+                fillColor = 0xFFFFFFFF.toInt(),
+                glyphPx = 30f,
+                source = "これはテストの", target = "أهلاً",
+            ),
+        )
+
+        val out = ByteArrayOutputStream()
+        composer().write(page, Lang.AR, out, PageQuality.PNG, ExportContent.TRANSLATED)
+        val image = bitmapOf(out.toByteArray())
+        var top = -1
+        var bottom = -1
+        for (y in 1200 - 414 until 1200) {
+            var row = false
+            for (x in 325 until 859) if (Color.red(image.getPixel(x, y)) < 100) row = true
+            if (row) { if (top < 0) top = y; bottom = y }
+        }
+        assertTrue("the unit has ink on the page", top >= 0)
+        val drawn = bottom - top + 1
+        // The glyph the reader measured is 30 px, so the renderer's own cap is 42 - what a page's bubble of the same
+        // lettering gets. The box read as one glyph allowed 140, and the line came out most of the balloon tall.
+        assertTrue("the line is lettered at one line's size, not the block's (${drawn}px tall)", drawn <= 60)
+        image.recycle()
+    }
+
+    /**
      * A unit whose half was cleaned gets no fill: the cleaner's own pixels are the balloon.
      *
      * The fill is a flat rectangle over the unit's box, and on a page whose balloon is dark it is the white box the

@@ -345,7 +345,15 @@ class RenderedPageComposer @Inject constructor(
                                 TextLine(
                                     bbox = lettering,
                                     text = layer.source,
-                                    fontSizePx = (bottom - top).coerceAtLeast(1f),
+                                    // The size the source's own lines measured, not the height of the box they were
+                                    // found in: the box is the element, and on a balloon of three lines it is three
+                                    // lines tall - read as one glyph, a short Arabic line was given a ceiling three
+                                    // times a normal bubble's and grew until it left the balloon. A layer written
+                                    // before the size was kept has none, and half the box is the conservative estimate:
+                                    // it can never hand a line the whole block's height, and the readable floor below
+                                    // recovers the one it makes too small.
+                                    fontSizePx = layer.glyphPx
+                                        ?: ((bottom - top) * OLD_LAYER_GLYPH_OF_BOX).coerceAtLeast(1f),
                                 ),
                             ),
                         ),
@@ -594,6 +602,16 @@ class RenderedPageComposer @Inject constructor(
 
         /** The smallest lettering an exported page may carry, as a share of its width: 2.5% is 23 px on a 940 px page. */
         const val READABLE_OF_PAGE = 0.025f
+
+        /**
+         * What a unit's lettering is estimated at on a layer that kept no size of its own: half the box it was found in.
+         *
+         * The box is the whole element, so half of it is still too tall for a balloon of three lines - and too short for
+         * one line, which is the commoner case. It is the estimate that can only make a line smaller, and the readable
+         * floor is what recovers the one it makes too small; the whole box, which is what it replaces, handed a short
+         * line a ceiling of a hundred and forty pixels.
+         */
+        const val OLD_LAYER_GLYPH_OF_BOX = 0.5f
     }
 
     private fun decodeMutable(f: File): Bitmap? = BitmapFactory.decodeFile(

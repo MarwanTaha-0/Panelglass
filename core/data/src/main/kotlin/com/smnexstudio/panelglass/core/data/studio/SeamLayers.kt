@@ -61,6 +61,18 @@ data class SeamLayer(
      */
     val crop: List<Int>? = null,
     /**
+     * The size the source's own lines measured, in page pixels: the average height of the lettering the join cut.
+     *
+     * It is what the export letters the unit at, the same way a page's bubble is lettered at the size the reader gave
+     * it. [box] is the element, and on a balloon of several lines it is the whole text block - a hundred and ten rows
+     * for three lines - so reading the box as one glyph handed a short Arabic line a ceiling three times a normal
+     * bubble's, and it grew until it left the balloon.
+     *
+     * Null on every layer written before this existed: the export then estimates from the box, conservatively, and the
+     * readable floor recovers a unit that estimate makes too small.
+     */
+    val glyphPx: Float? = null,
+    /**
      * The balloon's own columns, `left, right`, in the same band columns as [box] - the space the line is lettered in.
      *
      * [crop] carries the margin the cleaner's grow needs around the outline; the lettering stays inside the balloon, not

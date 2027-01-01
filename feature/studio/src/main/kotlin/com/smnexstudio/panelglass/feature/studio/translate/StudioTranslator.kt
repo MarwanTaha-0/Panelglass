@@ -2191,6 +2191,7 @@ class StudioTranslator @Inject constructor(
                             ),
                             crop = cropOf(c.work),
                             balloon = balloonOf(c.work),
+                            glyphPx = glyphOf(c.work),
                             tgt = cfg.tgt.code,
                         ))
                     }.onFailure {
@@ -2236,6 +2237,7 @@ class StudioTranslator @Inject constructor(
                             kind = (work?.extent?.aboveRegion?.kind ?: RegionKind.ENCLOSED).name,
                             crop = cropOf(work),
                             balloon = balloonOf(work),
+                            glyphPx = work?.let { glyphOf(it) },
                             tgt = cfg.tgt.code,
                         ))
                     }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be stored (${it.javaClass.simpleName})") }
@@ -2292,7 +2294,7 @@ class StudioTranslator @Inject constructor(
                         // is lettering to erase, and the source a press on the row stores beside its own line.
                         source = unitLine.orEmpty(), target = "",
                         kind = (w.extent?.aboveRegion?.kind ?: RegionKind.ENCLOSED).name,
-                        crop = crop, balloon = balloon, tgt = cfg.tgt.code,
+                        crop = crop, balloon = balloon, glyphPx = glyphOf(w), tgt = cfg.tgt.code,
                     ))
                 }
             }.onFailure {
@@ -2339,6 +2341,23 @@ class StudioTranslator @Inject constructor(
         val aboveTop = minOf(extent.above.top, extent.aboveRegion?.space?.top ?: extent.above.top).coerceAtLeast(0)
         val belowBottom = maxOf(extent.below.bottom, extent.belowRegion?.space?.bottom ?: extent.below.bottom)
         return listOf(columns.first, 0, columns.last + 1, (extent.above.bottom - aboveTop) + (belowBottom - extent.below.top))
+    }
+
+    /**
+     * The size the source's own lines measured on the two pages: what the export letters the unit at.
+     *
+     * The reader gives every line it found a box, and the average of their heights is the size of one line of this
+     * element's lettering - the number a page's own bubble is lettered at. The unit's box is not that number: a balloon
+     * of three lines has one box for all three, and reading it as one glyph handed a short line a ceiling three times a
+     * normal bubble's. Null when neither page's region kept its lines, and the export then estimates from the box.
+     */
+    private fun glyphOf(work: SeamPageWork): Float? {
+        val extent = work.extent ?: return null
+        val heights = listOfNotNull(extent.aboveRegion, extent.belowRegion)
+            .flatMap { region -> region.lines.map { it.bbox.height.toFloat() } }
+            .filter { it > 0f }
+        if (heights.isEmpty()) return null
+        return heights.average().toFloat()
     }
 
     internal fun balloonOf(work: SeamPageWork): List<Int>? {
