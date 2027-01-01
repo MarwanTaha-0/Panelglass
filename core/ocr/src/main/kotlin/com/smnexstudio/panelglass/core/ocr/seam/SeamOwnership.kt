@@ -198,6 +198,19 @@ object SeamOwnership {
             if (missed != null) return unit(missed.rect, SeamUnitSource.MISSED_LETTERING, candidate, missed.text)
         }
 
+        // A line on each side of the join in the same columns, neither of them touching it: the case a balloon the join
+        // cut leaves behind. Its lettering stops a few rows short of the edge on each page, so no line holds the ink that
+        // crossed and the split pair's tolerance is not met either - and the balloon is still one line to letter, its
+        // halves on the two pages. The unit here is a question, not an answer: the pass that reads both pages asks it of
+        // the balloons and drops the ones that hold no lettering on one side, so a wrong question costs one answer and
+        // no crop.
+        bothSides(lines, seam)?.let { owned ->
+            return SeamOwnershipResult(
+                SeamUnit(candidate.above, candidate.below, owned.box, SeamUnitSource.LINE_BOX),
+                "lettering on both sides of the join",
+            )
+        }
+
         // No text line holds the ink: no unit. Ink alone is art, and art belongs to its page - a unit built from a
         // crossing alone is a canvas around something nobody is going to letter, and on a page of speed lines it is the
         // whole page. Whether the join separated anything is asked again after both pages are read, of their own text.
@@ -209,6 +222,39 @@ object SeamOwnership {
                 "art: no text line holds the crossing, and sound effects are not carried"
             },
         )
+    }
+
+    /**
+     * A line on each side of the join, in the same columns, neither of them touching it.
+     *
+     * Read on pages 36 and 37 of his chapter 377: the balloon's line ends eight rows above the join on one page and starts
+     * eight rows below it on the next, the balloon itself spans the join, and the ink that crossed is the balloon's
+     * outline - which sits in the columns beside the lettering, not under it. Neither rule above answers it and the join
+     * is still one line to letter.
+     */
+    private fun bothSides(lines: List<SeamTextLine>, seam: Int): OwnedLine? {
+        val ends = lines.filter { it.rect.bottom < seam }
+        val starts = lines.filter { it.rect.top > seam }
+        var best: OwnedLine? = null
+        var bestShare = 0f
+        for (a in ends) {
+            for (b in starts) {
+                val shared = minOf(a.rect.right, b.rect.right) - maxOf(a.rect.left, b.rect.left)
+                if (shared <= 0) continue
+                val narrower = minOf(a.rect.width, b.rect.width)
+                if (narrower <= 0) continue
+                val share = shared.toFloat() / narrower
+                if (share < SPLIT_MIN_SHARE || share <= bestShare) continue
+                bestShare = share
+                best = OwnedLine(
+                    IntRect(minOf(a.rect.left, b.rect.left), a.rect.top, maxOf(a.rect.right, b.rect.right), b.rect.bottom),
+                    a.text + b.text,
+                    SeamUnitSource.LINE_BOX,
+                    maxOf(distanceFromSeam(a.rect, seam), distanceFromSeam(b.rect, seam)),
+                )
+            }
+        }
+        return best
     }
 
     /** The unit a source named outright, when the missed-text pass found the lettering. */
