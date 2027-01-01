@@ -120,6 +120,11 @@ class SeamThumbTest {
      * Here the unit's box is at the band's first column, so the rect starts at column 0 on both pages, and the picture
      * has its pixels. That is what says the runtime's limit is the column the region starts at, and not the size of the
      * page or the shape of the box.
+     *
+     * The numbers, from the two runs that found it: rect starting at column 17 - the band's 0 plus the offset of 7 on a
+     * 94-wide page - gave `regions=2 abovePainted=0`, and the 940-wide pages gave `regions=2 abovePainted=0
+     * belowPainted=0` with the rectangles 290..510 and 360..580. The offset itself is covered on the whole-page path,
+     * where the pixels come back; it is not covered on the region path, and this test says so rather than pretending.
      */
     @Test fun theRegionPathAnswersARectAtTheFirstColumn() {
         val above = File(root, "wide94.png")

@@ -123,8 +123,10 @@ class PageCleanerTest {
         val band = SeamBandGeometry(width = w, rows = rows, seamRowInBand = seam, abovePageHeight = 500)
         val (above, below) = splitAtSeam(out.argb, band, dilateRadiusPx = 0)
 
-        val aboveLastRow = (20 until 100).count { px -> Raster.lum(above.pixels[(above.height - 1) * w + px]) < 80 }
-        val belowFirstRow = (20 until 100).count { px -> Raster.lum(below.pixels[px]) < 80 }
+        // Inside the balloon, not across its outline: the columns at 20 and 99 are the balloon's own black border, which
+        // the cleaner keeps - counted, they read as two letters left behind and the assertion measures the wrong thing.
+        val aboveLastRow = (21 until 99).count { px -> Raster.lum(above.pixels[(above.height - 1) * w + px]) < 80 }
+        val belowFirstRow = (21 until 99).count { px -> Raster.lum(below.pixels[px]) < 80 }
         assertEquals(0, aboveLastRow, "the last row above the join is the balloon's paper, not its lettering")
         assertEquals(0, belowFirstRow, "and so is the first row below it: the cut is on the cleaned pixels")
         assertEquals(rows, above.height + below.height, "and the split lost no row")
