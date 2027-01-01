@@ -52,6 +52,40 @@ class SeamThumbTest {
         return file
     }
 
+    /**
+     * A page wider than the band is read at the column the band was cut at, not at the band's own zero.
+     *
+     * The band is the narrower page's columns, cut from the centre of both: band column 0 is page column
+     * (pageW - bandWidth)/2, which is 70 on a 940 page joined to an 800 one. The wide page here carries a red stripe at
+     * page columns 370..379 - band column 300 - and the unit's box starts at band column 300, so the crop's margin puts
+     * the stripe ten columns into the picture. Read at the band's own zero the stripe would be seventy columns off.
+     */
+    @Test fun aPageWiderThanTheBandIsReadAtTheColumnTheBandWasCutAt() {
+        val above = File(root, "wide.png")
+        val below = File(root, "narrow.png")
+        for ((file, width) in listOf(above to 940, below to 800)) {
+            val bitmap = Bitmap.createBitmap(width, HEIGHT, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            canvas.drawColor(Color.WHITE)
+            if (file == above) {
+                canvas.drawRect(370f, 0f, 380f, HEIGHT.toFloat(), Paint().apply { color = Color.RED })
+            }
+            file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+            bitmap.recycle()
+        }
+        val row = unit().copy(boxLeft = 300, boxTop = 15, boxRight = 500, boxBottom = 25, bandWidth = 800)
+
+        val crop = SeamThumbs.load(row, above, below, 800)
+
+        assertNotNull("the crop is drawn", crop)
+        assertEquals(
+            "the stripe at page column 370 is band column 300, ten columns into a crop that starts at the box less its margin",
+            Color.RED, crop!!.getPixel(10, 2),
+        )
+        assertEquals("and the crop's first column is not the stripe", Color.WHITE, crop.getPixel(0, 2))
+        crop.recycle()
+    }
+
     private fun unit(seamRow: Int = 20, id: Long = 1) = SeamRow(
         id = id, unitId = "seam:1:10,15,50,25", hostPageId = 1, belowPageId = 2,
         boxLeft = 10, boxTop = 15, boxRight = 50, boxBottom = 25,

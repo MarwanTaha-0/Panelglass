@@ -96,13 +96,19 @@ internal object SeamThumbs {
         // then the picture.
         val aboveRows = (minOf(bottom, seam) - top).coerceAtLeast(0)
         val belowRows = (bottom - maxOf(top, seam)).coerceAtLeast(0)
+        // The band is the narrower page's columns and it is centred in each page - SeamCanvas.join cuts both pages to
+        // their common columns from the centre - so band column 0 is page column (pageW - bandWidth)/2. The box is in
+        // band columns, and read at the band's own zero on a page wider than it, the crop came from the wrong columns:
+        // on a 940 page joined to an 800 one, seventy columns to the left of the element.
+        val aboveShift = ((widthOf(above) - unit.bandWidth) / 2).coerceAtLeast(0)
+        val belowShift = ((widthOf(below) - unit.bandWidth) / 2).coerceAtLeast(0)
         val width = right - left
         val out = Bitmap.createBitmap(width, aboveRows + belowRows, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         var drew = false
         if (aboveRows > 0) {
             val y = unit.abovePageHeight - seam + top
-            val part = region(above, Rect(left, y, right, y + aboveRows), width, aboveRows, targetPx)
+            val part = region(above, Rect(left + aboveShift, y, right + aboveShift, y + aboveRows), width, aboveRows, targetPx)
             if (part != null) {
                 canvas.drawBitmap(part, Rect(0, 0, part.width, part.height), Rect(0, 0, width, aboveRows), Paint(Paint.FILTER_BITMAP_FLAG))
                 part.recycle()
@@ -111,7 +117,7 @@ internal object SeamThumbs {
         }
         if (belowRows > 0) {
             val y = maxOf(top, seam) - seam
-            val part = region(below, Rect(left, y, right, y + belowRows), width, belowRows, targetPx)
+            val part = region(below, Rect(left + belowShift, y, right + belowShift, y + belowRows), width, belowRows, targetPx)
             if (part != null) {
                 canvas.drawBitmap(
                     part, Rect(0, 0, part.width, part.height),
@@ -192,6 +198,13 @@ internal object SeamThumbs {
      * The size is read from the file's header, so nothing is decoded to answer it. A page already small enough comes back
      * at the crop's own sample.
      */
+    /** A page's width from its header, or 0 when the file will not say: nothing is decoded to answer it. */
+    private fun widthOf(file: File): Int {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        return bounds.outWidth
+    }
+
     private fun sampleForBudget(file: File): Int {
         val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         BitmapFactory.decodeFile(file.absolutePath, bounds)
