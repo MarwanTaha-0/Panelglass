@@ -66,6 +66,15 @@ import javax.inject.Inject
 import com.smnexstudio.panelglass.core.ui.R as UiR
 
 /**
+ * The route argument a unit's id travels in.
+ *
+ * One name, used by the route that declares it, the builder that writes it and this screen that reads it. Written as a
+ * literal in each of the three places it was a mismatch waiting to happen, and it happened: the route declared `unit`,
+ * the screen read `unitId`, so the id was always empty, the row lookup found nothing and every unit opened on "gone".
+ */
+const val SEAM_UNIT_ARG = "unit"
+
+/**
  * What the review screen shows about one seam unit: the two pages it joins, the row that holds its state, the line it
  * carries, and the two pictures - the pages as they are, and the pages as the export writes them.
  */
@@ -98,7 +107,7 @@ class SeamReviewViewModel @Inject constructor(
     handle: SavedStateHandle,
 ) : ViewModel() {
     private val chapterId: Long = handle.get<String>("chapterId")?.toLongOrNull() ?: 0L
-    private val unitId: String = handle.get<String>("unitId").orEmpty()
+    private val unitId: String = handle.get<String>(SEAM_UNIT_ARG).orEmpty()
 
     private val _state = MutableStateFlow(SeamReview())
     val state: StateFlow<SeamReview> = _state

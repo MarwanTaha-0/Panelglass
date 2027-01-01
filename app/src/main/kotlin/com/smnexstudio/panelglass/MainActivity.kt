@@ -73,6 +73,7 @@ import com.smnexstudio.panelglass.feature.browser.PrivateWipePending
 import com.smnexstudio.panelglass.feature.library.LibraryScreen
 import com.smnexstudio.panelglass.feature.settings.SettingsScreen
 import com.smnexstudio.panelglass.feature.studio.ChapterScreen
+import com.smnexstudio.panelglass.feature.studio.SEAM_UNIT_ARG
 import com.smnexstudio.panelglass.feature.studio.translate.BatchResumeDialog
 import com.smnexstudio.panelglass.feature.studio.translate.ChapterResumeDialog
 import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchPromptViewModel
@@ -451,7 +452,7 @@ internal object Routes {
     const val STUDIO_IMPORT = "studio/import?source={source}&manga={manga}&chapter={chapter}"
     const val STUDIO_REVIEW = "studio/review/{chapterId}?page={page}"
     /** One seam unit on its own screen; `unit` is the unit id, which is what the row and its layer are keyed by. */
-    const val STUDIO_SEAM = "studio/seam/{chapterId}?unit={unit}"
+    const val STUDIO_SEAM = "studio/seam/{chapterId}?$SEAM_UNIT_ARG={$SEAM_UNIT_ARG}"
     const val STUDIO_FONTS = "studio/fonts"
 
     /** The trash: what a delete removed, with restore and permanent delete. */
@@ -463,7 +464,7 @@ internal object Routes {
     fun studioExport(mangaId: Long, chapterId: Long? = null) = "studio/export/$mangaId" + (chapterId?.let { "?chapter=$it" } ?: "")
     fun studioManga(id: Long) = "studio/manga/$id"
     fun studioReview(chapterId: Long, page: Int) = "studio/review/$chapterId?page=$page"
-    fun studioSeam(chapterId: Long, unitId: String) = "studio/seam/$chapterId?unit=" + Uri.encode(unitId)
+    fun studioSeam(chapterId: Long, unitId: String) = "studio/seam/$chapterId?$SEAM_UNIT_ARG=" + Uri.encode(unitId)
     fun studioChapter(id: Long) = "studio/chapter/$id"
     fun studioImport(source: ImportSource, mangaId: Long? = null, chapterId: Long? = null) =
         "studio/import?source=${source.name}" + (mangaId?.let { "&manga=$it" } ?: "") + (chapterId?.let { "&chapter=$it" } ?: "")
@@ -696,7 +697,7 @@ private fun PanelglassMain(
                     Routes.STUDIO_SEAM,
                     arguments = listOf(
                         navArgument("chapterId") { type = NavType.StringType },
-                        navArgument("unit") { type = NavType.StringType },
+                        navArgument(SEAM_UNIT_ARG) { type = NavType.StringType },
                     ),
                 ) {
                     // Full height, like the page review: the light screen is the unit and its two answers, nothing else.
