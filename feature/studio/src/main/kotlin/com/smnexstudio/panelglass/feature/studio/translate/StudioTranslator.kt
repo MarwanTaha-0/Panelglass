@@ -2002,7 +2002,6 @@ class StudioTranslator @Inject constructor(
                 seamBitmap = Bitmap.createBitmap(
                     luminanceToArgb(crop), unit.tight.width, unit.tight.height, Bitmap.Config.ARGB_8888,
                 )
-                seamJob = SeamJob(unitId.orEmpty(), seamBitmap, region = unitRegion)
                 RunLog.add("seam: page ${page.index} unit sent as a picture")
             } else {
                 unitText = read
@@ -2015,6 +2014,11 @@ class StudioTranslator @Inject constructor(
         // The line the OCR read off the crop, when there is one: a val of its own, because the request below is built in
         // a lambda and a captured var cannot be smart-cast there.
         val unitLine = unitText
+        // The unit's own box goes with the job: the page's cache entry is keyed by its items' boxes, and the unit rides
+        // that request as its last item - without the box the entry cannot hold the unit's line.
+        seamBitmap?.let { picture ->
+            unitRegion?.let { region -> seamJob = SeamJob(unitId.orEmpty(), picture, region = region) }
+        }
         // The unit is marked with the box it has in the band, not with the page's box for it: it is not one of the
         // page's items, and its place is the join.
         val unitRegion = if (unit != null && unitLine != null) {
@@ -2440,6 +2444,7 @@ class StudioTranslator @Inject constructor(
         val fill = fillColour(
             bandCrop(cleaned.luminance(), unit.band, unit.tight), work.tight.width, work.tight.height,
         )
+        if (below == null) return true
         runCatching {
             repo.saveSeam(
                 page, below,
