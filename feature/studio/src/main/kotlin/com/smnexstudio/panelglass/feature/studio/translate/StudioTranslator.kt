@@ -2014,11 +2014,6 @@ class StudioTranslator @Inject constructor(
         // The line the OCR read off the crop, when there is one: a val of its own, because the request below is built in
         // a lambda and a captured var cannot be smart-cast there.
         val unitLine = unitText
-        // The unit's own box goes with the job: the page's cache entry is keyed by its items' boxes, and the unit rides
-        // that request as its last item - without the box the entry cannot hold the unit's line.
-        seamBitmap?.let { picture ->
-            unitRegion?.let { region -> seamJob = SeamJob(unitId.orEmpty(), picture, region = region) }
-        }
         // The unit is marked with the box it has in the band, not with the page's box for it: it is not one of the
         // page's items, and its place is the join.
         val unitRegion = if (unit != null && unitLine != null) {
@@ -2028,6 +2023,12 @@ class StudioTranslator @Inject constructor(
             )
         } else {
             null
+        }
+        // The unit's own box goes with the job, once the box exists: the page's cache entry is keyed by its items' boxes,
+        // and the unit rides that request as its last item - without the box the entry cannot hold the unit's line.
+        val picture = seamBitmap
+        if (picture != null && unitRegion != null) {
+            seamJob = SeamJob(unitId.orEmpty(), picture, region = unitRegion)
         }
         // The units this page carries for pages the run has already passed. Each is one more item in this request,
         // marked with its own line and its own box, and each is stored under the page that hosts it - never under this
