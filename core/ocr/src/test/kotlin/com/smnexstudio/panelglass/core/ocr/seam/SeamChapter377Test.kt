@@ -126,14 +126,17 @@ class SeamChapter377Test {
                 "height=%.2f extent=${decision.extent?.width}x${decision.extent?.rows} " +
                 "fallback=${decision.fallbackToStrip}".format(decision.height),
         )
-        assertTrue(decision.cut, "the join cut one line: ${decision.why}")
-        assertEquals(SeamAmbiguity.Why.CONTAINER_BOTH_SIDES, decision.why, "and the balloon it sits in is what is carried")
+        assertTrue("the join cut one line: ${decision.why}", decision.cut)
+        assertEquals("and the balloon it sits in is what is carried", SeamAmbiguity.Why.CONTAINER_BOTH_SIDES, decision.why)
         val extent = decision.extent!!
-        assertTrue("the canvas starts inside page 29: ${extent.above}", extent.above.top >= 0 && extent.above.bottom == above.height)
+        assertTrue(
+            "the canvas starts inside page 29: ${extent.above}",
+            extent.above.top >= 0 && extent.above.bottom == above.height,
+        )
         assertTrue("and ends inside page 30: ${extent.below}", extent.below.top == 0 && extent.below.bottom <= below.height)
-        assertEquals(
+        assertTrue(
             "the two halves are the same columns: ${extent.above} ${extent.below}",
-            extent.above.left, extent.below.left,
+            extent.above.left == extent.below.left,
         )
     }
 }
