@@ -188,8 +188,10 @@ object SeamAmbiguity {
      * [MIN_SHARE] of the narrower one's columns. Asked as "each box is near its own edge and they overlap at all", two
      * separate bubbles at the two edges were merged into one unit carrying both texts run together.
      *
-     * Lettering on the art is held to [MIN_LETTERS_ON_THE_ART], his own ladder: four letters is a word, and one to three
-     * is what the reader makes of a sound effect it misread. A balloon is not held to it - see [containerBothSides].
+     * Lettering on the art is held to [MIN_LETTERS_ON_THE_ART], the general short-text rule's number: three is a line the
+     * page's own bubbles would be asked about, one or two are what the reader makes of a sound effect it misread. A
+     * balloon is not held to it - see [containerBothSides]. The rest of the general rule - that a line with no letter in
+     * it is short however long - is asked at the pass, where the text is in hand and not only its count.
      */
     private fun textAcross(a: List<Detected>, b: List<Detected>, seam: Int): Cut? {
         val ends = a.filter { it.box.bottom in (seam - TOUCH_ROWS)..seam }
@@ -267,13 +269,13 @@ object SeamAmbiguity {
     private const val CONTAINER_TOUCH_ROWS = 6
 
     /**
-     * How many letters lettering on the art needs before it is worth a unit, his own ladder.
+     * How many letters lettering on the art needs before the join is a cut at all.
      *
-     * Zero letters builds nothing anywhere; one to three build only inside a balloon; four build anywhere. A balloon is
-     * not held to this floor - a balloon of one character is still a balloon - and this is the art's step of the ladder,
-     * which a line across the join with no balloon around it has to meet.
+     * Three, the general short-text rule's number: a line the page's own bubbles would be asked about is a line the join
+     * may be a cut of. A balloon is not held to it - a balloon of one character is still a balloon, Marwan's own call on
+     * 1 January - so this is only the art's step, which a line across the join with no balloon around it has to meet.
      */
-    private const val MIN_LETTERS_ON_THE_ART = 4
+    private const val MIN_LETTERS_ON_THE_ART = 3
 
     /** How much of the narrower half the two halves must share to be one line rather than two at the two edges. */
     private const val MIN_SHARE = 0.5f

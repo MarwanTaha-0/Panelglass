@@ -47,7 +47,7 @@ internal val twoLines = SeamLineMapper { crossings ->
  * cuts a letter's horizontal stroke.
  */
 
-/** A line long enough to own a unit: the floor is four characters and this is seven. */
+/** A line long enough to own a unit: the floor is three characters and this is seven. */
 private const val LONG = "こんにちは世界"
 
 class SeamDetectorTest {

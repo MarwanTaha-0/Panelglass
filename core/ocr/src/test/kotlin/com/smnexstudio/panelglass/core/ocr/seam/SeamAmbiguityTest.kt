@@ -224,24 +224,29 @@ class SeamAmbiguityTest {
         assertEquals(60, extent.rows, "so no row falls between them")
     }
 
-    /** His ladder's art step: one to three letters on the art build nothing, four build a unit. */
+    /**
+     * The art's step is the general short-text rule: three letters are a line, two are a mark.
+     *
+     * Marwan's call on 1 January: a line the page's own bubbles would be asked about is a line the join may be a cut of,
+     * so the number here is the general rule's three and not a floor of its own.
+     */
     @Test
-    fun letteringOnTheArtIsHeldToFourLetters() {
+    fun letteringOnTheArtIsHeldToThreeLetters() {
+        val two = SeamAmbiguity.decide(
+            work(),
+            listOf(box(300, 186, 660, 200, letters = 2)),
+            listOf(box(300, 0, 660, 14, letters = 2)),
+            sfxTranslated = false,
+        )
+        assertFalse(two.cut, "two letters on the art is not a word")
         val three = SeamAmbiguity.decide(
             work(),
             listOf(box(300, 186, 660, 200, letters = 3)),
-            listOf(box(300, 0, 660, 14, letters = 3)),
-            sfxTranslated = false,
-        )
-        assertFalse(three.cut, "three letters on the art is not a word")
-        val four = SeamAmbiguity.decide(
-            work(),
-            listOf(box(300, 186, 660, 200, letters = 4)),
             listOf(box(300, 0, 660, 14, letters = 1)),
             sfxTranslated = false,
         )
-        assertTrue(four.cut, "four letters is")
-        assertEquals(4, four.count, "and the count is the larger half's")
+        assertTrue(three.cut, "three letters is")
+        assertEquals(3, three.count, "and the count is the larger half's")
     }
 
     @Test

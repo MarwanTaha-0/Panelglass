@@ -9,7 +9,6 @@ import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
 import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
 import com.smnexstudio.panelglass.core.ocr.seam.SeamConfig
 import com.smnexstudio.panelglass.core.ocr.seam.tightBand
-import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnership
 import com.smnexstudio.panelglass.core.ocr.seam.SeamOwnershipConfig
 import com.smnexstudio.panelglass.core.ocr.seam.SeamPage
 import com.smnexstudio.panelglass.core.ocr.seam.SeamAmbiguity
@@ -1851,12 +1850,11 @@ class StudioTranslator @Inject constructor(
             // balloon carries from one letter, lettering on the art needs four, and a crop with no letters at all carries
             // nothing either way. The unit is left on its page: nothing is sent for it, and the run says so instead of
             // recording a unit that carries nothing.
-            val floor = if (held) SEAM_MIN_LETTERS_IN_A_BALLOON else SEAM_MIN_LETTERS_OUTSIDE_BALLOON
             // A crop the reader found nothing legible in has no letters, and no letters is the bottom of the ladder: it is
             // refused like any other line under the floor, on every engine and whether or not the page has a bubble of
             // its own. Read as "no line" instead, a text engine would leave the page unfinished for a unit it never sent,
             // and a picture engine would send the empty crop and pay for it.
-            val refused = letters < floor
+            val refused = read == null || unitLineIsShort(read, held)
             // Exposure, not a guard. The reader can turn art into a line, and a boundary whose line no balloon holds is
             // where that line would be invented. Every boundary the plan answered is recorded with the reason it was
             // answered on, the letters its crop gave back and what became of it, so a run on real pages leaves a
@@ -1878,7 +1876,9 @@ class StudioTranslator @Inject constructor(
                 if (refused) "result=refused" else "result=kept",
             )
             if (refused) {
-                RunLog.add("seam: page ${page.index} unit outside a balloon reads $letters letter(s): left on its page")
+                RunLog.add(
+                    "seam: page ${page.index} unit reads $letters letter(s), under ${floorOf(held)}: left on its page",
+                )
                 refusedShort = true
             }
             if (refused) {
@@ -1929,9 +1929,10 @@ class StudioTranslator @Inject constructor(
                 return@mapNotNull null
             }
             val letters = SeamAmbiguity.lettersIn(line)
-            val floor = if (c.held) SEAM_MIN_LETTERS_IN_A_BALLOON else SEAM_MIN_LETTERS_OUTSIDE_BALLOON
-            if (letters < floor) {
-                RunLog.add("seam: carried unit ${c.unitId} reads $letters letter(s) under a floor of $floor: left on its page")
+            if (unitLineIsShort(line, c.held)) {
+                RunLog.add(
+                    "seam: carried unit ${c.unitId} reads $letters letter(s), under ${floorOf(c.held)}: left on its page",
+                )
                 carriedRefused += c.hostPlace
                 dropCarriedUnit(c)
                 return@mapNotNull null
@@ -2406,9 +2407,10 @@ class StudioTranslator @Inject constructor(
             // crossing sits in a balloon when both pages' balloons were in hand, and a retry has neither of them to ask
             // again. No letters builds nothing anywhere, one to three only inside a balloon, four anywhere.
             val letters = SeamAmbiguity.lettersIn(line)
-            val floor = if (row.held) SEAM_MIN_LETTERS_IN_A_BALLOON else SEAM_MIN_LETTERS_OUTSIDE_BALLOON
-            if (letters < floor) {
-                RunLog.add("seam: the unit of page ${host.index} reads $letters letter(s) under a floor of $floor: not asked")
+            if (unitLineIsShort(line, row.held)) {
+                RunLog.add(
+                    "seam: the unit of page ${host.index} reads $letters letter(s), under ${floorOf(row.held)}: not asked",
+                )
                 return@withLock false
             }
             val region = TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = line, seam = true)
@@ -2510,6 +2512,22 @@ class StudioTranslator @Inject constructor(
      * than sent empty.
      */
     /**
+     * Whether a unit's line is too short to be sent.
+     *
+     * Inside a balloon the floor is one letter, which is Marwan's own call for a unit: a balloon of one character is still
+     * a balloon, and the balloon is the exception. Outside one the floor is the general short-text rule every bubble of
+     * the page is held to ([TextRegion.isTooShortToAsk]): three characters with a letter among them. The general rule is
+     * the floor there on purpose - a unit is not a reason to send a line the page's own bubbles would never send, and a
+     * line of three on the art used to be refused at the join while the page's reader would have asked it.
+     */
+    private fun unitLineIsShort(line: String, held: Boolean): Boolean =
+        if (held) SeamAmbiguity.lettersIn(line) < SEAM_MIN_LETTERS_IN_A_BALLOON else TextRegion.isTooShortToAsk(line)
+
+    /** Which rule refused a unit's line, for the run's log: the count alone does not say which floor was asked. */
+    private fun floorOf(held: Boolean): String =
+        if (held) "a balloon's floor of $SEAM_MIN_LETTERS_IN_A_BALLOON letter" else "the general short-text rule"
+
+    /**
      * Whether the crossing this page hosts sits in a balloon: the plan's own answer, asked once, after both pages were
      * read.
      *
@@ -2592,12 +2610,6 @@ class StudioTranslator @Inject constructor(
         private const val SEAM_SOURCE_UNKNOWN = "…"
         /** The margin the unit's crop keeps around the element, so a glyph's edge is not cut off. */
         private const val SEAM_CROP_MARGIN_PX = 8
-
-        /**
-         * The letters a line no balloon holds must have before it is worth a unit: the same floor the ownership pass
-         * names, applied where the balloons are known.
-         */
-        private const val SEAM_MIN_LETTERS_OUTSIDE_BALLOON = SeamOwnership.MIN_UNIT_CHARS
 
         /**
          * The letters a balloon's line needs: one, because a balloon of one character is still a balloon.
