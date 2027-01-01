@@ -59,8 +59,10 @@ import com.smnexstudio.panelglass.core.ui.R as UiR
 internal fun UnfinishedPagesSheet(
     failures: SeriesFailures,
     picked: Set<Long>,
+    pickedUnits: Set<String> = emptySet(),
     pageFile: (String) -> File,
     onToggle: (Long) -> Unit,
+    onToggleUnit: (UnfinishedSeam) -> Unit = {},
     onPickAll: () -> Unit,
     onRetry: () -> Unit,
     onIgnore: () -> Unit,
@@ -73,7 +75,8 @@ internal fun UnfinishedPagesSheet(
 ) {
     ModalBottomSheet(onDismissRequest = onDismiss, containerColor = Tokens.Card) {
         UnfinishedPagesSheetBody(
-            failures, picked, pageFile, onToggle, onPickAll, onRetry, onIgnore, onRetryAndIgnoreRest, onOpenPage,
+            failures, picked, pickedUnits, pageFile, onToggle, onToggleUnit, onPickAll, onRetry, onIgnore,
+            onRetryAndIgnoreRest, onOpenPage,
             listState, onDismiss, onRetryUnit, onAcceptUnit,
         )
     }
@@ -90,8 +93,10 @@ internal fun UnfinishedPagesSheet(
 internal fun UnfinishedPagesSheetBody(
     failures: SeriesFailures,
     picked: Set<Long>,
+    pickedUnits: Set<String> = emptySet(),
     pageFile: (String) -> File,
     onToggle: (Long) -> Unit,
+    onToggleUnit: (UnfinishedSeam) -> Unit = {},
     onPickAll: () -> Unit,
     onRetry: () -> Unit,
     onIgnore: () -> Unit,
@@ -194,12 +199,14 @@ internal fun UnfinishedPagesSheetBody(
                         }
                     }
                 }
-                // The units that have no line, under the same chapter and after its pages: a unit is not a page, so it
-                // is not ticked with them and its two answers are its own - one solo call for that unit, or the join
-                // accepted as it is.
+                // The units that have no line, under the same chapter and after its pages. A unit ticks like a page now:
+                // the sheet's bulk answers cover it, and its own two words stay for the one unit he is looking at.
                 failures.unitsByChapter.firstOrNull { it.first == chapterId }?.second?.forEach { seam ->
                     item(key = "seam-${seam.chapterId}-${seam.unitId}") {
-                        UnfinishedSeamItem(seam, pageFile, onRetryUnit, onAcceptUnit)
+                        UnfinishedSeamItem(
+                            seam, pageFile, onRetryUnit, onAcceptUnit,
+                            on = seam.pickKey in pickedUnits, onToggle = { onToggleUnit(seam) },
+                        )
                     }
                 }
             }
@@ -212,10 +219,14 @@ internal fun UnfinishedPagesSheetBody(
             Spacer(Modifier.height(6.dp))
             PrimaryPill(
                 stringResource(UiR.string.studio_unfinished_retry_selected), onClick = onRetry,
-                enabled = picked.isNotEmpty(), letterSpaced = true, modifier = Modifier.fillMaxWidth(),
+                enabled = picked.isNotEmpty() || pickedUnits.isNotEmpty(), letterSpaced = true,
+                modifier = Modifier.fillMaxWidth(),
             )
             Spacer(Modifier.height(8.dp))
-            OutlinePill(stringResource(UiR.string.studio_unfinished_ignore_selected), picked.isNotEmpty(), onIgnore)
+            OutlinePill(
+                stringResource(UiR.string.studio_unfinished_ignore_selected),
+                picked.isNotEmpty() || pickedUnits.isNotEmpty(), onIgnore,
+            )
             // The third answer: the pages he ticked tried again and the rest of their chapters accepted, which is the
             // one press that leaves those chapters finished and writable.
             Spacer(Modifier.height(8.dp))
@@ -231,8 +242,8 @@ internal fun UnfinishedPagesSheetBody(
 /**
  * One unit in the list: the pair it sits between, its host page's picture, and the two answers a unit has.
  *
- * Drawn in the unit's own cool tint and without a tick, because the sheet's three actions are about pages: a unit is
- * answered where it is, by the two words under it, and never by a batch.
+ * Drawn in the unit's own cool tint, ticked like a page so the sheet's bulk answers can cover it, and still carrying
+ * its own two words for the one unit he is looking at.
  */
 @Composable
 private fun UnfinishedSeamItem(
@@ -240,14 +251,16 @@ private fun UnfinishedSeamItem(
     pageFile: (String) -> File,
     onRetry: (UnfinishedSeam) -> Unit,
     onAccept: (UnfinishedSeam) -> Unit,
+    on: Boolean,
+    onToggle: () -> Unit,
 ) {
     Row(
         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 2.dp).clip(RoundedCornerShape(Radii.row))
-            .background(Tokens.SeamTint).padding(horizontal = 8.dp, vertical = 6.dp),
+            .background(if (on) Tokens.YellowTint else Tokens.SeamTint).clickable(onClick = onToggle)
+            .padding(horizontal = 8.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // The tick's place is left empty on purpose: a unit is not part of the selection.
-        Spacer(Modifier.width(34.dp))
+        CheckDisc(on)
         Box(Modifier.size(48.dp).clip(RoundedCornerShape(Radii.row)), contentAlignment = Alignment.Center) {
             PageThumb(pageFile(seam.file), Modifier.size(width = 34.dp, height = 48.dp), targetDp = 48)
         }

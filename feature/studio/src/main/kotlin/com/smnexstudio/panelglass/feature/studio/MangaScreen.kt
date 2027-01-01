@@ -208,6 +208,12 @@ class MangaViewModel @Inject constructor(
     /** One unit accepted as it is, from the list. */
     fun acceptUnit(seam: UnfinishedSeam) = viewModelScope.launch { failures.acceptUnit(seam) }
 
+    /** The units he ticked, tried again in one press: one solo call each, one after another. */
+    fun retryUnits(units: List<UnfinishedSeam>) = viewModelScope.launch { failures.retryUnits(units) }
+
+    /** The units he ticked, answered in one press: not wanted, so they leave the list and the run does not build them. */
+    fun ignoreUnits(units: List<UnfinishedSeam>) = viewModelScope.launch { failures.ignoreUnits(units) }
+
     /** Accepts the series' unfinished pages as they are, then runs their chapters so they finish and are written. */
     fun ignoreFailed(selected: Set<Long>? = null) = viewModelScope.launch { failures.ignore(seriesFailures.value, selected) }
 
@@ -605,6 +611,9 @@ internal fun canMoveChapter(otherMangas: List<Manga>?): Boolean = !otherMangas.i
 /** The sheet's ticked pages as the entry's saved state: a set is not saveable, the ids are. */
 private val PickedPagesSaver = listSaver<Set<Long>, Long>(save = { it.toList() }, restore = { it.toSet() })
 
+/** The units he ticked, saved the same way: a unit is picked by its host page and its own id. */
+private val PickedUnitsSaver = listSaver<Set<String>, String>(save = { it.toList() }, restore = { it.toSet() })
+
 @Composable
 fun MangaScreen(
     onBack: () -> Unit,
@@ -662,12 +671,17 @@ fun MangaScreen(
     // while it is up. Coming back, the sheet is open again with the pages he had ticked - and the list where he left it.
     var unfinishedOpen by rememberSaveable { mutableStateOf(false) }
     var unfinishedPicked by rememberSaveable(stateSaver = PickedPagesSaver) { mutableStateOf(emptySet<Long>()) }
+    var unfinishedPickedUnits by rememberSaveable(stateSaver = PickedUnitsSaver) { mutableStateOf(emptySet<String>()) }
     val unfinishedList = rememberSaveable(saver = LazyListState.Saver) { LazyListState() }
     // A page that translated, or that he accepted, is no longer an unfinished page: it leaves the list and the selection
     // with it, so the actions are never about a page the sheet no longer shows.
     LaunchedEffect(failed) {
         val kept = pickedStillUnfinished(unfinishedPicked, failed.pages)
         if (kept.size != unfinishedPicked.size) unfinishedPicked = kept
+        // The same for the units: one that got its line, or that he answered, is not an unfinished unit any more.
+        val units = failed.units.mapTo(HashSet()) { it.pickKey }
+        val keptUnits = unfinishedPickedUnits.filterTo(linkedSetOf()) { it in units }
+        if (keptUnits.size != unfinishedPickedUnits.size) unfinishedPickedUnits = keptUnits
     }
     val m = manga
     if (m == null) {
@@ -790,17 +804,34 @@ fun MangaScreen(
     if (unfinishedOpen) UnfinishedPagesSheet(
         failures = failed,
         picked = unfinishedPicked,
+        pickedUnits = unfinishedPickedUnits,
         pageFile = vm::pageFile,
         onToggle = { id -> unfinishedPicked = if (id in unfinishedPicked) unfinishedPicked - id else unfinishedPicked + id },
-        onPickAll = {
-            unfinishedPicked = if (unfinishedPicked.size == failed.count) {
-                emptySet()
-            } else {
-                failed.pages.mapTo(linkedSetOf()) { it.pageId }
-            }
+        onToggleUnit = { seam ->
+            val key = seam.pickKey
+            unfinishedPickedUnits =
+                if (key in unfinishedPickedUnits) unfinishedPickedUnits - key else unfinishedPickedUnits + key
         },
-        onRetry = { vm.retryFailed(unfinishedPicked); unfinishedOpen = false },
-        onIgnore = { vm.ignoreFailed(unfinishedPicked); unfinishedOpen = false },
+        onPickAll = {
+            // Both kinds in one press, and both cleared in one press: a list where everything is ticked and one thing is
+            // not is a list where "select all" is still the thing to press.
+            val all = unfinishedPicked.size == failed.pages.size && unfinishedPickedUnits.size == failed.units.size &&
+                failed.units.isNotEmpty()
+            unfinishedPicked = if (all) emptySet() else failed.pages.mapTo(linkedSetOf()) { it.pageId }
+            unfinishedPickedUnits = if (all) emptySet() else failed.units.mapTo(linkedSetOf()) { it.pickKey }
+        },
+        onRetry = {
+            val units = failed.units.filter { it.pickKey in unfinishedPickedUnits }
+            vm.retryFailed(unfinishedPicked)
+            vm.retryUnits(units)
+            unfinishedOpen = false
+        },
+        onIgnore = {
+            val units = failed.units.filter { it.pickKey in unfinishedPickedUnits }
+            vm.ignoreFailed(unfinishedPicked)
+            vm.ignoreUnits(units)
+            unfinishedOpen = false
+        },
         onRetryAndIgnoreRest = { vm.retryFailedAndIgnoreRest(unfinishedPicked); unfinishedOpen = false },
         onOpenPage = { chapterId, page -> onReview(chapterId, page) },
         onRetryUnit = vm::retryUnit,

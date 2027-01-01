@@ -63,6 +63,14 @@ data class UnfinishedSeam(
 ) {
     /** The chapter as the list names it: its number when it has one, its title otherwise. */
     val chapterLabel: String get() = chapterNumber?.let { com.smnexstudio.panelglass.core.model.Chapter.formatNumber(it) } ?: chapterTitle
+
+    /**
+     * What a tick on this unit is kept by: its host page and its own id.
+     *
+     * A unit is not a page, so it has no id of its own in the list's selection: the pair is what says which join he
+     * ticked, and it is the pair a row is stored by.
+     */
+    val pickKey: String get() = "$hostPageId:$unitId"
 }
 
 /**
