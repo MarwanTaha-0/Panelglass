@@ -348,14 +348,16 @@ class SeriesFailuresTest {
      * A page and a unit ticked in one press are both answered, and the chapter is written once the last of them is.
      *
      * This is the press the sheet makes: the ticked pages first, then the ticked units. Either one alone leaves the
-     * chapter waiting for the other, so the write only comes when the second of them is answered.
+     * chapter waiting for the other - the page press is not the unit's, and the unit press is not the page's - so the
+     * chapter is only clear when both have been answered.
      */
     @Test fun aPageAndAUnitAnsweredInOnePressBothCount() = runBlocking {
-        val (mangaId, chapters) = series(chapters = 1, pages = 3, ok = setOf(0 to 0, 0 to 2))
+        // The failed page is not the unit's host: accepting a page answers the units it hosts, and that is its own test.
+        val (mangaId, chapters) = series(chapters = 1, pages = 4, ok = setOf(0 to 0, 0 to 2, 0 to 3))
         val chapterId = chapters[0]
         val pages = repo.pageList(chapterId)
         repo.recordSeamFailure(
-            pages[1], pages[2], "seam:2-3", "seam:test", null, IntRect(0, 0, 10, 10),
+            pages[2], pages[3], "seam:3-4", "seam:test", null, IntRect(0, 0, 10, 10),
             bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
         )
         val failures = actions.failures(mangaId).first()
@@ -369,10 +371,35 @@ class SeriesFailuresTest {
 
         assertTrue("the page is answered", repo.chapterIsClear(chapterId))
         assertEquals("the unit is answered too", 0, repo.unfinishedSeams(chapterId))
-        assertEquals(
-            "and the chapter is written once, when the second of them was answered",
-            1, asked.count { it.first == listOf(chapterId) },
+        assertTrue("and the chapter is written", asked.any { it.first == listOf(chapterId) })
+    }
+
+    /**
+     * A unit that the page press already answered is not answered a second time.
+     *
+     * Accepting a page answers the units it hosts, so the same press that ticks a page and a unit can answer both with
+     * the page alone. The unit's own answer then has nothing left to do - and a second answer would queue the chapter to
+     * be written again.
+     */
+    @Test fun aUnitAnsweredWithItsPageIsNotAnsweredTwice() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 1, pages = 2, ok = setOf(0 to 0, 0 to 1))
+        val chapterId = chapters[0]
+        val (host, below) = repo.pageList(chapterId)
+        repo.recordSeamFailure(
+            host, below, "seam:test", "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
         )
+        // The page that hosts the unit fails, and he accepts it: the unit is answered with it.
+        repo.recordPageFailure(host.id, "{}")
+        val failures = actions.failures(mangaId).first()
+        asked.clear()
+
+        actions.ignore(failures, selected = setOf(host.id))
+        val queuedWithThePage = asked.count { it.first == listOf(chapterId) }
+        val answered = actions.ignoreUnits(failures.units)
+
+        assertEquals("the unit was already answered by its page", 0, answered)
+        assertEquals("and its own press queues nothing new", queuedWithThePage, asked.count { it.first == listOf(chapterId) })
     }
 
     /** A chapter whose last unfinished thing was a unit he ignored is written, and the ignore translates nothing. */

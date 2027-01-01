@@ -272,6 +272,9 @@ class SeriesFailureActions @Inject constructor(
         var answered = 0
         for (seam in units) {
             val row = repo.seamRow(seam.hostPageId, seam.unitId) ?: continue
+            // A unit the page press already answered is not answered twice: accepting a page answers the units it hosts,
+            // and a second answer would queue the chapter to be written again.
+            if (row.ignored || row.accepted) continue
             repo.ignoreSeam(row.id)
             answered++
             chapters += seam.chapterId
@@ -295,6 +298,8 @@ class SeriesFailureActions @Inject constructor(
         val chapters = linkedSetOf<Long>()
         var asked = 0
         for (seam in units) {
+            val row = repo.seamRow(seam.hostPageId, seam.unitId) ?: continue
+            if (row.ignored || row.accepted) continue
             RunLog.add("series retry unit: ${seam.unitId}")
             if (!translator.retryUnit(seam.hostPageId, seam.unitId)) continue
             asked++
