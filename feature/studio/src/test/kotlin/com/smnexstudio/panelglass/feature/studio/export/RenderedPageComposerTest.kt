@@ -43,6 +43,7 @@ import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
@@ -162,6 +163,41 @@ class RenderedPageComposerTest {
             before.recycle()
             after.recycle()
         }
+    }
+
+    /**
+     * A cleaned half is drawn at the column it was cut from, not at the unit's own column.
+     *
+     * The split gives a half as wide as the band, so the column it was cut at is the band's own zero. Drawn at the unit's
+     * column instead it is shifted right by that column - the half's left edge lands in the middle of the element and its
+     * right edge is clipped at the page's edge. The half here is black with a red strip at its own first ten columns: if
+     * the export draws it where it belongs, the page's first ten columns are red and the unit's columns are not.
+     */
+    @Test fun aCleanedHalfIsDrawnAtTheColumnItWasCutFrom() = runBlocking<Unit> {
+        val (page, below) = pair(w = 600, h = 800)
+        val layer = unit(Lang.EN).copy(
+            box = listOf(100, 0, 400, 120), bandWidth = 600, bandRows = 120, seamRow = 120, abovePageHeight = 800,
+            cleanFile = SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE),
+        )
+        // The half itself: 600 x 120, black, with red on its own first ten columns.
+        val half = Bitmap.createBitmap(600, 120, Bitmap.Config.ARGB_8888)
+        half.eraseColor(0xFF000000.toInt())
+        for (y in 0 until 120) for (x in 0 until 10) half.setPixel(x, y, 0xFFFF0000.toInt())
+        val target = repo.files.file(layer.cleanFile!!)
+        target.parentFile?.mkdirs()
+        target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
+        half.recycle()
+
+        repo.saveSeam(page, below, layer)
+        val bytes = written(page)
+        val image = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+        val row = 800 - 60
+        assertEquals("the half's own first column is the page's first column", 0xFFFF0000.toInt(), image.getPixel(0, row))
+        assertNotEquals(
+            "and it is not shifted to the unit's column",
+            0xFFFF0000.toInt(), image.getPixel(100, row),
+        )
+        image.recycle()
     }
 
     /** A line translated into another language is not the line this export asked for, so the page goes out as it is. */
