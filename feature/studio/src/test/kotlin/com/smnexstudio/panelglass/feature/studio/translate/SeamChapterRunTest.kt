@@ -153,7 +153,12 @@ class SeamChapterRunTest {
         val host = pages[0]
         val below = pages[1]
         // A 360-wide balloon at columns 100 to 460 on a 940 page: the margin is 3% of its width, 11 either side.
-        val stages = CutStages(balloonBox = IntRect(100, 0, 460, 0), columns = 100..460)
+        // A unit with a line of its own: a unit with none is not cleaned and has no half written for the export, and the
+        // crop this test measures is made by the pass that cleans it.
+        val stages = CutStages(
+            balloonBox = IntRect(100, 0, 460, 0), columns = 100..460,
+            unitAnswer = Reading(text = "EN:これはテストの", source = "これはテストの"),
+        )
         val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
 
         // The chapter as the app reads it without the switch - the pages and their boxes stored - and then the run this
@@ -227,15 +232,26 @@ class SeamChapterRunTest {
         private val columns: IntRange = 200..700,
         /** What the engine answers for the unit: null leaves it without a line, which is a unit with nothing to draw. */
         private val unitAnswer: Reading? = null,
+        /**
+         * How much of each page the balloon takes, as a share of that page's own height.
+         *
+         * A balloon the join cut is a balloon and not the page. An element that is most of the page - over
+         * the seam rule's MOST_OF_THE_PAGE, end to end - is carried on the strip band it was planned with instead of a
+         * canvas of its own, so a box that was the whole page here would test that fallback on every run and never the
+         * canvas these tests are about.
+         */
+        private val balloonShare: Float = 0.2f,
     ) : StudioStages {
         /** How many pages were detected: two runs of two pages is four, and a run that skipped the re-read is fewer. */
         var detects = 0
 
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
             detects++
-            // The line runs off the page's own edge on both pages: each page here is the strip the join cut, so a line
-            // cut by the join reaches the last row of the page above and starts on row 0 of the page below.
-            val box = IntRect(balloonBox.left, 0, balloonBox.right, bitmap.height)
+            // The balloon ends on the join and starts [balloonShare] of the page above it, on both pages: each page here
+            // is the strip the join cut, so a line cut by the join reaches the last row of the page above and starts on
+            // row 0 of the page below, and the balloon is the box around it.
+            val rows = (bitmap.height * balloonShare).toInt().coerceAtLeast(1)
+            val box = IntRect(balloonBox.left, bitmap.height - rows, balloonBox.right, bitmap.height)
             // Four letters: lettering on the art is held to his ladder's four, and this region carries no balloon.
             return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめんね"))
         }
