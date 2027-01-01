@@ -48,6 +48,7 @@ import com.smnexstudio.panelglass.core.pipeline.TranslationPipeline
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
@@ -1236,6 +1237,35 @@ class SeamPageWiringTest {
         assertTrue("so the chapter is still clear to be written", repo.chapterIsClear(host.chapterId))
     }
 
+    /**
+     * The unit's line is read from the page's own pixels, never from the canvas after it was cleaned.
+     *
+     * The crop the reader is handed and the crop a picture engine is sent are the same one, and it used to be cut from
+     * the cleaned canvas - where the balloon's lettering has already been erased and inpainted. On a real chapter that
+     * read zero letters on every unit with an extent, so every one of them was refused as "a line no balloon holds" and
+     * the chapter never carried a single join.
+     */
+    @Test fun theUnitsLineIsReadFromThePagesOwnPixels() = runBlocking<Unit> {
+        val pages = chapter(2, pictures = true)
+        val host = pages[0]
+        val below = pages[1]
+        val tight = IntRect(10, 10, 60, 40)
+        // A cleaner that paints the whole canvas one flat colour: the page's own pixels are black, so the pixel the
+        // reader is handed says which of the two crops it came from.
+        val stages = SeamStages().apply { cleanPaints = 0xFFFFFFFF.toInt() }
+        val plan = seams(host, below, tight, cut = true, why = SeamAmbiguity.Why.CONTAINER_BOTH_SIDES)
+        plan.recordExtent(0, SeamAmbiguity.Extent(IntRect(0, 260, 200, 300), IntRect(0, 0, 200, 40)))
+
+        translator(stages).translatePage(host, config(), emptyList(), seams = plan, place = 0, nextPage = below)
+
+        val seen = stages.readPixel
+        assertNotNull("the unit's line was read", seen)
+        assertNotEquals(
+            "the line is read from the page's own pixels, not from the cleaned canvas",
+            0xFFFFFFFF.toInt(), seen,
+        )
+    }
+
     /** The page's own call, with a seam riding on it when it carries one. */
     private class SeamStages(
         private val cached: Boolean = false,
@@ -1253,6 +1283,10 @@ class SeamPageWiringTest {
         var reads = 0
         val seamRegions = mutableListOf<Int>()
         var detects = 0
+        /** What the cleaner paints the canvas it is given, when a test needs cleaning to change the pixels. */
+        var cleanPaints: Int? = null
+        /** The pixel the reader was handed, at the corner of the box it was asked about. */
+        var readPixel: Int? = null
         val translatedTexts = mutableListOf<String>()
 
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
@@ -1298,10 +1332,16 @@ class SeamPageWiringTest {
 
         override suspend fun read(bitmap: Bitmap, rect: IntRect, cfg: TranslateConfig, kind: RegionKind): TextRegion {
             reads++
+            readPixel = bitmap.getPixel(
+                rect.left.coerceIn(0, bitmap.width - 1), rect.top.coerceIn(0, bitmap.height - 1),
+            )
             return TextRegion(bbox = rect, kind = kind, text = ocrText)
         }
 
-        override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>) = bitmap
+        override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>): Bitmap {
+            val paint = cleanPaints ?: return bitmap
+            return Bitmap.createBitmap(bitmap.width, bitmap.height, Bitmap.Config.ARGB_8888).apply { eraseColor(paint) }
+        }
     }
 
     /** A page decoded from its file's text, at the size the row says. */

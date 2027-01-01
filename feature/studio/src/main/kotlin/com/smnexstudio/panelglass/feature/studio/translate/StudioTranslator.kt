@@ -2211,7 +2211,11 @@ class StudioTranslator @Inject constructor(
             writeCleanHalf(host.file, unitId, SeamLayerRole.ABOVE, abovePatch)
             writeCleanHalf(below?.file, unitId, SeamLayerRole.BELOW, belowPatch)
         }
-        val cut = bandCrop(if (cleaned != null) cleaned.luminance() else canvas.luminance(), work.band, work.tight)
+        // The crop is the page's own pixels, never the cleaned canvas: it is what the reader is asked for the unit's
+        // line and what a picture engine is sent to translate, and the cleaned canvas has that lettering erased - so a
+        // unit whose crop came from it read zero letters on every engine and was refused as a line no balloon holds.
+        // The cleaned pixels are the two halves the export draws, and they are written above, where they belong.
+        val cut = bandCrop(canvas.luminance(), work.band, work.tight)
         seams?.canvasCrops?.put(place, cut)
         return cut
     }
