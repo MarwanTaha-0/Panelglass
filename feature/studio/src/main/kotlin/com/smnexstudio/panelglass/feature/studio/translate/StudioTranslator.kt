@@ -1917,7 +1917,13 @@ class StudioTranslator @Inject constructor(
                 if (refused) "result=refused" else "result=kept",
             )
             if (refused) {
-                RunLog.add("seam: page ${page.index} unit outside a balloon reads $letters letter(s): left on its page")
+                // The floor and where the crossing sits, not a guess at either: a balloon's line is held to one letter
+                // and the art's to four, and a line that says "outside a balloon" whatever the boundary was is the line
+                // that sent the first reading of this chapter looking for a balloon that was there all along.
+                RunLog.add(
+                    "seam: page ${page.index} unit ${if (held) "in a balloon" else "outside a balloon"} reads " +
+                        "$letters letter(s), under a floor of $floor: left on its page",
+                )
                 refusedShort = true
             }
             if (refused) {
