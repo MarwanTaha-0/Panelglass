@@ -5,6 +5,7 @@ import android.graphics.BitmapFactory
 import android.graphics.BitmapRegionDecoder
 import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.Rect
 import android.graphics.RectF
@@ -241,6 +242,17 @@ class RenderedPageComposer @Inject constructor(
                     val drawnLeft = left.toInt()
                     val drawnRight = right.toInt()
                     val lettering = IntRect(drawnLeft, letterTop, drawnRight, letterBottom)
+                    // A unit with no cleaned half still has its source lettering in the page's pixels, so the fill is
+                    // drawn over those rows and only those: the lettering's own box, never the balloon. Filling the
+                    // balloon is the flat rectangle over the art this work removes - and the cleaner's half, when there
+                    // is one, is the balloon's own pixels and needs nothing under the line.
+                    if (!cleaned && Color.alpha(fill) > 0) {
+                        strip.drawRect(
+                            lettering.left.toFloat(), lettering.top.toFloat(),
+                            lettering.right.toFloat(), lettering.bottom.toFloat(),
+                            Paint().apply { color = fill; style = Paint.Style.FILL },
+                        )
+                    }
                     // One region, drawn by the same renderer a bubble uses: the unit's line is lettered, fitted and coloured
                     // the way every other line of the page is - over the whole box, so the cut falls through the glyphs
                     // rather than between two layouts. A unit carries no detector region, so the source size comes from
@@ -270,10 +282,9 @@ class RenderedPageComposer @Inject constructor(
                                 ),
                             ),
                         ),
-                        // A cleaned half already covers the balloon with the cleaner's own work, so a fill on top of it
-                        // is the flat rectangle the export used to lay over the art. Only a unit with no cleaned half
-                        // needs one, to cover the source lettering still in the page's pixels.
-                        style = BubbleStyle(fillColor = if (cleaned) 0 else fill, minPx = pageW * READABLE_OF_PAGE),
+                        // No fill under the line: a cleaned half is the balloon's own pixels, and without one the fill
+                        // above covers exactly the source rows the line replaces.
+                        style = BubbleStyle(minPx = pageW * READABLE_OF_PAGE),
                     )
                     renderer.draw(strip, listOf(bubble), tgt, 1f, art = null)
                     out += SeamStrip(layer.role == SeamLayerRole.ABOVE, rows.coerceAtMost(bandRows), band, bandLeft)

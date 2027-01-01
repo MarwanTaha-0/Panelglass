@@ -402,6 +402,13 @@ class RenderedPageComposerTest {
         val drawn = bottom - top + 1
         assertTrue("the line is drawn at a readable size (${drawn}px tall)", drawn >= 14)
         assertTrue("and not at the whole balloon's height (${drawn}px tall)", drawn <= 60)
+        // The floor may not push the line out of the balloon or onto the join: the page's bottom row is the join for
+        // the page above it, and a line reaching it would be cut there.
+        assertTrue("the line is inside the balloon's rows", top > 1200 - 307 && bottom < 1199)
+        for (y in 1200 - 307 until 1200) for (x in 0 until 940) {
+            if (x in 300 until 660) continue
+            assertNotEquals("the line stays in the balloon's columns ($x, $y)", 0, Color.red(image.getPixel(x, y)))
+        }
         image.recycle()
     }
 
