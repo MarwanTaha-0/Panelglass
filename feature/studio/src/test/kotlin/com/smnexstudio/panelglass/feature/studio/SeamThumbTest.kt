@@ -61,13 +61,13 @@ class SeamThumbTest {
      * the stripe ten columns into the picture. Read at the band's own zero the stripe would be seventy columns off.
      */
     @Test fun aPageWiderThanTheBandIsReadAtTheColumnTheBandWasCutAt() {
-        val above = File(root, "wide.png")
-        val below = File(root, "narrow.png")
-        for ((file, width) in listOf(above to 940, below to 800)) {
+        val above = File(root, "narrow.png")
+        val below = File(root, "wide.png")
+        for ((file, width) in listOf(above to 800, below to 940)) {
             val bitmap = Bitmap.createBitmap(width, HEIGHT, Bitmap.Config.ARGB_8888)
             val canvas = Canvas(bitmap)
             canvas.drawColor(Color.WHITE)
-            if (file == above) {
+            if (file == below) {
                 canvas.drawRect(370f, 0f, 380f, HEIGHT.toFloat(), Paint().apply { color = Color.RED })
             }
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
@@ -78,11 +78,13 @@ class SeamThumbTest {
         val crop = SeamThumbs.load(row, above, below, 800)
 
         assertNotNull("the crop is drawn", crop)
+        // The box is band columns 290..510 with its margin, the wide page is 940 and the band 800, so band column 290 is
+        // page column 360: the stripe at 370 is ten columns into the crop.
         assertEquals(
             "the stripe at page column 370 is band column 300, ten columns into a crop that starts at the box less its margin",
-            Color.RED, crop!!.getPixel(10, 2),
+            Color.RED, crop!!.getPixel(10, 15 + 2),
         )
-        assertEquals("and the crop's first column is not the stripe", Color.WHITE, crop.getPixel(0, 2))
+        assertEquals("and the crop's first column is not the stripe", Color.WHITE, crop.getPixel(0, 15 + 2))
         crop.recycle()
     }
 

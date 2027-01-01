@@ -222,13 +222,15 @@ class RenderedPageComposerTest {
         val above = page(w = 940, h = 1733, cleanScale = 1f)
         val below = page(w = 800, h = 1700, cleanScale = 1f)
         // The two pages the unit joins, as the plan saw them: 940 above, 800 below, so the band is 800 wide.
-        // The two halves first: a layer only points at a half that is really there, which is what saveSeam checks.
+        // The two halves first: a layer only points at a half that is really there, which is what saveSeam checks - and
+        // a half is named for the unit's own id, so a path built with another name is a file no layer points at.
+        val id = unit(Lang.EN).id
         for (role in listOf(SeamLayerRole.ABOVE, SeamLayerRole.BELOW)) {
             val half = Bitmap.createBitmap(800, 120, Bitmap.Config.ARGB_8888)
             half.eraseColor(0xFF000000.toInt())
             for (y in 0 until 120) for (x in 0 until 10) half.setPixel(x, y, 0xFFFF0000.toInt())
             val file = if (role == SeamLayerRole.ABOVE) above else below
-            val target = repo.files.file(SeamLayers.cleanPathOf(file.file, "seam-widths", role))
+            val target = repo.files.file(SeamLayers.cleanPathOf(file.file, id, role))
             target.parentFile?.mkdirs()
             target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
             half.recycle()
@@ -239,7 +241,7 @@ class RenderedPageComposerTest {
             unit(Lang.EN).copy(
                 box = listOf(300, 0, 500, 120), bandWidth = 800, bandRows = 240, seamRow = 120,
                 abovePageHeight = 1733,
-                cleanFile = SeamLayers.cleanPathOf(above.file, "seam-widths", SeamLayerRole.ABOVE),
+                cleanFile = SeamLayers.cleanPathOf(above.file, id, SeamLayerRole.ABOVE),
             ),
         )
 

@@ -82,6 +82,20 @@ class SeamChapterPlanTest {
         assertEquals(800, work.band.width, "the narrower page's columns, which is what the join is cut on")
     }
 
+    /**
+     * Where the band sits on a page: centred, so a page a little wider than its neighbour does not shift the element.
+     *
+     * This is the rule the export, the unit's picture and the review screen all place the band by, and it is the one
+     * SeamCanvas.join cut the two pages with. A page as wide as the band moves by nothing, which is every pair of equal
+     * pages - which is why a shift on the wider one went unnoticed until a chapter of two widths was tried.
+     */
+    @Test
+    fun theBandSitsCentredInTheWiderPage() {
+        assertEquals(0, bandLeftOn(800, 800), "a page as wide as the band moves by nothing")
+        assertEquals(70, bandLeftOn(940, 800), "a 940 page joined to an 800 band is seventy columns in")
+        assertEquals(70, bandLeftOn(800, 940), "and a page narrower than the band does not move backwards")
+    }
+
     /** A page with no rows or no columns gives no band, so no unit: the match and the plan agree on that too. */
     @Test
     fun aPageWithNothingToGiveHasNoGeometry() {

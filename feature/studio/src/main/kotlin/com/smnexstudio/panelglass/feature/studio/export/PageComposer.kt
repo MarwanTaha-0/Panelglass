@@ -13,6 +13,7 @@ import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.data.studio.SeamLayerRole
 import com.smnexstudio.panelglass.core.data.studio.SeamLayers
 import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
+import com.smnexstudio.panelglass.core.ocr.seam.bandLeftOn
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.Lang
@@ -190,7 +191,7 @@ class RenderedPageComposer @Inject constructor(
                 // is page column (pageW - bandWidth)/2, which is the rule SeamCanvas.join cut the two pages by. The bitmap
                 // is the band's own size, so everything in it is in band columns - the half at 0, the lettering at the
                 // box - and the page's pixels outside the band are not covered by a wider transparent strip.
-                val bandLeft = ((pageW - bandWidth) / 2).coerceAtLeast(0)
+                val bandLeft = bandLeftOn(pageW, bandWidth)
                 val band = Bitmap.createBitmap(bandWidth, bandRows, Bitmap.Config.ARGB_8888)
                 val strip = Canvas(band)
                 try {

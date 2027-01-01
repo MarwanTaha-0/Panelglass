@@ -91,6 +91,16 @@ fun tightBand(element: IntRect, band: SeamBandGeometry, marginPx: Int): IntRect 
 }
 
 /**
+ * Where a band sits on the page it is drawn on: the band is the narrower page's columns, and it is centred in the wider
+ * one - which is how [SeamCanvas.join] cut the two pages to their common columns.
+ *
+ * Zero for a page as wide as the band, which is every pair of pages of equal width, and `(pageWidth - bandWidth)/2` for
+ * the wider one. The export, the unit's picture and the review screen all place the band by this, so a page that is a
+ * little wider than its neighbour does not put the element in a different place on each of them.
+ */
+fun bandLeftOn(pageWidth: Int, bandWidth: Int): Int = ((pageWidth - bandWidth) / 2).coerceAtLeast(0)
+
+/**
  * One unit's band and the box it is cropped to inside it.
  *
  * Both together, because they are one piece of arithmetic: the box is the element's line grown by the crop margin and

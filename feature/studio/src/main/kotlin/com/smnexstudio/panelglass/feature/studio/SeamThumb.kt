@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.util.LruCache
 import com.smnexstudio.panelglass.core.model.SeamRow
+import com.smnexstudio.panelglass.core.ocr.seam.bandLeftOn
 import java.io.File
 import kotlin.math.max
 
@@ -100,8 +101,8 @@ internal object SeamThumbs {
         // their common columns from the centre - so band column 0 is page column (pageW - bandWidth)/2. The box is in
         // band columns, and read at the band's own zero on a page wider than it, the crop came from the wrong columns:
         // on a 940 page joined to an 800 one, seventy columns to the left of the element.
-        val aboveShift = ((widthOf(above) - unit.bandWidth) / 2).coerceAtLeast(0)
-        val belowShift = ((widthOf(below) - unit.bandWidth) / 2).coerceAtLeast(0)
+        val aboveShift = bandLeftOn(widthOf(above), unit.bandWidth)
+        val belowShift = bandLeftOn(widthOf(below), unit.bandWidth)
         val width = right - left
         val out = Bitmap.createBitmap(width, aboveRows + belowRows, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
