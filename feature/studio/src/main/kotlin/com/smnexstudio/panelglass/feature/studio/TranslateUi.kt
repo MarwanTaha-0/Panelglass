@@ -216,9 +216,11 @@ internal fun TranslationCard(
                             run?.phase == RunPhase.DONE && translated == pages.size && unfinishedUnits == 0 ->
                                 Text(stringResource(UiR.string.studio_translation_done), style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink, modifier = Modifier.padding(top = 6.dp))
                         }
-                        // The joins the run could not carry, in the words and the colour a failed page gets. Said whether
-                        // or not the run is over: a unit the pass refused is not something the next page will fix.
-                        if (unfinishedUnits > 0 && run?.active != true) Text(
+                        // The joins the run could not carry, in the words and the colour a failed page gets. The count is
+                        // said even while the batch works - a run in progress can still carry one of them, but a chapter
+                        // that is missing joins is not a chapter that says nothing about them. Only the two answers wait
+                        // for the run to stop, because retrying a unit while its page is being read is a second ask.
+                        if (unfinishedUnits > 0) Text(
                             numberedString(UiR.string.studio_units_failed, unfinishedUnits),
                             style = MaterialTheme.typography.bodyMedium, color = Tokens.ErrorText,
                             modifier = Modifier.padding(top = 6.dp),

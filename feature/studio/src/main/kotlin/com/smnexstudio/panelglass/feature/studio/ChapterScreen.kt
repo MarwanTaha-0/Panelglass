@@ -101,6 +101,7 @@ import com.smnexstudio.panelglass.feature.studio.translate.StudioBatchRunner
 import com.smnexstudio.panelglass.feature.studio.translate.StudioTranslator
 import dagger.hilt.android.lifecycle.HiltViewModel
 import java.io.File
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -157,6 +158,9 @@ class ChapterViewModel @Inject constructor(
         }
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
 
+    /** One press of the card's retry for every unit at a time: a second press would ask every unit twice. */
+    private val unitsRetrying = AtomicBoolean(false)
+
     /**
      * The chapter's seam units, in reading order: the line each join carries, and - for a unit with no line - the reason
      * its page is unfinished. Kept beside the pages because the grid draws each one between the two it joins.
@@ -207,14 +211,21 @@ class ChapterViewModel @Inject constructor(
      * twenty of those would be twenty runs over the same chapter.
      */
     fun retryUnits(units: List<SeamRow>) {
-        if (units.isEmpty()) return
+        // One press at a time: a second press while the first is still asking would send every unit's call twice, and
+        // the second run it started would find the chapter already being run and be refused - a press that cost calls
+        // and changed nothing on the screen.
+        if (units.isEmpty() || !unitsRetrying.compareAndSet(false, true)) return
         viewModelScope.launch {
-            var carried = false
-            units.forEach { unit -> if (translator.retryUnit(unit.hostPageId, unit.unitId)) carried = true }
-            if (carried && needsRunAfterIgnore(translator.runs.value[chapterId]?.active == true) &&
-                repo.chapterIsClear(chapterId)
-            ) {
-                runner.retry(listOf(chapterId), now = true)
+            try {
+                var carried = false
+                units.forEach { unit -> if (translator.retryUnit(unit.hostPageId, unit.unitId)) carried = true }
+                if (carried && needsRunAfterIgnore(translator.runs.value[chapterId]?.active == true) &&
+                    repo.chapterIsClear(chapterId)
+                ) {
+                    runner.retry(listOf(chapterId), now = true)
+                }
+            } finally {
+                unitsRetrying.set(false)
             }
         }
     }
