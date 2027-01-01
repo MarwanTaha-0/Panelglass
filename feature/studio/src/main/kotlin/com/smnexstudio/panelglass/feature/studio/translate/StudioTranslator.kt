@@ -2432,6 +2432,20 @@ class StudioTranslator @Inject constructor(
 
     private suspend fun unitCanvas(work: SeamPageWork): UnitCanvas? {
         val extent = work.extent ?: return null
+        // The one place a unit does not go through the page's own path, and it cannot: a page is loaded once through
+        // the pixel budget and may come back at half size, and [RegionScale] carries that scale for everything drawn on
+        // it - but a unit spans two files, so there is no single load to scale. Its rows are read straight out of both
+        // pages at their own pixels, which is also the only space the reader's boxes and the cleaner's are in.
+        //
+        // Everything after the crop is in page pixels and there is no second scale anywhere: the band is cut at page
+        // columns, the unit is drawn at scale 1, and a box or a line that travels in page pixels stays in them. A unit
+        // that starts scaling here is the unit drawn at a size the page does not have.
+        //
+        // The two halves come from two pages, so their coordinates do not share one origin and no single offset turns
+        // them into page pixels: the columns are the crop's own (page columns, shifted by the crop's left), and the rows
+        // are split at the seam - the rows above it belong to the page above, counted from its bottom edge, and the rows
+        // below it to the page below, counted from its top. That split is what [canvasTop] and [UnitCanvas.aboveTop]
+        // carry, and simplifying it into one offset is the unit drawn on the wrong rows.
         // The canvas is the balloon the join cut, not a band of the page: its columns are the two halves' balloons with
         // the margin the cleaner's own grow needs, and its rows are the balloon's own - not the extent's, which run from
         // the source line to the join and leave the top of the balloon outside the picture.
