@@ -366,8 +366,13 @@ class SeamChapterRunTest {
 
         override suspend fun translate(
             bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>, chapterId: Long?,
-        ): TranslationPipeline.StudioTranslation =
-            TranslationPipeline.StudioTranslation(regions, regions.map { "EN:" + it.text }, prior)
+        ): TranslationPipeline.StudioTranslation {
+            // The unit travels two ways: its own item in the page's call when the engine reads text, and the seam job's
+            // deferred when it reads pictures. A unit this double leaves unanswered answers nothing either way, so a
+            // test that needs one without a line gets one - the unit is the only region marked as the seam's.
+            val answers = regions.map { if (it.seam && unitAnswer == null) "" else "EN:" + it.text }
+            return TranslationPipeline.StudioTranslation(regions, answers, prior)
+        }
 
         override suspend fun translateWithSeam(
             bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>,
