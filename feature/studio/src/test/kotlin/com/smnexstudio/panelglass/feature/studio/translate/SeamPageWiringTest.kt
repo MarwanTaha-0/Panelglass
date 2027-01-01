@@ -58,6 +58,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
 import java.io.File
 
 /**
@@ -224,7 +225,11 @@ class SeamPageWiringTest {
      * flood-filled from the balloon's middle and traced round ([com.smnexstudio.panelglass.core.render.BalloonFit.outline]),
      * which is the shape a page's own balloons get, and it stops short of the canvas's edges.
      */
-    @Test fun aUnitsCanvasIsCleanedInsideItsBalloonsOutline() = runBlocking<Unit> {
+    // The canvas is cut from the pages' own files, so the trace has to read real pixels: under the legacy shadows a
+    // decoded page is all zeroes, and a canvas of art is a canvas with no balloon in it.
+    @Test
+    @GraphicsMode(GraphicsMode.Mode.NATIVE)
+    fun aUnitsCanvasIsCleanedInsideItsBalloonsOutline() = runBlocking<Unit> {
         // Two pages of art with one white balloon across the join - the upper half of it on the page above, the lower on
         // the page below - because the canvas is cut from these files, and the trace reads what a chapter would read.
         val (first, second) = paintedChapter(
