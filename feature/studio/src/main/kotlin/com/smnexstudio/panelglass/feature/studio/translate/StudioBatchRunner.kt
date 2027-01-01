@@ -1634,6 +1634,12 @@ class StudioBatchRunner @Inject constructor(
             // The exception's own name is a code, not a reason: the row says what the app can say about it, and the
             // log keeps the rest.
             runCatching { record(chapterId, ProblemKind.CHAPTER_FAILED, detail = StudioTranslator.UNKNOWN_ERROR) }
+            // And the chapter it died on is not left working behind a record that says the batch stopped: its run is
+            // cancelled, the same answer a cancel from the sheet gives. A row the driver had not reached yet is settled
+            // by the drive's own end ([settleQueued]); this one is the chapter the driver was on, and it may be waiting
+            // for the one run slot or in the middle of a page. Left alive, it would carry on with nothing above it and
+            // write over the stopped record the moment it got the slot.
+            if (translator.runs.value[chapterId]?.active == true) translator.cancel(chapterId)
         }
     }
 

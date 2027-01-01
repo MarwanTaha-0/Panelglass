@@ -276,6 +276,17 @@ class StudioTranslator @Inject constructor(
                 // and that is the id the next open has to ask about; clearing the key outright took it with it, so the
                 // prompt never appeared for the chapter that was really interrupted.
                 if (requestedPageIds == null) withContext(NonCancellable) { settings.clearStudioRunChapter(chapterId) }
+                // A job that ends while its chapter is still QUEUED never ran: it died in the wait for the one run slot.
+                // Nothing else settles that row - [cancel] does, but a job can be cancelled by something that never
+                // goes through it (the scope ending, a batch's own stop), and then the card reads "waiting its turn"
+                // over a job that is gone and offers to pause a batch that is not there. Settled here, at the source,
+                // so no path can leave a queue behind it. Only this chapter's own job may speak for its row: a newer
+                // run of the same chapter has replaced it in the map by then, and its own state is the true one.
+                val me = coroutineContext[Job]
+                if (me != null && jobs[chapterId] === me) {
+                    jobs.remove(chapterId, me)
+                    if (_runs.value[chapterId]?.phase == RunPhase.QUEUED) set(ChapterRun(chapterId, RunPhase.CANCELLED))
+                }
             }
         }
     }

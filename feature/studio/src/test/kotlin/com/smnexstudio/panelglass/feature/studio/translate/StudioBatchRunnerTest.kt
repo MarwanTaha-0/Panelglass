@@ -683,6 +683,18 @@ class StudioBatchRunnerTest {
             )
     }
 
+    /**
+     * A writer that breaks in a way no [ChapterSave] describes: the driver's own throw, not a chapter's failure.
+     *
+     * The batch's drive ends on it, and what it leaves behind is the thing this test is about - a record that says the
+     * batch stopped must not stand beside a chapter still working or still queued.
+     */
+    private class BrokenSaver : ChapterWriter {
+        override suspend fun save(
+            chapterId: Long, folder: String?, sourceSeries: String?, beside: Boolean, replace: Boolean, sourceChapter: String?,
+        ): ChapterSave = throw IllegalStateException("the save folder broke")
+    }
+
     /** A tree that is no longer readable when the batch reaches for the next chapter. */
     private class GoneCopier : ChapterCopier {
         override suspend fun copy(source: BatchSource, mangaId: Long?): Long? = throw SourceGone("the folder is gone")
@@ -937,6 +949,31 @@ class StudioBatchRunnerTest {
         assertEquals(
             "and the chapter it was on says it was stopped, not that it is waiting",
             RunPhase.CANCELLED, translator.runs.value[first]?.phase,
+        )
+    }
+
+    /**
+     * A batch whose driver died on something no chapter describes leaves no chapter of it working or waiting.
+     *
+     * The record is written as stopped, and the chapter the driver was on may still have a run of its own: a row left
+     * QUEUED or RUNNING there is a card that says a batch is about to run a chapter that nothing is running, and - when
+     * the one run slot frees - a run that writes over the record that says the batch is over.
+     */
+    @Test fun aBatchWhoseDriverDiedLeavesNoChapterOfItWorkingOrWaiting() = runBlocking<Unit> {
+        val first = chapter(1)
+        val second = chapter(1)
+        val translator = translator()
+        val runner = runnerFor(translator, BrokenSaver())
+        runner.start(listOf(first, second))
+        withTimeout(20_000) { runner.queue.first { it != null && !it.active } }
+
+        val left = translator.runs.value.filterKeys { it == first || it == second }
+            .filterValues { it.phase == RunPhase.QUEUED || it.phase == RunPhase.RUNNING }
+        assertTrue("no chapter of a batch whose driver died is left working or waiting: $left", left.isEmpty())
+        assertEquals(
+            "the chapter it translated keeps what it did, and the batch says it stopped rather than that it is running",
+            listOf(BatchStatus.CANCELLED, BatchStatus.CANCELLED),
+            runner.queue.value!!.items.map { it.status },
         )
     }
 
