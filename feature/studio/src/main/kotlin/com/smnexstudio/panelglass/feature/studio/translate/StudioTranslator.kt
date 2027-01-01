@@ -2780,18 +2780,25 @@ class StudioTranslator @Inject constructor(
      * left to store the line on.
      */
     suspend fun retryUnit(hostPageId: Long, unitId: String): Boolean = one.withLock {
-        val host = repo.getPage(hostPageId) ?: return@withLock false
-        val row = repo.seamRow(hostPageId, unitId) ?: return@withLock false
-        val below = repo.getPage(row.belowPageId) ?: return@withLock false
+        // Every refusal on this path says which one it was, in one line: a press that answers nothing and leaves
+        // nothing in the run's log is a press nobody can explain, and this path had four of those.
+        fun refuse(why: String): Boolean {
+            RunLog.add("seam: the unit $unitId of page $hostPageId was not asked: $why")
+            return false
+        }
+        val host = repo.getPage(hostPageId) ?: return@withLock refuse("its page is gone")
+        val row = repo.seamRow(hostPageId, unitId) ?: return@withLock refuse("no row says it is unfinished")
+        val below = repo.getPage(row.belowPageId) ?: return@withLock refuse("the page below it is gone")
         // A chapter whose engine cannot be resolved has nothing to ask with, and that is not a crash on his press.
-        val cfg = (runCatching { setup(host.chapterId) }.getOrNull() as? Setup.Ready)?.cfg ?: return@withLock false
-        val band = bandBitmap(host, below, row) ?: return@withLock false
+        val cfg = (runCatching { setup(host.chapterId) }.getOrNull() as? Setup.Ready)?.cfg
+            ?: return@withLock refuse("the chapter's engine is not ready")
+        val band = bandBitmap(host, below, row) ?: return@withLock refuse("the band the row describes could not be cut")
         exposure.retried(unitId, host.index)
         try {
             val box = IntRect(row.boxLeft, row.boxTop, row.boxRight, row.boxBottom).clamp(band.width, band.height)
-            if (box.width <= 0 || box.height <= 0) return@withLock false
+            if (box.width <= 0 || box.height <= 0) return@withLock refuse("the row's box is outside the band")
             val line = stages.read(band, box, cfg, RegionKind.ENCLOSED).text.trim().ifBlank { null }
-                ?: return@withLock false
+                ?: return@withLock refuse("the reader found no text in the box")
             // The same ladder the read pass holds a unit's line to, answered from the row: the pass decided whether this
             // crossing sits in a balloon when both pages' balloons were in hand, and a retry has neither of them to ask
             // again. No letters builds nothing anywhere, one to three only inside a balloon, four anywhere.
@@ -2803,7 +2810,8 @@ class StudioTranslator @Inject constructor(
             }
             val region = TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = line, seam = true)
             val out = stages.translate(band, listOf(region), cfg, emptyList(), chapterId = host.chapterId)
-            val target = out.translations.firstOrNull()?.takeIf { it.isNotBlank() } ?: return@withLock false
+            val target = out.translations.firstOrNull()?.takeIf { it.isNotBlank() }
+                ?: return@withLock refuse("the engine answered with no line")
             val pixels = IntArray(band.width * band.height)
             band.getPixels(pixels, 0, band.width, 0, 0, band.width, band.height)
             // The layer a retry saves has to be the layer a pass saves, and the pass is the only place that could ever

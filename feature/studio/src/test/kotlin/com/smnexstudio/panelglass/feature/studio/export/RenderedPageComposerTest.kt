@@ -602,6 +602,9 @@ class RenderedPageComposerTest {
         val (above, below) = pair(w = 600, h = 800)
         val layer = unit(Lang.EN).copy(
             box = listOf(100, 100, 400, 140), bandWidth = 600, bandRows = 200, seamRow = 120,
+            // The lines the reader found, which is what the export letters a unit by: the reference below is the same
+            // line at the same size, so the two are one layout and not two that happen to look alike.
+            lines = listOf(TextLine(IntRect(100, 100, 400, 140), "テスト", fontSizePx = 40f)),
         )
         repo.saveSeam(above, below, layer)
 
@@ -616,8 +619,8 @@ class RenderedPageComposerTest {
                     pageId = above.id, order = 0, kind = RegionKind.FREE,
                     polygon = listOf(Pt(100f, 100f), Pt(400f, 100f), Pt(400f, 140f), Pt(100f, 140f)),
                     sourceText = layer.source, translatedText = layer.target,
-                    // The composer gives the unit the lettering's own height as its source size and the page's floor as
-                    // its minimum; the reference has to be the same line or it compares two different layouts.
+                    // The composer letters the unit by the lines it carries and the page's floor as its minimum; the
+                    // reference has to be the same line at the same size or it compares two different layouts.
                     region = TextRegion(
                         bbox = IntRect(100, 100, 400, 140), kind = RegionKind.FREE, text = layer.source,
                         lines = listOf(TextLine(IntRect(100, 100, 400, 140), layer.source, fontSizePx = 40f)),
