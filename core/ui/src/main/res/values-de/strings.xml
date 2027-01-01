@@ -396,6 +396,8 @@
     <string name="studio_queued">Wartet, bis es an der Reihe ist…</string>
     <string name="studio_translated_count">%1$d/%2$d übersetzt</string>
     <string name="studio_pages_failed">Nicht übersetzte Seiten: %1$d. Tippe auf Fortsetzen, um es erneut zu versuchen.</string>
+    <string name="studio_units_failed">Verbindungen ohne Text: %1$d. Erneut versuchen oder ignorieren.</string>
+    <string name="studio_export_units_unfinished">Eine Verbindung in diesem Kapitel hat noch keinen Text. Versuche es erneut oder ignoriere sie im Kapitel, bevor du exportierst.</string>
     <string name="studio_series_failed">Nicht fertige Seiten: %1$d</string>
     <string name="studio_series_failed_both">%1$s Seiten und %2$s Übergänge offen</string>
     <string name="studio_series_failed_none">Keine offenen Seiten in dieser Reihe</string>

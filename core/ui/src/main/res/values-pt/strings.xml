@@ -396,6 +396,8 @@
     <string name="studio_queued">À espera da sua vez…</string>
     <string name="studio_translated_count">%1$d/%2$d traduzidas</string>
     <string name="studio_pages_failed">Páginas não traduzidas: %1$d. Toque em Continuar para tentar de novo.</string>
+    <string name="studio_units_failed">Junções sem texto: %1$d. Tente novamente ou ignore.</string>
+    <string name="studio_export_units_unfinished">Uma junção deste capítulo ainda não tem texto. Tente novamente ou ignore no capítulo antes de exportar.</string>
     <string name="studio_series_failed">Páginas por terminar: %1$d</string>
     <string name="studio_series_failed_both">%1$s páginas e %2$s junções por terminar</string>
     <string name="studio_series_failed_none">Não há páginas por terminar nesta série</string>

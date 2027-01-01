@@ -464,6 +464,8 @@
     <string name="studio_queued">Waiting its turn…</string>
     <string name="studio_translated_count">%1$d/%2$d translated</string>
     <string name="studio_pages_failed">Pages not translated: %1$d. Tap Continue to try them again.</string>
+    <string name="studio_units_failed">Joins with no line: %1$d. Retry them or ignore them.</string>
+    <string name="studio_export_units_unfinished">A join in this chapter still has no line. Retry it or ignore it on the chapter before exporting.</string>
     <string name="studio_series_failed">Pages that did not finish: %1$d</string>
     <string name="studio_series_failed_both">%1$s pages and %2$s joins unfinished</string>
     <string name="studio_series_failed_none">No pages left unfinished in this series</string>

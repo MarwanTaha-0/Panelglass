@@ -436,6 +436,8 @@
     <string name="studio_queued">مستني دوره…</string>
     <string name="studio_translated_count">تمت ترجمة %1$d/%2$d</string>
     <string name="studio_pages_failed">صفحات لم تُترجم: %1$d. اضغط متابعة لإعادة المحاولة.</string>
+    <string name="studio_units_failed">وصلات من غير سطر: %1$d. أعد المحاولة أو تجاهلها.</string>
+    <string name="studio_export_units_unfinished">في وصل في الفصل ده لسه من غير سطر. أعد المحاولة أو تجاهله من الفصل قبل التصدير.</string>
     <string name="studio_series_failed">صفحات لم تكتمل: %1$d</string>
     <string name="studio_series_failed_both">%1$s صفحة و%2$s وصلة لم تكتمل</string>
     <string name="studio_series_failed_none">مفيش صفحات لم تكتمل في السلسلة</string>

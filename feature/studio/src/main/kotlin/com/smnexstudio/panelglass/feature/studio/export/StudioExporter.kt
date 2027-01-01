@@ -113,6 +113,12 @@ enum class ExportError {
     BATCH_RUNNING,
     /** The phone ran out of memory drawing the page: the same wall on a small phone that a full disk is on a full one. */
     OUT_OF_MEMORY,
+    /**
+     * A join in one of the chapters still has no line: the run could not carry it and nobody has retried or ignored it.
+     * Exporting writes the page with that balloon as the scan left it, and the missing line then has no answer left to
+     * give - the chapter's own card is where both answers are.
+     */
+    UNITS_UNFINISHED,
 }
 
 /**
@@ -373,6 +379,16 @@ class StudioExporter @Inject constructor(
                 _run.value = ExportRun(
                     mangaId, chapterIds, ExportPhase.FAILED, format, quality, content,
                     error = ExportError.BATCH_RUNNING, startedAt = now(), finishedAt = now(),
+                )
+                return
+            }
+            // A chapter whose joins did not all carry a line is not finished, whatever its pages say: exporting it
+            // writes a page with the scan's own balloon still empty, and the line that should have filled it is gone
+            // with the run. Refused before a file is written, and the chapter's card is where both answers are.
+            if (chapterIds.any { repo.unfinishedSeams(it) > 0 }) {
+                _run.value = ExportRun(
+                    mangaId, chapterIds, ExportPhase.FAILED, format, quality, content,
+                    error = ExportError.UNITS_UNFINISHED, startedAt = now(), finishedAt = now(),
                 )
                 return
             }

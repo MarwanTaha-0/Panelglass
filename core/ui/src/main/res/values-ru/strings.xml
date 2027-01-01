@@ -410,6 +410,8 @@
     <string name="studio_queued">Ждёт своей очереди…</string>
     <string name="studio_translated_count">Переведено %1$d/%2$d</string>
     <string name="studio_pages_failed">Непереведённых страниц: %1$d. Нажмите «Продолжить», чтобы попробовать снова.</string>
+    <string name="studio_units_failed">Стыки без текста: %1$d. Повторите или пропустите.</string>
+    <string name="studio_export_units_unfinished">На одном стыке в этой главе ещё нет текста. Повторите или пропустите его в главе перед экспортом.</string>
     <string name="studio_series_failed">Незавершённые страницы: %1$d</string>
     <string name="studio_series_failed_both">страниц %1$s, стыков %2$s не завершено</string>
     <string name="studio_series_failed_none">В этой серии нет незавершённых страниц</string>

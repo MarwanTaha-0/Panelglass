@@ -389,6 +389,8 @@
     <string name="studio_queued">Menunggu gilirannya…</string>
     <string name="studio_translated_count">%1$d/%2$d diterjemahkan</string>
     <string name="studio_pages_failed">Halaman yang belum diterjemahkan: %1$d. Ketuk Lanjutkan untuk mencoba lagi.</string>
+    <string name="studio_units_failed">Sambungan tanpa teks: %1$d. Coba lagi atau abaikan.</string>
+    <string name="studio_export_units_unfinished">Ada sambungan di bab ini yang belum punya teks. Coba lagi atau abaikan di bab sebelum mengekspor.</string>
     <string name="studio_series_failed">Halaman belum selesai: %1$d</string>
     <string name="studio_series_failed_both">%1$s halaman dan %2$s sambungan belum selesai</string>
     <string name="studio_series_failed_none">Tidak ada halaman yang belum selesai di seri ini</string>

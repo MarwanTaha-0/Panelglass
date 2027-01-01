@@ -389,6 +389,8 @@
     <string name="studio_queued">차례를 기다리는 중…</string>
     <string name="studio_translated_count">%1$d/%2$d 번역됨</string>
     <string name="studio_pages_failed">번역되지 않은 페이지: %1$d. 계속을 누르면 다시 시도합니다.</string>
+    <string name="studio_units_failed">이음새에 대사가 없습니다: %1$d. 다시 시도하거나 무시하세요.</string>
+    <string name="studio_export_units_unfinished">이 장의 이음새에 아직 대사가 없습니다. 내보내기 전에 장에서 다시 시도하거나 무시하세요.</string>
     <string name="studio_series_failed">완료되지 않은 페이지: %1$d</string>
     <string name="studio_series_failed_both">미완료 페이지 %1$s개, 이음새 %2$s개</string>
     <string name="studio_series_failed_none">이 시리즈에 완료되지 않은 페이지가 없습니다</string>

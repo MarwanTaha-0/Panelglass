@@ -924,6 +924,9 @@ private fun ColumnScope.Finished(vm: ExportViewModel, run: ExportRun, onDone: ()
                         // An export refused because a batch is working through these chapters: this sentence names the
                         // batch, the way past it (let it finish or stop it) and the export that comes after.
                         ExportError.BATCH_RUNNING -> stringResource(UiR.string.studio_export_batch_running)
+                        // Refused because a join in the chapter has no line yet: it says which answer is missing and
+                        // where it is given, so the refusal is a step rather than a wall.
+                        ExportError.UNITS_UNFINISHED -> stringResource(UiR.string.studio_export_units_unfinished)
                         ExportError.OUT_OF_MEMORY -> stringResource(UiR.string.reason_out_of_memory)
                         else -> stringResource(UiR.string.studio_export_error_write)
                     },

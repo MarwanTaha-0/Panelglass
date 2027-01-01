@@ -389,6 +389,8 @@
     <string name="studio_queued">กำลังรอคิว…</string>
     <string name="studio_translated_count">แปลแล้ว %1$d/%2$d</string>
     <string name="studio_pages_failed">หน้าที่ยังไม่ได้แปล: %1$d แตะ ทำต่อ เพื่อลองอีกครั้ง</string>
+    <string name="studio_units_failed">รอยต่อที่ยังไม่มีข้อความ: %1$d ลองใหม่หรือข้ามไป</string>
+    <string name="studio_export_units_unfinished">มีรอยต่อในบทนี้ที่ยังไม่มีข้อความ ลองใหม่หรือข้ามไปในหน้านี้ก่อนส่งออก</string>
     <string name="studio_series_failed">หน้าที่ไม่เสร็จ: %1$d</string>
     <string name="studio_series_failed_both">หน้า %1$s และรอยต่อ %2$s ที่ยังไม่เสร็จ</string>
     <string name="studio_series_failed_none">ไม่มีหน้าที่ค้างในซีรีส์นี้</string>

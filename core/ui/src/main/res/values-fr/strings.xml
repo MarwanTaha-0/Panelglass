@@ -396,6 +396,8 @@
     <string name="studio_queued">En attente de son tour…</string>
     <string name="studio_translated_count">%1$d/%2$d traduites</string>
     <string name="studio_pages_failed">Pages non traduites : %1$d. Touchez Continuer pour réessayer.</string>
+    <string name="studio_units_failed">Jonctions sans texte : %1$d. Réessayez ou ignorez-les.</string>
+    <string name="studio_export_units_unfinished">Une jonction de ce chapitre n’a pas encore de texte. Réessayez ou ignorez-la dans le chapitre avant d’exporter.</string>
     <string name="studio_series_failed">Pages inachevées : %1$d</string>
     <string name="studio_series_failed_both">%1$s pages et %2$s jointures inachevées</string>
     <string name="studio_series_failed_none">Aucune page inachevée dans cette série</string>

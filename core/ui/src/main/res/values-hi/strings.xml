@@ -396,6 +396,8 @@
     <string name="studio_queued">अपनी बारी का इंतज़ार…</string>
     <string name="studio_translated_count">%1$d/%2$d अनुवादित</string>
     <string name="studio_pages_failed">जिन पेजों का अनुवाद नहीं हुआ: %1$d। फिर से कोशिश करने के लिए जारी रखें दबाएँ।</string>
+    <string name="studio_units_failed">बिना पाठ वाले जोड़: %1$d. उन्हें फिर से आज़माएँ या अनदेखा करें।</string>
+    <string name="studio_export_units_unfinished">इस अध्याय में एक जोड़ का पाठ अभी नहीं है। निर्यात से पहले अध्याय में उसे फिर से आज़माएँ या अनदेखा करें।</string>
     <string name="studio_series_failed">अधूरे पेज: %1$d</string>
     <string name="studio_series_failed_both">%1$s पेज और %2$s जोड़ अधूरे</string>
     <string name="studio_series_failed_none">इस सीरीज़ में कोई अधूरा पेज नहीं</string>

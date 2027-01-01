@@ -93,6 +93,17 @@ internal fun TranslationCard(
     ignoredPages: Set<Long> = emptySet(),
     /** Accepts failed pages as they are; the chapter is then run once more and written with them left alone. */
     onIgnore: (Set<Long>) -> Unit = {},
+    /**
+     * The chapter's units that have no line and that he has not answered: the joins the run could not carry.
+     *
+     * A unit is not a page, and a chapter of pages that all translated can still be missing the line across a join - so
+     * the card says it, in the same words and with the same two answers a failed page gets.
+     */
+    unfinishedUnits: Int = 0,
+    /** Asks every one of those units again, one call each, exactly as a press on its row does. */
+    onRetryUnits: () -> Unit = {},
+    /** Accepts them as they are: the export draws nothing across those joins and the chapter is not held by them. */
+    onIgnoreUnits: () -> Unit = {},
     userPaused: Boolean = false,
     onPause: () -> Unit = {},
     onResume: () -> Unit = {},
@@ -199,9 +210,19 @@ internal fun TranslationCard(
                                 )
                             run?.phase == RunPhase.CANCELLED ->
                                 Text(stringResource(UiR.string.studio_cancelled), style = MaterialTheme.typography.bodyMedium, color = Tokens.InkSoft, modifier = Modifier.padding(top = 6.dp))
-                            run?.phase == RunPhase.DONE && translated == pages.size ->
+                            // A chapter whose pages all translated and whose joins did not is not a finished chapter: the
+                            // line across a join is part of the page's own reading, and saying "done" over it hid a unit
+                            // nothing had carried.
+                            run?.phase == RunPhase.DONE && translated == pages.size && unfinishedUnits == 0 ->
                                 Text(stringResource(UiR.string.studio_translation_done), style = MaterialTheme.typography.bodyMedium, color = Tokens.Ink, modifier = Modifier.padding(top = 6.dp))
                         }
+                        // The joins the run could not carry, in the words and the colour a failed page gets. Said whether
+                        // or not the run is over: a unit the pass refused is not something the next page will fix.
+                        if (unfinishedUnits > 0 && run?.active != true) Text(
+                            numberedString(UiR.string.studio_units_failed, unfinishedUnits),
+                            style = MaterialTheme.typography.bodyMedium, color = Tokens.ErrorText,
+                            modifier = Modifier.padding(top = 6.dp),
+                        )
                         Spacer(Modifier.height(10.dp))
                         // Nothing is offered until the batch answer is in: not the pill, and not the actions beside it
                         // either - a row that changes under his finger is worse than a row that waits one frame.
@@ -209,6 +230,14 @@ internal fun TranslationCard(
                             // One bad page he can accept on its own; several, in one action that accepts the rest. Both
                             // are offered only once the run is over: during a run a page that has not been reached yet
                             // is not a page that failed, and accepting it would be accepting nothing.
+                            // The units first: a page can be retried from the grid, and a join has no page of its own to
+                            // press. Both answers are the ones its row carries.
+                            if (unfinishedUnits > 0 && run?.active != true) {
+                                TextAction(stringResource(UiR.string.action_retry), Tokens.InkSoft) { onRetryUnits() }
+                                Spacer(Modifier.width(8.dp))
+                                TextAction(stringResource(UiR.string.studio_page_ignore), Tokens.InkSoft) { onIgnoreUnits() }
+                                Spacer(Modifier.width(8.dp))
+                            }
                             if (failedPages.isNotEmpty() && run?.active != true) {
                                 TextAction(
                                     stringResource(

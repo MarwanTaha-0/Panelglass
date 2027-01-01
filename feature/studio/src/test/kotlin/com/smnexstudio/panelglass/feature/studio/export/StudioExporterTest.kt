@@ -18,6 +18,7 @@ import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ComicInfo
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.Manga
+import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.model.StudioPage
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.feature.studio.StorageSpace
@@ -150,6 +151,57 @@ class StudioExporterTest {
         assertEquals(ExportPhase.FAILED, run.phase)
         assertEquals(ExportError.BATCH_RUNNING, run.error)
         assertFalse("nothing was written into the destination", File(downloads, "Stardust").exists())
+    }
+
+    /**
+     * A chapter whose join has no line is refused, not exported with the scan's own balloon still empty.
+     *
+     * The run could not carry the unit and nobody answered it: exporting writes the page as the scan left it, and the
+     * line that should have filled that balloon is gone with the run. The refusal names the chapter's card, where both
+     * answers are - retry the join, or accept it as it is.
+     */
+    @Test fun aChapterWhoseJoinHasNoLineIsRefusedRatherThanExportedWithItEmpty() = runBlocking<Unit> {
+        val (m, ch) = manga(2)
+        val two = repo.pages(ch).first()
+        db.seams().insert(
+            SeamRow(
+                unitId = "unit-1", hostPageId = two[0].id, belowPageId = two[1].id,
+                boxLeft = 0, boxTop = 0, boxRight = 10, boxBottom = 10,
+                bandWidth = 10, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+                failed = "no line across the join",
+            ),
+        )
+        val e = exporter()
+
+        e.start(m, listOf(ch), null, ExportFormat.IMAGES, PageQuality.PNG)
+
+        val run = e.run.value!!
+        assertEquals(ExportPhase.FAILED, run.phase)
+        assertEquals(ExportError.UNITS_UNFINISHED, run.error)
+        assertFalse("nothing was written into the destination", File(downloads, "Stardust").exists())
+    }
+
+    /** The same chapter once he has accepted the join: nothing is missing from it any more, so it exports. */
+    @Test fun aChapterWhoseJoinHeAcceptedIsExported() = runBlocking<Unit> {
+        val (m, ch) = manga(2)
+        val two = repo.pages(ch).first()
+        val id = db.seams().insert(
+            SeamRow(
+                unitId = "unit-1", hostPageId = two[0].id, belowPageId = two[1].id,
+                boxLeft = 0, boxTop = 0, boxRight = 10, boxBottom = 10,
+                bandWidth = 10, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+                failed = "no line across the join",
+            ),
+        )
+        repo.acceptSeam(id)
+        val e = exporter()
+
+        e.start(m, listOf(ch), null, ExportFormat.IMAGES, PageQuality.PNG)
+        withTimeout(20_000) { e.run.first { it?.active == false } }
+
+        val run = e.run.value!!
+        assertEquals(ExportPhase.DONE, run.phase)
+        assertTrue("the chapter was written", File(downloads, "Stardust").exists())
     }
 
     /** A chapter the batch has already finished is exported as any other: nothing of the batch writes it any more. */

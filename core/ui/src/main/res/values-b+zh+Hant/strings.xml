@@ -389,6 +389,8 @@
     <string name="studio_queued">正在排隊等待…</string>
     <string name="studio_translated_count">已翻譯 %1$d/%2$d</string>
     <string name="studio_pages_failed">未翻譯的頁面：%1$d。點「繼續」重試。</string>
+    <string name="studio_units_failed">接縫處缺少台詞：%1$d。請重試或忽略。</string>
+    <string name="studio_export_units_unfinished">本章有一處接縫還沒有台詞。請先在章節裡重試或忽略它，再匯出。</string>
     <string name="studio_series_failed">未完成的頁面：%1$d</string>
     <string name="studio_series_failed_both">%1$s 頁和 %2$s 處接縫未完成</string>
     <string name="studio_series_failed_none">本系列沒有未完成的頁面</string>

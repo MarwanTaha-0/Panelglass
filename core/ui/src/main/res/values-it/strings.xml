@@ -396,6 +396,8 @@
     <string name="studio_queued">In attesa del suo turno…</string>
     <string name="studio_translated_count">%1$d/%2$d tradotte</string>
     <string name="studio_pages_failed">Pagine non tradotte: %1$d. Tocca Continua per riprovare.</string>
+    <string name="studio_units_failed">Giunzioni senza testo: %1$d. Riprovale o ignorale.</string>
+    <string name="studio_export_units_unfinished">Una giunzione di questo capitolo non ha ancora testo. Riprovala o ignorala nel capitolo prima di esportare.</string>
     <string name="studio_series_failed">Pagine non finite: %1$d</string>
     <string name="studio_series_failed_both">%1$s pagine e %2$s giunzioni non finite</string>
     <string name="studio_series_failed_none">Nessuna pagina non finita in questa serie</string>

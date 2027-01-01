@@ -199,6 +199,37 @@ class ChapterViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Every unit still without a line, from the card's one action: the same call [retryUnit] makes for a single row, one
+     * after another, and then one run if that was the last thing the chapter was waiting on.
+     *
+     * One coroutine rather than one per unit: [retryUnit] starts a run of its own the moment the chapter is clear, and
+     * twenty of those would be twenty runs over the same chapter.
+     */
+    fun retryUnits(units: List<SeamRow>) {
+        if (units.isEmpty()) return
+        viewModelScope.launch {
+            var carried = false
+            units.forEach { unit -> if (translator.retryUnit(unit.hostPageId, unit.unitId)) carried = true }
+            if (carried && needsRunAfterIgnore(translator.runs.value[chapterId]?.active == true) &&
+                repo.chapterIsClear(chapterId)
+            ) {
+                runner.retry(listOf(chapterId), now = true)
+            }
+        }
+    }
+
+    /** Accepts them all as they are: [acceptUnit]'s answer for every row that still has no line. */
+    fun acceptUnits(units: List<SeamRow>) {
+        if (units.isEmpty()) return
+        viewModelScope.launch {
+            units.forEach { repo.acceptSeam(it.id) }
+            if (needsRunAfterIgnore(translator.runs.value[chapterId]?.active == true) && repo.chapterIsClear(chapterId)) {
+                runner.retry(listOf(chapterId), now = true)
+            }
+        }
+    }
+
     val selected = MutableStateFlow<Set<Long>?>(null)
     /** Chapters of the same manga the selection can move to. */
     val otherChapters = MutableStateFlow<List<Chapter>>(emptyList())
@@ -503,9 +534,15 @@ fun ChapterScreen(
         val translation: @Composable () -> Unit = {
             manga?.let { m ->
                 Column {
+                    // The joins the run could not carry, in reading order: the card counts them and the two actions
+                    // beside its pages' own act on every one of them.
+                    val unfinishedUnits = seams.filter { it.failed != null && !it.accepted && !it.ignored }
                     TranslationCard(
                         engine = engine, src = m.srcLang, tgt = c.language ?: m.tgtLang, pages = pages, run = run,
                         batch = batch,
+                        unfinishedUnits = unfinishedUnits.size,
+                        onRetryUnits = { vm.retryUnits(unfinishedUnits) },
+                        onIgnoreUnits = { vm.acceptUnits(unfinishedUnits) },
                         onTranslate = translate, onContinue = translateRemaining, onTranslateAgain = { confirmAgain = true }, onCancel = vm::cancel,
                         continueTheBatch = stoppedBatch, onContinueBatch = vm::resumeStoppedBatch,
                         ignoredPages = ignoredPages, onIgnore = vm::ignorePages,

@@ -389,6 +389,8 @@
     <string name="studio_queued">Đang chờ lượt…</string>
     <string name="studio_translated_count">Đã dịch %1$d/%2$d</string>
     <string name="studio_pages_failed">Số trang chưa dịch: %1$d. Chạm Tiếp tục để thử lại.</string>
+    <string name="studio_units_failed">Mối nối chưa có lời: %1$d. Thử lại hoặc bỏ qua.</string>
+    <string name="studio_export_units_unfinished">Một mối nối trong chương này vẫn chưa có lời. Hãy thử lại hoặc bỏ qua trong chương trước khi xuất.</string>
     <string name="studio_series_failed">Trang chưa hoàn tất: %1$d</string>
     <string name="studio_series_failed_both">%1$s trang và %2$s mối nối chưa xong</string>
     <string name="studio_series_failed_none">Không còn trang chưa hoàn tất trong bộ truyện này</string>
