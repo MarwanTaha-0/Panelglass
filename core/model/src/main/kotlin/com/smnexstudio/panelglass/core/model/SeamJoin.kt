@@ -1,6 +1,4 @@
-package com.smnexstudio.panelglass.core.ocr.seam
-
-import com.smnexstudio.panelglass.core.model.IntRect
+package com.smnexstudio.panelglass.core.model
 
 /**
  * Whether a stored unit's box and the box the plan would build for a hit are the same join.

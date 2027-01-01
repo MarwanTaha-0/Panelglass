@@ -4,6 +4,7 @@ import androidx.room.withTransaction
 import com.smnexstudio.panelglass.core.model.IntRect
 import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.SeamRow
+import com.smnexstudio.panelglass.core.model.sameJoin
 import com.smnexstudio.panelglass.core.model.StageRules
 import com.smnexstudio.panelglass.core.model.StudioStage
 import com.smnexstudio.panelglass.core.data.db.ChapterProgress
@@ -183,7 +184,9 @@ class StudioRepository @Inject constructor(
             .takeIf { files.file(it).isFile }
         layers.write(hostPage.file, layer.copy(cleanFile = hostClean ?: layer.cleanFile))
         layers.write(belowPage.file, layer.copy(role = SeamLayerRole.BELOW, cleanFile = belowClean))
-        val existing = seamDao.unit(hostPage.id, layer.id)
+        val box = IntRect(layer.box.getOrElse(0) { 0 }, layer.box.getOrElse(1) { 0 }, layer.box.getOrElse(2) { 0 }, layer.box.getOrElse(3) { 0 })
+        // By id first, then by the join: a box that moved is the same join under another id, and his answer on it is his.
+        val existing = seamDao.unit(hostPage.id, layer.id) ?: seamRowForJoin(hostPage.id, belowPage.id, box)
         val row = SeamRow(
             id = existing?.id ?: 0,
             unitId = layer.id,
@@ -218,7 +221,8 @@ class StudioRepository @Inject constructor(
         held: Boolean = true,
         now: Long = System.currentTimeMillis(),
     ) {
-        val existing = seamDao.unit(hostPage.id, unitId)
+        // The same join under another box is the same row: by id first, then by overlap.
+        val existing = seamDao.unit(hostPage.id, unitId) ?: seamRowForJoin(hostPage.id, belowPage.id, box)
         if (existing == null) {
             seamDao.insert(
                 SeamRow(
@@ -233,6 +237,11 @@ class StudioRepository @Inject constructor(
         } else {
             seamDao.update(
                 existing.copy(
+                    // The row follows the box this run read: the id and the four edges are the join's current place, so
+                    // the next run's overlap finds it here rather than at where it used to be.
+                    unitId = unitId,
+                    boxLeft = box.left, boxTop = box.top, boxRight = box.right, boxBottom = box.bottom,
+                    bandWidth = bandWidth, bandRows = bandRows, seamRow = seamRow, abovePageHeight = abovePageHeight,
                     failed = reason, attempts = attempts ?: (existing.attempts + 1), accepted = false, held = held,
                     sourceText = sourceText, at = now,
                 ),
@@ -258,6 +267,20 @@ class StudioRepository @Inject constructor(
 
     /** One unit's row, as the page that hosts it and its own id name it. */
     suspend fun seamRow(hostPageId: Long, unitId: String): SeamRow? = seamDao.unit(hostPageId, unitId)
+
+    /**
+     * The row for the join [box] between these two pages, whatever box it was filed under.
+     *
+     * A unit's id carries its box, and a re-read moves that box by a few pixels, so the same join is two different ids
+     * on two runs. Saving or failing a unit by id alone then wrote a second row for one join - the old one kept its
+     * failure (or its answer) and the new one said the opposite, so the chapter counted a join with no line that had
+     * one, and the export refused it. Matched by overlap, the same rule the reader's own lookups use.
+     */
+    private suspend fun seamRowForJoin(hostPageId: Long, belowPageId: Long, box: IntRect): SeamRow? =
+        seamDao.forPages(listOf(hostPageId)).firstOrNull { row ->
+            row.belowPageId == belowPageId &&
+                sameJoin(IntRect(row.boxLeft, row.boxTop, row.boxRight, row.boxBottom), box)
+        }
 
     /** The units that touch one page, as rows: what the export checks a layer file found beside the page against. */
     suspend fun seamRows(pageId: Long): List<SeamRow> = seamDao.forPages(listOf(pageId))

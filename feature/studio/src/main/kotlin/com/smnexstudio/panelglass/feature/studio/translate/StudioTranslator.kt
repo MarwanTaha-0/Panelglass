@@ -20,7 +20,7 @@ import com.smnexstudio.panelglass.core.ocr.seam.fillColourInArgb
 import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
 import com.smnexstudio.panelglass.core.ocr.seam.planChapterSeams
 import com.smnexstudio.panelglass.core.ocr.seam.unitGeometryOf
-import com.smnexstudio.panelglass.core.ocr.seam.sameJoin
+import com.smnexstudio.panelglass.core.model.sameJoin
 import com.smnexstudio.panelglass.core.ocr.seam.withSeamPair
 import com.smnexstudio.panelglass.core.pipeline.DetectorSeamTextSource
 import com.smnexstudio.panelglass.core.pipeline.SeamScanStage
