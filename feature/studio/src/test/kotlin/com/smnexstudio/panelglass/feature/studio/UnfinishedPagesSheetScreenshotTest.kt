@@ -270,7 +270,9 @@ class UnfinishedPagesSheetScreenshotTest {
         )
         compose.waitForIdle()
 
-        compose.onNodeWithText(text(UiR.string.studio_seam_between, "1", "2")).performClick()
+        // The label itself, not the row's merged node: the row also holds the two words that answer one unit, and a
+        // press at the row's centre lands on them. The label is the part of the row that only ticks it.
+        compose.onNodeWithText(text(UiR.string.studio_seam_between, "1", "2"), useUnmergedTree = true).performClick()
 
         compose.runOnIdle { assertEquals("the join row did not tick", joinKey, toggled) }
     }
