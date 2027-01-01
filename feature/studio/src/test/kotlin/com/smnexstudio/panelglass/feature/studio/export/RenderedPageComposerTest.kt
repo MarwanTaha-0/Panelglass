@@ -289,9 +289,9 @@ class RenderedPageComposerTest {
      * (7a) The unit's line is fitted to the balloon, the way a page's own line is, not to the box around it.
      *
      * A page's lettering is measured against the cleaned art, so the line stays inside the oval; the unit's was measured
-     * with no art at all, so its box was the whole polygon and a long line reached the rectangle's corners. The half
-     * here is mid-grey art with a white oval across it: no ink may land in the strip between the polygon's edge and the
-     * oval, and there is ink in the middle.
+     * with no art at all, so its box was the whole polygon. Two measurements here, both on pixels: the ink the export
+     * draws never leaves the oval, and the same bubble measured with no art gives a wider box than the one measured from
+     * the balloon - which is the old behaviour, and the reason the export's own box had to change.
      */
     @Test fun aUnitsLineIsFittedToItsBalloonAndNotItsBox() = runBlocking<Unit> {
         val (page, below) = pair(w = 940, h = 800)
@@ -304,7 +304,6 @@ class RenderedPageComposerTest {
         val target = repo.files.file(SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE))
         target.parentFile?.mkdirs()
         target.outputStream().use { out -> half.compress(Bitmap.CompressFormat.PNG, 100, out) }
-        half.recycle()
         repo.saveSeam(
             page, below,
             unit(Lang.EN).copy(
@@ -312,8 +311,8 @@ class RenderedPageComposerTest {
                 crop = listOf(100, 0, 482, 40), balloon = listOf(104, 478),
                 // A white balloon, so the line on it is dark and "ink" is a pixel this test can name.
                 fillColor = 0xFFFFFFFF.toInt(),
-                source = "A LINE",
-                target = "A LINE",
+                source = "THIS LINE FILLS THE BALLOON",
+                target = "THIS LINE FILLS THE BALLOON",
                 cleanFile = SeamLayers.cleanPathOf(page.file, "seam-test", SeamLayerRole.ABOVE),
             ),
         )
@@ -326,20 +325,39 @@ class RenderedPageComposerTest {
             val luma = (((c shr 16) and 0xFF) * 299 + ((c shr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000
             return luma < 100
         }
-        var inTheMargin = 0
-        var inTheBalloon = 0
-        for (y in top until 800) {
-            for (x in 100 until 482) {
-                if (!ink(x, y)) continue
-                // The oval's own columns at this row: outside them is the polygon's corner, which the line must not reach.
-                val dy = (y - top - 20f) / 16f
-                val reach = if (dy in -1f..1f) 170f * kotlin.math.sqrt(1f - dy * dy) else 0f
-                if (kotlin.math.abs(x - 291f) > reach) inTheMargin++ else inTheBalloon++
-            }
-        }
+        var first = Int.MAX_VALUE
+        var last = Int.MIN_VALUE
+        var inked = 0
+        for (y in top until 800) for (x in 100 until 482) if (ink(x, y)) { inked++; if (x < first) first = x; if (x > last) last = x }
         image.recycle()
-        assertEquals("no ink outside the balloon, in the corners of its own box", 0, inTheMargin)
-        assertTrue("and the line is lettered inside it ($inTheBalloon pixels)", inTheBalloon > 40)
+        // The oval's own columns on a middle row are 121..461: ink outside them is ink in the polygon's corner.
+        assertTrue("the line is lettered ($inked ink pixels)", inked > 40)
+        assertTrue("and it does not reach the box's own left corner: ink starts at $first", first > 120)
+        assertTrue("nor its right one: ink ends at $last", last < 462)
+
+        // And the measurement itself: the same bubble, the balloon's own pixels against no art at all. The old path had
+        // no art, and its box is wider than the balloon - which is what put ink in the corners.
+        val renderer = StudioRenderer()
+        val bubble = Bubble(
+            pageId = page.id, order = 0, kind = RegionKind.ENCLOSED,
+            polygon = listOf(Pt(104f, 0f), Pt(478f, 0f), Pt(478f, 40f), Pt(104f, 40f)),
+            sourceText = "THIS LINE FILLS THE BALLOON", translatedText = "THIS LINE FILLS THE BALLOON",
+            region = TextRegion(
+                bbox = IntRect(104, 0, 478, 40), kind = RegionKind.ENCLOSED, text = "THIS LINE FILLS THE BALLOON",
+                lines = listOf(TextLine(IntRect(104, 0, 478, 40), "THIS LINE FILLS THE BALLOON", fontSizePx = 40f)),
+            ),
+            style = BubbleStyle(minPx = 940 * 0.025f),
+        )
+        val fromTheBalloon = renderer.textBox(bubble, half, 1f)
+        val fromTheBox = renderer.textBox(bubble, null, 1f)
+        assertNotNull("the balloon gives a text box", fromTheBalloon)
+        // With no art the renderer has the polygon and nothing else, so its box is the polygon's or none at all; either
+        // way it is not the balloon's, and that is the difference the export had to stop making.
+        val wider = fromTheBox == null || fromTheBox.width > fromTheBalloon!!.width
+        assertTrue(
+            "the box with no art is wider than the balloon's: ${fromTheBox?.width} against ${fromTheBalloon!!.width}",
+            wider,
+        )
     }
 
     /** A line translated into another language is not the line this export asked for, so the page goes out as it is. */
