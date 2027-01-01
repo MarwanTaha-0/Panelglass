@@ -5,6 +5,27 @@ versions follow [Semantic Versioning](https://semver.org/). A pull request adds 
 release time a maintainer renames that heading to the version and date (see CONTRIBUTING › Releases). The release
 workflow publishes the version's section as the GitHub Release notes.
 
+## [0.10.1] - 2027-01-01
+
+### Added
+
+- **A join is cleaned as one balloon, on the cleaned pixels** (Studio › a chapter, the export): a unit that sits across a join was cleaned as two slices, so the ink the cleaner took off one page was still there on the other, and the halves met at a seam that did not line up. The unit's canvas is cut once per run, the page's own cleaner fills the balloon across the join, and the canvas is written as two halves, one per page. The export draws each half at the column the band was cut at, so the two halves meet where the balloon is and the line is lettered once across both.
+- **One geometry for the band and the unit's box** (Studio › a chapter): the band a join is read on and the box the unit is cropped to come from one function now, so the crop is read at the column the band was actually cut at. On a 940/800 pair a wider page's half used to be read seventy columns off, and the picture the unit showed was the wrong strip of the page.
+- **A join you do not want, and the answer you can take back** (Studio › a chapter, Studio › a unit): Ignore is offered on every unit, not only on one that failed, because a line you do not want is not a failure. The answer is stored on the unit's row: it survives a restart, a later run that finds a line on the join does not clear it, the run neither plans nor draws an ignored unit, and an ignored unit stops holding its chapter open. Restore is on the unit's own screen and takes the answer back.
+- **The unfinished list answers pages and joins in one press** (Studio › a series): a unit is ticked like a page. "Retry the ticked" asks each ticked unit on its own and retries the ticked pages, "ignore the ticked" answers both kinds, and either press starts one run per chapter after every answer has landed - a press that answered a page in one chapter and a join in another used to start two runs, and the second stopped the batch the first had just started. Select-all covers both kinds and clears both, and "retry the ticked pages and accept the rest" is dead while a join is ticked, because it would accept a join you never answered.
+- **The unit's own screen opens on the pair you pressed** (Studio › a unit): the screen looked the unit up by its id alone, so a row a re-read had pruned opened on "the unit is not there". The two pages travel with the id now, the screen draws the row the list had, and a unit that changed under it says so - the pair you pressed and the sentence that the pages were read again, with no line - instead of a screen that says the unit never existed. The screen also shows the export's own picture of the unit, composed by the same path the export writes.
+- **The run says starting, or waiting its turn** (the run's notification, Studio): the line under the run's title read "waiting for another chapter to finish" in two places where nothing was waiting for another chapter - a run that had not begun, and a chapter waiting its turn in a batch. Both have their own words now, in every language the app speaks.
+
+### Changed
+
+- **A line in another language keeps its own direction** (Studio › a unit): an English line in an Arabic screen put its closing question mark at the front of it, because the paragraph took the screen's direction and the punctuation is a neutral character that follows it. The two lines on that screen are the pages' words, so they take the direction of what they say.
+### Fixed
+
+- **A unit that lost its join is forgotten alone** (Studio › a chapter): forgetting was done by page, so a unit that kept its join went with the one beside it that did not. Units are named one by one now, and only a unit whose two pages no longer meet is removed.
+- **An ignored join is matched to the join you pressed, not to the pixel** (Studio › a chapter): an ordinary re-read moves a box a few pixels, and matching the stored answer to the hit to the pixel lost your answer the first time the reader saw the page slightly differently. The two boxes have to be mostly the same box, which is the same join and not the one beside it.
+- **A bubble at the page's edge loses its last line too** (Studio › the export): the cleaner read the pixels that touch the crop's border as the art outside the balloon, and at the bottom of a page that border is the page's own edge - so a letter touching the last row was kept out of the balloon and never filled, which left a sliver of the original line under the translation. A border that is the page's own edge is not a border now, and the balloon's inside runs to the edge there.
+- **A join whose crop came back unreadable is not a failed page** (Studio › a chapter): a unit whose halves gathered but whose canvas held nothing legible is a unit that came back with nothing, not a page to answer - the chapter finishes and is written, and the unit says it came back with nothing rather than as work still owed.
+
 ## [0.10.0] - 2026-12-31
 
 ### Added
