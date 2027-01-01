@@ -230,9 +230,11 @@ internal fun UnfinishedPagesSheetBody(
             // The third answer: the pages he ticked tried again and the rest of their chapters accepted, which is the
             // one press that leaves those chapters finished and writable.
             Spacer(Modifier.height(8.dp))
+            // Pages only: it retries the ticked pages and accepts the rest of their chapters, so a ticked unit would be
+            // an answer it never asked for. With a unit ticked it is dead, like it is with nothing ticked.
             OutlinePill(
-                stringResource(UiR.string.studio_unfinished_retry_and_ignore_rest), picked.isNotEmpty(),
-                onRetryAndIgnoreRest,
+                stringResource(UiR.string.studio_unfinished_retry_and_ignore_rest),
+                picked.isNotEmpty() && pickedUnits.isEmpty(), onRetryAndIgnoreRest,
             )
         }
         Spacer(Modifier.height(6.dp))

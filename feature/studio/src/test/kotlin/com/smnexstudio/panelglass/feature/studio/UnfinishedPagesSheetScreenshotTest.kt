@@ -260,6 +260,22 @@ class UnfinishedPagesSheetScreenshotTest {
         compose.runOnIdle { assertEquals("the bulk ignore was not asked for once", 1, ignored) }
     }
 
+    /**
+     * The pages-only answer is dead as soon as a unit is ticked.
+     *
+     * "Retry the ticked pages and accept the rest of their chapters" is about pages: with a unit ticked, pressing it
+     * would accept a unit he never answered.
+     */
+    @Test
+    fun thePagesOnlyAnswerIsDeadWhenAUnitIsTicked() {
+        body(picked = setOf(101L), pickedUnits = setOf(joinKey), failed = onePageAndOneJoin())
+        compose.waitForIdle()
+
+        compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_selected)).assertIsEnabled()
+        compose.onNodeWithText(text(UiR.string.studio_unfinished_ignore_selected)).assertIsEnabled()
+        compose.onNodeWithText(text(UiR.string.studio_unfinished_retry_and_ignore_rest)).assertIsNotEnabled()
+    }
+
     /** The row itself ticks the join, and it asks with the pair the row is stored by. */
     @Test
     fun theJoinRowTicksWhenItIsPressed() {

@@ -208,11 +208,18 @@ class MangaViewModel @Inject constructor(
     /** One unit accepted as it is, from the list. */
     fun acceptUnit(seam: UnfinishedSeam) = viewModelScope.launch { failures.acceptUnit(seam) }
 
-    /** The units he ticked, tried again in one press: one solo call each, one after another. */
-    fun retryUnits(units: List<UnfinishedSeam>) = viewModelScope.launch { failures.retryUnits(units) }
+    /**
+     * The sheet's one press for "try again": the ticked units asked one at a time, then the ticked pages' run started.
+     *
+     * One call, not two launches: the two answers belong to one press and have an order, and a batch started before the
+     * unit calls would run beside them.
+     */
+    fun retrySelected(pages: Set<Long>, units: List<UnfinishedSeam>) =
+        viewModelScope.launch { failures.retryAll(seriesFailures.value, units, pages) }
 
-    /** The units he ticked, answered in one press: not wanted, so they leave the list and the run does not build them. */
-    fun ignoreUnits(units: List<UnfinishedSeam>) = viewModelScope.launch { failures.ignoreUnits(units) }
+    /** The sheet's one press for "not wanted": the ticked pages accepted and the ticked units answered, then one run. */
+    fun ignoreSelected(pages: Set<Long>, units: List<UnfinishedSeam>) =
+        viewModelScope.launch { failures.ignoreAll(seriesFailures.value, units, pages) }
 
     /** Accepts the series' unfinished pages as they are, then runs their chapters so they finish and are written. */
     fun ignoreFailed(selected: Set<Long>? = null) = viewModelScope.launch { failures.ignore(seriesFailures.value, selected) }
@@ -814,22 +821,18 @@ fun MangaScreen(
         },
         onPickAll = {
             // Both kinds in one press, and both cleared in one press: a list where everything is ticked and one thing is
-            // not is a list where "select all" is still the thing to press.
+            // not is a list where "select all" is still the thing to press. A list with only pages in it clears too.
             val all = unfinishedPicked.size == failed.pages.size && unfinishedPickedUnits.size == failed.units.size &&
-                failed.units.isNotEmpty()
+                (failed.pages.isNotEmpty() || failed.units.isNotEmpty())
             unfinishedPicked = if (all) emptySet() else failed.pages.mapTo(linkedSetOf()) { it.pageId }
             unfinishedPickedUnits = if (all) emptySet() else failed.units.mapTo(linkedSetOf()) { it.pickKey }
         },
         onRetry = {
-            val units = failed.units.filter { it.pickKey in unfinishedPickedUnits }
-            vm.retryFailed(unfinishedPicked)
-            vm.retryUnits(units)
+            vm.retrySelected(unfinishedPicked, failed.units.filter { it.pickKey in unfinishedPickedUnits })
             unfinishedOpen = false
         },
         onIgnore = {
-            val units = failed.units.filter { it.pickKey in unfinishedPickedUnits }
-            vm.ignoreFailed(unfinishedPicked)
-            vm.ignoreUnits(units)
+            vm.ignoreSelected(unfinishedPicked, failed.units.filter { it.pickKey in unfinishedPickedUnits })
             unfinishedOpen = false
         },
         onRetryAndIgnoreRest = { vm.retryFailedAndIgnoreRest(unfinishedPicked); unfinishedOpen = false },

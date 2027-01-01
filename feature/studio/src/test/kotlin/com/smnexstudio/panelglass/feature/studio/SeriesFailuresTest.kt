@@ -304,7 +304,7 @@ class SeriesFailuresTest {
         val units = actions.failures(mangaId).first().units
         assertEquals("both units are in the list", 2, units.size)
 
-        val answered = actions.ignoreUnits(units)
+        val answered = actions.ignoreAll(actions.failures(mangaId).first(), units, emptySet())
 
         assertEquals("both were answered", 2, answered)
         assertEquals("the chapter is not waiting for them", 0, repo.unfinishedSeams(chapterId))
@@ -333,7 +333,9 @@ class SeriesFailuresTest {
         assertEquals("three units are in the list", 3, units.size)
         asked.clear()
 
-        val answered = actions.ignoreUnits(units.filter { it.unitId != "seam:3-4" })
+        val answered = actions.ignoreAll(
+            actions.failures(mangaId).first(), units.filter { it.unitId != "seam:3-4" }, emptySet(),
+        )
 
         assertEquals("two were answered", 2, answered)
         assertEquals("the third is still the chapter's to answer", 1, repo.unfinishedSeams(chapterId))
@@ -347,9 +349,8 @@ class SeriesFailuresTest {
     /**
      * A page and a unit ticked in one press are both answered, and the chapter is written once the last of them is.
      *
-     * This is the press the sheet makes: the ticked pages first, then the ticked units. Either one alone leaves the
-     * chapter waiting for the other - the page press is not the unit's, and the unit press is not the page's - so the
-     * chapter is only clear when both have been answered.
+     * This is the press the sheet makes: one call, the ticked pages accepted and the ticked units answered, then one run
+     * for their chapters. The unit is not on the accepted page, so both answers really land.
      */
     @Test fun aPageAndAUnitAnsweredInOnePressBothCount() = runBlocking {
         // The failed page is not the unit's host: accepting a page answers the units it hosts, and that is its own test.
@@ -365,13 +366,44 @@ class SeriesFailuresTest {
         assertEquals(1, failures.units.size)
         asked.clear()
 
-        actions.ignore(failures, selected = setOf(pages[1].id))
-        assertFalse("the chapter still waits for the unit", repo.chapterIsClear(chapterId))
-        actions.ignoreUnits(failures.units)
+        // One press: the page and the unit are one call, so both answers land before the chapter is queued.
+        val answered = actions.ignoreAll(failures, failures.units, setOf(pages[1].id))
 
+        assertEquals("the page and the unit were both answered", 2, answered)
         assertTrue("the page is answered", repo.chapterIsClear(chapterId))
         assertEquals("the unit is answered too", 0, repo.unfinishedSeams(chapterId))
-        assertTrue("and the chapter is written", asked.any { it.first == listOf(chapterId) })
+        assertEquals(
+            "and the chapter is queued once, after both answers",
+            1, asked.count { it.first == listOf(chapterId) },
+        )
+    }
+
+    /**
+     * The sheet's retry is one sequential path: every ticked unit is asked first, and only then is the pages' run started.
+     *
+     * Starting the batch first left it running beside the unit calls, and a batch runs pages - the parallel work his rule
+     * for the device forbids.
+     */
+    @Test fun retryingUnitsAndPagesAsksTheUnitsBeforeTheRunStarts() = runBlocking {
+        val (mangaId, chapters) = series(chapters = 1, pages = 4, ok = setOf(0 to 0, 0 to 2, 0 to 3))
+        val chapterId = chapters[0]
+        val pages = repo.pageList(chapterId)
+        repo.recordSeamFailure(
+            pages[2], pages[3], "seam:3-4", "seam:test", null, IntRect(0, 0, 10, 10),
+            bandWidth = 100, bandRows = 20, seamRow = 10, abovePageHeight = 150,
+        )
+        val failures = actions.failures(mangaId).first()
+        asked.clear()
+
+        actions.retryAll(failures, failures.units, setOf(pages[1].id))
+
+        val log = RunLog.snapshot()
+        val unitAt = log.indexOfFirst { it.contains("series retry unit:") }
+        val pagesAt = log.indexOfFirst { it.contains("series retry: ") }
+        assertTrue("the unit was asked", unitAt >= 0)
+        assertTrue("the pages' run was started", pagesAt >= 0)
+        assertTrue("the unit's ask comes before the run is started", unitAt < pagesAt)
+        assertEquals("and the chapter is queued once", 1, asked.count { it.first == listOf(chapterId) })
     }
 
     /**
@@ -394,12 +426,11 @@ class SeriesFailuresTest {
         val failures = actions.failures(mangaId).first()
         asked.clear()
 
-        actions.ignore(failures, selected = setOf(host.id))
-        val queuedWithThePage = asked.count { it.first == listOf(chapterId) }
-        val answered = actions.ignoreUnits(failures.units)
+        val answered = actions.ignoreAll(failures, failures.units, setOf(host.id))
 
-        assertEquals("the unit was already answered by its page", 0, answered)
-        assertEquals("and its own press queues nothing new", queuedWithThePage, asked.count { it.first == listOf(chapterId) })
+        assertEquals("the page is the one answer: its unit came with it", 1, answered)
+        assertEquals("and the chapter is queued once", 1, asked.count { it.first == listOf(chapterId) })
+        assertEquals("nothing is left for the chapter to answer", 0, repo.unfinishedSeams(chapterId))
     }
 
     /** A chapter whose last unfinished thing was a unit he ignored is written, and the ignore translates nothing. */
@@ -413,7 +444,8 @@ class SeriesFailuresTest {
         )
         asked.clear()
 
-        actions.ignoreUnits(actions.failures(mangaId).first().units)
+        val failures = actions.failures(mangaId).first()
+        actions.ignoreAll(failures, failures.units, emptySet())
 
         assertTrue("the chapter was written once its last item was answered", asked.any { it.first == listOf(chapterId) })
         assertEquals("and the ignore asked for no translation", 0, RunLog.snapshot().count { it.contains("series retry") })

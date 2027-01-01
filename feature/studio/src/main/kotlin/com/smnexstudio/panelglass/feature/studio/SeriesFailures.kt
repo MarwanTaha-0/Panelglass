@@ -259,57 +259,74 @@ class SeriesFailureActions @Inject constructor(
     }
 
     /**
-     * He ignores [units] - the ones he ticked, or all of them - and their chapters are written once nothing else in them
-     * is unfinished.
+     * The sheet's one press for "not wanted": the ticked pages are accepted, the ticked units are answered, and only
+     * then are their chapters queued - one run per chapter, started after every answer has landed.
      *
-     * An ignore is an answer, not work: nothing is translated by it, so it lands before any run of its own and never
-     * beside one. A unit already gone from its chapter - a page re-read while the sheet was open - is skipped rather than
-     * counted, and the count is the units that were really answered.
+     * Two presses were two launches, so the page answer and the unit answer raced each other and each started a batch of
+     * its own: a chapter could be queued while a unit in it was still unanswered, or queued twice. Returns how many
+     * answers landed - pages and units together.
      */
-    suspend fun ignoreUnits(units: List<UnfinishedSeam>): Int {
-        if (units.isEmpty()) return 0
-        val chapters = linkedSetOf<Long>()
+    suspend fun ignoreAll(failures: SeriesFailures, units: List<UnfinishedSeam>, selected: Set<Long>? = null): Int {
+        val wanted = failures.selection(selected ?: failures.pages.mapTo(linkedSetOf()) { it.pageId })
+        val pageChapters = wanted.keys.toSet()
+        var pages = 0
+        wanted.forEach { (chapterId, pageIds) ->
+            settings.ignoreStudioPages(chapterId, pageIds)
+            // A unit on a page he accepted goes with the page: it will never be read again, so it can never be answered.
+            repo.acceptSeamsOnPages(pageIds)
+            pages += pageIds.size
+        }
+        val unitChapters = linkedSetOf<Long>()
         var answered = 0
         for (seam in units) {
             val row = repo.seamRow(seam.hostPageId, seam.unitId) ?: continue
-            // A unit the page press already answered is not answered twice: accepting a page answers the units it hosts,
-            // and a second answer would queue the chapter to be written again.
+            // A unit the page answer already took is not answered twice.
             if (row.ignored || row.accepted) continue
             repo.ignoreSeam(row.id)
             answered++
-            chapters += seam.chapterId
+            unitChapters += seam.chapterId
         }
-        if (answered == 0) return 0
-        RunLog.add("series ignore units: $answered unit(s) in ${chapters.size} chapter(s)")
+        if (pages > 0) RunLog.add("series ignore: $pages page(s) in ${pageChapters.size} chapter(s)")
+        if (answered > 0) RunLog.add("series ignore units: $answered unit(s) in ${unitChapters.size} chapter(s)")
+        val chapters = pageChapters + unitChapters
+        if (chapters.isEmpty()) return 0
         settings.dropProblem { it.chapterId in chapters || it.chapterIds.any { id -> id in chapters } }
-        val toRun = chapters.filter { repo.chapterIsClear(it) && needsRunAfterIgnore(chapterRunning(it)) }
+        // A chapter with an accepted page is run so it can finish and be written; one whose only answers were units is
+        // written once nothing else in it is left to answer.
+        val toRun = chapters.filter {
+            (it in pageChapters || repo.chapterIsClear(it)) && needsRunAfterIgnore(chapterRunning(it))
+        }
         if (toRun.isNotEmpty()) startBatch(toRun, emptyMap())
-        return answered
+        return pages + answered
     }
 
     /**
-     * He tries [units] again, one after another, and each chapter is written once its last unit has a line.
+     * The sheet's one press for "try again": every ticked unit is asked on its own, one after another, and then the
+     * ticked pages' run is started once.
      *
-     * One call at a time on purpose: a unit's own ask is a solo call, and his rule for a run is that pages never go in
-     * parallel. A unit that comes back without a line stays in the list and is counted only when it answers.
+     * One call at a time is his rule for the device's work: a unit's ask is a solo call, and starting the pages' batch
+     * first would have it running beside the unit calls. A chapter whose only ticked work was a unit is written here
+     * once it is clear; the chapters with ticked pages are in the batch. Returns pages and units asked together.
      */
-    suspend fun retryUnits(units: List<UnfinishedSeam>): Int {
-        if (units.isEmpty()) return 0
-        val chapters = linkedSetOf<Long>()
-        var asked = 0
+    suspend fun retryAll(failures: SeriesFailures, units: List<UnfinishedSeam>, selected: Set<Long>? = null): Int {
+        val unitChapters = linkedSetOf<Long>()
+        var askedUnits = 0
         for (seam in units) {
             val row = repo.seamRow(seam.hostPageId, seam.unitId) ?: continue
             if (row.ignored || row.accepted) continue
             RunLog.add("series retry unit: ${seam.unitId}")
             if (!translator.retryUnit(seam.hostPageId, seam.unitId)) continue
-            asked++
-            chapters += seam.chapterId
+            askedUnits++
+            unitChapters += seam.chapterId
         }
-        if (asked == 0) return 0
-        RunLog.add("series retry units: $asked unit(s) in ${chapters.size} chapter(s)")
-        val toRun = chapters.filter { repo.chapterIsClear(it) && needsRunAfterIgnore(chapterRunning(it)) }
+        if (askedUnits > 0) RunLog.add("series retry units: $askedUnits unit(s) in ${unitChapters.size} chapter(s)")
+        val pages = retry(failures, selected)
+        val pageChapters = failures.selection(selected ?: emptySet()).keys
+        val toRun = unitChapters.filter {
+            it !in pageChapters && repo.chapterIsClear(it) && needsRunAfterIgnore(chapterRunning(it))
+        }
         if (toRun.isNotEmpty()) startBatch(toRun, emptyMap())
-        return asked
+        return pages + askedUnits
     }
 
     /**
