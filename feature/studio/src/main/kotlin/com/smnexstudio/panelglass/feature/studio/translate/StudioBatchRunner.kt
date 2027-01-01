@@ -16,6 +16,7 @@ import com.smnexstudio.panelglass.core.model.BatchQueue
 import com.smnexstudio.panelglass.core.model.BatchSource
 import com.smnexstudio.panelglass.core.model.BatchStatus
 import com.smnexstudio.panelglass.feature.studio.source.ChapterCopier
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.feature.studio.source.ChapterSave
 import com.smnexstudio.panelglass.feature.studio.source.SourceGone
 import com.smnexstudio.panelglass.feature.studio.batch.BatchHold
@@ -650,6 +651,41 @@ class StudioBatchRunner @Inject constructor(
      * back: they are put back in the queue and the batch starts at the first of them. A chapter already done is skipped,
      * and the one that was interrupted resumes at its first page without a translation, so nothing is translated twice.
      */
+    /**
+     * Writes one chapter the way the end of a batch writes it, and runs nothing.
+     *
+     * A unit retried on its own has its line read, translated, stored and its canvas cleaned by that press
+     * ([StudioTranslator.retryUnit]), so a chapter whose only unfinished work was units has nothing left to run - it has
+     * to be written. Running it instead re-read the pages its units join (a boundary is judged from both pages read in
+     * one pass), and a re-read clears the page's later stages, so the same thirteen pages were read and cleaned again on
+     * every retry: the chapter the user paid for twice. This is the writer the drive uses, with the same gate answers
+     * from the queue, so the file is the one a full run writes - not a second way of saving.
+     *
+     * False when there is nothing to write it from (no queue and no record), or the writer did not save.
+     */
+    suspend fun writeOnly(chapterId: Long): Boolean = one.withLock {
+        val queue = _queue.value ?: settings.studioBatch() ?: return@withLock false
+        val item = queue.items.firstOrNull { it.chapterId == chapterId } ?: return@withLock false
+        val source = item.source
+        val beside = source?.name?.let { it in queue.beside } == true
+        val replace = source?.name?.let { it in queue.replace } == true
+        val saved = runCatching {
+            saver.prepareSummary(chapterId, source?.uri, queue.sourceSeries)
+            saver.save(
+                chapterId, queue.folder, queue.sourceSeries, beside = beside, replace = replace,
+                sourceChapter = source?.uri,
+            )
+        }.getOrElse { error ->
+            RunLog.add("batch: chapter $chapterId could not be written without a run (${error.javaClass.simpleName})")
+            return@withLock false
+        }
+        RunLog.add(
+            "batch: chapter $chapterId written without a run: " +
+                if (saved is ChapterSave.Saved) "saved" else "the writer answered ${saved.javaClass.simpleName}",
+        )
+        saved is ChapterSave.Saved
+    }
+
     fun carryOn(retry: Collection<Long> = emptyList()) {
         val current = _queue.value
         if (current != null) {

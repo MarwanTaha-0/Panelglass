@@ -322,11 +322,12 @@ class SeriesFailureActions @Inject constructor(
     suspend fun retryAll(failures: SeriesFailures, units: List<UnfinishedSeam>, selected: Set<Long>? = null): Int {
         val unitChapters = linkedSetOf<Long>()
         var askedUnits = 0
+        var anyFailed = false
         for (seam in units) {
             val row = repo.seamRow(seam.hostPageId, seam.unitId) ?: continue
             if (row.ignored || row.accepted) continue
             RunLog.add("series retry unit: ${seam.unitId}")
-            if (!askUnit(seam.hostPageId, seam.unitId)) continue
+            if (!askUnit(seam.hostPageId, seam.unitId)) { anyFailed = true; continue }
             askedUnits++
             unitChapters += seam.chapterId
         }
@@ -339,8 +340,17 @@ class SeriesFailureActions @Inject constructor(
         val toWrite = unitChapters.filter {
             it !in wanted.keys && repo.chapterIsClear(it) && needsRunAfterIgnore(chapterRunning(it))
         }
-        val chapters = (wanted.keys + toWrite).toList()
-        if (chapters.isEmpty()) return askedUnits
+        // Every unit that was asked came back with a line, so nothing in those chapters is left to run: the press itself
+        // read the line, stored it and cleaned the unit's canvas. They are written through the batch's own writer
+        // instead of being queued - a run would re-read the thirteen pages their units join, and a re-read clears the
+        // page's later stages, which is the chapter the user paid for a second time on every retry. One unit that failed
+        // puts the chapter back in the queue, where the run can ask it again.
+        val written = if (anyFailed) emptyList() else toWrite.filter { runner.writeOnly(it) }
+        if (written.isNotEmpty()) {
+            RunLog.add("series retry: ${written.size} chapter(s) written without a run")
+        }
+        val chapters = (wanted.keys + toWrite.filter { it !in written }).toList()
+        if (chapters.isEmpty()) return pages + askedUnits
         startBatch(chapters, if (selected == null) emptyMap() else wanted)
         return pages + askedUnits
     }
