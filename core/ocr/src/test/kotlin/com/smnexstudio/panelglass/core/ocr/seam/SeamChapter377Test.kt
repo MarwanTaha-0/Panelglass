@@ -99,6 +99,26 @@ class SeamChapter377Test {
     }
 
     /**
+     * The element's own rows are read with a region decoder: sixty-four rows of a 1733-row page, never the page.
+     *
+     * The canvas is the two halves joined at the join, and it is the same geometry the scan's band describes, so the
+     * crop, the split and the layer store take it unchanged.
+     */
+    @Test
+    fun theCanvasReadsOnlyTheElementsRows() {
+        val above = page("029")
+        val below = page("030")
+        val aboveRows = requireNotNull(SeamCanvas.readRows(above.file, above.height - 64, above.height)) { "page 29's last rows" }
+        val belowRows = requireNotNull(SeamCanvas.readRows(below.file, 0, 64)) { "page 30's first rows" }
+        assertEquals("one row of pixels per row read", 940 * 64, aboveRows.size)
+        val canvas = requireNotNull(SeamCanvas.join(aboveRows, 940, 64, belowRows, 940, 64)) { "the two halves join" }
+        assertEquals("the pages are the same width", 940, canvas.width)
+        assertEquals("and the canvas is the two halves end to end", 128, canvas.rows)
+        assertEquals("the join is where page 30 starts", 64, canvas.seamRow)
+        println("ch377 29/30 canvas: ${canvas.width}x${canvas.rows} seam=${canvas.seamRow}")
+    }
+
+    /**
      * The same pair through the pass that decides whether a join carries anything: the answer, and the extent it gives.
      *
      * This is the acceptance case he is going to run on his own chapter 377, so the numbers it prints are the numbers to
@@ -128,7 +148,7 @@ class SeamChapter377Test {
         println(
             "ch377 29/30 decision: cut=${decision.cut} why=${decision.why} count=${decision.count} " +
                 "height=%.2f extent=${decision.extent?.width}x${decision.extent?.rows} " +
-                "fallback=${decision.fallbackToStrip}".format(decision.height),
+                "fallback=${decision.fallbackToStrip} extentRows=${decision.extentRows}".format(decision.height),
         )
         assertTrue("the join cut one line: ${decision.why}", decision.cut)
         assertEquals("and the balloon it sits in is what is carried", SeamAmbiguity.Why.CONTAINER_BOTH_SIDES, decision.why)
