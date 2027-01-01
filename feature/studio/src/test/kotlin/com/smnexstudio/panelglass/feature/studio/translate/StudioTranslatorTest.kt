@@ -1412,6 +1412,9 @@ class StudioTranslatorTest {
         /** What such an entry answers with, when a test needs a failure that is the page's and not the run's. */
         var failOnEntryWith: EngineFailure? = null
         val log = mutableListOf<String>()
+
+        /** Every stage call in the order it happened, so a test can say which pass came first. */
+        val order = mutableListOf<String>()
         val priors = mutableListOf<List<ContextPair>>()
         val readFlags = mutableListOf<Boolean>()
         val translationModes = mutableListOf<SfxMode>()
@@ -1445,6 +1448,7 @@ class StudioTranslatorTest {
 
         override fun clean(bitmap: Bitmap, bubbles: List<Bubble>, strokes: List<BrushStroke>): Bitmap {
             cleaned += Triple(name(bitmap), bubbles, strokes)
+            order += "clean ${name(bitmap)}"
             return bitmap.copy(Bitmap.Config.ARGB_8888, false)
         }
 
@@ -1459,6 +1463,7 @@ class StudioTranslatorTest {
         ): TranslationPipeline.StudioTranslation {
             val n = name(bitmap)
             log += "translate $n"
+            order += "translate $n"
             askedAt += n to cfg.customEntryId
             priors += prior
             translationModes += cfg.sfxMode
@@ -1555,6 +1560,29 @@ class StudioTranslatorTest {
         assertEquals(
             "the cache key moved off the entry the run started on",
             setOf("c1"), stages.configs.map { it.cacheEntryId }.toSet(),
+        )
+    }
+
+    /**
+     * The clean pass runs after every page of the chapter has been translated.
+     *
+     * A page is translated and then the chapter's pages are cleaned, in the same order: cleaning a page while the pages
+     * after it are still being translated is work done on an answer that has not arrived, and the unit at a join is
+     * cleaned as the page between its two pages, in that same pass.
+     */
+    @Test fun everyPageIsTranslatedBeforeTheCleanPassStarts() = runBlocking {
+        val ch = chapter(4)
+        val t = translator()
+
+        t.run(ch)
+
+        val firstClean = stages.order.indexOfFirst { it.startsWith("clean ") }
+        val lastTranslate = stages.order.indexOfLast { it.startsWith("translate ") }
+        assertTrue("the clean pass never ran: ${stages.order}", firstClean > 0)
+        assertTrue("nothing was translated: ${stages.order}", lastTranslate >= 0)
+        assertTrue(
+            "a page was cleaned before the last page was translated: ${stages.order}",
+            firstClean > lastTranslate,
         )
     }
 
