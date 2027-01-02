@@ -733,6 +733,17 @@ class RenderedPageComposerTest {
             named.contentEquals(derived),
         )
 
+        // A layer that names one half and has the other beside its page draws both - the half it names and the path the
+        // pass stores the other at. Read all-or-nothing it drew the named one alone, and one half is the whole line
+        // lettered inside half a balloon, once per page.
+        repo.saveSeam(above, below, layer.copy(belowHalf = null))
+        RunLog.clear()
+        val oneNamed = written(above)
+        assertTrue(
+            "one named half and the other on disk draws the same two halves: ${RunLog.snapshot().takeLast(4)}",
+            named.contentEquals(oneNamed),
+        )
+
         // One half on disk is all a build that wrote a single half left behind: the page draws what there is, and the run
         // says how much that was rather than drawing half a balloon in silence.
         repo.files.file(belowHalf).delete()

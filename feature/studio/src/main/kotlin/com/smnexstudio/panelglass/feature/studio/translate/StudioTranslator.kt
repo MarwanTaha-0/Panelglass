@@ -1657,11 +1657,12 @@ class StudioTranslator @Inject constructor(
      * there when it does not read.
      */
     internal fun layerProblem(layer: SeamLayer, hostFile: String, belowFile: String?): String? {
-        val files = repo.files
-        val above = layer.aboveHalf ?: SeamLayers.cleanPathOf(hostFile, layer.id, SeamLayerRole.ABOVE)
-        val below = layer.belowHalf ?: belowFile?.let { SeamLayers.cleanPathOf(it, layer.id, SeamLayerRole.BELOW) }
-        val onDisk = listOfNotNull(above, below).count { files.file(it).isFile }
-        if (onDisk == 1) return "one half of its cleaned balloon on disk"
+        // The halves the export will draw, counted by the same rule the export draws them with: a half the layer names,
+        // or the path the pass stores it at, per side. Counted per field instead, a layer that named one half and had the
+        // other beside its page was answered for two halves while the export drew one - the whole line inside half a
+        // balloon, once per page, and nothing would ever read that unit again.
+        val halves = SeamLayers(repo.files).halves(layer, hostFile, belowFile)
+        if (halves.size == 1) return "one half of its cleaned balloon on disk"
         val filled = ((layer.fillColor ushr 24) and 0xFF) != 0
         if (filled && layer.style?.let { !styleReadsOn(it, layer.fillColor) } == true) {
             return "a style that does not read on its fill"

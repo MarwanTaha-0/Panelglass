@@ -165,6 +165,32 @@ class SeamLayers(private val files: StudioFiles) {
             .mapNotNull { file -> runCatching { json.decodeFromString<SeamLayer>(file.readText()) }.getOrNull() }
     }
 
+    /**
+     * The halves of the cleaned balloon this layer is drawn from, in the order they are drawn.
+     *
+     * One place, because two callers have to agree: the export draws these halves, and the pass decides whether a stored
+     * unit is already answered by counting them. A layer names its halves; a layer written before they were named
+     * together names neither and still has both files beside its two pages, so each side falls back to the path the pass
+     * stores it at. A half whose file is not on disk is not drawn, and is not counted - the two answers have to be the
+     * same number, or a unit is answered for halves it does not have and never read again.
+     */
+    fun halves(layer: SeamLayer, hostFile: String?, belowFile: String?): List<Pair<String, SeamLayerRole>> {
+        fun onDisk(path: String?) = path?.takeIf { files.file(it).isFile }
+        // Per side: the half the layer names when that file is there, and the path the pass stores it at when it is not.
+        // A name pointing at a file that is gone is not a half; the file beside the page is.
+        val above = onDisk(layer.aboveHalf) ?: onDisk(hostFile?.let { cleanPathOf(it, layer.id, SeamLayerRole.ABOVE) })
+        val below = onDisk(layer.belowHalf) ?: onDisk(belowFile?.let { cleanPathOf(it, layer.id, SeamLayerRole.BELOW) })
+        val drawn = listOfNotNull(
+            above?.let { it to SeamLayerRole.ABOVE },
+            below?.let { it to SeamLayerRole.BELOW },
+        )
+        if (drawn.isNotEmpty()) return drawn
+        // A layer that has neither beside its pages still carries the one half it was written with: that is the layer
+        // 0.10.4 wrote, and it is the half the export falls back to.
+        val own = onDisk(layer.cleanFile) ?: return emptyList()
+        return listOf(own to layer.role)
+    }
+
     /** Writes [layer] for [pageFile], replacing the file the same unit wrote before. */
     fun write(pageFile: String, layer: SeamLayer) {
         val target = files.file(pathOf(pageFile, layer.id))

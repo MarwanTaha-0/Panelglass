@@ -422,6 +422,14 @@ class SeamPageWiringTest {
         // A layer that carries no style at all is fine: the export looks the page's own bubble up for it.
         assertNull("no style is not a problem", t.layerProblem(legacy.copy(style = null), host, below))
 
+        // A name pointing at a file that is gone, with that half still beside its page: the export draws the file that is
+        // there, so the unit is answered instead of read again for a name it no longer uses. Counted per field it was one
+        // half - a unit read and cleaned again for a name the export never needed.
+        assertNull(
+            "a name for a file that is gone is not a missing half",
+            t.layerProblem(legacy.copy(aboveHalf = "pages/p1/gone-above.png"), host, below),
+        )
+
         // No half at all is an answer too: the export draws the layer's fill under the line. That is what a merged unit
         // his press answered looks like, and re-reading it would be the same loop in another place.
         repo.files.file(abovePath).delete()

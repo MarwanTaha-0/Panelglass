@@ -240,35 +240,25 @@ class RenderedPageComposer @Inject constructor(
                     // line inside its own half - the same line printed twice, which is what the comment above says this
                     // design prevents. A layer written before the halves were named together has only its own, and the
                     // run says so.
-                    val halves = listOfNotNull(
-                        layer.aboveHalf?.let { it to 0 },
-                        layer.belowHalf?.let { it to null },
-                    ).ifEmpty {
-                        // A layer written before the halves were named together still has both files on disk: the pass
-                        // wrote each half beside the page it belongs to, and only the field naming them is missing. Read
-                        // by the path they are stored at, an export of a chapter from an older build draws the same two
-                        // halves the current pass names - one line, not one per page.
-                        val aboveFile = runCatching { repo.getPage(row.hostPageId)?.file }.getOrNull()
-                        val belowFile = runCatching { repo.getPage(row.belowPageId)?.file }.getOrNull()
-                        listOfNotNull(
-                            aboveFile?.let { SeamLayers.cleanPathOf(it, layer.id, SeamLayerRole.ABOVE) }
-                                ?.takeIf { repo.files.file(it).isFile }?.let { it to 0 },
-                            belowFile?.let { SeamLayers.cleanPathOf(it, layer.id, SeamLayerRole.BELOW) }
-                                ?.takeIf { repo.files.file(it).isFile }?.let { it to null },
-                        )
-                    }
+                    // The halves, by the rule the pass counts an answered unit with: a half the layer names, or the path
+                    // the pass stores it at when the layer is old enough not to name it - per side, not all or nothing.
+                    // Read all-or-nothing, a layer that named one half and had the other on disk drew the named one
+                    // alone, which is the whole line lettered inside half a balloon on each page.
+                    val aboveFile = runCatching { repo.getPage(row.hostPageId)?.file }.getOrNull()
+                    val belowFile = runCatching { repo.getPage(row.belowPageId)?.file }.getOrNull()
+                    val halves = SeamLayers(repo.files).halves(layer, aboveFile, belowFile)
                     if (halves.size < 2 && layer.cleanFile != null) {
                         RunLog.add(
                             "seam: unit ${layer.id} has ${halves.size} half of its cleaned balloon on disk: " +
                                 "it is drawn from what there is",
                         )
                     }
-                    for ((path, atRow) in halves) {
+                    for ((path, role) in halves) {
                         val clean = runCatching { BitmapFactory.decodeFile(repo.files.file(path).path) }.getOrNull()
                             ?: continue
                         // The upper half's rows are the band's first and the lower half's are its last, which is where
                         // drawSeamStrip reads each of them from.
-                        val at = atRow ?: (bandRows - clean.height).coerceAtLeast(0)
+                        val at = if (role == SeamLayerRole.ABOVE) 0 else (bandRows - clean.height).coerceAtLeast(0)
                         // The colour the line sits on, measured once, from the first half drawn: both pages draw the
                         // same two halves now, so the ink is picked against the same paper on both of them.
                         if (Color.alpha(fill) == 0 && halfFill == 0 && clean.height > 0) {
@@ -280,7 +270,7 @@ class RenderedPageComposer @Inject constructor(
                         clean.recycle()
                         cleaned = true
                     }
-                    // A layer with no named halves falls back to the one beside this page, exactly as before.
+                    // A layer with no halves at all falls back to the one it was written with, exactly as before.
                     layer.cleanFile?.takeIf { halves.isEmpty() }?.let { path ->
                         val clean = runCatching { BitmapFactory.decodeFile(repo.files.file(path).path) }.getOrNull()
                         if (clean != null) {
