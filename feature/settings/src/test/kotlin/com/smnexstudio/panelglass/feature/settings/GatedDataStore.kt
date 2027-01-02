@@ -4,7 +4,7 @@ import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
-import androidx.datastore.preferences.core.toMutablePreferences
+import androidx.datastore.preferences.core.mutablePreferencesOf
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
@@ -19,7 +19,7 @@ internal class GatedDataStore : DataStore<Preferences> {
 
     /** Answers from now on, with [values] written over the store's own empty state. */
     fun open(values: Map<String, String> = emptyMap()) {
-        val prefs = emptyPreferences().toMutablePreferences()
+        val prefs = mutablePreferencesOf()
         for ((key, value) in values) prefs[stringPreferencesKey(key)] = value
         state.value = prefs
     }
