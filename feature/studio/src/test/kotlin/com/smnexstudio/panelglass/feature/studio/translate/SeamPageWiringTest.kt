@@ -322,6 +322,53 @@ class SeamPageWiringTest {
     }
 
     /**
+     * A unit's style is its own balloon's, not a sound effect drawn above it in the same columns.
+     *
+     * The style was the first bubble of the page whose columns overlapped the balloon's, with no test on its rows and no
+     * exclusion for a sound effect - so an SFX above the balloon gave the unit its style, and the line came out white on
+     * white paper. The bubble has to be in the balloon's own rows, and a sound effect is never the unit's style.
+     */
+    @Test fun aUnitsStyleIsItsBalloonsOwnAndNotAnEffectsAboveIt() = runBlocking<Unit> {
+        val (first, second) = chapter()
+        val tight = IntRect(10, 10, 60, 40)
+        val seams = seamsWithExtent(first, second, tight)
+        val effectStyle = BubbleStyle(bold = true, textColor = 0xFFFFFFFF.toInt(), sizePx = 44f)
+        val balloonStyle = BubbleStyle(italic = true, textColor = 0xFF101010.toInt(), sizePx = 18f, minPx = 12f)
+        // The same columns as the balloon, above it: the effect.
+        repo.addBubble(
+            Bubble(
+                pageId = first.id, order = 0, kind = RegionKind.SFX,
+                polygon = listOf(Pt(60f, 200f), Pt(180f, 200f), Pt(180f, 240f), Pt(60f, 240f)),
+                region = TextRegion(bbox = IntRect(60, 200, 180, 240), kind = RegionKind.SFX, text = "ドン"),
+                style = effectStyle,
+            ),
+        )
+        repo.addBubble(
+            Bubble(
+                pageId = first.id, order = 1, kind = RegionKind.ENCLOSED,
+                polygon = listOf(Pt(60f, 270f), Pt(180f, 270f), Pt(180f, 300f), Pt(60f, 300f)),
+                region = TextRegion(bbox = IntRect(60, 270, 180, 300), kind = RegionKind.ENCLOSED, text = "ごめん"),
+                style = balloonStyle,
+            ),
+        )
+        repo.saveSeam(first, second, layer(first, tight, "ごめん", "EN:ごめん", Lang.EN))
+
+        translator(SeamStages()).cleanSeamUnit(first, second, 0, seams)
+
+        val stored = SeamLayers(repo.files).read(first.file).single { it.id == unitId(first, tight) }
+        assertEquals("the unit is lettered with its own balloon's style", balloonStyle, stored.style)
+    }
+
+    /** A style whose ink cannot read on the balloon is not the unit's style: white lettering on white paper is no line. */
+    @Test fun aStyleWhoseInkCannotReadOnTheBalloonIsNotTheUnits() {
+        val t = translator(SeamStages())
+        val white = 0xFFFFFFFF.toInt()
+        assertTrue("no ink of its own is fine", t.styleReadsOn(BubbleStyle(), white))
+        assertTrue("black on white reads", t.styleReadsOn(BubbleStyle(textColor = 0xFF000000.toInt()), white))
+        assertFalse("white on white does not", t.styleReadsOn(BubbleStyle(textColor = white), white))
+    }
+
+    /**
      * A dark balloon is cleaned inside its own shape, and the colour the line sits on is the balloon's, not the art's.
      *
      * The chapter's dark bubbles are filled with (56, 60, 107) on art that is dark too, so the paper's own test finds

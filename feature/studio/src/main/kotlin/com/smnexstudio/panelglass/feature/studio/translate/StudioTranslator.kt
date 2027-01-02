@@ -2732,7 +2732,7 @@ class StudioTranslator @Inject constructor(
         // the export prefers a stored style over the page's and over the readable floor, which cost a new unit both the
         // floor and any style he had set on the bubble. The same lookup the export used to do, done once, where the
         // numbers it needs are in hand.
-        val style = layer.style ?: unitStyleOf(page, work)
+        val style = layer.style ?: unitStyleOf(page, work, fill)
         RunLog.add(
             "seam: page ${page.index} unit $unitId keeps " +
                 (if (outline != null) "its shape (${outline.size} point(s))" else "no shape: its canvas held no outline") +
@@ -3048,17 +3048,38 @@ class StudioTranslator @Inject constructor(
      * up on every draw, from the balloon the layer kept; the pass now looks it up once, where the balloon is measured,
      * and stores the answer - one lookup, and a unit whose page gave its bubble up says so in the log either way.
      */
-    private suspend fun unitStyleOf(page: StudioPage, work: SeamPageWork): BubbleStyle? {
+    private suspend fun unitStyleOf(page: StudioPage, work: SeamPageWork, fill: Int): BubbleStyle? {
         val balloon = balloonOf(work) ?: return null
         val from = balloon.getOrNull(0) ?: return null
         val to = balloon.getOrNull(1) ?: return null
+        // The balloon's own rows on this page, not only its columns: a sound effect drawn above the balloon shares its
+        // columns, and taking its style lettered the unit white on white paper. The element's rows on the page above are
+        // the rows the balloon occupies there, and the bubble has to be in them.
+        val rows = work.extent?.aboveRegion?.space ?: return null
         return runCatching { repo.bubbleList(page.id) }.getOrDefault(emptyList())
-            .filter { it.polygon.isNotEmpty() }
+            // A sound effect is drawn lettering, not a line of the story: its style is never the unit's.
+            .filter { it.polygon.isNotEmpty() && it.kind != RegionKind.SFX }
             .map { b ->
-                b to (minOf(b.polygon.maxOf { it.x }, to.toFloat()) - maxOf(b.polygon.minOf { it.x }, from.toFloat()))
+                val xs = b.polygon.map { it.x }
+                val ys = b.polygon.map { it.y }
+                val across = minOf(xs.max(), to.toFloat()) - maxOf(xs.min(), from.toFloat())
+                val down = minOf(ys.max(), rows.bottom.toFloat()) - maxOf(ys.min(), rows.top.toFloat())
+                b to if (across > 0f && down > 0f) across * down else 0f
             }
             .filter { it.second > 0f }
             .maxByOrNull { it.second }?.first?.style
+            // The ink of that style has to read on this balloon: a page bubble he set white lettering on is not the
+            // style for a white balloon, and the unit came out invisible rather than lettered.
+            ?.takeIf { styleReadsOn(it, fill) }
+    }
+
+    /** Whether a style's own ink reads on [fill]: no colour of its own, no fill, or a real difference in brightness. */
+    internal fun styleReadsOn(style: BubbleStyle, fill: Int): Boolean {
+        val ink = style.textColor ?: return true
+        if ((fill ushr 24) and 0xFF == 0) return true
+        fun luma(c: Int): Float =
+            (((c ushr 16) and 0xFF) * 299 + ((c ushr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000f / 255f
+        return kotlin.math.abs(luma(ink) - luma(fill)) >= 0.25f
     }
 
     private fun unitBubbleOf(layer: SeamLayer, line: String): Bubble {
