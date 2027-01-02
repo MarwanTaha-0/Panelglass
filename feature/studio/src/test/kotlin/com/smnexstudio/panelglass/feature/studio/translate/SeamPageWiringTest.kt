@@ -617,7 +617,12 @@ class SeamPageWiringTest {
 
         assertEquals("one call for the page, and none of the unit's own", 1, stages.seamCalls)
         assertTrue("the unit is still owed", answer.unitMissing)
-        assertTrue("and nothing was stored for it", SeamLayers(repo.files).read(first.file).isEmpty())
+        // The pass leaves the unit's geometry for the press that will answer it, and no line: a layer with no line draws
+        // nothing on the page, which is what the export test pins on the pixels.
+        assertTrue(
+            "and nothing carries a line for it",
+            SeamLayers(repo.files).read(first.file).all { it.target.isBlank() },
+        )
     }
 
     /**
@@ -641,7 +646,9 @@ class SeamPageWiringTest {
         val row = repo.getPage(first.id)!!
         assertTrue("the page is in the unfinished pages", row.failed != null)
         assertFalse("and it does not claim to be finished", StudioStage.TRANSLATED in row.stages)
-        assertTrue("no half of a line is left behind", SeamLayers(repo.files).read(first.file).isEmpty())
+        // The geometry the pass measured is left for the press, and no line: a line is what a page draws, so a unit with
+        // none leaves the page exactly as it was read.
+        assertTrue("no line is left behind", SeamLayers(repo.files).read(first.file).all { it.target.isBlank() })
     }
 
     /**
