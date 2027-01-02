@@ -1878,7 +1878,9 @@ class StudioTranslator @Inject constructor(
                         tight, work.band.width, pageWidth, work.band.seamRowInBand, work.band.abovePageHeight,
                     )
                     val why = merged.joinToString("; ") { r ->
-                        val region = RegionScale.scale(r, 1f / loaded.scale)
+                        // A box, not a region: the detector's own box is an IntRect, and RegionScale.rect is what
+                        // takes one back to the page's pixels.
+                        val region = RegionScale.rect(r, 1f / loaded.scale)
                         "region=${region.left},${region.top},${region.width}x${region.height} " +
                             "unit=${unitOnPage.left},${unitOnPage.top},${unitOnPage.width}x${unitOnPage.height} " +
                             "past left=${unitOnPage.left - region.left} top=${unitOnPage.top - region.top} " +
