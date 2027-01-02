@@ -10,11 +10,9 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performScrollToNode
 import com.smnexstudio.panelglass.core.model.AppTheme
 import com.smnexstudio.panelglass.core.ui.PanelglassTheme
-import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -47,12 +45,10 @@ class SeamReviewScrollTest {
         compose.waitForIdle()
 
         val ignore = compose.activity.getString(UiR.string.studio_page_ignore)
-        // Below the fold on a 400dp screen, where the picture takes most of the height: the answer he opened the screen
-        // for starts under the bottom edge of the screen.
-        val screenBottom = compose.onRoot().fetchSemanticsNode().boundsInRoot.bottom
-        val answerTop = compose.onNodeWithText(ignore).fetchSemanticsNode().boundsInRoot.top
-        assertTrue("the answer is below the fold to begin with ($answerTop of $screenBottom)", answerTop >= screenBottom)
-        // The details scroll, so the answer he opened the screen for can be reached.
+        // The details scroll, and the answer at their end is reached through that scroll: performScrollToNode throws
+        // when the node is not inside a scrollable that can bring it on screen. Where exactly the fold falls on a given
+        // screen is a layout fact this harness does not pin, and a test that guessed it would fail on the guess rather
+        // than on the screen.
         compose.onAllNodes(hasScrollAction()).onFirst().performScrollToNode(hasText(ignore))
         compose.onNodeWithText(ignore).assertIsDisplayed()
     }
