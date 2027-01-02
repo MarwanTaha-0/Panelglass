@@ -5,6 +5,7 @@ import com.smnexstudio.panelglass.core.render.CleanTiming
 import com.smnexstudio.panelglass.core.render.PageCleaner
 import com.smnexstudio.panelglass.core.ocr.UnreadableCrops
 import com.smnexstudio.panelglass.core.ocr.seam.SeamBandGeometry
+import com.smnexstudio.panelglass.core.ocr.seam.bandLeftOn
 import com.smnexstudio.panelglass.core.ocr.seam.SeamCanvas
 import com.smnexstudio.panelglass.core.ocr.seam.SeamChapterPlan
 import com.smnexstudio.panelglass.core.ocr.seam.SeamConfig
@@ -1864,13 +1865,24 @@ class StudioTranslator @Inject constructor(
                 // Why a unit never reached an engine, in numbers: the region the detector found, the box the unit was
                 // planned at, and how far the region reaches past it on each side. Without this line a chapter could say
                 // a join was merged and nothing could say which side gave way or by how much.
-                val tight = seams?.plan?.workFor(place)?.firstOrNull()?.tight
-                if (tight != null) {
+                val work = seams?.plan?.workFor(place)?.firstOrNull()
+                val tight = work?.tight
+                if (tight != null && work != null) {
+                    // Both boxes in the page's own pixels, and the same page's: the detector answered on the bitmap it was
+                    // given, which on a long page is a reduced one, and the unit's box is in the band's rows and columns.
+                    // Read in two spaces, "past left" was a difference of two different scales - a number nobody could
+                    // check against the row it is about. The unit's box is turned into the page's own by the same rule the
+                    // row's own box is read back with.
+                    val pageWidth = (loaded.bitmap.width / loaded.scale).toInt()
+                    val unitOnPage = bandToAbovePage(
+                        tight, work.band.width, pageWidth, work.band.seamRowInBand, work.band.abovePageHeight,
+                    )
                     val why = merged.joinToString("; ") { r ->
-                        "region=${r.left},${r.top},${r.width}x${r.height} " +
-                            "unit=${tight.left},${tight.top},${tight.width}x${tight.height} " +
-                            "past left=${tight.left - r.left} top=${tight.top - r.top} " +
-                            "right=${r.right - tight.right} bottom=${r.bottom - tight.bottom}"
+                        val region = RegionScale.scale(r, 1f / loaded.scale)
+                        "region=${region.left},${region.top},${region.width}x${region.height} " +
+                            "unit=${unitOnPage.left},${unitOnPage.top},${unitOnPage.width}x${unitOnPage.height} " +
+                            "past left=${unitOnPage.left - region.left} top=${unitOnPage.top - region.top} " +
+                            "right=${region.right - unitOnPage.right} bottom=${region.bottom - unitOnPage.bottom}"
                     }
                     RunLog.add("seam: page ${page.index} merged the unit's box into a neighbouring region: $why")
                 }
@@ -3102,6 +3114,22 @@ class StudioTranslator @Inject constructor(
         } finally {
             band.recycle()
         }
+    }
+
+    /**
+     * A box in the band's rows and columns as a box on the page above it.
+     *
+     * The band is the narrower page's columns centred in each page, so band column zero is page column
+     * `bandLeftOn(pageWidth, bandWidth)`; its first row is the page's row `abovePageHeight - seamRow`. Every box the pass
+     * reads in the band is turned into a page's rows by this, which is what lets a number in the run's log be compared
+     * with the row it is about instead of with a second space.
+     */
+    internal fun bandToAbovePage(
+        box: IntRect, bandWidth: Int, pageWidth: Int, seamRow: Int, abovePageHeight: Int,
+    ): IntRect {
+        val left = box.left + bandLeftOn(pageWidth, bandWidth)
+        val top = abovePageHeight - seamRow + box.top
+        return IntRect(left, top, left + box.width, top + box.height)
     }
 
     /** The band a row describes, cut from the two pages' own files: the bottom of the page above, the top of the below. */

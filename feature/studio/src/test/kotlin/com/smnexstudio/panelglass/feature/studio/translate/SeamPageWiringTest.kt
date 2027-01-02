@@ -360,6 +360,27 @@ class SeamPageWiringTest {
     }
 
     /**
+     * A box in the band's rows and columns is a box on the page above it, by the band's own offset in that page.
+     *
+     * The merge line in the run's log names the region the detector found and the unit's box beside it. The detector
+     * answers on the bitmap it was given - a reduced one on a long page - and the unit's box is in the band's rows and
+     * columns, so the two numbers were in two spaces and the difference between them, "past left", was a difference of
+     * two scales. Both are the page's own pixels now, which is the space the row itself is written in.
+     */
+    @Test fun aBandBoxIsAPageBoxByTheBandsOwnOffset() {
+        val t = translator(SeamStages())
+        // A band 800 columns wide centred in a 940-column page starts at column 70, and its first row is the page's row
+        // 1843 of a 1943-row page whose seam sits at band row 100.
+        val box = t.bandToAbovePage(
+            IntRect(300, 0, 500, 100), bandWidth = 800, pageWidth = 940, seamRow = 100, abovePageHeight = 1943,
+        )
+        assertEquals("the band's column offset is the page's", 370, box.left)
+        assertEquals("and the band's first row is the page's own", 1843, box.top)
+        assertEquals("the width is unchanged: a band column is a page column", 570, box.right)
+        assertEquals("and the height too: a band row is a page row", 1943, box.bottom)
+    }
+
+    /**
      * A layer written by 0.10.4 does not answer this build, and the reason is named.
      *
      * 0.10.4 kept neither half of the cleaned balloon together nor a checked style, so a unit it stored would be drawn
