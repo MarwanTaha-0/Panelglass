@@ -1632,7 +1632,7 @@ class StudioTranslator @Inject constructor(
         if (row.accepted || row.ignored) return true
         val layer = SeamLayers(repo.files).read(host.file)
             .firstOrNull { it.id == row.unitId && it.target.isNotBlank() } ?: return false
-        val problem = layerProblem(layer) ?: return true
+        val problem = layerProblem(layer, host.file, below?.file) ?: return true
         // Not an answer, and said so: a layer the export cannot draw once is a layer this run cleans again, and a
         // chapter that reads its join pages on every run for ever is a thing to see in the log rather than to guess at.
         RunLog.add("seam: page ${host.index} unit ${row.unitId} is read again: its stored layer has $problem")
@@ -1642,17 +1642,31 @@ class StudioTranslator @Inject constructor(
     /**
      * What keeps a stored layer from answering this build, or null when it answers.
      *
-     * A layer written by 0.10.4 was kept before the two halves were named together and before a stored style was
-     * checked against the paper under it. Answering one means the unit is never cleaned again: the export draws a single
-     * half - and the fit then sets the whole line inside that half, which is the same line printed once per page, the
-     * defect this pass exists to remove - and letters it in a style that can be white on white, which is the second
-     * thing he reported on the same run. Neither is left on disk: the unit is read once more, and that pass writes both
-     * halves and a style that reads.
+     * The question is what the export would draw, so it is asked of the disk and not of the layer's own fields. A layer
+     * written by 0.10.4 names neither half, and both files are usually still beside their pages: the export reads them
+     * by path and draws the line once, so the unit is answered and its pages are left alone. Judged on the fields, that
+     * layer was called a one-half layer and its two join pages were read, translated and cleaned again - and when that
+     * pass merged again, or its clean did not land, nothing ever wrote the names, so every run after it did the same.
+     * That is the thirteen-page re-run he reported.
+     *
+     * One half is the case that is not an answer: the fit then sees half a balloon and sets the whole line inside it,
+     * once per page. No half at all is fine - the export draws the layer's fill under the line instead.
+     *
+     * The style is judged on the paper the line will be set on: the layer's own fill when it measured one, and nothing
+     * when it did not, because a transparent fill is measured from the cleaned half at draw time and a style is dropped
+     * there when it does not read.
      */
-    internal fun layerProblem(layer: SeamLayer): String? = when {
-        layer.aboveHalf == null || layer.belowHalf == null -> "one half only"
-        layer.style?.let { !styleReadsOn(it, layer.fillColor) } == true -> "a style that does not read on its fill"
-        else -> null
+    internal fun layerProblem(layer: SeamLayer, hostFile: String, belowFile: String?): String? {
+        val files = repo.files
+        val above = layer.aboveHalf ?: SeamLayers.cleanPathOf(hostFile, layer.id, SeamLayerRole.ABOVE)
+        val below = layer.belowHalf ?: belowFile?.let { SeamLayers.cleanPathOf(it, layer.id, SeamLayerRole.BELOW) }
+        val onDisk = listOfNotNull(above, below).count { files.file(it).isFile }
+        if (onDisk == 1) return "one half of its cleaned balloon on disk"
+        val filled = ((layer.fillColor ushr 24) and 0xFF) != 0
+        if (filled && layer.style?.let { !styleReadsOn(it, layer.fillColor) } == true) {
+            return "a style that does not read on its fill"
+        }
+        return null
     }
 
     private suspend fun scanSeams(

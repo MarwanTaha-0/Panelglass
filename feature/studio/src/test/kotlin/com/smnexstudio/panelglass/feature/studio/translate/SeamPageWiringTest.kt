@@ -381,32 +381,52 @@ class SeamPageWiringTest {
     }
 
     /**
-     * A layer written by 0.10.4 does not answer this build, and the reason is named.
+     * A stored layer answers on what is on the disk, not on what its own fields say.
      *
-     * 0.10.4 kept neither half of the cleaned balloon together nor a checked style, so a unit it stored would be drawn
-     * from one half - the whole line set inside it, once per page - and lettered in white on white. Answering such a
-     * layer means it is never cleaned again, which is how both of those came back on the same device test. So the unit
-     * is read once more, and the line says why rather than the chapter reading its join pages on every run in silence.
+     * 0.10.4 named neither half and both files are usually still beside their pages, and the export reads them by path -
+     * so that unit is answered, and its two join pages are left alone. Judged on the fields it was called a one-half
+     * layer and its pages were read, translated and cleaned again on every run: that is the thirteen-page re-run he
+     * reported. One half really on disk is the case that is not an answer, and no half at all is fine - the export draws
+     * the layer's fill under the line.
      */
-    @Test fun aLayerFromBeforeTheHalvesAndTheStyleCheckDoesNotAnswer() {
+    @Test fun aLayerAnswersOnWhatIsOnDiskAndNotOnItsFields() {
         val t = translator(SeamStages())
         val white = 0xFFFFFFFF.toInt()
-        val half = "pages/p1/seam-above.png"
-        val fixed = SeamLayer(
-            id = "u1", box = listOf(0, 0, 10, 10), bandWidth = 20, bandRows = 20, seamRow = 10,
-            abovePageHeight = 40, source = "s", target = "t", fillColor = white,
-            cleanFile = half, aboveHalf = half, belowHalf = "pages/p2/seam-below.png",
+        val host = "pages/p1/original.png"
+        val below = "pages/p2/original.png"
+        val id = "u1"
+        val abovePath = SeamLayers.cleanPathOf(host, id, SeamLayerRole.ABOVE)
+        val belowPath = SeamLayers.cleanPathOf(below, id, SeamLayerRole.BELOW)
+        val legacy = SeamLayer(
+            id = id, box = listOf(0, 0, 10, 10), bandWidth = 20, bandRows = 20, seamRow = 10,
+            abovePageHeight = 40, source = "s", target = "t", fillColor = white, cleanFile = abovePath,
             style = BubbleStyle(textColor = 0xFF000000.toInt()),
         )
-        assertNull("both halves and ink that reads is an answer", t.layerProblem(fixed))
-        assertEquals("one half only", t.layerProblem(fixed.copy(aboveHalf = null)))
-        assertEquals("one half only", t.layerProblem(fixed.copy(belowHalf = null)))
+        fun write(path: String) = repo.files.file(path).apply { parentFile?.mkdirs() }.writeBytes(byteArrayOf(1))
+        write(abovePath)
+        write(belowPath)
+        assertNull("both halves are on disk, so the export reads them by path", t.layerProblem(legacy, host, below))
+
+        repo.files.file(belowPath).delete()
+        assertEquals("one half of its cleaned balloon on disk", t.layerProblem(legacy, host, below))
+        write(belowPath)
+
         assertEquals(
             "a style that does not read on its fill",
-            t.layerProblem(fixed.copy(style = BubbleStyle(textColor = white))),
+            t.layerProblem(legacy.copy(style = BubbleStyle(textColor = white)), host, below),
+        )
+        assertNull(
+            "a fill it did not measure is judged where it is drawn, not here",
+            t.layerProblem(legacy.copy(fillColor = 0, style = BubbleStyle(textColor = white)), host, below),
         )
         // A layer that carries no style at all is fine: the export looks the page's own bubble up for it.
-        assertNull("no style is not a problem", t.layerProblem(fixed.copy(style = null)))
+        assertNull("no style is not a problem", t.layerProblem(legacy.copy(style = null), host, below))
+
+        // No half at all is an answer too: the export draws the layer's fill under the line. That is what a merged unit
+        // his press answered looks like, and re-reading it would be the same loop in another place.
+        repo.files.file(abovePath).delete()
+        repo.files.file(belowPath).delete()
+        assertNull("no half at all is an answer", t.layerProblem(legacy, host, below))
     }
 
     /** A style whose ink cannot read on the balloon is not the unit's style: white lettering on white paper is no line. */
