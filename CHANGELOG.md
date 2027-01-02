@@ -5,7 +5,7 @@ versions follow [Semantic Versioning](https://semver.org/). A pull request adds 
 release time a maintainer renames that heading to the version and date (see CONTRIBUTING › Releases). The release
 workflow publishes the version's section as the GitHub Release notes.
 
-## [Unreleased]
+## [0.10.4] - 2027-01-02
 
 ### Changed
 
