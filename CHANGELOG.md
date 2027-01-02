@@ -5,6 +5,22 @@ versions follow [Semantic Versioning](https://semver.org/). A pull request adds 
 release time a maintainer renames that heading to the version and date (see CONTRIBUTING › Releases). The release
 workflow publishes the version's section as the GitHub Release notes.
 
+## [Unreleased]
+
+### Changed
+
+- **A join's unit runs the page's own path, end to end** (Studio › a chapter, Studio › the export): the unit was a case of its own at every stage - a region assembled from the two halves of a line, a shape rebuilt as the box's four corners when it was drawn, a style borrowed from whichever bubble of the page still covered it, and a clean that was the page's call without its timing. It is a page between two pages now, and it takes the page's path at each step: one reading - the detector on its own canvas - gives the region, the lines and the size a page bubble of the same balloon gets, so a line the join cuts through is one line and not two shorter halves dragging the average down; the pass keeps the outline it traced and the style the line is lettered with on the layer, and the export draws from them instead of from a rectangle. A layer written before that keeps the old path exactly, and the run says which of the two it took.
+- **A unit's clean is counted like a page's** (Studio › a chapter, the run's log): the unit's canvas is cleaned through the same timed clean a page goes through, so a unit whose clean erased nothing says so with the eraser's own numbers - fills, masks, rejected and none - beside the pixel count, instead of leaving a number with no reason next to it.
+- **The run's log says where a unit's half was placed, and what a retry that only wrote did** (the run's log): the export drew each half at a column and inside a band whose size it never named, so a half that landed in the wrong place could not be found in the log at all; and a retry on a chapter that needed nothing but writing said nothing, so a press that changed nothing read as a press that did nothing.
+- **A press on a unit asks the engine the way a page bubble does** (Studio › a chapter): the retry built a region of its own - no lines, no shape, the default kind - called the engine with an empty context and took the first string of the reply. It now asks with the region the layer kept, the page's context before the join, and the answer applied the way a bubble's answer is.
+
+### Fixed
+
+- **Retry on a join answers that join, and does not run the chapter again** (Studio › a chapter): the press queued the chapter for a fresh run, which re-read the pages the unit joins and cleared the stages of every page behind them - so a chapter that was finished and reviewed went back to being work in progress over one line. The press answers the unit in place, and the chapter keeps what it had.
+- **The line a press stores is the geometry the pass measured** (Studio › a chapter): the press recomputed the crop and the cleaned half from what it had, which was nothing the pass had measured. The pass leaves the unit's crop, its balloon and its cleaned half on disk for the unit it could not answer, and the press adds the line to that layer - one record per unit, and nothing recomputed.
+- **A unit's line is held inside the balloon it belongs to** (Studio › the export): the readable floor won over the fit unconditionally, so a unit could be lettered larger than the space its balloon has - the one defect the floor was never meant to cause. The line always fits inside the balloon's own boundary now, and the floor only decides how small it may get.
+- **A unit that answered nothing says why, in one line** (the run's log): a press that refused the unit - the page gone, no row, the page below gone, the chapter's engine not ready, the band not cut, the box outside the band, the reader finding no text, the engine answering no line - left nothing in the run's log at all. Each refusal names itself now, so a press that stored nothing is never a press nobody can explain.
+
 ## [0.10.3] - 2027-01-01
 
 ### Changed

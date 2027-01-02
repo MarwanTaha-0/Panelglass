@@ -2943,7 +2943,13 @@ class StudioTranslator @Inject constructor(
                 )
                 return@withLock false
             }
-            // The unit is a bubble of its page, so his press is the page's own retranslation ([retranslateBubble]): the
+            // The one thing a press does not do that [retranslateBubble] does: it does not clean. The clean needs the
+            // unit's canvas, the canvas needs the plan the scan built (the element's rows on both pages, which only the
+            // read pass holds), and a press has no plan - which is why the pass cleans and leaves the half in the first
+            // place. So the pass's clean stands and this press adds the line to it. That is a decision, not an omission:
+            // a press that rebuilt a canvas out of a layer would be a clean of pixels this run never read.
+            //
+            // The unit is a bubble of its page, so the rest of his press is the page's own retranslation: the
             // region the layer kept, the page's context before the join, and the answer applied the way a bubble's
             // answer is - not a request of its own with an empty context and the first string of the reply taken.
             val bubble = unitBubbleOf(kept, line)
