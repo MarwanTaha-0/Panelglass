@@ -1037,6 +1037,19 @@ class SettingsRepository @Inject constructor(
      * Either of the two choices counts, and so does the single key they replaced: asked before [splitEngineChoice] has
      * run, that key is still the only record of a choice made on an older version.
      */
+    /**
+     * Whether the batch engine was ever set, by him or by an earlier version's single choice.
+     *
+     * The batch engine falls back to Google when neither key is written, so a build that shows Custom AI as the engine
+     * can still run a batch on Google without anything saying so. This is what tells the two apart: a key that was never
+     * written is not a choice, and a key that was written is.
+     */
+    suspend fun batchEngineWasChosen(): Boolean {
+        val p = dataStore.data.first()
+        return p[K.batchEngine] != null || p[K.legacyEngine] != null
+    }
+
+    /** The custom entries' keys that exist: the batch runs on Custom AI only when one of them can be used. */
     suspend fun hasEngineChoice(): Boolean {
         val p = dataStore.data.first()
         return p[K.readerEngine] != null || p[K.batchEngine] != null || p[K.legacyEngine] != null

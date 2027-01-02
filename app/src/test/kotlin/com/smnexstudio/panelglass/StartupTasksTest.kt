@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.emptyPreferences
 import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.secure.BlobCrypto
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
+import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -61,6 +62,34 @@ class StartupTasksTest {
         assertEquals(EngineId.GOOGLE, settings.current().readerEngineId)
         assertEquals(EngineId.GOOGLE, settings.current().batchEngineId)
         assertTrue(settings.hasEngineChoice())
+    }
+
+    /**
+     * A batch that was never set to anything runs on the engine the reader is on, when that is Custom AI with a key.
+     *
+     * The batch engine falls back to Google when nothing is written, so an install whose engine is Custom AI could run a
+     * batch on Google with nothing in the app saying so, and nothing brought it back on an update.
+     */
+    @Test fun aBatchNeverSetFollowsTheReaderToCustomAi() = runBlocking {
+        settings.setCustomKeys(listOf(CustomAiEntry(id = "k1", baseUrl = "https://example.test/v1")))
+        settings.setCustomSelectedKey("k1")
+        settings.setReaderEngine(EngineId.CUSTOM)
+
+        tasks(qwen = false).run()
+
+        assertEquals("the batch runs on what the reader is on", EngineId.CUSTOM, settings.current().batchEngineId)
+    }
+
+    /** A batch he set himself is his own choice: this never moves it. */
+    @Test fun aBatchHeSetIsNeverMoved() = runBlocking {
+        settings.setCustomKeys(listOf(CustomAiEntry(id = "k1", baseUrl = "https://example.test/v1")))
+        settings.setCustomSelectedKey("k1")
+        settings.setReaderEngine(EngineId.CUSTOM)
+        settings.setBatchEngine(EngineId.GOOGLE)
+
+        tasks(qwen = false).run()
+
+        assertEquals("his own batch choice is untouched", EngineId.GOOGLE, settings.current().batchEngineId)
     }
 
     /** Before the first-open setup is answered nothing is downloaded: the user sees the list and its size first. */

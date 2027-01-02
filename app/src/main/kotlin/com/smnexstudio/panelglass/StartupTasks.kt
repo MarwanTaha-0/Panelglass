@@ -4,6 +4,7 @@ import com.smnexstudio.panelglass.core.data.prefs.SettingsRepository
 import com.smnexstudio.panelglass.core.data.secure.SecureKeyStore
 import com.smnexstudio.panelglass.core.model.CustomAiEntry
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.RunLog
 
 /**
  * What [PanelglassApp] settles at every start, apart from the Application so it is unit-tested:
@@ -44,6 +45,17 @@ internal class StartupTasks(
         // After the list exists: the key he picked for batches, when there is one, becomes the one key this version
         // translates with. Behind its own flag, so a start that dies halfway runs it again and nothing is written twice.
         settings.migrateCustomSelectionOnce()
+        // The batch choice is reconciled once, and only when it was never written: the batch engine falls back to Google
+        // when nothing says otherwise, so an install that shows Custom AI as its engine could run a batch on Google with
+        // nothing in the app saying so - and nothing brings it back on an update. A key he wrote himself is his own
+        // choice and is left alone.
+        if (!settings.batchEngineWasChosen()) {
+            val now = settings.current()
+            if (now.readerEngineId == EngineId.CUSTOM && now.customSelectedId != null) {
+                settings.setBatchEngine(EngineId.CUSTOM)
+                RunLog.add("engine: the batch choice was never set and the reader is Custom AI, so the batch is too")
+            }
+        }
         // Nothing is fetched before the first-open setup is answered (what, how big, which network: MainActivity).
         if (!settings.firstDownloadsChosen()) return
         // The models first: queuing returns at once, while the pack fetch waits for the packs to finish.
