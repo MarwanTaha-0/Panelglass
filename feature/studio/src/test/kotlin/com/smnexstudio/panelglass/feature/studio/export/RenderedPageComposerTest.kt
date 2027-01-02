@@ -746,6 +746,44 @@ class RenderedPageComposerTest {
     }
 
     /**
+     * The line reaches both pages of the join: ink on the page above and ink on the page below.
+     *
+     * A unit is one line set once over the whole balloon and cut at the join, so each page carries its own part of it.
+     * The test beside this one pins the mechanism - both halves drawn, and no fallback to a single one - and this one
+     * says the ink is on both sides of the cut, which a page showing half a line would not have.
+     */
+    @Test fun theLineReachesBothPagesOfTheJoin() = runBlocking<Unit> {
+        val (above, below) = pair(w = 600, h = 800)
+        val id = "seam-test"
+        fun half(path: String, rows: Int) {
+            val bmp = Bitmap.createBitmap(600, rows, Bitmap.Config.ARGB_8888)
+            Canvas(bmp).drawColor(Color.WHITE)
+            repo.files.file(path).outputStream().use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) }
+            bmp.recycle()
+        }
+        val aboveHalf = SeamLayers.cleanPathOf(above.file, id, SeamLayerRole.ABOVE)
+        val belowHalf = SeamLayers.cleanPathOf(below.file, id, SeamLayerRole.BELOW)
+        half(aboveHalf, 120)
+        half(belowHalf, 80)
+        repo.saveSeam(
+            above, below,
+            unit(Lang.EN).copy(
+                id = id, box = listOf(100, 100, 400, 140), bandWidth = 600, bandRows = 200, seamRow = 120,
+                fillColor = 0xFFFFFFFF.toInt(),
+                cleanFile = aboveHalf, aboveHalf = aboveHalf, belowHalf = belowHalf,
+                lines = listOf(TextLine(IntRect(100, 100, 400, 140), "テスト", fontSizePx = 40f)),
+            ),
+        )
+
+        // The band's rows up to the seam are drawn at the bottom edge of the page above, and the rest at the top edge of
+        // the page below: one line, its two ends on the two pages.
+        val topInk = inkRows(bitmapOf(written(above)), 800 - 120, 800, 0, 600)
+        val bottomInk = inkRows(bitmapOf(written(below)), 0, 80, 0, 600)
+        assertTrue("the page above carries the line's top ($topInk rows)", topInk > 0)
+        assertTrue("and the page below carries the rest ($bottomInk rows)", bottomInk > 0)
+    }
+
+    /**
      * A layer kept before the style check existed does not letter the join white on white.
      *
      * 0.10.4 stored whatever style the page's bubble had. On a white balloon with white lettering set on it - the case he
