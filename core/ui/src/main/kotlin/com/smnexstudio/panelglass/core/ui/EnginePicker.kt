@@ -49,7 +49,8 @@ class KeyedEngineState(val hasKey: Boolean, val model: String)
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun EnginePickerSheet(
-    selected: EngineId,
+    /** The engine marked as chosen, or null when that is not known yet: a default drawn as a pick is a flash, not a fact. */
+    selected: EngineId?,
     keyed: (EngineId) -> KeyedEngineState,
     onSelect: (EngineId) -> Unit,
     onNeedsKey: (EngineId) -> Unit,

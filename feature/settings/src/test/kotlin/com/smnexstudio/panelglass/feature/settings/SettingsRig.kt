@@ -1,6 +1,8 @@
 package com.smnexstudio.panelglass.feature.settings
 
 import android.content.Context
+import androidx.datastore.core.DataStore
+import androidx.datastore.preferences.core.Preferences
 import androidx.room.Room
 import com.smnexstudio.panelglass.core.data.backup.AppBackup
 import com.smnexstudio.panelglass.core.data.block.BlockListOutcome
@@ -48,11 +50,14 @@ import java.io.IOException
  * A real [SettingsViewModel] over an in-memory database and DataStore. Every HTTP request fails at once (and is
  * recorded in [attempted]) unless [replies] holds an answer for it, Google Translate answers `EN(<text>)` on the
  * device, and language packs never download, so nothing here reaches the internet.
+ *
+ * [store] is the settings' own store. The default answers at once; a test that is about what a screen draws *before* the
+ * store has answered passes a store it opens by hand.
  */
-internal class SettingsRig(private val context: Context) {
+internal class SettingsRig(private val context: Context, store: DataStore<Preferences> = MemoryDataStore()) {
     val root = File(context.filesDir, "settings-rig").apply { deleteRecursively(); mkdirs() }
     val db: PanelglassDb = Room.inMemoryDatabaseBuilder(context, PanelglassDb::class.java).allowMainThreadQueries().build()
-    val settings = SettingsRepository(MemoryDataStore())
+    val settings = SettingsRepository(store)
     val history = HistoryRepository(db)
     val studio = StudioRepository(db, StudioFiles(File(root, "studio")))
     val attempted = mutableListOf<String>()

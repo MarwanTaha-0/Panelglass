@@ -70,7 +70,11 @@ internal fun failureText(f: EngineFailure): String =
  */
 @Composable
 internal fun TranslationCard(
-    engine: EngineId,
+    /**
+     * The engine the chapter translates with, or null until the settings have been read: a default named here is a name
+     * he did not choose, and the card drew GOOGLE for a frame on every chapter before the engine he had picked.
+     */
+    engine: EngineId?,
     src: Lang,
     tgt: Lang,
     pages: List<StudioPage>,
@@ -123,7 +127,9 @@ internal fun TranslationCard(
         TokenCard {
             Row(Modifier.fillMaxWidth().padding(start = 16.dp, end = 8.dp, top = 10.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f)) {
-                    Text(engine.uiName(), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink)
+                    // Nothing at all until the settings have been read: a name here would be the app's default, not the
+                    // engine he picked. The line keeps its height either way, so the card does not jump when it lands.
+                    Text(engine?.uiName().orEmpty(), fontFamily = Jakarta, fontWeight = FontWeight.W700, fontSize = 15.sp, color = Tokens.Ink)
                     // The same pair the series screen draws: the arrow follows the layout direction, and a hard-coded
                     // "→" put it on the wrong side of an Arabic line.
                     Text(langPair(src, tgt), fontFamily = Jakarta, fontSize = 12.5.sp, color = Tokens.InkSoft)
