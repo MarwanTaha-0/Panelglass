@@ -298,40 +298,61 @@ class RenderedPageComposer @Inject constructor(
                     // The unit's upper half is a bubble on its own page, and its style is stored there: the real one is
                     // used when a bubble of that page still covers the balloon's columns, and the floor only when none
                     // does - a unit whose bubble the page gave up has no style left to read.
-                    val storedStyle = layer.balloon?.let { balloon ->
-                        val from = balloon.getOrNull(0) ?: return@let null
-                        val to = balloon.getOrNull(1) ?: return@let null
-                        repo.bubbleList(page.id)
-                            .filter { it.polygon.isNotEmpty() }
-                            .map { b -> b to (minOf(b.polygon.maxOf { it.x }, to.toFloat()) - maxOf(b.polygon.minOf { it.x }, from.toFloat())) }
-                            .filter { it.second > 0f }
-                            .maxByOrNull { it.second }?.first?.style
+                    // The shape and the style the line is lettered with come from the layer when the pass that traced it
+                    // kept them: a unit is a page bubble, and a page bubble carries its own outline and its own style.
+                    // A layer written before the pass kept them keeps today's path - the box's four corners, and the
+                    // style of whichever bubble of the page still covers the unit - and the run says which of the two it
+                    // took, so a page lettered from a rectangle is never a page nobody can explain.
+                    val storedShape = layer.polygon?.takeIf { it.size >= 3 }
+                    val storedStyle = if (storedShape != null && layer.style != null) {
+                        layer.style
+                    } else {
+                        layer.balloon?.let { balloon ->
+                            val from = balloon.getOrNull(0) ?: return@let null
+                            val to = balloon.getOrNull(1) ?: return@let null
+                            repo.bubbleList(page.id)
+                                .filter { it.polygon.isNotEmpty() }
+                                .map { b ->
+                                    b to (
+                                        minOf(b.polygon.maxOf { it.x }, to.toFloat()) -
+                                            maxOf(b.polygon.minOf { it.x }, from.toFloat())
+                                        )
+                                }
+                                .filter { it.second > 0f }
+                                .maxByOrNull { it.second }?.first?.style
+                        }
                     }
-                    // Which style the line was lettered with, on the run's own log: a unit whose bubble the page still
-                    // holds takes that bubble's style, and one the page gave up falls back to the floor. The line is what
-                    // a real chapter is read by, so the answer is not a guess about a stored row.
                     RunLog.add(
-                        "seam: unit ${layer.id} on page ${page.index} lettered " + (
-                            if (storedStyle != null) "with its page's own bubble style"
-                            else "with the floor: no bubble of the page covers it"
-                            ),
+                        if (storedShape != null && layer.style != null) {
+                            "seam: unit ${layer.id} on page ${page.index} drawn from the shape and style its pass kept"
+                        } else {
+                            "seam: unit ${layer.id}: legacy layer, " + (
+                                if (storedStyle != null) "style taken from page bubble" else "no style found"
+                                )
+                        },
                     )
+                    // The balloon's own outline when the layer kept it - in the band's columns and rows, the columns by
+                    // the crop's offset - and the box's four corners on a layer written before that.
+                    val polygon = storedShape?.map { Pt(intoBand(it.x.toInt()).toFloat(), it.y) } ?: listOf(
+                        Pt(drawnLeft.toFloat(), drawnTop.toFloat()),
+                        Pt(drawnRight.toFloat(), drawnTop.toFloat()),
+                        Pt(drawnRight.toFloat(), drawnBottom.toFloat()),
+                        Pt(drawnLeft.toFloat(), drawnBottom.toFloat()),
+                    )
+                    // The kind the page's own bubble had: the renderer letters a caption and a balloon differently.
+                    val kind = runCatching { RegionKind.valueOf(layer.kind) }.getOrDefault(RegionKind.ENCLOSED)
                     val bubble = Bubble(
                         pageId = page.id,
                         order = 0,
-                        // The kind the page's own bubble had: the renderer letters a caption and a balloon differently.
-                        kind = runCatching { RegionKind.valueOf(layer.kind) }.getOrDefault(RegionKind.ENCLOSED),
-                        polygon = listOf(
-                            Pt(drawnLeft.toFloat(), drawnTop.toFloat()),
-                            Pt(drawnRight.toFloat(), drawnTop.toFloat()),
-                            Pt(drawnRight.toFloat(), drawnBottom.toFloat()),
-                            Pt(drawnLeft.toFloat(), drawnBottom.toFloat()),
-                        ),
+                        kind = kind,
+                        polygon = polygon,
                         sourceText = layer.source,
                         translatedText = layer.target,
                         region = TextRegion(
                             bbox = lettering,
-                            kind = RegionKind.FREE,
+                            // The unit's own kind where its shape was kept, and FREE on the legacy path, which is what
+                            // every unit drawn before the shape was stored was drawn as.
+                            kind = if (storedShape != null) kind else RegionKind.FREE,
                             text = layer.source,
                             // The colour the line sits on, so the renderer picks ink that reads against it: the fill when
                             // the unit has one, and the cleaned half's own balloon colour when it does not. Without it

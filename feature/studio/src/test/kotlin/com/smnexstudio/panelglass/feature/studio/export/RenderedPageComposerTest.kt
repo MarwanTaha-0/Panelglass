@@ -22,6 +22,7 @@ import com.smnexstudio.panelglass.core.engine.TranslationEngine
 import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Bubble
 import com.smnexstudio.panelglass.core.model.BubbleStyle
+import com.smnexstudio.panelglass.core.model.RunLog
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.IntRect
@@ -647,6 +648,37 @@ class RenderedPageComposerTest {
         band.recycle()
         aboveOut.recycle()
         belowOut.recycle()
+    }
+
+    /**
+     * A unit whose pass kept its shape and style is drawn from them, and a unit written before that says so.
+     *
+     * The export used to rebuild the unit's shape as the four corners of its box and take the style of whichever bubble
+     * of the page still covered it, so a line fitted into a traced oval was fitted into a rectangle. The pass keeps both
+     * now; a layer written before it keeps today's path, and which of the two ran is one line in the run's log - a page
+     * lettered from a rectangle is never a page nobody can explain.
+     */
+    @Test fun aUnitIsDrawnFromTheShapeItsPassKeptOrSaysItIsALegacyLayer() = runBlocking<Unit> {
+        val (above, below) = pair(w = 600, h = 800)
+        val shape = listOf(Pt(120f, 110f), Pt(380f, 110f), Pt(380f, 130f), Pt(120f, 130f))
+        val kept = unit(Lang.EN).copy(polygon = shape, style = BubbleStyle(minPx = 10f))
+        repo.saveSeam(above, below, kept)
+        RunLog.clear()
+        written(above)
+        assertTrue(
+            "the unit is drawn from the shape and style its pass kept: ${RunLog.snapshot().takeLast(4)}",
+            RunLog.snapshot().any { it.contains("unit ${kept.id} on page ${above.index} drawn from the shape") },
+        )
+
+        // The same unit, written before the pass kept either: today's path, and the line that names it.
+        val legacy = kept.copy(polygon = null, style = null)
+        repo.saveSeam(above, below, legacy)
+        RunLog.clear()
+        written(above)
+        assertTrue(
+            "a legacy layer says which style it took: ${RunLog.snapshot().takeLast(4)}",
+            RunLog.snapshot().any { it.contains("unit ${legacy.id}: legacy layer, ") },
+        )
     }
 
     /**
