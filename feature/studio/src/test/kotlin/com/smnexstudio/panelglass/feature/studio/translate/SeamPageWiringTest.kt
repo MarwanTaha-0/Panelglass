@@ -309,9 +309,12 @@ class SeamPageWiringTest {
         // band's column 56 and at the page row 270, which is band row -10 - and the style is the one it was handed.
         val cleaned = stages.cleanedBubbles.single().single()
         val stored = SeamLayers(repo.files).read(first.file).single { it.id == unitId(first, tight) }
+        // What the cleaner was given, in the band's columns and rows - and nothing at all when what it was given is the
+        // canvas's own box, which is the crop's margin rather than the balloon. This canvas traces to its box, so the
+        // layer keeps no shape here, and the run says which of the two happened.
         assertEquals(
-            "the balloon's outline is kept in the band's own columns and rows",
-            cleaned.polygon.map { Pt(it.x + 56f, it.y - 10f) },
+            "the layer keeps the outline the cleaner was given, and no shape when that is only the canvas's box",
+            cleaned.polygon.takeIf { !isBox(it) }?.map { Pt(it.x + 56f, it.y - 10f) },
             stored.polygon,
         )
         assertEquals("and the style of the page's own bubble that covers it", hisStyle, stored.style)
