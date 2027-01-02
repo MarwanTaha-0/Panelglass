@@ -71,7 +71,7 @@ class StartupTasksTest {
      * batch on Google with nothing in the app saying so, and nothing brought it back on an update.
      */
     @Test fun aBatchNeverSetFollowsTheReaderToCustomAi() = runBlocking {
-        settings.setCustomKeys(listOf(CustomAiEntry(id = "k1", baseUrl = "https://example.test/v1")))
+        settings.setCustomKeys(listOf(CustomAiEntry(id = "k1", baseUrl = "https://example.test/v1", model = "m1")))
         settings.setCustomSelectedKey("k1")
         settings.setReaderEngine(EngineId.CUSTOM)
 
@@ -82,7 +82,7 @@ class StartupTasksTest {
 
     /** A batch he set himself is his own choice: this never moves it. */
     @Test fun aBatchHeSetIsNeverMoved() = runBlocking {
-        settings.setCustomKeys(listOf(CustomAiEntry(id = "k1", baseUrl = "https://example.test/v1")))
+        settings.setCustomKeys(listOf(CustomAiEntry(id = "k1", baseUrl = "https://example.test/v1", model = "m1")))
         settings.setCustomSelectedKey("k1")
         settings.setReaderEngine(EngineId.CUSTOM)
         settings.setBatchEngine(EngineId.GOOGLE)
