@@ -1664,6 +1664,11 @@ class StudioTranslator @Inject constructor(
         val halves = SeamLayers(repo.files).halves(layer, hostFile, belowFile)
         if (halves.size == 1) return "one half of its cleaned balloon on disk"
         val filled = ((layer.fillColor ushr 24) and 0xFF) != 0
+        // No half and no fill: the export draws neither the cleaner's pixels nor a fill under the line, so the page's own
+        // source lettering stays there - and a style is then judged against nothing, which lets the white lettering that
+        // was picked for a white balloon sit on the white paper it was picked against. The same white-on-white, arrived
+        // at the other way, so the unit is read again.
+        if (halves.isEmpty() && !filled) return "no cleaned half and nothing to cover the page's own lettering"
         if (filled && layer.style?.let { !styleReadsOn(it, layer.fillColor) } == true) {
             return "a style that does not read on its fill"
         }

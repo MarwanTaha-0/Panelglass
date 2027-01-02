@@ -435,6 +435,15 @@ class SeamPageWiringTest {
         repo.files.file(abovePath).delete()
         repo.files.file(belowPath).delete()
         assertNull("no half at all is an answer", t.layerProblem(legacy, host, below))
+
+        // No half and no fill is not: the export draws nothing under the line, the page's own source lettering stays
+        // there, and the style check reads it against nothing. Answered, a white line sits on the white paper it was
+        // picked for and no run ever looks at the unit again.
+        assertEquals(
+            "no half and no fill leaves the page's own lettering showing",
+            "no cleaned half and nothing to cover the page's own lettering",
+            t.layerProblem(legacy.copy(fillColor = 0), host, below),
+        )
     }
 
     /** A style whose ink cannot read on the balloon is not the unit's style: white lettering on white paper is no line. */
