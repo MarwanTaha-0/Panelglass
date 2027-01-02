@@ -1430,7 +1430,13 @@ class SeamPageWiringTest {
         // The layer keeps the same reading, not a second one: the pass used to assemble the stored lines from the two
         // halves' regions, so a line the seam cuts through entered as two shorter halves and dragged the average down.
         val stored = SeamLayers(repo.files).read(first.file).single()
-        assertEquals("the layer keeps the detector's own lines", lines, stored.lines)
+        // The detector's own lines, in the band's own rows: this canvas begins ten rows above the band's first row,
+        // because the balloon's container reaches above the element's box, so a canvas row is the band's row less ten.
+        assertEquals(
+            "the layer keeps the detector's own lines, moved into the band",
+            lines.map { it.copy(bbox = IntRect(it.bbox.left, it.bbox.top - 10, it.bbox.right, it.bbox.bottom - 10)) },
+            stored.lines,
+        )
         assertEquals("and the size they measure", pageRegion.fontSizePx, stored.glyphPx!!, 0.01f)
         // And the drift is the one that was there: the scan kept the cut line as two halves, and the layer keeps the
         // detector's one line over them.
