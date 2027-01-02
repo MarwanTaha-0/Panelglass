@@ -324,8 +324,12 @@ class SettingsViewModel @Inject constructor(
      * selection from it before the store answered marked GOOGLE as his pick and swapped to the engine he had really
      * chosen a frame later - the GOOGLE flash he saw on the 0.10.4 device test. A default is not a choice, so the
      * engine rows mark nothing and name nothing while this is false.
+     *
+     * Derived from [settings] and not from the repository's own flow: two collections of the same cold flow would let
+     * this flip on an emission while [settings] still held the default, which is the flash again for one frame. Read off
+     * [settings], it can only become true from an emission that already carried the stored value.
      */
-    val settingsRead: StateFlow<Boolean> = repo.settings.map { true }
+    val settingsRead: StateFlow<Boolean> = settings.map { true }
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
     val keys: StateFlow<Set<EngineId>> = registry.observeKeys().stateIn(viewModelScope, SharingStarted.Eagerly, emptySet())
     /** On-device models this phone can hold (Gemma 4 E2B needs 8 GB of RAM); the rest are never shown. */

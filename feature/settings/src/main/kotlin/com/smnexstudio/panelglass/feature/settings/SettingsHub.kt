@@ -29,6 +29,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.EngineId
+import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.ui.AppLocale
@@ -97,15 +98,21 @@ internal fun SettingsHub(
             return@Column
         }
 
-        // The browsing choice: the engine the pages he opens are read with, which is what this row leads to.
-        val model = if (s.readerEngineId.hasModel) engineModelFor(s, s.readerEngineId).takeIf { it.isNotBlank() } else null
+        // The browsing choice: the engine the pages he opens are read with, which is what this row leads to. Nothing is
+        // named until the store has answered: this is the first settings screen drawn, its default is GOOGLE, and the row
+        // named that as his pick and swapped to the engine he had chosen a frame later - the same flash the engine page
+        // had, on the screen he actually opens first.
+        val read by vm.settingsRead.collectAsStateWithLifecycle()
+        val chosen = chosenEngine(s, EngineTarget.BROWSING, read)
+        val model = if (chosen?.hasModel == true) engineModelFor(s, chosen).takeIf { it.isNotBlank() } else null
         val sfx = stringResource(if (s.sfxMode == SfxMode.SKIP) UiR.string.studio_sfx_keep else UiR.string.studio_sfx_replace)
         val theme = themeName(s.appTheme)
 
         SectionLabel(stringResource(UiR.string.section_translation))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             HubRow(Icons.Outlined.AutoAwesome, "engine", pageTitle(SettingsPage.ENGINE),
-                listOfNotNull(s.readerEngineId.uiName(), model).joinToString(" · "), selected == SettingsPage.ENGINE) { onOpen(SettingsPage.ENGINE) }
+                chosen?.let { listOfNotNull(it.uiName(), model).joinToString(" · ") }.orEmpty(),
+                selected == SettingsPage.ENGINE) { onOpen(SettingsPage.ENGINE) }
             CardDivider()
             HubRow(Icons.Outlined.Translate, "languages", pageTitle(SettingsPage.LANGUAGES),
                 numberedString(UiR.string.set_page_languages_sub, s.defaultSourceLang.uiName(), s.defaultTargetLang.uiName(), sfx),
