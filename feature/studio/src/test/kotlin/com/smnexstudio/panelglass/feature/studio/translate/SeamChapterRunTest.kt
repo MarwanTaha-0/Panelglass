@@ -286,7 +286,7 @@ class SeamChapterRunTest {
         assertEquals("and its height too", 300, region[4].toInt())
         assertTrue("its left is the page's own, within the pixel halving costs: $line", kotlin.math.abs(region[1].toInt() - 325) <= 1)
         assertTrue("and its top too: $line", kotlin.math.abs(region[2].toInt() - 1643) <= 1)
-        val halved = stages.answered ?: error("the detector answered no box")
+        val halved = stages.answeredAbove ?: error("the detector answered no box for the page above")
         assertFalse(
             "the reduced bitmap's own numbers are not what the line names: $line",
             line.contains("region=${halved.left},${halved.top},"),
@@ -496,8 +496,13 @@ class SeamChapterRunTest {
         /** The chapter page's own rows: what a page is read at, whole or halved by the reader's budget. */
         private val pageRows = 1943
 
-        /** The box the detector last answered with, in the pixels of the bitmap it was handed. */
-        var answered: IntRect? = null
+        /**
+         * The box the detector answered for the page above the join, in the pixels of the bitmap it was handed.
+         *
+         * The page above and not the last page read: a box read off whichever page came last is a box the assertion is
+         * not about, and an assertion that the reduced numbers are absent passes on it whatever the line says.
+         */
+        var answeredAbove: IntRect? = null
             private set
 
         /** The bitmap the last detection was on, and how many of the chapter's pages have been read so far. */
@@ -526,7 +531,7 @@ class SeamChapterRunTest {
             // pass reads back into the page's own. Answered as the page's numbers it would be a box on a bitmap half that
             // size - and the pass would double it, which is a number nobody could check against the page it is about.
             val box = RegionScale.rect(if (pageAt % 2 == 0) aboveBox else belowBox, bitmap.height.toFloat() / pageRows)
-            answered = box
+            if (pageAt % 2 == 0) answeredAbove = box
             // Four letters: lettering on the art is held to his ladder's four, and this region carries no balloon.
             return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめんね"))
         }
