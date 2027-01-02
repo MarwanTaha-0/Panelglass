@@ -149,7 +149,8 @@ class SeamThumbTest {
         val wide = SeamThumbs.cropBox(row, aboveWidth = WIDTH, belowWidth = WIDTH, layer = layer)
         assertNotNull("the layer's own extent is a crop", wide)
         assertEquals("the balloon's columns, and the margin on both sides", WIDTH, wide!!.width)
-        assertEquals("the outline's top row, less the margin", 0, wide.above.top)
+        // A row of the crop is a row of the page above: band row 0 is its row (abovePageHeight - seam).
+        assertEquals("the outline's top row, less the margin, in the page above", HEIGHT - 20, wide.above.top)
         assertEquals("the rows above the seam", 20, wide.aboveRows)
         assertEquals("and the rows below it", 20, wide.belowRows)
     }
