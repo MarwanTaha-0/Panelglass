@@ -1836,7 +1836,22 @@ class StudioTranslator @Inject constructor(
         val regions = try {
             val found = if (ignore.isEmpty()) stages.detect(loaded.bitmap, cfg)
             else stages.detectWithSeam(loaded.bitmap, cfg, ignore, merged, all)
-            if (merged.isNotEmpty()) seams?.dropped?.addAll(seams.unitsOf(place))
+            if (merged.isNotEmpty()) {
+                seams?.dropped?.addAll(seams.unitsOf(place))
+                // Why a unit never reached an engine, in numbers: the region the detector found, the box the unit was
+                // planned at, and how far the region reaches past it on each side. Without this line a chapter could say
+                // a join was merged and nothing could say which side gave way or by how much.
+                val tight = seams?.plan?.workFor(place)?.firstOrNull()?.tight
+                if (tight != null) {
+                    val why = merged.joinToString("; ") { r ->
+                        "region=${r.left},${r.top},${r.width}x${r.height} " +
+                            "unit=${tight.left},${tight.top},${tight.width}x${tight.height} " +
+                            "past left=${tight.left - r.left} top=${tight.top - r.top} " +
+                            "right=${r.right - tight.right} bottom=${r.bottom - tight.bottom}"
+                    }
+                    RunLog.add("seam: page ${page.index} merged the unit's box into a neighbouring region: $why")
+                }
+            }
             found.map { RegionScale.scale(it, 1f / loaded.scale) }
         } catch (e: UnreadableCrops) {
             // A page whose text could not be read at all fails as a page, the same way one that cannot be decoded does,
@@ -2897,9 +2912,31 @@ class StudioTranslator @Inject constructor(
         val row = seamRowFor(page, below, work.tight)
         if (row != null && (row.accepted || row.failed == null)) return
         val reason = encode(EngineFailure.Unavailable(cfg.engineId, if (merged) SEAM_MERGED else SEAM_NO_CROP))
+        // The line the read pass got off the crop, when it got one: a row that says a unit has no line and a row that
+        // knows which line it was are different answers, and the second is the one a person can act on.
+        val read = seams.unitSources[place]?.takeIf { it.isNotBlank() }
+        // The geometry a press needs, written here because this is where the pass knows the unit could not be asked: a
+        // unit whose row can never be answered is a row he can only ignore. The clean pass adds the halves after.
+        runCatching {
+            val crop = cropOf(work) ?: return@runCatching
+            SeamLayers(repo.files).write(
+                page.file,
+                SeamLayer(
+                    id = id,
+                    box = listOf(work.tight.left, work.tight.top, work.tight.right, work.tight.bottom),
+                    bandWidth = work.band.width, bandRows = work.band.rows,
+                    seamRow = work.band.seamRowInBand, abovePageHeight = work.band.abovePageHeight,
+                    source = read.orEmpty(), target = "", crop = crop, balloon = balloonOf(work),
+                    kind = (work.extent?.aboveRegion?.kind ?: RegionKind.ENCLOSED).name,
+                    glyphPx = glyphOf(work), lines = linesOf(work), tgt = cfg.tgt.code,
+                ),
+            )
+        }.onFailure {
+            RunLog.add("seam: the unit on page ${page.index} left no geometry (${it.javaClass.simpleName})")
+        }
         runCatching {
             repo.recordSeamFailure(
-                page, below, id, reason, null, work.tight,
+                page, below, id, reason, read, work.tight,
                 work.band.width, work.band.rows, work.band.seamRowInBand, work.band.abovePageHeight,
                 // The same answer the pass read for this boundary: a retry holds the row's line to that floor, and the
                 // default would call an art unit a balloon's and carry a line of one letter on his press.

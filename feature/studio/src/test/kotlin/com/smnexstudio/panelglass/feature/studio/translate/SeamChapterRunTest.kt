@@ -199,6 +199,36 @@ class SeamChapterRunTest {
      * that same layer, and what the page is drawn with is what the pass measured.
      */
     /**
+     * A merged unit keeps its geometry and its line, and the run says which side gave way.
+     *
+     * Two joins of chapter 377 were dropped because the page's detector folded the unit's box into a neighbouring
+     * region. The unit then had no layer at all, so every press on its row refused - there was nothing to store a line
+     * on - and the row was written as an engine that was unavailable, for a unit that never reached an engine. The merge
+     * is now a line in the run's log with the region, the unit's box and how far the region reaches past it on each
+     * side, the row keeps the line that was read, and the geometry a press needs is on disk.
+     */
+    @Test fun aMergedUnitKeepsItsGeometryAndItsLineAndSaysWhichSideGaveWay() = runBlocking<Unit> {
+        val pages = cutChapter()
+        val host = pages[0]
+        val stages = CutStages(merges = true)
+        val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
+        RunLog.clear()
+
+        translator.run(host.chapterId)
+        translator.run(host.chapterId, sheetSeams = true)
+
+        val row = repo.seamRows(host.id).firstOrNull() ?: error("the merged unit left no row")
+        assertTrue(
+            "the merge is in the log with its numbers: ${RunLog.snapshot().takeLast(6)}",
+            RunLog.snapshot().any { it.contains("merged the unit's box") && it.contains("past left=") },
+        )
+        assertTrue("the row keeps the line that was read", !row.sourceText.isNullOrBlank())
+        val layer = SeamLayers(repo.files).read(host.file).firstOrNull { it.id == row.unitId }
+        assertNotNull("and the geometry a press needs is on disk", layer?.crop)
+        assertNotNull("with the balloon its line is lettered inside", layer?.balloon)
+    }
+
+    /**
      * A join he has answered does not bring its pages back to be read.
      *
      * A page a unit joins is read again on every run so the unit can exist at all - but a unit that already carries a
@@ -384,6 +414,8 @@ class SeamChapterRunTest {
         private val columns: IntRange = 200..700,
         /** What the engine answers for the unit: null leaves it without a line, which is a unit with nothing to draw. */
         private val unitAnswer: Reading? = null,
+        /** The detector folded the unit's box into a neighbouring region, as it did on two joins of chapter 377. */
+        private val merges: Boolean = false,
     ) : StudioStages {
         /** Whether a call of its own for the unit answers it: false is the pass, which leaves it unanswered. */
         private var answersUnits: Boolean = unitAnswer != null
@@ -420,7 +452,11 @@ class SeamChapterRunTest {
         override suspend fun detectWithSeam(
             bitmap: Bitmap, cfg: TranslateConfig, ignore: List<IntRect>, seamBailedOut: MutableList<IntRect>?,
             seamAll: MutableList<TextRegion>?,
-        ): List<TextRegion> = detect(bitmap, cfg)
+        ): List<TextRegion> {
+            // The page keeps a region that covers the unit's box: the merge the pass reports as a dropped unit.
+            if (merges) seamBailedOut?.add(aboveBox)
+            return detect(bitmap, cfg)
+        }
 
         override suspend fun translate(
             bitmap: Bitmap, regions: List<TextRegion>, cfg: TranslateConfig, prior: List<ContextPair>, chapterId: Long?,
