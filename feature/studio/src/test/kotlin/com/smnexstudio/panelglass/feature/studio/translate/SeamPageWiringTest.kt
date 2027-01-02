@@ -164,11 +164,15 @@ class SeamPageWiringTest {
                         extent = SeamAmbiguity.Extent(
                             above = IntRect(0, 280, 200, 300),
                             below = IntRect(0, 0, 200, 20),
+                            // The reader's own halves of a line the seam cuts through: eight rows on each page, in the
+                            // same columns. A real scan reports the two halves, and they are not two lines.
                             aboveRegion = SeamAmbiguity.Detected(
                                 RegionKind.ENCLOSED, IntRect(0, 280, 200, 300), container = IntRect(0, 270, 200, 300),
+                                lines = listOf(TextLine(IntRect(10, 292, 90, 300), "ごめん", fontSizePx = 8f)),
                             ),
                             belowRegion = SeamAmbiguity.Detected(
                                 RegionKind.ENCLOSED, IntRect(0, 0, 200, 20), container = IntRect(0, 0, 200, 20),
+                                lines = listOf(TextLine(IntRect(10, 0, 90, 8), "ね", fontSizePx = 8f)),
                             ),
                         ),
                     ),
@@ -1422,6 +1426,21 @@ class SeamPageWiringTest {
         ).single().region!!
         assertEquals("the unit carries the detector's lines", lines.size, unit!!.lines.size)
         assertEquals("and the size they measure", pageRegion.fontSizePx, unit.fontSizePx, 0.01f)
+
+        // The layer keeps the same reading, not a second one: the pass used to assemble the stored lines from the two
+        // halves' regions, so a line the seam cuts through entered as two shorter halves and dragged the average down.
+        val stored = SeamLayers(repo.files).read(first.file).single()
+        assertEquals("the layer keeps the detector's own lines", lines, stored.lines)
+        assertEquals("and the size they measure", pageRegion.fontSizePx, stored.glyphPx!!, 0.01f)
+        // And the drift is the one that was there: the scan kept the cut line as two halves, and the layer keeps the
+        // detector's one line over them.
+        val extent = seams(first, second, tight).plan.workFor(0).single().extent!!
+        assertEquals(
+            "the scan kept the cut line as two halves",
+            2,
+            listOfNotNull(extent.aboveRegion?.lines?.size, extent.belowRegion?.lines?.size).sum(),
+        )
+        assertEquals("and the layer keeps one line over them", 1, stored.lines!!.size)
     }
 
     @Test fun aUnitRetriedOnItsOwnGetsItsLine() = runBlocking<Unit> {

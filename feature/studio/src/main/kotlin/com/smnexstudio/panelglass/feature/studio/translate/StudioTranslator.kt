@@ -2027,13 +2027,17 @@ class StudioTranslator @Inject constructor(
         // [bubblesOf] a page's regions go through - not a box assembled here out of the two halves' regions. A page's
         // bubble carries the detector's lines, colours and size, and so does the unit's; the seam flag, which lives on
         // the region because a Bubble has no field for it, is the one thing that says this line is a join's.
+        // The unit's own reading, once: the detector on its canvas is the same call a page's bubbles are found by, and
+        // both the request's region and the layer's lines come from it. Assembled twice - the region from the canvas and
+        // the lines from the two halves' regions - a line the seam cuts through entered as two halves, and each half's
+        // height dragged the average down: the unit was then lettered at a size no page bubble of that balloon gets.
+        val unitDetected = if (unit != null && unitId != null && !refusedShort) unitRegionOnCanvas(page, unit, cfg) else null
         // A unit under the floor is not sent at all, and a unit a picture engine is sent goes as its crop alone: a region
         // is what carries a line to an engine that reads text, and a picture engine reads the crop itself, so a region
         // built for one sends the same unit twice - once as an item and once as the job - and the item's answer is the
         // one that lands. Those two are the only reasons this is null.
-        val unitRegion = if (unit != null && unitId != null && !refusedShort && unitLine != null) {
-            val detected = unitRegionOnCanvas(page, unit, cfg)
-            val bubble = bubblesOf(page.id, listOf(detected)).single()
+        val unitRegion = if (unitDetected != null && unitLine != null) {
+            val bubble = bubblesOf(page.id, listOf(unitDetected)).single()
             val asked = bubble.copy(sourceText = unitLine)
             // No scale: the canvas is cut at the pages' own pixels ([unitCanvas] says why), so the region the detector
             // gave on it is already in the page pixels everything after the crop is in.
@@ -2041,6 +2045,14 @@ class StudioTranslator @Inject constructor(
         } else {
             null
         }
+        // The lines the export letters the unit by, and the size they measure - the detector's own, the same ones the
+        // region above carries. A region the canvas could not be found for keeps none: its box is the unit's planned box
+        // in the band's rows, and the reader's lines are in the pages' rows, so handing them over would be one region
+        // holding two spaces. The export then estimates from the box, which is what it always did for a unit nobody
+        // could read.
+        val unitRead = unitDetected?.takeIf { it.lines.isNotEmpty() }
+        val unitLines = unitRead?.lines
+        val unitGlyphPx = unitRead?.fontSizePx
         // The unit's own box goes with the job, once the box exists: the page's cache entry is keyed by its items' boxes,
         // and the unit rides that request as its last item - without the box the entry cannot hold the unit's line.
         val picture = seamBitmap
@@ -2233,8 +2245,8 @@ class StudioTranslator @Inject constructor(
                             kind = (work?.extent?.aboveRegion?.kind ?: RegionKind.ENCLOSED).name,
                             crop = cropOf(work),
                             balloon = balloonOf(work),
-                            glyphPx = work?.let { glyphOf(it) },
-                            lines = work?.let { linesOf(it) },
+                            glyphPx = unitGlyphPx,
+                            lines = unitLines,
                             tgt = cfg.tgt.code,
                         ))
                     }.onFailure { RunLog.add("seam: the unit on page ${page.index} could not be stored (${it.javaClass.simpleName})") }
@@ -2291,8 +2303,8 @@ class StudioTranslator @Inject constructor(
                         // is lettering to erase, and the source a press on the row stores beside its own line.
                         source = unitLine.orEmpty(), target = "",
                         kind = (w.extent?.aboveRegion?.kind ?: RegionKind.ENCLOSED).name,
-                        crop = crop, balloon = balloon, glyphPx = glyphOf(w),
-                        lines = linesOf(w), tgt = cfg.tgt.code,
+                        crop = crop, balloon = balloon, glyphPx = unitGlyphPx,
+                        lines = unitLines, tgt = cfg.tgt.code,
                     ))
                 }
             }.onFailure {
@@ -2350,8 +2362,31 @@ class StudioTranslator @Inject constructor(
      */
     private fun linesOf(work: SeamPageWork): List<TextLine>? {
         val extent = work.extent ?: return null
-        val lines = listOfNotNull(extent.aboveRegion, extent.belowRegion).flatMap { it.lines }
-        return lines.takeIf { it.isNotEmpty() }
+        val above = extent.aboveRegion?.lines.orEmpty()
+        val below = extent.belowRegion?.lines.orEmpty()
+        if (above.isEmpty() && below.isEmpty()) return null
+        // A line the seam cuts through is one line: its upper half ends on the page above and its lower half starts on the
+        // page below, in the same columns. Counted as two, it was two entries in a list whose average is the size the unit
+        // is lettered at, and two halves are shorter than the line they make - so the unit came out smaller than a page
+        // bubble of the same balloon. The halves are joined by their columns, and their heights add up to the line's.
+        val joined = above.toMutableList()
+        val rest = mutableListOf<TextLine>()
+        for (line in below) {
+            val cut = joined.indexOfFirst { a -> a.bbox.left < line.bbox.right && line.bbox.left < a.bbox.right }
+            if (cut < 0) {
+                rest += line
+                continue
+            }
+            val a = joined[cut]
+            joined[cut] = a.copy(
+                bbox = IntRect(
+                    minOf(a.bbox.left, line.bbox.left), a.bbox.top,
+                    maxOf(a.bbox.right, line.bbox.right), a.bbox.top + a.bbox.height + line.bbox.height,
+                ),
+                fontSizePx = listOfNotNull(a.fontSizePx, line.fontSizePx).maxOrNull() ?: a.fontSizePx,
+            )
+        }
+        return (joined + rest).takeIf { it.isNotEmpty() }
     }
 
     /**
@@ -2363,10 +2398,10 @@ class StudioTranslator @Inject constructor(
      * normal bubble's. Null when neither page's region kept its lines, and the export then estimates from the box.
      */
     private fun glyphOf(work: SeamPageWork): Float? {
-        val extent = work.extent ?: return null
-        val heights = listOfNotNull(extent.aboveRegion, extent.belowRegion)
-            .flatMap { region -> region.lines.map { it.bbox.height.toFloat() } }
-            .filter { it > 0f }
+        // The lines [linesOf] joined, not the halves: a cut line's two halves are each shorter than the line, and the
+        // average of them is a size no page bubble of that balloon would be lettered at.
+        val lines = linesOf(work) ?: return null
+        val heights = lines.map { it.bbox.height.toFloat() }.filter { it > 0f }
         if (heights.isEmpty()) return null
         return heights.average().toFloat()
     }
@@ -2443,14 +2478,19 @@ class StudioTranslator @Inject constructor(
         fun box(why: String): TextRegion {
             RunLog.add("seam: page ${host.index} unit: $why, so the box it was planned with is used")
             val extent = work.extent
+            // One space, and it is the band's. The box is the unit's planned box in the band's rows, while the container
+            // and the lines the pass kept are in the pages' own rows and columns: moving them into the band is the canvas
+            // and its crop offset, and there is none here. A region holding a band box and a page container is two spaces
+            // in one region - a box drawn on the wrong rows - so it holds neither, and the export estimates the size from
+            // the box the way it does for any unit nobody could read.
             return TextRegion(
                 bbox = IntRect(work.tight.left, work.tight.top, work.tight.right, work.tight.bottom),
                 kind = extent?.aboveRegion?.kind ?: RegionKind.ENCLOSED, text = "", seam = true,
-                container = extent?.aboveRegion?.container,
+                container = null,
                 bgColor = extent?.aboveRegion?.bgColor ?: 0xFFFFFFFF.toInt(),
                 fgColor = extent?.aboveRegion?.fgColor ?: 0xFF000000.toInt(),
                 angle = extent?.aboveRegion?.angle ?: 0f, vertical = extent?.aboveRegion?.vertical ?: false,
-                lines = extent?.aboveRegion?.lines.orEmpty(),
+                lines = emptyList(),
             )
         }
         val unit = unitCanvas(work) ?: return box("its canvas could not be cut")
