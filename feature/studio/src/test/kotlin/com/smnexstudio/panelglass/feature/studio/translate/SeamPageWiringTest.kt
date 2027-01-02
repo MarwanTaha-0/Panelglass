@@ -366,14 +366,14 @@ class SeamPageWiringTest {
         // A text engine: the unit rides the page's own request as an item marked as a join's, carrying its region.
         translator(stages).translatePage(first, textConfig(), emptyList(), seams, 0, second)
 
-        assertEquals("the canvas's origin was recorded", 56 to 280, seams.canvasOrigins[0])
+        assertEquals("the canvas's origin was recorded", 56 to 270, seams.canvasOrigins[0])
         val region = stages.seamRegion
         assertNotNull("the unit's job carried its region", region)
         // The region is the detector's own answer on the canvas, moved into the band the layer is drawn in: the columns
-        // by the crop's left column (56), the rows by the seam - a row above it is the page above's, counted from the
-        // canvas's own first row, and a row below it lands on the band's seam row. 10,10,90,60 is the box the detector
-        // double answers with; 66,10,146,60 is that box where the band draws it.
-        assertEquals("the detector's box, moved into the band's own columns and rows", IntRect(66, 10, 146, 60), region!!.bbox)
+        // by the crop's left column (56), and the rows split at the seam. The canvas starts at the page above's row 270,
+        // so its row 0 is band row -10; the seam is the canvas's row 30, which is band row 20. The detector double
+        // answers with 10,10,90,60 on the canvas - a box wholly above the seam - so the band draws it at 66,0,146,50.
+        assertEquals("the detector's box, moved into the band's own columns and rows", IntRect(66, 0, 146, 50), region!!.bbox)
     }
 
     /**
@@ -1390,7 +1390,8 @@ class SeamPageWiringTest {
         )
         val stages = SeamStages(detectedLines = lines)
 
-        translator(stages).translatePage(first, config(), emptyList(), seams(first, second, tight), 0, second)
+        // A text engine: the unit's region is what carries its line, and a picture engine is sent the crop instead.
+        translator(stages).translatePage(first, textConfig(), emptyList(), seams(first, second, tight), 0, second)
 
         val unit = stages.seamRegion
         assertNotNull("the unit was asked with its own region", unit)

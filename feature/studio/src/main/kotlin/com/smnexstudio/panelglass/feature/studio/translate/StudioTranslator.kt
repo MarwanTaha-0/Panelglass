@@ -2027,12 +2027,14 @@ class StudioTranslator @Inject constructor(
         // [bubblesOf] a page's regions go through - not a box assembled here out of the two halves' regions. A page's
         // bubble carries the detector's lines, colours and size, and so does the unit's; the seam flag, which lives on
         // the region because a Bubble has no field for it, is the one thing that says this line is a join's.
-        // A unit under the floor is not sent at all, and that is the only reason this is null: a region is what the
-        // request carries, so building one for a unit nothing may ask for would send it anyway.
-        val unitRegion = if (unit != null && unitId != null && !refusedShort) {
+        // A unit under the floor is not sent at all, and a unit a picture engine is sent goes as its crop alone: a region
+        // is what carries a line to an engine that reads text, and a picture engine reads the crop itself, so a region
+        // built for one sends the same unit twice - once as an item and once as the job - and the item's answer is the
+        // one that lands. Those two are the only reasons this is null.
+        val unitRegion = if (unit != null && unitId != null && !refusedShort && unitLine != null) {
             val detected = unitRegionOnCanvas(page, unit, cfg)
             val bubble = bubblesOf(page.id, listOf(detected)).single()
-            val asked = if (unitLine.isNullOrBlank()) bubble else bubble.copy(sourceText = unitLine)
+            val asked = bubble.copy(sourceText = unitLine)
             // No scale: the canvas is cut at the pages' own pixels ([unitCanvas] says why), so the region the detector
             // gave on it is already in the page pixels everything after the crop is in.
             RegionScale.scale(regionOf(asked), 1f)
