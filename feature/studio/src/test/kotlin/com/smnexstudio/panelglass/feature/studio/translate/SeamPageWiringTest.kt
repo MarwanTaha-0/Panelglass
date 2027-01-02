@@ -286,6 +286,19 @@ class SeamPageWiringTest {
             "the unit's upper half is written from that clean",
             repo.files.file(SeamLayers.cleanPathOf(first.file, unitId(first, tight), SeamLayerRole.ABOVE)).isFile,
         )
+
+        // The shape and the style the line was lettered with are the pass's own answer, and they are kept on the layer:
+        // the export rebuilt the shape as the box's four corners, so a line fitted into this oval was fitted into a
+        // rectangle. The outline is the cleaner's own, moved into the band's columns and rows - this canvas starts at the
+        // band's column 56 and at the page row 270, which is band row -10 - and the style is the one it was handed.
+        val cleaned = stages.cleanedBubbles.single().single()
+        val stored = SeamLayers(repo.files).read(first.file).single { it.id == unitId(first, tight) }
+        assertEquals(
+            "the balloon's outline is kept in the band's own columns and rows",
+            cleaned.polygon.map { Pt(it.x + 56f, it.y - 10f) },
+            stored.polygon,
+        )
+        assertEquals("and the style the line was lettered with", cleaned.style, stored.style)
     }
 
     /**

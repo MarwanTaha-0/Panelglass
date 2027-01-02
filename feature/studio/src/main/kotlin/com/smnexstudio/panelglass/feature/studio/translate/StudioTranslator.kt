@@ -2625,7 +2625,7 @@ class StudioTranslator @Inject constructor(
         val unit = unitCanvas(work) ?: return false
         // The page row the canvas's first row is, not the band row: the region built inside is the reader's own box moved
         // into the canvas, and the reader's box is in the page's rows.
-        val cleaned = cleanCanvas(work, unit.canvas, unit.aboveTop, unit.left, forCleaner) ?: return false
+        val (cleaned, bubble) = cleanCanvas(work, unit.canvas, unit.aboveTop, unit.left, forCleaner) ?: return false
         val (abovePatch, belowPatch) = splitAtSeam(cleaned.pixels, unit.band, dilateRadiusPx = 0)
         // A half left by an earlier run is a clean of pixels this run never saw: it goes before this run's is written.
         repo.files.file(SeamLayers.cleanPathOf(page.file, unitId, SeamLayerRole.ABOVE)).delete()
@@ -2638,8 +2638,20 @@ class StudioTranslator @Inject constructor(
         if (below == null) return true
         val hostHalf = SeamLayers.cleanPathOf(page.file, unitId, SeamLayerRole.ABOVE)
             .takeIf { repo.files.file(it).isFile } ?: layer.cleanFile
+        // The shape the line is lettered inside and the style it is lettered with are the pass's own answer, and they
+        // are kept on the layer: the export used to rebuild the shape as the box's four corners, so a line fitted into
+        // an oval was fitted into a rectangle, and the style came from whichever bubble of the page still covered the
+        // unit - which a page that gave its bubble up cannot answer. Both are mapped the way every other box on the
+        // layer is: the columns by the crop's left column, the rows split at the seam.
+        fun bandRow(y: Float): Float =
+            if (y < unit.canvas.seamRow) unit.canvasTop + y else work.band.seamRowInBand + (y - unit.canvas.seamRow)
+        RunLog.add(
+            "seam: page ${page.index} unit $unitId keeps its shape (${bubble.polygon.size} point(s)) and its style",
+        )
         val updated = layer.copy(
             cleanFile = hostHalf, fillColor = fill, crop = cropOf(work), balloon = balloonOf(work),
+            polygon = bubble.polygon.takeIf { it.size >= 3 }?.map { Pt(it.x + unit.left, bandRow(it.y)) },
+            style = bubble.style,
         )
         runCatching {
             // A unit whose line has come is answered by its layer: the row stops being unfinished, and the page below
@@ -2661,7 +2673,7 @@ class StudioTranslator @Inject constructor(
      */
     private suspend fun cleanCanvas(
         work: SeamPageWork, canvas: SeamCanvas, aboveTop: Int, cropLeft: Int, target: String,
-    ): SeamCanvas? {
+    ): Pair<SeamCanvas, Bubble>? {
         val extent = work.extent ?: return null
         val above = extent.aboveRegion
         val below = extent.belowRegion
@@ -2707,7 +2719,7 @@ class StudioTranslator @Inject constructor(
             RunLog.add(
                 "seam: page ${work.unit.above.label} canvas clean changed $changed pixel(s) of ${pixels.size}",
             )
-            SeamCanvas(cleaned.width, cleaned.height, canvas.seamRow, pixels)
+            SeamCanvas(cleaned.width, cleaned.height, canvas.seamRow, pixels) to bubble
         } finally {
             bitmap.recycle()
         }

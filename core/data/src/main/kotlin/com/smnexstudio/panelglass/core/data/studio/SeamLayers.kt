@@ -1,6 +1,8 @@
 package com.smnexstudio.panelglass.core.data.studio
 
+import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.TextLine
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -105,6 +107,22 @@ data class SeamLayer(
      * a line in the wrong language over it.
      */
     val tgt: String = "",
+    /**
+     * The balloon's own outline, in the band's coordinates - the shape the line is lettered inside.
+     *
+     * A page's bubble carries its outline and the renderer fits the line into it; the unit's shape was rebuilt at export
+     * as the four corners of its box, so a line fitted into an oval was fitted into a rectangle. Stored here by the pass
+     * that traced it, mapped the way every other box on this class is: columns by the crop's left, rows split at the
+     * seam. Null on a layer written before it was kept, and on a unit whose canvas held no balloon's paper.
+     */
+    val polygon: List<Pt>? = null,
+    /**
+     * The style the line is lettered with, as the page's own bubble keeps it: font, size, colours, outline.
+     *
+     * Null on a layer written before it was kept, and the export then takes the style of the page's bubble that covers
+     * the unit - which is what it always did, and what a page whose bubble was given up cannot do at all.
+     */
+    val style: BubbleStyle? = null,
 ) {
     /** The page above the join draws this many of the band's rows, counted from its bottom edge. */
     val aboveRows: Int get() = seamRow
