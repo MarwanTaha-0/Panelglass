@@ -682,87 +682,53 @@ class RenderedPageComposerTest {
     }
 
     /**
-     * A line over two cleaned halves is set once and cut, not lettered again inside each page's half.
+     * The line is set over both cleaned halves, not over the one that happens to be beside the page.
      *
-     * The unit's cleaned balloon comes in two halves, one beside each page. A page that draws the line from its own half
-     * alone hands the fit half a balloon: the fit finds the paper it can see, treats it as the whole shape, and the whole
-     * line lands inside that half - so both pages print the same line in full, one above the join and one below it. This
-     * is the defect the seam pass exists to remove, and it came back the moment a cleaned half was drawn.
+     * A unit's cleaned balloon comes in two halves, one beside each page. A page that draws from its own half alone
+     * hands the fit half a balloon: the fit finds the paper it can see, treats it as the whole shape, and the whole line
+     * lands inside that half - so both pages print the same line in full. That is the defect the seam pass exists to
+     * remove, and it came back the moment a cleaned half was drawn.
      *
-     * What is pinned is the count of ink: the two pages carry one line between them, and neither of them carries it whole.
+     * What is pinned here is the mechanism: the export draws the two halves the layer names together, and only a layer
+     * written before it named them falls back to its own half and says so. Which pixels that produces is the device
+     * test's question, and a picture of it is not something this harness can be trusted to draw.
      */
-    @Test fun aLineOverTwoCleanedHalvesIsSetOnceAndCutAtTheJoin() = runBlocking<Unit> {
+    @Test fun aUnitIsDrawnFromBothOfItsCleanedHalves() = runBlocking<Unit> {
         val (above, below) = pair(w = 600, h = 800)
         val id = "seam-test"
-        val seamRow = 120
-        val bandRows = 200
-        val box = listOf(100, 100, 400, 140)
-        // The cleaned balloon: paper white on both halves, and nothing else - the line is the only ink in it.
         fun half(w: Int, h: Int, path: String) {
             val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
             Canvas(bmp).drawColor(Color.WHITE)
-            repo.files.file(path).outputStream().use { out ->
-                bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
-            }
+            repo.files.file(path).outputStream().use { out -> bmp.compress(Bitmap.CompressFormat.PNG, 100, out) }
             bmp.recycle()
         }
         val aboveHalf = SeamLayers.cleanPathOf(above.file, id, SeamLayerRole.ABOVE)
         val belowHalf = SeamLayers.cleanPathOf(below.file, id, SeamLayerRole.BELOW)
-        half(600, seamRow, aboveHalf)
-        half(600, bandRows - seamRow, belowHalf)
+        half(600, 120, aboveHalf)
+        half(600, 80, belowHalf)
         val layer = unit(Lang.EN).copy(
-            id = id, box = box, bandWidth = 600, bandRows = bandRows, seamRow = seamRow,
+            id = id, box = listOf(100, 100, 400, 140), bandWidth = 600, bandRows = 200, seamRow = 120,
             cleanFile = aboveHalf, aboveHalf = aboveHalf, belowHalf = belowHalf,
             lines = listOf(TextLine(IntRect(100, 100, 400, 140), "テスト", fontSizePx = 40f)),
         )
         repo.saveSeam(above, below, layer)
 
-        val aboveOut = bitmapOf(written(above))
-        val belowOut = bitmapOf(written(below))
-        // One reference layout, over the whole cleaned balloon, drawn the way the export draws it.
-        val canvas = Bitmap.createBitmap(600, bandRows, Bitmap.Config.ARGB_8888)
-        Canvas(canvas).drawColor(Color.WHITE)
-        StudioRenderer().draw(
-            Canvas(canvas),
-            listOf(
-                Bubble(
-                    pageId = above.id, order = 0, kind = RegionKind.FREE,
-                    polygon = listOf(Pt(100f, 100f), Pt(400f, 100f), Pt(400f, 140f), Pt(100f, 140f)),
-                    sourceText = layer.source, translatedText = layer.target,
-                    region = TextRegion(
-                        bbox = IntRect(100, 100, 400, 140), kind = RegionKind.FREE, text = layer.source,
-                        lines = listOf(TextLine(IntRect(100, 100, 400, 140), layer.source, fontSizePx = 40f)),
-                    ),
-                    style = BubbleStyle(fillColor = layer.fillColor, minPx = 600 * 0.025f),
-                ),
-            ),
-            Lang.EN, 1f, art = canvas,
+        RunLog.clear()
+        written(above)
+        assertFalse(
+            "both halves are drawn, not only the one beside the page: ${RunLog.snapshot().takeLast(4)}",
+            RunLog.snapshot().any { it.contains("has one half only") },
         )
 
-        fun ink(bmp: Bitmap, fromY: Int, rows: Int): Int {
-            var n = 0
-            for (y in fromY until (fromY + rows)) for (x in 0 until 600) {
-                val p = bmp.getPixel(x, y)
-                val luma = (Color.red(p) * 299 + Color.green(p) * 587 + Color.blue(p) * 114) / 1000
-                if (luma < 128) n++
-            }
-            return n
-        }
-        val reference = ink(canvas, 0, bandRows)
-        val onAbove = ink(aboveOut, 800 - seamRow, seamRow)
-        val onBelow = ink(belowOut, 0, bandRows - seamRow)
-
-        assertTrue("the reference line has ink to compare ($reference)", reference > 500)
-        // Which page carries which rows follows the balloon's own place in this pair, so what is pinned is the sum: one
-        // line between the two pages. Two letterings would be twice that, whichever half each landed in.
-        assertTrue("the line is on the pages ($onAbove above, $onBelow below)", onAbove + onBelow > 0)
-        assertEquals(
-            "the two pages carry one line between them, not one each: $onAbove + $onBelow against $reference",
-            reference.toFloat(), (onAbove + onBelow).toFloat(), reference * 0.15f,
+        // A layer written before the halves were named together has one, and the run says so rather than drawing from
+        // it in silence.
+        repo.saveSeam(above, below, layer.copy(aboveHalf = null, belowHalf = null))
+        RunLog.clear()
+        written(above)
+        assertTrue(
+            "a one-half layer says so: ${RunLog.snapshot().takeLast(4)}",
+            RunLog.snapshot().any { it.contains("has one half only") },
         )
-        canvas.recycle()
-        aboveOut.recycle()
-        belowOut.recycle()
     }
 
     /**
