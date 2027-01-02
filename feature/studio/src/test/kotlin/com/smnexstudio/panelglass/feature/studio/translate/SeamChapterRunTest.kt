@@ -45,6 +45,7 @@ import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
@@ -226,6 +227,37 @@ class SeamChapterRunTest {
         val layer = SeamLayers(repo.files).read(host.file).firstOrNull { it.id == row.unitId }
         assertNotNull("and the geometry a press needs is on disk", layer?.crop)
         assertNotNull("with the balloon its line is lettered inside", layer?.balloon)
+    }
+
+    /**
+     * A merge on a page read at half size is still named in the page's own pixels.
+     *
+     * The detector answers on the bitmap it was given, and on a long page that bitmap is a reduced one. Named as it
+     * came, the region was in half-size pixels beside a unit box in the band's own, and the difference between them was a
+     * difference of two scales: a number nobody could check against the row it was about. The page's own pixels are what
+     * the row is written in, and that is what the line names now.
+     */
+    @Test fun aMergeOnAPageReadAtHalfSizeIsNamedInThePagesOwnPixels() = runBlocking<Unit> {
+        val pages = cutChapter()
+        val host = pages[0]
+        // The detector's own box for this join, in the bitmap it answers on: 534 columns by 300 rows at the bottom of the
+        // page above. Halved, the page is 470 by 971, and the box is named at twice its numbers in the page's pixels.
+        val stages = CutStages(merges = true)
+        val translator = StudioTranslator(repo, stages, HalfLoader, WorkingResolver, settings)
+        RunLog.clear()
+
+        translator.run(host.chapterId)
+        translator.run(host.chapterId, sheetSeams = true)
+
+        val log = RunLog.snapshot().takeLast(8)
+        assertTrue(
+            "the region is named in the page's own pixels: $log",
+            RunLog.snapshot().any { it.contains("region=650,3286,1068x600") },
+        )
+        assertFalse(
+            "and not in the reduced bitmap's: $log",
+            RunLog.snapshot().any { it.contains("region=325,1643,534x300") },
+        )
     }
 
     /**
@@ -498,6 +530,21 @@ class SeamChapterRunTest {
             )
 
             override fun missedLettering(above: EdgeImage, below: EdgeImage): List<SeamTextLine> = emptyList()
+        }
+    }
+
+    /**
+     * The same pages at half size, which is what a page over the pixel budget is decoded at.
+     *
+     * The reader hands back the scale it used, and everything it answers is in the reduced bitmap's pixels: this is the
+     * loader that makes a log line in the wrong space visible.
+     */
+    private object HalfLoader : PageLoader {
+        override fun load(file: File, budgetPixels: Int): LoadedPage? {
+            val full = BitmapFactory.decodeFile(file.absolutePath) ?: return null
+            val half = Bitmap.createScaledBitmap(full, full.width / 2, full.height / 2, true)
+            full.recycle()
+            return LoadedPage(half, 0.5f)
         }
     }
 
