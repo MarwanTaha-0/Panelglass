@@ -230,6 +230,33 @@ class SeamChapterRunTest {
     }
 
     /**
+     * A unit's canvas is answered with nothing, and the box the unit falls back to is said out loud.
+     *
+     * The canvas is a balloon's crop - neither the chapter's page nor a halved one - so a page's box scaled onto it is a
+     * sliver of a box nobody planned. That sliver covers the unit's own box, is taken as the region the detector found,
+     * and the unit is lettered at numbers that belong to no page, silently. Answered with nothing, the pass takes the
+     * box the unit was planned with and says that it did.
+     */
+    @Test fun aUnitsCanvasIsAnsweredWithNothingAndTheFallbackIsSaid() = runBlocking<Unit> {
+        val pages = cutChapter()
+        val stages = CutStages(unitAnswer = Reading(text = "EN:これはテストの", source = "これはテストの"))
+        val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
+        RunLog.clear()
+
+        translator.run(pages[0].chapterId)
+        translator.run(pages[0].chapterId, sheetSeams = true)
+
+        assertTrue(
+            "the box a unit falls back to is said: ${RunLog.snapshot().takeLast(8)}",
+            RunLog.snapshot().any { it.contains("the detector found nothing on its canvas") },
+        )
+        assertFalse(
+            "and no region is taken off a canvas that was answered with nothing: ${RunLog.snapshot().takeLast(8)}",
+            RunLog.snapshot().any { it.contains("unit detected on its canvas") },
+        )
+    }
+
+    /**
      * A merge on a page read at half size is still named in the page's own pixels.
      *
      * The detector answers on the bitmap it was given, and on a long page that bitmap is a reduced one. Named as it
@@ -478,13 +505,10 @@ class SeamChapterRunTest {
         private var pageAt = -1
 
         override suspend fun detect(bitmap: Bitmap, cfg: TranslateConfig): List<TextRegion> {
-            // A page is the chapter's own size; a unit's canvas is a balloon's crop and is not one of the chapter's
-            // pages. A unit's canvas is detected like a page's bitmap, and it must neither count as a page read nor move
-            // the alternation below - a detector that answered by call order would hand the next page the wrong box.
             // A page is the chapter's own size, read whole or at half: the reader's budget halves a long page, and the
             // detector answers in the pixels of the bitmap it was handed - the halved one. A unit's canvas is a balloon's
-            // crop and is neither size.
-            val pageScale = bitmap.height.toFloat() / pageRows
+            // crop and is neither size, and it is not a page: it must neither count as a page read nor move the
+            // alternation below, or a detector that answered by call order would hand the next page the wrong box.
             val isPage = bitmap.height == pageRows || bitmap.height == pageRows / 2
             if (isPage) detects++
             // The chapter is two pages read in order, so the first of every pair is the one above the join: it carries
@@ -493,11 +517,16 @@ class SeamChapterRunTest {
                 lastPage = bitmap
                 pageAt++
             }
+            // A unit's canvas is answered with nothing: it is a balloon's crop, and a page's box scaled onto it is a
+            // sliver of a box nobody planned - one that covers the unit's own box and is then taken as the region the
+            // detector found, at numbers that belong to no page. Nothing is the pass's own explicit fallback, and the run
+            // says so.
+            if (!isPage) return emptyList()
             // Its box in the bitmap it was given: on a page read at half size that is the halved box, which is what the
             // pass reads back into the page's own. Answered as the page's numbers it would be a box on a bitmap half that
             // size - and the pass would double it, which is a number nobody could check against the page it is about.
-            val box = RegionScale.rect(if (pageAt % 2 == 0) aboveBox else belowBox, pageScale)
-            if (isPage) answered = box
+            val box = RegionScale.rect(if (pageAt % 2 == 0) aboveBox else belowBox, bitmap.height.toFloat() / pageRows)
+            answered = box
             // Four letters: lettering on the art is held to his ladder's four, and this region carries no balloon.
             return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめんね"))
         }
