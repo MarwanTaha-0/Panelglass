@@ -1441,12 +1441,10 @@ class SeamPageWiringTest {
         // And the drift is the one that was there: the scan kept the cut line as two halves, and the layer keeps the
         // detector's one line over them.
         val extent = seams(first, second, tight).plan.workFor(0).single().extent!!
-        assertEquals(
-            "the scan kept the cut line as two halves",
-            2,
-            listOfNotNull(extent.aboveRegion?.lines?.size, extent.belowRegion?.lines?.size).sum(),
-        )
-        assertEquals("and the layer keeps one line over them", 1, stored.lines!!.size)
+        val halves = listOfNotNull(extent.aboveRegion?.lines, extent.belowRegion?.lines).flatten()
+        assertEquals("the scan kept the cut line as two halves", 2, halves.size)
+        assertEquals("each of them eight pixels tall", listOf(8f, 8f), halves.map { it.fontSizePx })
+        assertEquals("and the layer keeps the detector's line at twelve", 12f, stored.glyphPx!!, 0.01f)
     }
 
     @Test fun aUnitRetriedOnItsOwnGetsItsLine() = runBlocking<Unit> {
