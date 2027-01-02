@@ -1180,6 +1180,16 @@ class StudioBatchRunner @Inject constructor(
         // The estimate starts over here: a batch that carries on after a stop was loaded and warmed again, and the phone
         // it resumes on is not the phone it stopped on, so the pages before the stop are not a base for what is left.
         var q = queue.withFreshEstimate()
+        // The engine the batch will actually run on, by name, before it runs: the app shows one choice and the run can
+        // be on another - the batch choice falls back to Google when nothing is written - so a batch whose pages came
+        // back from the wrong engine had nothing in the log that said which engine it was.
+        runCatching {
+            val now = settings.current()
+            RunLog.add(
+                "batch: starting on ${now.batchEngineId.name} for ${q.items.size} chapter(s), " +
+                    "reader ${now.readerEngineId.name}",
+            )
+        }
         val start = q.resumeIndex() ?: return finish(q)
         for (index in start until q.items.size) {
             if (q.items[index].status == BatchStatus.DONE) continue
