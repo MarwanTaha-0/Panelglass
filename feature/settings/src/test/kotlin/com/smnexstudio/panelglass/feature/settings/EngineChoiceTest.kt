@@ -1,9 +1,6 @@
 package com.smnexstudio.panelglass.feature.settings
 
 import android.content.Context
-import androidx.datastore.core.DataStore
-import androidx.datastore.preferences.core.Preferences
-import androidx.datastore.preferences.core.emptyPreferences
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.EngineId
 import com.smnexstudio.panelglass.core.model.EngineTarget
@@ -11,9 +8,6 @@ import com.smnexstudio.panelglass.core.model.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.Flow
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
@@ -107,22 +101,6 @@ class EngineChoiceTest {
             rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
             val chosen = withTimeout(5_000) { vm.settings.first { it.batchEngineId == EngineId.CUSTOM } }
             assertEquals(EngineId.CUSTOM, chosenEngine(chosen, EngineTarget.BATCHES, vm.settingsRead.value))
-        }
-    }
-
-    /**
-     * A store that answers nothing until [open] is called: a cold start, where the settings are read from disk a frame
-     * or two after the screen is first drawn. The rest of the rig's stores answer at once, so this is the only thing
-     * held back.
-     */
-    private class GatedDataStore : DataStore<Preferences> {
-        private val state = MutableStateFlow<Preferences?>(null)
-        fun open() { state.value = state.value ?: emptyPreferences() }
-        override val data: Flow<Preferences> = state.filterNotNull()
-        override suspend fun updateData(transform: suspend (t: Preferences) -> Preferences): Preferences {
-            val next = transform(state.value ?: emptyPreferences())
-            state.value = next
-            return next
         }
     }
 }
