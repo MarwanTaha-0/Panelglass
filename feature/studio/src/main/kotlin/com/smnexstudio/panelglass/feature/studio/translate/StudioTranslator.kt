@@ -793,14 +793,6 @@ class StudioTranslator @Inject constructor(
                     " on ${places.size} unit(s) of ${s.plan.unitCount} planned",
             )
         }
-        // A unit this run planned and never asked is a line the chapter is missing, and it has to be in the unfinished
-        // list rather than nowhere: its box was merged into a neighbouring region on one of its pages, or its crop could
-        // not be cut. Both leave the ignore applied to the pages - the box is given up - so a chapter that finishes
-        // without a row for it would be written with that line simply gone from the export and from the list.
-        for (place in chapterPages.indices) {
-            recordUnitNotAsked(chapterPages, place, chapterPages[place], cfg, seams)
-        }
-
         // ---- translate: in page order, each page carrying the end of the one before --------------------------
         // One read of the chapter for both the translating and the cleaning that follows: the stages the read pass
         // just saved are what both of them filter on, and neither pass changes the other's filter.
@@ -909,6 +901,15 @@ class StudioTranslator @Inject constructor(
                 seamsHere.unitSources[at] = text
                 RunLog.add("seam: unit on page ${host.index} read before translating (${text.length} chars)")
             }
+        }
+        // A unit this run planned and never asked is a line the chapter is missing, and it has to be in the unfinished
+        // list rather than nowhere: its box was merged into a neighbouring region on one of its pages, or its crop could
+        // not be cut. Both leave the ignore applied to the pages - the box is given up - so a chapter that finishes
+        // without a row for it would be written with that line simply gone from the export and from the list.
+        // Written after the units' lines are read, not during the read: a merged unit's line is read here like any
+        // other, and a row written before that said it had no line without saying which line it was.
+        for (at in chapterPages.indices) {
+            recordUnitNotAsked(chapterPages, at, chapterPages[at], cfg, seams)
         }
         while (place < pages.size) {
             val page = pages[place]
