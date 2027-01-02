@@ -141,10 +141,14 @@ internal object SeamThumbs {
      * left of the element: on a 940 page joined to an 800 one, seventy of them. Null when the box is not a box.
      */
     internal fun cropBox(unit: SeamRow, aboveWidth: Int, belowWidth: Int): CropBox? {
-        val left = (unit.boxLeft - MARGIN_PX).coerceAtLeast(0)
-        val top = (unit.boxTop - MARGIN_PX).coerceAtLeast(0)
-        val right = (unit.boxRight + MARGIN_PX).coerceAtMost(unit.bandWidth)
-        val bottom = (unit.boxBottom + MARGIN_PX).coerceAtMost(unit.bandRows)
+        // The margin is a share of the element, not ten pixels whatever the element is: a crop of a five-hundred-column
+        // balloon plus ten columns a side is the balloon's middle, and the lettering drawn in the balloon's own columns
+        // was cut by it. Ten pixels stays the floor, for a unit whose box is a few rows tall.
+        val margin = ((unit.boxRight - unit.boxLeft) / 20).coerceAtLeast(MARGIN_PX)
+        val left = (unit.boxLeft - margin).coerceAtLeast(0)
+        val top = (unit.boxTop - margin).coerceAtLeast(0)
+        val right = (unit.boxRight + margin).coerceAtMost(unit.bandWidth)
+        val bottom = (unit.boxBottom + margin).coerceAtMost(unit.bandRows)
         if (right <= left || bottom <= top) return null
         val seam = unit.seamRow.coerceIn(0, unit.bandRows)
         val aboveRows = (minOf(bottom, seam) - top).coerceAtLeast(0)

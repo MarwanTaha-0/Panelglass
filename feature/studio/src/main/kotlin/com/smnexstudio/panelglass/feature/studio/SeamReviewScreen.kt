@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,10 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.weight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
@@ -362,13 +366,25 @@ internal fun SeamReviewContent(
             PictureTab(stringResource(UiR.string.studio_seam_before), !showAfter) { showAfter = false }
             PictureTab(stringResource(UiR.string.studio_seam_after), showAfter) { showAfter = true }
         }
-        ZoomableUnit(
-            unit = unit,
-            bitmap = if (showAfter) state.after else state.before,
-            composing = showAfter && state.composing,
-            modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 420.dp).padding(12.dp),
-        )
-        Column(Modifier.fillMaxSize().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        // The picture keeps its own shape: a fixed 220..420dp box letterboxed a crop that is wide and short, and the
+        // lettering was squeezed into a band of the space it had. The width is the screen's, the height follows the
+        // image's own aspect, and the cap is only there so a very tall element does not take the screen.
+        val shown = if (showAfter) state.after else state.before
+        val aspect = if (shown != null && shown.height > 0) shown.width.toFloat() / shown.height else 1f
+        Box(Modifier.fillMaxWidth().heightIn(max = 420.dp).padding(12.dp)) {
+            ZoomableUnit(
+                unit = unit,
+                bitmap = shown,
+                composing = showAfter && state.composing,
+                modifier = Modifier.fillMaxWidth().aspectRatio(aspect).align(Alignment.Center),
+            )
+        }
+        // The details scroll: they were a plain column under the picture, so on a short screen the two answers were cut
+        // off and a unit could not be answered at all from the screen it was opened on.
+        Column(
+            Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             val abovePage = state.above
             val belowPage = state.below
             // Only a pair that is really there is named: a page that was deleted is not page one, and a number made up
