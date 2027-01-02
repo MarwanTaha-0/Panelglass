@@ -77,7 +77,7 @@ class StartupTasksTest {
 
         tasks(qwen = false).run()
 
-        assertEquals("the batch runs on what the reader is on", EngineId.CUSTOM, settings.current().batchEngineId)
+        assertEquals(EngineId.CUSTOM, settings.current().batchEngineId, "the batch runs on what the reader is on")
     }
 
     /** A batch he set himself is his own choice: this never moves it. */
@@ -89,7 +89,7 @@ class StartupTasksTest {
 
         tasks(qwen = false).run()
 
-        assertEquals("his own batch choice is untouched", EngineId.GOOGLE, settings.current().batchEngineId)
+        assertEquals(EngineId.GOOGLE, settings.current().batchEngineId, "his own batch choice is untouched")
     }
 
     /** Before the first-open setup is answered nothing is downloaded: the user sees the list and its size first. */
