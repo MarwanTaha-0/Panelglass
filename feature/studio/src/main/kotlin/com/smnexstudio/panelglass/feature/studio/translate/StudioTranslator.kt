@@ -2927,12 +2927,6 @@ class StudioTranslator @Inject constructor(
                 RunLog.add("seam: the unit of page ${host.index} reads $letters letter(s) under a floor of $floor: not asked")
                 return@withLock false
             }
-            val region = TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = line, seam = true)
-            val out = stages.translate(band, listOf(region), cfg, emptyList(), chapterId = host.chapterId)
-            val target = out.translations.firstOrNull()?.takeIf { it.isNotBlank() }
-                ?: return@withLock refuse("the engine answered with no line")
-            val pixels = IntArray(band.width * band.height)
-            band.getPixels(pixels, 0, band.width, 0, 0, band.width, band.height)
             // The layer a retry saves has to be the layer a pass saves, and the pass is the only place that could ever
             // measure it: the columns the canvas was cut at, the balloon the line is lettered inside and the cleaned
             // half the export draws over the source lettering all come from the element's own rows on both pages, which
@@ -2949,6 +2943,19 @@ class StudioTranslator @Inject constructor(
                 )
                 return@withLock false
             }
+            // The unit is a bubble of its page, so his press is the page's own retranslation ([retranslateBubble]): the
+            // region the layer kept, the page's context before the join, and the answer applied the way a bubble's
+            // answer is - not a request of its own with an empty context and the first string of the reply taken.
+            val bubble = unitBubbleOf(kept, line)
+            val out = stages.translate(
+                band, listOf(regionOf(bubble)), cfg,
+                contextOf(runCatching { repo.bubbleList(hostPageId) }.getOrDefault(emptyList()).filter { !it.ignored }),
+                chapterId = host.chapterId,
+            )
+            val target = applied(bubble, out, 0, 1f).translatedText.takeIf { it.isNotBlank() }
+                ?: return@withLock refuse("the engine answered with no line")
+            val pixels = IntArray(band.width * band.height)
+            band.getPixels(pixels, 0, band.width, 0, 0, band.width, band.height)
             repo.saveSeam(host, below, kept.copy(
                 source = line, target = target, tgt = cfg.tgt.code,
                 fillColor = fillColourInArgb(pixels, band.width, box),
@@ -2962,6 +2969,34 @@ class StudioTranslator @Inject constructor(
     }
 
     /** The band a row describes, cut from the two pages' own files: the bottom of the page above, the top of the below. */
+    /**
+     * The unit as the bubble its layer describes: the shape the pass traced, the kind the reader gave it, the lines it
+     * found, and the line his press read.
+     *
+     * A press on a unit's row asks the same engine with the same region a page's bubble would be asked with, and the
+     * page's own retranslation builds that from a [Bubble]. The layer holds everything such a bubble needs, so the press
+     * builds one instead of a region of its own - a region with no lines, no shape and a default kind is the unit asked
+     * as something the page never contains.
+     */
+    private fun unitBubbleOf(layer: SeamLayer, line: String): Bubble {
+        val box = boxOf(layer)
+        val kind = runCatching { RegionKind.valueOf(layer.kind) }.getOrDefault(RegionKind.ENCLOSED)
+        return Bubble(
+            pageId = 0, order = 0, kind = kind,
+            polygon = layer.polygon?.takeIf { it.size >= 3 } ?: listOf(
+                Pt(box.left.toFloat(), box.top.toFloat()), Pt(box.right.toFloat(), box.top.toFloat()),
+                Pt(box.right.toFloat(), box.bottom.toFloat()), Pt(box.left.toFloat(), box.bottom.toFloat()),
+            ),
+            sourceText = line, translatedText = layer.target,
+            region = TextRegion(
+                bbox = box, kind = kind, text = line, lines = layer.lines.orEmpty(),
+                // The colour the line sits on: the balloon's own when the pass measured one, and white otherwise - the
+                // same default the region a page's bubble carries has.
+                bgColor = layer.fillColor.takeIf { ((it ushr 24) and 0xFF) > 0 } ?: 0xFFFFFFFF.toInt(), seam = true,
+            ),
+        )
+    }
+
     private fun bandBitmap(host: StudioPage, below: StudioPage, row: SeamRow): Bitmap? {
         val above = runCatching { BitmapFactory.decodeFile(repo.files.file(host.file).absolutePath) }.getOrNull() ?: return null
         val under = runCatching { BitmapFactory.decodeFile(repo.files.file(below.file).absolutePath) }.getOrNull()
