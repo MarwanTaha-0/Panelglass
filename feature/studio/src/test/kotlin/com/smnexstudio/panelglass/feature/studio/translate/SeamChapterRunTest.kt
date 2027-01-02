@@ -240,8 +240,10 @@ class SeamChapterRunTest {
     @Test fun aMergeOnAPageReadAtHalfSizeIsNamedInThePagesOwnPixels() = runBlocking<Unit> {
         val pages = cutChapter()
         val host = pages[0]
-        // The detector's own box for this join, in the bitmap it answers on: 534 columns by 300 rows at the bottom of the
-        // page above. Halved, the page is 470 by 971, and the box is named at twice its numbers in the page's pixels.
+        // The detector answers in the pixels of the bitmap it was handed, so on this page read at half size its box is the
+        // halved one and the pass is what reads it back into the page's own: 534 columns by 300 rows at the bottom of the
+        // page above, and the same columns on the page below. Halving an odd row cannot round-trip exactly, so the page's
+        // numbers come back within a pixel - the shape is exact, and that is what the row is written in.
         val stages = CutStages(merges = true)
         val translator = StudioTranslator(repo, stages, HalfLoader, WorkingResolver, settings)
         RunLog.clear()
@@ -249,14 +251,18 @@ class SeamChapterRunTest {
         translator.run(host.chapterId)
         translator.run(host.chapterId, sheetSeams = true)
 
-        val log = RunLog.snapshot().takeLast(8)
-        assertTrue(
-            "the region is named in the page's own pixels: $log",
-            RunLog.snapshot().any { it.contains("region=650,3286,1068x600") },
-        )
+        val line = RunLog.snapshot().firstOrNull { it.contains("merged the unit's box") }
+            ?: error("no merge line: ${RunLog.snapshot().takeLast(8)}")
+        val region = Regex("region=(-?\\d+),(-?\\d+),(\\d+)x(\\d+)").find(line)?.groupValues
+            ?: error("no region in the merge line: $line")
+        assertEquals("the region's width is the page's own", 534, region[3].toInt())
+        assertEquals("and its height too", 300, region[4].toInt())
+        assertTrue("its left is the page's own, within the pixel halving costs: $line", kotlin.math.abs(region[1].toInt() - 325) <= 1)
+        assertTrue("and its top too: $line", kotlin.math.abs(region[2].toInt() - 1643) <= 1)
+        val halved = stages.answered ?: error("the detector answered no box")
         assertFalse(
-            "and not in the reduced bitmap's: $log",
-            RunLog.snapshot().any { it.contains("region=325,1643,534x300") },
+            "the reduced bitmap's own numbers are not what the line names: $line",
+            line.contains("region=${halved.left},${halved.top},"),
         )
     }
 
@@ -460,6 +466,13 @@ class SeamChapterRunTest {
         /** How many pages were detected: two runs of two pages is four, and a run that skipped the re-read is fewer. */
         var detects = 0
 
+        /** The chapter page's own rows: what a page is read at, whole or halved by the reader's budget. */
+        private val pageRows = 1943
+
+        /** The box the detector last answered with, in the pixels of the bitmap it was handed. */
+        var answered: IntRect? = null
+            private set
+
         /** The bitmap the last detection was on, and how many of the chapter's pages have been read so far. */
         private var lastPage: Bitmap? = null
         private var pageAt = -1
@@ -468,7 +481,11 @@ class SeamChapterRunTest {
             // A page is the chapter's own size; a unit's canvas is a balloon's crop and is not one of the chapter's
             // pages. A unit's canvas is detected like a page's bitmap, and it must neither count as a page read nor move
             // the alternation below - a detector that answered by call order would hand the next page the wrong box.
-            val isPage = bitmap.height == 1943
+            // A page is the chapter's own size, read whole or at half: the reader's budget halves a long page, and the
+            // detector answers in the pixels of the bitmap it was handed - the halved one. A unit's canvas is a balloon's
+            // crop and is neither size.
+            val pageScale = bitmap.height.toFloat() / pageRows
+            val isPage = bitmap.height == pageRows || bitmap.height == pageRows / 2
             if (isPage) detects++
             // The chapter is two pages read in order, so the first of every pair is the one above the join: it carries
             // the box that ends on the join, and the page below carries the box that starts on it.
@@ -476,7 +493,11 @@ class SeamChapterRunTest {
                 lastPage = bitmap
                 pageAt++
             }
-            val box = if (pageAt % 2 == 0) aboveBox else belowBox
+            // Its box in the bitmap it was given: on a page read at half size that is the halved box, which is what the
+            // pass reads back into the page's own. Answered as the page's numbers it would be a box on a bitmap half that
+            // size - and the pass would double it, which is a number nobody could check against the page it is about.
+            val box = RegionScale.rect(if (pageAt % 2 == 0) aboveBox else belowBox, pageScale)
+            if (isPage) answered = box
             // Four letters: lettering on the art is held to his ladder's four, and this region carries no balloon.
             return listOf(TextRegion(bbox = box, kind = RegionKind.ENCLOSED, text = "ごめんね"))
         }
@@ -486,7 +507,7 @@ class SeamChapterRunTest {
             seamAll: MutableList<TextRegion>?,
         ): List<TextRegion> {
             // The page keeps a region that covers the unit's box: the merge the pass reports as a dropped unit.
-            if (merges) seamBailedOut?.add(aboveBox)
+            if (merges) seamBailedOut?.add(RegionScale.rect(aboveBox, bitmap.height.toFloat() / pageRows))
             return detect(bitmap, cfg)
         }
 
