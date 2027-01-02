@@ -1587,7 +1587,8 @@ class SeamPageWiringTest {
         translator.readPage(host, config(), read = true, seams = first, place = 0)
         translator.recordUnitNotAsked(pages, 0, host, config(), first)
         assertEquals("the merge left the unit unfinished", 1, repo.unfinishedSeams(host.chapterId))
-        geometryLeftByThePass(host, tight)
+        // No geometry is handed to it here: what the pass itself left is all the press gets, which is the chain that
+        // failed - the pass writes a layer with no cleaned half, and the press refused it for the half it did not have.
 
         // His press on its row: one call of its own, and the line lands beside the page that hosts it.
         assertTrue("the unit was asked on its own and answered", translator.retryUnit(host.id, id))

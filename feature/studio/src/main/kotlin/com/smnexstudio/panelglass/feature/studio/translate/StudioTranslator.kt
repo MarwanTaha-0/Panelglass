@@ -3057,11 +3057,21 @@ class StudioTranslator @Inject constructor(
             // is worse than an honest failure, and the refusal is one line in the run's log so a press that stored
             // nothing is never a press that did nothing.
             val kept = SeamLayers(repo.files).read(host.file).firstOrNull { it.id == unitId }
-            if (kept == null || kept.crop == null || kept.cleanFile == null) {
+            // The geometry is what a press cannot do without - the columns the canvas was cut at, the balloon, the rows of
+            // both pages - and it is what the pass leaves for a unit it could not ask. The cleaned half is not: a merged
+            // unit's layer is written before any clean has run, so requiring one made his press answer "no geometry" on a
+            // unit whose geometry was right there, and the only way it could ever work was a later clean pass that a
+            // merged unit never gets. A line stored without a cleaned half is drawn over the layer's fill instead.
+            if (kept == null || kept.crop == null) {
                 RunLog.add(
                     "seam: the unit of page ${host.index} has a line but no geometry was left for it: not stored",
                 )
                 return@withLock false
+            }
+            if (kept.cleanFile == null) {
+                RunLog.add(
+                    "seam: the unit of page ${host.index} has no cleaned half yet: its line is drawn over its own fill",
+                )
             }
             // The one thing a press does not do that [retranslateBubble] does: it does not clean. The clean needs the
             // unit's canvas, the canvas needs the plan the scan built (the element's rows on both pages, which only the
