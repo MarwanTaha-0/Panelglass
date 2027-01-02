@@ -319,7 +319,11 @@ class SeamChapterRunTest {
         val lettering = at("read before translating")
         val translated = at("unit sent as")
         val cleaned = at("canvas cleaned inside")
-        val exported = at("lettered with")
+        // The export's own line for the unit, whichever of the two paths drew it: the stage is what this test is about,
+        // and the path is written by the line beside it.
+        val exported = log.indexOfFirst {
+            it.contains("drawn from the shape and style") || it.contains("legacy layer, ")
+        }
         val stages = listOf("read" to read, "planned" to planned, "lettering" to lettering,
             "translated" to translated, "cleaned" to cleaned, "exported" to exported)
         val missing = stages.filter { it.second < 0 }.map { it.first }
