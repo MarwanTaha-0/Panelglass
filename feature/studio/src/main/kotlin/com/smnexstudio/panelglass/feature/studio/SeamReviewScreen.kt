@@ -200,8 +200,14 @@ class SeamReviewViewModel @Inject constructor(
         val tgt = exportLang()
         val aboveFile = above?.let { file(it.file) }
         val belowFile = below?.let { file(it.file) }
+        // The unit's own layer, read once for both pictures: its balloon's columns and its outline are what the crop is
+        // cut to, so the two pictures are cut to the same box.
+        val layer = above?.let { page ->
+            runCatching { SeamLayers(repo.files).read(page.file).firstOrNull { it.id == row.unitId } }.getOrNull()
+        }
         val before = withContext(Dispatchers.IO) {
-            if (aboveFile == null || belowFile == null) null else SeamThumbs.load(row, aboveFile, belowFile, REVIEW_PX)
+            if (aboveFile == null || belowFile == null) null
+            else SeamThumbs.load(row, aboveFile, belowFile, REVIEW_PX, layer)
         }
         _state.value = _state.value.copy(before = before, composing = true)
         val after = withContext(Dispatchers.IO) {
@@ -209,6 +215,7 @@ class SeamReviewViewModel @Inject constructor(
                 SeamPreviews.load(
                     row, above, below, tgt, REVIEW_PX, composer, File(context.cacheDir, "seam-preview"),
                     aboveStamp = above?.let { stampOf(it) }.orEmpty(), belowStamp = below?.let { stampOf(it) }.orEmpty(),
+                    layer = layer,
                 )
             }.getOrNull()
         }

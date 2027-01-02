@@ -2,6 +2,7 @@ package com.smnexstudio.panelglass.feature.studio
 
 import android.graphics.Bitmap
 import android.util.LruCache
+import com.smnexstudio.panelglass.core.data.studio.SeamLayer
 import com.smnexstudio.panelglass.core.model.Lang
 import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.model.StudioPage
@@ -54,6 +55,8 @@ internal object SeamPreviews {
         tempDir: File,
         aboveStamp: String,
         belowStamp: String,
+        /** The unit's layer: its balloon and outline are the crop the cell is cut to, the same crop the "before" uses. */
+        layer: SeamLayer? = null,
     ): Bitmap? {
         if (above == null || below == null) return null
         val key = keyOf(unit, aboveStamp, belowStamp, tgt)
@@ -68,7 +71,7 @@ internal object SeamPreviews {
             // The band's rows are the original pages' rows, so a page written at another size is not the page the unit
             // was measured on: the crop would be taken from the wrong place, and a wrong picture is worse than none.
             if (unit.abovePageHeight > 0 && heightOf(aboveOut) != unit.abovePageHeight) return null
-            val bitmap = SeamThumbs.decode(unit, aboveOut, belowOut, targetPx) ?: return null
+            val bitmap = SeamThumbs.decode(unit, aboveOut, belowOut, targetPx, layer) ?: return null
             cache.put(key, bitmap)
             return bitmap
         } finally {

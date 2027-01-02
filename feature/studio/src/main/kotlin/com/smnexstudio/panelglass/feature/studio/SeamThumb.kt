@@ -8,6 +8,7 @@ import android.graphics.Paint
 import android.graphics.Rect
 import android.util.LruCache
 import com.smnexstudio.panelglass.core.model.IntRect
+import com.smnexstudio.panelglass.core.data.studio.SeamLayer
 import com.smnexstudio.panelglass.core.model.SeamRow
 import com.smnexstudio.panelglass.core.ocr.seam.bandLeftOn
 import java.io.File
@@ -63,31 +64,33 @@ internal object SeamThumbs {
     }
 
     /** The cached picture for this unit, if it is still the picture of these files. */
-    fun cached(unit: SeamRow, above: File?, below: File?): Bitmap? =
-        if (above == null || below == null) null else cache.get(keyOf(unit, above, below))
+    fun cached(unit: SeamRow, above: File?, below: File?, layer: SeamLayer? = null): Bitmap? =
+        if (above == null || below == null) null else cache.get(keyOf(unit, above, below, layer))
 
     /**
      * The unit's crop, decoded now. [targetPx] is the cell's width in pixels: the sample size is chosen for it, so a
      * 4000-pixel-wide page costs what the cell shows and not what the file holds.
      */
-    fun load(unit: SeamRow, above: File, below: File, targetPx: Int): Bitmap? {
-        val key = keyOf(unit, above, below)
+    fun load(unit: SeamRow, above: File, below: File, targetPx: Int, layer: SeamLayer? = null): Bitmap? {
+        val key = keyOf(unit, above, below, layer)
         cache.get(key)?.let { return it }
-        val bitmap = runCatching { decode(unit, above, below, targetPx) }.getOrNull() ?: return null
+        val bitmap = runCatching { decode(unit, above, below, targetPx, layer) }.getOrNull() ?: return null
         cache.put(key, bitmap)
         return bitmap
     }
 
     /** What makes this picture this picture: the unit, its box, and both files as they are now. */
-    fun keyOf(unit: SeamRow, above: File, below: File): String =
+    fun keyOf(unit: SeamRow, above: File, below: File, layer: SeamLayer? = null): String =
         // Size and time both: a file replaced in place within the same second keeps its timestamp and is a different
-        // picture, and a page written again at the same moment is exactly what a re-run does.
+        // picture, and a page written again at the same moment is exactly what a re-run does. The balloon and the outline
+        // are part of the crop now, so they are part of the key: a unit cleaned again crops differently.
         "${unit.id}:${unit.unitId}:${unit.boxLeft},${unit.boxTop},${unit.boxRight},${unit.boxBottom}:" +
+            "${layer?.balloon}:${layer?.polygon?.joinToString(",")}:" +
             "${above.path}@${above.length()}@${above.lastModified()}:${below.path}@${below.length()}@${below.lastModified()}"
 
-    internal fun decode(unit: SeamRow, above: File, below: File, targetPx: Int): Bitmap? {
+    internal fun decode(unit: SeamRow, above: File, below: File, targetPx: Int, layer: SeamLayer? = null): Bitmap? {
         if (!above.isFile || !below.isFile) return null
-        val box = cropBox(unit, widthOf(above), widthOf(below)) ?: return null
+        val box = cropBox(unit, widthOf(above), widthOf(below), layer) ?: return null
         val out = Bitmap.createBitmap(box.width, box.aboveRows + box.belowRows, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(out)
         var drew = false
@@ -140,15 +143,29 @@ internal object SeamThumbs {
      * `(pageW - bandWidth)/2`. Read at the band's own zero on a page wider than it, the crop came from columns to the
      * left of the element: on a 940 page joined to an 800 one, seventy of them. Null when the box is not a box.
      */
-    internal fun cropBox(unit: SeamRow, aboveWidth: Int, belowWidth: Int): CropBox? {
-        // The margin is a share of the element, not ten pixels whatever the element is: a crop of a five-hundred-column
-        // balloon plus ten columns a side is the balloon's middle, and the lettering drawn in the balloon's own columns
-        // was cut by it. Ten pixels stays the floor, for a unit whose box is a few rows tall.
-        val margin = ((unit.boxRight - unit.boxLeft) / 20).coerceAtLeast(MARGIN_PX)
-        val left = (unit.boxLeft - margin).coerceAtLeast(0)
-        val top = (unit.boxTop - margin).coerceAtLeast(0)
-        val right = (unit.boxRight + margin).coerceAtMost(unit.bandWidth)
-        val bottom = (unit.boxBottom + margin).coerceAtMost(unit.bandRows)
+    internal fun cropBox(unit: SeamRow, aboveWidth: Int, belowWidth: Int, layer: SeamLayer? = null): CropBox? {
+        // The element, not its box: the box is the lettering the reader found, and the balloon it sits in is wider - the
+        // outline can reach past it on every side. A crop cut to the box plus a share of its own width is the middle of
+        // the balloon, and the lettering drawn in the balloon's own columns was cut by it. The layer keeps both, in the
+        // same band columns and rows as the box, so the crop is their union with [MARGIN_PX] around it.
+        var left = unit.boxLeft
+        var top = unit.boxTop
+        var right = unit.boxRight
+        var bottom = unit.boxBottom
+        layer?.balloon?.let { balloon ->
+            balloon.getOrNull(0)?.let { left = minOf(left, it) }
+            balloon.getOrNull(1)?.let { right = maxOf(right, it) }
+        }
+        layer?.polygon?.takeIf { it.size >= 3 }?.let { outline ->
+            left = minOf(left, outline.minOf { it.x }.toInt())
+            right = maxOf(right, outline.maxOf { it.x }.toInt())
+            top = minOf(top, outline.minOf { it.y }.toInt())
+            bottom = maxOf(bottom, outline.maxOf { it.y }.toInt())
+        }
+        left = (left - MARGIN_PX).coerceAtLeast(0)
+        top = (top - MARGIN_PX).coerceAtLeast(0)
+        right = (right + MARGIN_PX).coerceAtMost(unit.bandWidth)
+        bottom = (bottom + MARGIN_PX).coerceAtMost(unit.bandRows)
         if (right <= left || bottom <= top) return null
         val seam = unit.seamRow.coerceIn(0, unit.bandRows)
         val aboveRows = (minOf(bottom, seam) - top).coerceAtLeast(0)

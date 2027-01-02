@@ -7,6 +7,8 @@ import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
 import androidx.test.core.app.ApplicationProvider
+import com.smnexstudio.panelglass.core.data.studio.SeamLayer
+import com.smnexstudio.panelglass.core.model.Pt
 import com.smnexstudio.panelglass.core.model.SeamRow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
@@ -124,6 +126,33 @@ class SeamThumbTest {
      * against this runtime; on a device the decoder is the platform's own, and the rectangles it is asked for are what
      * `cropBox` gives and what its test holds.
      */
+
+    /**
+     * The crop is the balloon's own columns and the outline's own rows, not the box plus a share of its width.
+     *
+     * The box is the lettering the reader found; the balloon around it is wider, and the line is drawn inside the balloon,
+     * so a crop cut to the box plus five per cent of its width is the middle of the balloon - and the lettering that
+     * reaches into the rest of it was cut by the cell that was meant to show it.
+     */
+    @Test fun theCropIsTheUnionOfTheBoxTheBalloonAndTheOutline() {
+        val row = unit().copy(boxLeft = 20, boxTop = 15, boxRight = 40, boxBottom = 25, bandWidth = WIDTH)
+        val boxOnly = SeamThumbs.cropBox(row, aboveWidth = WIDTH, belowWidth = WIDTH)
+        assertNotNull("the box alone is a crop", boxOnly)
+        assertEquals("the box and ten columns a side", 40, boxOnly!!.width)
+
+        val layer = SeamLayer(
+            id = row.unitId, box = listOf(20, 15, 40, 25), bandWidth = WIDTH, bandRows = 40, seamRow = 20,
+            abovePageHeight = HEIGHT, source = "テスト", target = "A LINE",
+            balloon = listOf(5, 55),
+            polygon = listOf(Pt(8f, 10f), Pt(52f, 10f), Pt(52f, 30f), Pt(8f, 30f)),
+        )
+        val wide = SeamThumbs.cropBox(row, aboveWidth = WIDTH, belowWidth = WIDTH, layer = layer)
+        assertNotNull("the layer's own extent is a crop", wide)
+        assertEquals("the balloon's columns, and the margin on both sides", WIDTH, wide!!.width)
+        assertEquals("the outline's top row, less the margin", 0, wide.above.top)
+        assertEquals("the rows above the seam", 20, wide.aboveRows)
+        assertEquals("and the rows below it", 20, wide.belowRows)
+    }
 
     private fun unit(seamRow: Int = 20, id: Long = 1) = SeamRow(
         id = id, unitId = "seam:1:10,15,50,25", hostPageId = 1, belowPageId = 2,
