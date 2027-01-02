@@ -717,18 +717,70 @@ class RenderedPageComposerTest {
         written(above)
         assertFalse(
             "both halves are drawn, not only the one beside the page: ${RunLog.snapshot().takeLast(4)}",
-            RunLog.snapshot().any { it.contains("has one half only") },
+            RunLog.snapshot().any { it.contains("half of its cleaned balloon on disk") },
         )
 
-        // A layer written before the halves were named together has one, and the run says so rather than drawing from
-        // it in silence.
+        // A layer written before the halves were named together draws the same two halves: both files sit beside the two
+        // pages, and only the field naming them is missing. Read by the path they are stored at, the line is set once
+        // over the whole balloon - the same pixels the named layer produced, which is what an export of a chapter
+        // translated by 0.10.4 needs in order not to print its join twice.
+        val named = written(above)
+        repo.saveSeam(above, below, layer.copy(aboveHalf = null, belowHalf = null))
+        RunLog.clear()
+        val derived = written(above)
+        assertTrue(
+            "an unnamed pair is drawn from the two halves on disk, byte for byte as a named one",
+            named.contentEquals(derived),
+        )
+
+        // One half on disk is all a build that wrote a single half left behind: the page draws what there is, and the run
+        // says how much that was rather than drawing half a balloon in silence.
+        repo.files.file(belowHalf).delete()
         repo.saveSeam(above, below, layer.copy(aboveHalf = null, belowHalf = null))
         RunLog.clear()
         written(above)
         assertTrue(
-            "a one-half layer says so: ${RunLog.snapshot().takeLast(4)}",
-            RunLog.snapshot().any { it.contains("has one half only") },
+            "one half on disk is said: ${RunLog.snapshot().takeLast(4)}",
+            RunLog.snapshot().any { it.contains("has 1 half of its cleaned balloon on disk") },
         )
+    }
+
+    /**
+     * A layer kept before the style check existed does not letter the join white on white.
+     *
+     * 0.10.4 stored whatever style the page's bubble had. On a white balloon with white lettering set on it - the case he
+     * reported as an invisible line on the same run as the doubled one - the export drew the unit in that style, because a
+     * stored style was preferred over every other answer. The stored style is dropped when its ink does not read on the
+     * paper under it, the page's own bubble answers instead, and the page goes out with ink that reads.
+     */
+    @Test fun aStoredStyleThatDoesNotReadOnItsFillIsDropped() = runBlocking<Unit> {
+        val (above, below) = pair(w = 600, h = 800)
+        val white = 0xFFFFFFFF.toInt()
+        val shape = listOf(Pt(120f, 100f), Pt(380f, 100f), Pt(380f, 140f), Pt(120f, 140f))
+        repo.saveSeam(
+            above, below,
+            unit(Lang.EN).copy(
+                box = listOf(100, 100, 400, 140), bandWidth = 600, bandRows = 200, seamRow = 120,
+                fillColor = white, polygon = shape, style = BubbleStyle(textColor = white, minPx = 10f),
+                lines = listOf(TextLine(IntRect(100, 100, 400, 140), "テスト", fontSizePx = 40f)),
+            ),
+        )
+        RunLog.clear()
+        val image = bitmapOf(written(above))
+        assertTrue(
+            "the stored style is named as one that does not read: ${RunLog.snapshot().takeLast(4)}",
+            RunLog.snapshot().any { it.contains("its stored style does not read on its fill") },
+        )
+        // The unit's box is band rows 100..140, and the page above draws band rows up to the seam at row 120 of its own
+        // bottom edge: the line lands in its last 120 rows. It has to be there in ink the paper can be read against.
+        var ink = 0
+        for (y in 800 - 120 until 800) {
+            for (x in 100 until 400) {
+                val px = image.getPixel(x, y)
+                if (Color.alpha(px) > 0 && Color.red(px) < 120 && Color.green(px) < 120 && Color.blue(px) < 120) ink++
+            }
+        }
+        assertTrue("the line is drawn in ink that reads on its paper ($ink dark pixels)", ink > 40)
     }
 
     /**

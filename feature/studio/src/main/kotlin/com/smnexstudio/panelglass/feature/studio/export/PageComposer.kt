@@ -13,6 +13,7 @@ import com.smnexstudio.panelglass.core.data.repo.StudioRepository
 import com.smnexstudio.panelglass.core.data.studio.StudioFiles
 import com.smnexstudio.panelglass.core.data.studio.SeamLayerRole
 import com.smnexstudio.panelglass.core.data.studio.SeamLayers
+import com.smnexstudio.panelglass.feature.studio.translate.styleReadsOn
 import com.smnexstudio.panelglass.core.ocr.seam.bandLeftOn
 import com.smnexstudio.panelglass.core.ocr.seam.fillColourInArgb
 import com.smnexstudio.panelglass.core.ocr.seam.luminanceToArgb
@@ -165,12 +166,14 @@ class RenderedPageComposer @Inject constructor(
         // how the line is drawn.
         // A unit he accepted is the page's as it is, and one he ignored is not wanted: neither is drawn, so the original
         // balloon stays exactly as it was - no fill under a line that is not there, and no empty oval.
-        val units = repo.seamRows(page.id).filter { !it.accepted && !it.ignored }.mapTo(HashSet()) { it.unitId }
-        if (units.isEmpty()) return emptyList()
+        // By unit id, and the row itself rather than its id: the row names the page below the join, and a layer written
+        // before the halves were named together has to be read beside that page to find the half it does not name.
+        val rows = repo.seamRows(page.id).filter { !it.accepted && !it.ignored }.associateBy { it.unitId }
+        if (rows.isEmpty()) return emptyList()
         val out = ArrayList<SeamStrip>()
         try {
             for (layer in layers) {
-                if (layer.id !in units) continue
+                val row = rows[layer.id] ?: continue
                 // A line drawn for another language is not this export's line: the page goes out as it is rather than with
                 // a translation the reader did not ask for drawn over it.
                 if (layer.tgt.isNotEmpty() && layer.tgt != tgt.code) continue
@@ -240,9 +243,25 @@ class RenderedPageComposer @Inject constructor(
                     val halves = listOfNotNull(
                         layer.aboveHalf?.let { it to 0 },
                         layer.belowHalf?.let { it to null },
-                    )
-                    if (halves.isEmpty() && layer.cleanFile != null) {
-                        RunLog.add("seam: unit ${layer.id} has one half only: it is drawn from its own half")
+                    ).ifEmpty {
+                        // A layer written before the halves were named together still has both files on disk: the pass
+                        // wrote each half beside the page it belongs to, and only the field naming them is missing. Read
+                        // by the path they are stored at, an export of a chapter from an older build draws the same two
+                        // halves the current pass names - one line, not one per page.
+                        val aboveFile = runCatching { repo.getPage(row.hostPageId)?.file }.getOrNull()
+                        val belowFile = runCatching { repo.getPage(row.belowPageId)?.file }.getOrNull()
+                        listOfNotNull(
+                            aboveFile?.let { SeamLayers.cleanPathOf(it, layer.id, SeamLayerRole.ABOVE) }
+                                ?.takeIf { repo.files.file(it).isFile }?.let { it to 0 },
+                            belowFile?.let { SeamLayers.cleanPathOf(it, layer.id, SeamLayerRole.BELOW) }
+                                ?.takeIf { repo.files.file(it).isFile }?.let { it to null },
+                        )
+                    }
+                    if (halves.size < 2 && layer.cleanFile != null) {
+                        RunLog.add(
+                            "seam: unit ${layer.id} has ${halves.size} half of its cleaned balloon on disk: " +
+                                "it is drawn from what there is",
+                        )
                     }
                     for ((path, atRow) in halves) {
                         val clean = runCatching { BitmapFactory.decodeFile(repo.files.file(path).path) }.getOrNull()
@@ -335,8 +354,15 @@ class RenderedPageComposer @Inject constructor(
                     // style of whichever bubble of the page still covers the unit - and the run says which of the two it
                     // took, so a page lettered from a rectangle is never a page nobody can explain.
                     val storedShape = layer.polygon?.takeIf { it.size >= 3 }
-                    val storedStyle = if (storedShape != null && layer.style != null) {
-                        layer.style
+                    // The paper the line is set on: the layer's own fill when it measured one, and the balloon's own
+                    // colour read off the first half drawn when it did not.
+                    val underLine = if (Color.alpha(fill) == 0) halfFill else fill
+                    // A stored style is taken only when its ink reads on that paper. A layer kept before the pass checked
+                    // carries whatever the page's bubble had - white lettering set for a dark balloon, or left over from
+                    // one - and the export preferred it over every other answer, so the join was lettered white on white.
+                    val keptStyle = layer.style?.takeIf { styleReadsOn(it, underLine) }
+                    val storedStyle = if (storedShape != null && keptStyle != null) {
+                        keptStyle
                     } else {
                         layer.balloon?.let { balloon ->
                             val from = balloon.getOrNull(0) ?: return@let null
@@ -354,10 +380,14 @@ class RenderedPageComposer @Inject constructor(
                         }
                     }
                     RunLog.add(
-                        if (storedShape != null && layer.style != null) {
-                            "seam: unit ${layer.id} on page ${page.index} drawn from the shape and style its pass kept"
-                        } else {
-                            "seam: unit ${layer.id}: legacy layer, " + (
+                        when {
+                            storedShape != null && keptStyle != null ->
+                                "seam: unit ${layer.id} on page ${page.index} drawn from the shape and style its pass kept"
+                            layer.style != null ->
+                                "seam: unit ${layer.id}: legacy layer, its stored style does not read on its fill, " + (
+                                    if (storedStyle != null) "style taken from page bubble" else "no style found"
+                                    )
+                            else -> "seam: unit ${layer.id}: legacy layer, " + (
                                 if (storedStyle != null) "style taken from page bubble" else "no style found"
                                 )
                         },

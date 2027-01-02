@@ -359,13 +359,41 @@ class SeamPageWiringTest {
         assertEquals("the unit is lettered with its own balloon's style", balloonStyle, stored.style)
     }
 
-    /** A style whose ink cannot read on the balloon is not the unit's style: white lettering on white paper is no line. */
-    @Test fun aStyleWhoseInkCannotReadOnTheBalloonIsNotTheUnits() {
+    /**
+     * A layer written by 0.10.4 does not answer this build, and the reason is named.
+     *
+     * 0.10.4 kept neither half of the cleaned balloon together nor a checked style, so a unit it stored would be drawn
+     * from one half - the whole line set inside it, once per page - and lettered in white on white. Answering such a
+     * layer means it is never cleaned again, which is how both of those came back on the same device test. So the unit
+     * is read once more, and the line says why rather than the chapter reading its join pages on every run in silence.
+     */
+    @Test fun aLayerFromBeforeTheHalvesAndTheStyleCheckDoesNotAnswer() {
         val t = translator(SeamStages())
         val white = 0xFFFFFFFF.toInt()
-        assertTrue("no ink of its own is fine", t.styleReadsOn(BubbleStyle(), white))
-        assertTrue("black on white reads", t.styleReadsOn(BubbleStyle(textColor = 0xFF000000.toInt()), white))
-        assertFalse("white on white does not", t.styleReadsOn(BubbleStyle(textColor = white), white))
+        val half = "pages/p1/seam-above.png"
+        val fixed = SeamLayer(
+            id = "u1", box = listOf(0, 0, 10, 10), bandWidth = 20, bandRows = 20, seamRow = 10,
+            abovePageHeight = 40, source = "s", target = "t", fillColor = white,
+            cleanFile = half, aboveHalf = half, belowHalf = "pages/p2/seam-below.png",
+            style = BubbleStyle(textColor = 0xFF000000.toInt()),
+        )
+        assertNull("both halves and ink that reads is an answer", t.layerProblem(fixed))
+        assertEquals("one half only", t.layerProblem(fixed.copy(aboveHalf = null)))
+        assertEquals("one half only", t.layerProblem(fixed.copy(belowHalf = null)))
+        assertEquals(
+            "a style that does not read on its fill",
+            t.layerProblem(fixed.copy(style = BubbleStyle(textColor = white))),
+        )
+        // A layer that carries no style at all is fine: the export looks the page's own bubble up for it.
+        assertNull("no style is not a problem", t.layerProblem(fixed.copy(style = null)))
+    }
+
+    /** A style whose ink cannot read on the balloon is not the unit's style: white lettering on white paper is no line. */
+    @Test fun aStyleWhoseInkCannotReadOnTheBalloonIsNotTheUnits() {
+        val white = 0xFFFFFFFF.toInt()
+        assertTrue("no ink of its own is fine", styleReadsOn(BubbleStyle(), white))
+        assertTrue("black on white reads", styleReadsOn(BubbleStyle(textColor = 0xFF000000.toInt()), white))
+        assertFalse("white on white does not", styleReadsOn(BubbleStyle(textColor = white), white))
     }
 
     /**

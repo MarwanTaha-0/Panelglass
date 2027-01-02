@@ -1629,7 +1629,29 @@ class StudioTranslator @Inject constructor(
         // answered is the same join whichever box this scan gave it.
         val row = seamRowFor(host, below, unit.line) ?: return false
         if (row.accepted || row.ignored) return true
-        return SeamLayers(repo.files).read(host.file).any { it.id == row.unitId && it.target.isNotBlank() }
+        val layer = SeamLayers(repo.files).read(host.file)
+            .firstOrNull { it.id == row.unitId && it.target.isNotBlank() } ?: return false
+        val problem = layerProblem(layer) ?: return true
+        // Not an answer, and said so: a layer the export cannot draw once is a layer this run cleans again, and a
+        // chapter that reads its join pages on every run for ever is a thing to see in the log rather than to guess at.
+        RunLog.add("seam: page ${host.index} unit ${row.unitId} is read again: its stored layer has $problem")
+        return false
+    }
+
+    /**
+     * What keeps a stored layer from answering this build, or null when it answers.
+     *
+     * A layer written by 0.10.4 was kept before the two halves were named together and before a stored style was
+     * checked against the paper under it. Answering one means the unit is never cleaned again: the export draws a single
+     * half - and the fit then sets the whole line inside that half, which is the same line printed once per page, the
+     * defect this pass exists to remove - and letters it in a style that can be white on white, which is the second
+     * thing he reported on the same run. Neither is left on disk: the unit is read once more, and that pass writes both
+     * halves and a style that reads.
+     */
+    internal fun layerProblem(layer: SeamLayer): String? = when {
+        layer.aboveHalf == null || layer.belowHalf == null -> "one half only"
+        layer.style?.let { !styleReadsOn(it, layer.fillColor) } == true -> "a style that does not read on its fill"
+        else -> null
     }
 
     private suspend fun scanSeams(
@@ -2748,7 +2770,10 @@ class StudioTranslator @Inject constructor(
         // the export prefers a stored style over the page's and over the readable floor, which cost a new unit both the
         // floor and any style he had set on the bubble. The same lookup the export used to do, done once, where the
         // numbers it needs are in hand.
-        val style = layer.style ?: unitStyleOf(page, work, fill)
+        // A stored style is taken only when it reads on the paper under it: a layer from before the check existed kept
+        // the page's own white lettering on a white balloon, and the export prefers a stored style over every other
+        // answer - so it would letter the line in white on white for as long as that layer lived.
+        val style = layer.style?.takeIf { styleReadsOn(it, fill) } ?: unitStyleOf(page, work, fill)
         RunLog.add(
             "seam: page ${page.index} unit $unitId keeps " +
                 (if (outline != null) "its shape (${outline.size} point(s))" else "no shape: its canvas held no outline") +
@@ -3109,15 +3134,6 @@ class StudioTranslator @Inject constructor(
             // The ink of that style has to read on this balloon: a page bubble he set white lettering on is not the
             // style for a white balloon, and the unit came out invisible rather than lettered.
             ?.takeIf { styleReadsOn(it, fill) }
-    }
-
-    /** Whether a style's own ink reads on [fill]: no colour of its own, no fill, or a real difference in brightness. */
-    internal fun styleReadsOn(style: BubbleStyle, fill: Int): Boolean {
-        val ink = style.textColor ?: return true
-        if ((fill ushr 24) and 0xFF == 0) return true
-        fun luma(c: Int): Float =
-            (((c ushr 16) and 0xFF) * 299 + ((c ushr 8) and 0xFF) * 587 + (c and 0xFF) * 114) / 1000f / 255f
-        return kotlin.math.abs(luma(ink) - luma(fill)) >= 0.25f
     }
 
     private fun unitBubbleOf(layer: SeamLayer, line: String): Bubble {
