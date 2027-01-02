@@ -374,7 +374,12 @@ class RenderedPageComposer @Inject constructor(
                             storedShape != null && keptStyle != null ->
                                 "seam: unit ${layer.id} on page ${page.index} drawn from the shape and style its pass kept"
                             layer.style != null ->
-                                "seam: unit ${layer.id}: legacy layer, its stored style does not read on its fill, " + (
+                                // The paper it was judged on, named: a fill with no alpha is not a fill the export uses,
+                                // and the ink is then picked against the cleaned half's own colour. Saying "its fill"
+                                // either way pointed at a colour the line was never set on.
+                                "seam: unit ${layer.id}: legacy layer, its stored style does not read on " + (
+                                    if (Color.alpha(fill) == 0) "the cleaned half's paper" else "its fill"
+                                    ) + ", " + (
                                     if (storedStyle != null) "style taken from page bubble" else "no style found"
                                     )
                             else -> "seam: unit ${layer.id}: legacy layer, " + (
