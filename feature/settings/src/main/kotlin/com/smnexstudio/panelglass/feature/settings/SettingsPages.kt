@@ -181,9 +181,8 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
     val s by vm.settings.collectAsStateWithLifecycle()
     // Nothing is marked as his pick until the store has answered: until then [Settings]'s own default (GOOGLE) is all
     // there is, and drawing it as a choice is the flash he saw.
-    val read by vm.settingsRead.collectAsStateWithLifecycle()
-    // The batch choice as the rows below mark it: null until the read lands, so no row is marked with a default.
-    val chosen = chosenEngine(s, EngineTarget.BATCHES, read)
+    val chosen by vm.batchEngine.collectAsStateWithLifecycle()
+    val browsing by vm.browsingEngine.collectAsStateWithLifecycle()
     val keys by vm.keys.collectAsStateWithLifecycle()
     val packs by vm.packState.collectAsStateWithLifecycle()
     val tryState by vm.tryState.collectAsStateWithLifecycle()
@@ -195,12 +194,12 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
         SectionLabel(stringResource(UiR.string.settings_translation_model))
         TokenCard(Modifier.padding(horizontal = 16.dp)) {
             ValueRow(
-                stringResource(UiR.string.set_engine_browsing), engineValue(s, EngineTarget.BROWSING, read),
+                stringResource(UiR.string.set_engine_browsing), engineValue(s, browsing),
                 onClick = { picking = EngineTarget.BROWSING },
             )
             CardDivider()
             ValueRow(
-                stringResource(UiR.string.set_engine_batches), engineValue(s, EngineTarget.BATCHES, read),
+                stringResource(UiR.string.set_engine_batches), engineValue(s, chosen),
                 onClick = { picking = EngineTarget.BATCHES },
             )
             // Only an engine that can read a crop uses this; for the on-device and text-only engines it would change
@@ -316,7 +315,7 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
     // The picker for whichever of the two choices was tapped. Its own sheet, so each choice is picked on its own.
     picking?.let { target ->
         EnginePickerSheet(
-            selected = chosenEngine(s, target, read),
+            selected = if (target == EngineTarget.BROWSING) browsing else chosen,
             keyed = { e -> KeyedEngineState(hasKey = e in keys, model = engineModelFor(s, e)) },
             onSelect = { e -> vm.selectEngine(target, e) },
             onNeedsKey = { e -> vm.selectEngine(target, e) },
@@ -329,25 +328,13 @@ private fun EnginePage(vm: SettingsViewModel, sheets: SettingsSheets, onBack: ((
 }
 
 /**
- * The engine a row marks as the choice, or null while the stored settings have not been read.
- *
- * [Settings] names GOOGLE for both choices by default, so the value this reads before the store answers is a default and
- * not a decision. Marking it is what drew GOOGLE for a frame and then swapped to the engine he had picked; null draws
- * nothing, and the row fills in when the read lands.
- */
-internal fun chosenEngine(s: Settings, target: EngineTarget, read: Boolean): EngineId? = if (!read) null else when (target) {
-    EngineTarget.BROWSING -> s.readerEngineId
-    EngineTarget.BATCHES -> s.batchEngineId
-}
-
-/**
  * One of the two engine choices as its row shows it: the engine's name, and the model it runs when it has one. The row
- * is the picker's door, so what it says is what a page (or a batch) will translate with. Empty until the store has
- * answered: a name there would be the default's, which is the flash this removes.
+ * is the picker's door, so what it says is what a page (or a batch) will translate with. Empty while [id] is null, which
+ * is until the store has answered: a name there would be the default's, which is the flash this removes.
  */
 @Composable
-private fun engineValue(s: Settings, target: EngineTarget, read: Boolean): String {
-    val id = chosenEngine(s, target, read) ?: return ""
+private fun engineValue(s: Settings, id: EngineId?): String {
+    id ?: return ""
     val model = if (id.hasModel) engineModelFor(s, id).takeIf { it.isNotBlank() } else null
     return listOfNotNull(id.uiName(), model).joinToString(" · ")
 }

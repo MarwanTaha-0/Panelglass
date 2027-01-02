@@ -29,7 +29,6 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.smnexstudio.panelglass.core.model.EngineId
-import com.smnexstudio.panelglass.core.model.EngineTarget
 import com.smnexstudio.panelglass.core.model.ModelState
 import com.smnexstudio.panelglass.core.model.SfxMode
 import com.smnexstudio.panelglass.core.ui.AppLocale
@@ -102,9 +101,8 @@ internal fun SettingsHub(
         // named until the store has answered: this is the first settings screen drawn, its default is GOOGLE, and the row
         // named that as his pick and swapped to the engine he had chosen a frame later - the same flash the engine page
         // had, on the screen he actually opens first.
-        val read by vm.settingsRead.collectAsStateWithLifecycle()
-        val chosen = chosenEngine(s, EngineTarget.BROWSING, read)
-        val model = if (chosen?.hasModel == true) engineModelFor(s, chosen).takeIf { it.isNotBlank() } else null
+        val chosen by vm.browsingEngine.collectAsStateWithLifecycle()
+        val model = chosen?.takeIf { it.hasModel }?.let { engineModelFor(s, it) }?.takeIf { it.isNotBlank() }
         val sfx = stringResource(if (s.sfxMode == SfxMode.SKIP) UiR.string.studio_sfx_keep else UiR.string.studio_sfx_replace)
         val theme = themeName(s.appTheme)
 

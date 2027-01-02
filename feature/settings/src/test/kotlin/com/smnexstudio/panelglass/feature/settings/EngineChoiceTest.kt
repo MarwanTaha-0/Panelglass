@@ -3,8 +3,6 @@ package com.smnexstudio.panelglass.feature.settings
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import com.smnexstudio.panelglass.core.model.EngineId
-import com.smnexstudio.panelglass.core.model.EngineTarget
-import com.smnexstudio.panelglass.core.model.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -16,7 +14,6 @@ import kotlinx.coroutines.test.setMain
 import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Before
 import org.junit.Test
@@ -64,43 +61,22 @@ class EngineChoiceTest {
         Dispatchers.resetMain()
     }
 
-    @Test fun nothingIsChosenWhileTheStoreHasNotAnswered() {
-        assertNull("the batch row marks nothing before the read", chosenEngine(Settings(), EngineTarget.BATCHES, read = false))
-        assertNull("the browsing row marks nothing before the read", chosenEngine(Settings(), EngineTarget.BROWSING, read = false))
-        // Not even the engine he really picked: before the read the screen cannot know it, so it must not name one.
-        assertNull(
-            "a stored choice is not drawn before it has been read",
-            chosenEngine(Settings().copy(batchEngineId = EngineId.CUSTOM), EngineTarget.BATCHES, read = false),
-        )
-    }
-
-    @Test fun theStoredChoiceIsMarkedOnceItIsKnown() {
-        assertEquals(
-            EngineId.CUSTOM,
-            chosenEngine(Settings().copy(batchEngineId = EngineId.CUSTOM), EngineTarget.BATCHES, read = true),
-        )
-        assertEquals(
-            EngineId.GEMINI,
-            chosenEngine(Settings().copy(readerEngineId = EngineId.GEMINI), EngineTarget.BROWSING, read = true),
-        )
-        // Read and untouched: the default is the answer then, and it is shown.
-        assertEquals(EngineId.GOOGLE, chosenEngine(Settings(), EngineTarget.BATCHES, read = true))
-    }
-
-    @Test fun theScreenMarksNothingUntilTheReadLands() {
+    @Test fun theRowHasNoChoiceUntilTheStoreAnswers() {
         val vm = rig.vm()
-        // The value the rows used to draw from is already there, and it is GOOGLE: the default, not a choice.
+        // The default is there in the settings, and it is GOOGLE: a value, and not a choice.
         assertEquals(EngineId.GOOGLE, vm.settings.value.batchEngineId)
-        assertFalse("the store has not answered yet", vm.settingsRead.value)
-        assertNull(chosenEngine(vm.settings.value, EngineTarget.BATCHES, vm.settingsRead.value))
+        assertNull("the batch row marks nothing before the read", vm.batchEngine.value)
+        assertNull("and the browsing row neither", vm.browsingEngine.value)
 
-        store.open()
+        store.open(mapOf("readerEngineId" to EngineId.GEMINI.name))
         runBlocking {
-            withTimeout(5_000) { vm.settingsRead.first { it } }
-            // A choice made after the read reaches the row as it is: this is the value the flash used to arrive at.
-            rig.settings.setEngine(EngineTarget.BATCHES, EngineId.CUSTOM)
-            val chosen = withTimeout(5_000) { vm.settings.first { it.batchEngineId == EngineId.CUSTOM } }
-            assertEquals(EngineId.CUSTOM, chosenEngine(chosen, EngineTarget.BATCHES, vm.settingsRead.value))
+            // One value per row, null until there is a real one: there is no second flow that could say "read" while the
+            // value is still the default.
+            val browsing = withTimeout(5_000) { vm.browsingEngine.first { it != null } }
+            assertEquals("his own browsing engine, once the store answers", EngineId.GEMINI, browsing)
+            // And an untouched choice answers with the stored default - now a value that was actually read.
+            val batch = withTimeout(5_000) { vm.batchEngine.first { it != null } }
+            assertEquals(EngineId.GOOGLE, batch)
         }
     }
 }
