@@ -682,6 +682,89 @@ class RenderedPageComposerTest {
     }
 
     /**
+     * A line over two cleaned halves is set once and cut, not lettered again inside each page's half.
+     *
+     * The unit's cleaned balloon comes in two halves, one beside each page. A page that draws the line from its own half
+     * alone hands the fit half a balloon: the fit finds the paper it can see, treats it as the whole shape, and the whole
+     * line lands inside that half - so both pages print the same line in full, one above the join and one below it. This
+     * is the defect the seam pass exists to remove, and it came back the moment a cleaned half was drawn.
+     *
+     * What is pinned is the count of ink: the two pages carry one line between them, and neither of them carries it whole.
+     */
+    @Test fun aLineOverTwoCleanedHalvesIsSetOnceAndCutAtTheJoin() = runBlocking<Unit> {
+        val (above, below) = pair(w = 600, h = 800)
+        val id = "seam-test"
+        val seamRow = 120
+        val bandRows = 200
+        val box = listOf(100, 100, 400, 140)
+        // The cleaned balloon: paper white on both halves, and nothing else - the line is the only ink in it.
+        fun half(w: Int, h: Int, path: String) {
+            val bmp = Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888)
+            Canvas(bmp).drawColor(Color.WHITE)
+            repo.files.file(path).outputStream().use { out ->
+                bmp.compress(Bitmap.CompressFormat.PNG, 100, out)
+            }
+            bmp.recycle()
+        }
+        val aboveHalf = SeamLayers.cleanPathOf(above.file, id, SeamLayerRole.ABOVE)
+        val belowHalf = SeamLayers.cleanPathOf(below.file, id, SeamLayerRole.BELOW)
+        half(600, seamRow, aboveHalf)
+        half(600, bandRows - seamRow, belowHalf)
+        val layer = unit(Lang.EN).copy(
+            id = id, box = box, bandWidth = 600, bandRows = bandRows, seamRow = seamRow,
+            cleanFile = aboveHalf, aboveHalf = aboveHalf, belowHalf = belowHalf,
+            lines = listOf(TextLine(IntRect(100, 100, 400, 140), "テスト", fontSizePx = 40f)),
+        )
+        repo.saveSeam(above, below, layer)
+
+        val aboveOut = bitmapOf(written(above))
+        val belowOut = bitmapOf(written(below))
+        // One reference layout, over the whole cleaned balloon, drawn the way the export draws it.
+        val canvas = Bitmap.createBitmap(600, bandRows, Bitmap.Config.ARGB_8888)
+        Canvas(canvas).drawColor(Color.WHITE)
+        StudioRenderer().draw(
+            Canvas(canvas),
+            listOf(
+                Bubble(
+                    pageId = above.id, order = 0, kind = RegionKind.FREE,
+                    polygon = listOf(Pt(100f, 100f), Pt(400f, 100f), Pt(400f, 140f), Pt(100f, 140f)),
+                    sourceText = layer.source, translatedText = layer.target,
+                    region = TextRegion(
+                        bbox = IntRect(100, 100, 400, 140), kind = RegionKind.FREE, text = layer.source,
+                        lines = listOf(TextLine(IntRect(100, 100, 400, 140), layer.source, fontSizePx = 40f)),
+                    ),
+                    style = BubbleStyle(fillColor = layer.fillColor, minPx = 600 * 0.025f),
+                ),
+            ),
+            Lang.EN, 1f, art = canvas,
+        )
+
+        fun ink(bmp: Bitmap, fromY: Int, rows: Int): Int {
+            var n = 0
+            for (y in fromY until (fromY + rows)) for (x in 0 until 600) {
+                val p = bmp.getPixel(x, y)
+                val luma = (Color.red(p) * 299 + Color.green(p) * 587 + Color.blue(p) * 114) / 1000
+                if (luma < 128) n++
+            }
+            return n
+        }
+        val reference = ink(canvas, 0, bandRows)
+        val onAbove = ink(aboveOut, 800 - seamRow, seamRow)
+        val onBelow = ink(belowOut, 0, bandRows - seamRow)
+
+        assertTrue("the reference line has ink to compare ($reference)", reference > 500)
+        assertTrue("the page above carries part of it ($onAbove)", onAbove > 0)
+        assertTrue("and the page below carries the rest ($onBelow)", onBelow > 0)
+        assertEquals(
+            "the two pages carry one line between them, not one each: $onAbove + $onBelow against $reference",
+            reference.toFloat(), (onAbove + onBelow).toFloat(), reference * 0.15f,
+        )
+        canvas.recycle()
+        aboveOut.recycle()
+        belowOut.recycle()
+    }
+
+    /**
      * A unit is drawn at a size the page can be read at, not at a quarter of its shortest side.
      *
      * A unit carries no detector region, so the size comes from its lettering: the fit's floor is a share of the page's

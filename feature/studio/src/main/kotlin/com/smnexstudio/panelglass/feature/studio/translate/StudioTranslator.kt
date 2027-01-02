@@ -2716,6 +2716,13 @@ class StudioTranslator @Inject constructor(
             cleanFile = hostHalf, fillColor = fill, crop = cropOf(work), balloon = balloonOf(work),
             polygon = outline,
             style = style,
+            // Both halves, named on the layer whichever page reads it: the export sets the line once over the whole
+            // cleaned balloon and only then cuts it at the join, and a page holding one half is a page that letters the
+            // whole line inside its own half.
+            aboveHalf = SeamLayers.cleanPathOf(page.file, unitId, SeamLayerRole.ABOVE)
+                .takeIf { repo.files.file(it).isFile },
+            belowHalf = below?.let { SeamLayers.cleanPathOf(it.file, unitId, SeamLayerRole.BELOW) }
+                ?.takeIf { path -> repo.files.file(path).isFile },
         )
         runCatching {
             // A unit whose line has come is answered by its layer: the row stops being unfinished, and the page below

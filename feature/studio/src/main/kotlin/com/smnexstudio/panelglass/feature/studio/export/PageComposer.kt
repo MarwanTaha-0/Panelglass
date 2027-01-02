@@ -231,7 +231,38 @@ class RenderedPageComposer @Inject constructor(
                     // pixels, so its border is that colour. Without it the ink was picked against white and a dark
                     // balloon got dark lettering on it.
                     var halfFill = 0
-                    layer.cleanFile?.let { path ->
+                    // Both halves of the cleaned balloon, not only the one beside this page: the line is set once over
+                    // the whole balloon and cut at the join, so the band has to be the whole balloon before it is drawn.
+                    // With one half the fit sees half the paper, calls it the balloon, and each page letters the whole
+                    // line inside its own half - the same line printed twice, which is what the comment above says this
+                    // design prevents. A layer written before the halves were named together has only its own, and the
+                    // run says so.
+                    val halves = listOfNotNull(
+                        layer.aboveHalf?.let { it to 0 },
+                        layer.belowHalf?.let { it to null },
+                    )
+                    if (halves.isEmpty() && layer.cleanFile != null) {
+                        RunLog.add("seam: unit ${layer.id} has one half only: it is drawn from its own half")
+                    }
+                    for ((path, atRow) in halves) {
+                        val clean = runCatching { BitmapFactory.decodeFile(repo.files.file(path).path) }.getOrNull()
+                            ?: continue
+                        // The upper half's rows are the band's first and the lower half's are its last, which is where
+                        // drawSeamStrip reads each of them from.
+                        val at = atRow ?: (bandRows - clean.height).coerceAtLeast(0)
+                        // The colour the line sits on, measured once, from the first half drawn: both pages draw the
+                        // same two halves now, so the ink is picked against the same paper on both of them.
+                        if (Color.alpha(fill) == 0 && halfFill == 0 && clean.height > 0) {
+                            val px = IntArray(clean.width * clean.height)
+                            clean.getPixels(px, 0, clean.width, 0, 0, clean.width, clean.height)
+                            halfFill = fillColourInArgb(px, clean.width, IntRect(0, 0, clean.width, clean.height))
+                        }
+                        strip.drawBitmap(clean, 0f, at.toFloat(), null)
+                        clean.recycle()
+                        cleaned = true
+                    }
+                    // A layer with no named halves falls back to the one beside this page, exactly as before.
+                    layer.cleanFile?.takeIf { halves.isEmpty() }?.let { path ->
                         val clean = runCatching { BitmapFactory.decodeFile(repo.files.file(path).path) }.getOrNull()
                         if (clean != null) {
                             // Its own size, at the rows it belongs to: the upper half's rows are the band's first and the

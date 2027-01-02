@@ -55,6 +55,18 @@ data class SeamLayer(
      */
     val cleanFile: String? = null,
     /**
+     * The cleaned pixels of the upper half, whatever page this layer is read from.
+     *
+     * A unit is one line set once over the balloon and then cut, so the page that draws it needs both halves of the
+     * cleaned balloon - not only the half beside itself. With one half the band the line is set on is half transparent,
+     * the fit reads the paper it can see as the whole balloon, and each page letters the whole line inside its own half:
+     * the same line printed twice, which is the defect the whole seam pass exists to remove. Null on every layer written
+     * before the halves were named together, and the export then draws the one half it has.
+     */
+    val aboveHalf: String? = null,
+    /** The cleaned pixels of the lower half, as [aboveHalf]. */
+    val belowHalf: String? = null,
+    /**
      * The columns the unit's canvas was cut at, as `left, top, right, bottom` in the band's own coordinates, or null for
      * the whole band width.
      *
