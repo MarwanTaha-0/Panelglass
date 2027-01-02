@@ -20,6 +20,7 @@ import com.smnexstudio.panelglass.core.engine.SeamJob
 import com.smnexstudio.panelglass.core.engine.TranslationEngine
 import com.smnexstudio.panelglass.core.model.BrushStroke
 import com.smnexstudio.panelglass.core.model.Bubble
+import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.Chapter
 import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineFailure
@@ -279,6 +280,17 @@ class SeamPageWiringTest {
         val stages = SeamStages()
         val seams = seamsWithExtent(first, second, tight)
         val run = translator(stages)
+        // A style of his own on the page's own bubble, over the unit's balloon: the style a unit is lettered with is the
+        // page's, and the default the cleaner is handed is not it.
+        val hisStyle = BubbleStyle(bold = true, sizePx = 21f, minPx = 23f)
+        repo.addBubble(
+            Bubble(
+                pageId = first.id, order = 0, kind = RegionKind.ENCLOSED,
+                polygon = listOf(Pt(60f, 250f), Pt(180f, 250f), Pt(180f, 300f), Pt(60f, 300f)),
+                region = TextRegion(bbox = IntRect(60, 250, 180, 300), kind = RegionKind.ENCLOSED, text = "ごめん"),
+                style = hisStyle,
+            ),
+        )
         repo.saveSeam(first, second, layer(first, tight, "ごめん", "EN:ごめん", Lang.EN))
 
         run.cleanSeamUnit(first, second, 0, seams)
@@ -302,7 +314,8 @@ class SeamPageWiringTest {
             cleaned.polygon.map { Pt(it.x + 56f, it.y - 10f) },
             stored.polygon,
         )
-        assertEquals("and the style the line was lettered with", cleaned.style, stored.style)
+        assertEquals("and the style of the page's own bubble that covers it", hisStyle, stored.style)
+        assertNotEquals("which is not the default the cleaner was handed", cleaned.style, stored.style)
     }
 
     /**

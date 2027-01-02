@@ -46,6 +46,7 @@ import com.smnexstudio.panelglass.core.engine.EngineResolution
 import com.smnexstudio.panelglass.core.engine.EngineResolver
 import com.smnexstudio.panelglass.core.model.BrushMode
 import com.smnexstudio.panelglass.core.model.Bubble
+import com.smnexstudio.panelglass.core.model.BubbleStyle
 import com.smnexstudio.panelglass.core.model.ContextPair
 import com.smnexstudio.panelglass.core.model.EngineException
 import com.smnexstudio.panelglass.core.model.EngineFailure
@@ -2089,10 +2090,20 @@ class StudioTranslator @Inject constructor(
             }
             c to line
         }
+        // A carried unit is the same line the host page could not answer, so it is asked with the same region: the shape,
+        // the kind and the lines its host page kept on the layer, not a box with a default kind. A region built here with
+        // nothing but a box is the unit asked as something the page never contains, on whichever page pays for it.
         val carriedRegions = carriedLines.map { (c, line) ->
+            val layer = runCatching { SeamLayers(repo.files).read(c.hostPage.file) }.getOrNull()
+                ?.firstOrNull { it.id == c.unitId }
             TextRegion(
-                bbox = IntRect(c.work.tight.left, c.work.tight.top, c.work.tight.right, c.work.tight.bottom),
-                kind = RegionKind.ENCLOSED, text = line, seam = true,
+                bbox = layer?.let { boxOf(it) }
+                    ?: IntRect(c.work.tight.left, c.work.tight.top, c.work.tight.right, c.work.tight.bottom),
+                kind = layer?.let { runCatching { RegionKind.valueOf(it.kind) }.getOrDefault(RegionKind.ENCLOSED) }
+                    ?: RegionKind.ENCLOSED,
+                text = line, seam = true,
+                lines = layer?.lines.orEmpty(),
+                bgColor = layer?.fillColor?.takeIf { ((it ushr 24) and 0xFF) > 0 } ?: 0xFFFFFFFF.toInt(),
             )
         }
         // A page with nothing to translate and no unit is answered as it came. A page that carries a unit still asks,
@@ -2685,13 +2696,26 @@ class StudioTranslator @Inject constructor(
         // layer is: the columns by the crop's left column, the rows split at the seam.
         fun bandRow(y: Float): Float =
             if (y < unit.canvas.seamRow) unit.canvasTop + y else work.band.seamRowInBand + (y - unit.canvas.seamRow)
+        // The shape only when there is one: the bubble handed to the cleaner falls back to the canvas's own rectangle,
+        // and that rectangle is the crop's margin, not the balloon - storing it would draw the unit inside the margin
+        // this pass exists to keep the line out of. A unit with no outline keeps today's path and the export says so.
+        val outline = bubble.polygon.takeIf { it.size >= 3 && !isBox(it) }
+            ?.map { Pt(it.x + unit.left, bandRow(it.y)) }
+        // The style is the page's own, and it is read here because here is where the balloon's columns are known: the
+        // bubble this pass hands the cleaner carries no style of its own, so storing that one stored the default - and
+        // the export prefers a stored style over the page's and over the readable floor, which cost a new unit both the
+        // floor and any style he had set on the bubble. The same lookup the export used to do, done once, where the
+        // numbers it needs are in hand.
+        val style = layer.style ?: unitStyleOf(page, work)
         RunLog.add(
-            "seam: page ${page.index} unit $unitId keeps its shape (${bubble.polygon.size} point(s)) and its style",
+            "seam: page ${page.index} unit $unitId keeps " +
+                (if (outline != null) "its shape (${outline.size} point(s))" else "no shape: its canvas held no outline") +
+                " and " + (if (style != null) "the style of the page's own bubble" else "no style: no bubble covers it"),
         )
         val updated = layer.copy(
             cleanFile = hostHalf, fillColor = fill, crop = cropOf(work), balloon = balloonOf(work),
-            polygon = bubble.polygon.takeIf { it.size >= 3 }?.map { Pt(it.x + unit.left, bandRow(it.y)) },
-            style = bubble.style,
+            polygon = outline,
+            style = style,
         )
         runCatching {
             // A unit whose line has come is answered by its layer: the row stops being unfinished, and the page below
@@ -2984,6 +3008,26 @@ class StudioTranslator @Inject constructor(
      * builds one instead of a region of its own - a region with no lines, no shape and a default kind is the unit asked
      * as something the page never contains.
      */
+    /**
+     * The style of the page's own bubble that covers this unit's balloon, or null when no bubble of the page does.
+     *
+     * The unit is a bubble of its page, and a page's bubbles carry the style he set on them. The export used to look this
+     * up on every draw, from the balloon the layer kept; the pass now looks it up once, where the balloon is measured,
+     * and stores the answer - one lookup, and a unit whose page gave its bubble up says so in the log either way.
+     */
+    private suspend fun unitStyleOf(page: StudioPage, work: SeamPageWork): BubbleStyle? {
+        val balloon = balloonOf(work) ?: return null
+        val from = balloon.getOrNull(0) ?: return null
+        val to = balloon.getOrNull(1) ?: return null
+        return runCatching { repo.bubbleList(page.id) }.getOrDefault(emptyList())
+            .filter { it.polygon.isNotEmpty() }
+            .map { b ->
+                b to (minOf(b.polygon.maxOf { it.x }, to.toFloat()) - maxOf(b.polygon.minOf { it.x }, from.toFloat()))
+            }
+            .filter { it.second > 0f }
+            .maxByOrNull { it.second }?.first?.style
+    }
+
     private fun unitBubbleOf(layer: SeamLayer, line: String): Bubble {
         val box = boxOf(layer)
         val kind = runCatching { RegionKind.valueOf(layer.kind) }.getOrDefault(RegionKind.ENCLOSED)
