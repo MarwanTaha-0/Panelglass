@@ -198,6 +198,42 @@ class SeamChapterRunTest {
      * on the unit's row has no plan, no reader's regions and no canvas of its own: it reads the line and stores it on
      * that same layer, and what the page is drawn with is what the pass measured.
      */
+    /**
+     * A join he has answered does not bring its pages back to be read.
+     *
+     * A page a unit joins is read again on every run so the unit can exist at all - but a unit that already carries a
+     * line, or one he accepted, has nothing left to be read for, and reading a page clears its translated and cleaned
+     * stages. Pressing ignore on the last two units of a chapter re-translated and re-cleaned thirteen pages of it, LaMa
+     * included, for joins nothing was owed on. An answered unit leaves the run the way an ignored one always did, and the
+     * run says what it was about in one line.
+     */
+    @Test fun anAnsweredUnitDoesNotBringItsPagesBackToBeRead() = runBlocking<Unit> {
+        val pages = cutChapter()
+        val host = pages[0]
+        val stages = CutStages(unitAnswer = Reading(text = "EN:これはテストの", source = "これはテストの"))
+        val translator = StudioTranslator(repo, stages, Loader, WorkingResolver, settings)
+        translator.run(host.chapterId)
+        translator.run(host.chapterId, sheetSeams = true)
+        val row = repo.seamRows(host.id).firstOrNull() ?: error("the pass built no unit")
+        assertTrue("the unit carries a line", SeamLayers(repo.files).read(host.file).single().target.isNotBlank())
+
+        val readsAfterTheFirstRun = stages.detects
+        RunLog.clear()
+        translator.run(host.chapterId)
+
+        assertEquals("no page is read again for a join that already has a line", readsAfterTheFirstRun, stages.detects)
+        assertTrue(
+            "and the run says what it was about: ${RunLog.snapshot().takeLast(4)}",
+            RunLog.snapshot().any { it.contains("run: chapter") && it.contains("to-read=0") },
+        )
+
+        // His answer about the join is the same rule: accepted, the unit is not read for either.
+        repo.acceptSeam(row.id)
+        RunLog.clear()
+        translator.run(host.chapterId)
+        assertEquals("an accepted join reads nothing either", readsAfterTheFirstRun, stages.detects)
+    }
+
     @Test fun aUnitThePassCouldNotAnswerKeepsItsGeometryForThePressThatWill() = runBlocking<Unit> {
         val pages = cutChapter()
         val host = pages[0]

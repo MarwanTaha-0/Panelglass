@@ -657,12 +657,19 @@ class StudioTranslator @Inject constructor(
         // Only the boundaries that carry a unit: a hit ownership answered as art has no unit, and reading both of its
         // pages again on every run was the cost of a boundary nothing rides.
         val unitPages = scanned?.let { s ->
-            s.hits.filter { hit -> hit.ownership.unit != null }
+            s.hits.filter { hit -> hit.ownership.unit != null && !unitAnswered(chapterPages, s, hit) }
                 .flatMap { hit -> listOfNotNull(s.indexOf[hit.candidate.above], s.indexOf[hit.candidate.below]) }
                 .filter { it in chapterPages.indices }
                 .mapTo(HashSet()) { chapterPages[it].id }
         }.orEmpty()
         val toRead = pagesToRead(chapterPages, { selected(it) }, { needsReading(it, read) }, unitPages)
+        // What this run is about to do, in one line: a run that read and cleaned a chapter again had nothing in the log
+        // that said why it ran or what it thought was missing, so thirteen pages and a LaMa pass were explained after the
+        // fact by counting them. A page count, the pages that need reading and the ones a unit forces, and the switch.
+        RunLog.add(
+            "run: chapter $chapterId pages=${chapterPages.size} to-read=${toRead.size} " +
+                "unit-pages=${unitPages.size} seams=${if (seamsOn) "on" else "off"}",
+        )
         // Where each page sits in the chapter. The three passes walk the same chapter, so a page keeps its place across
         // all of them, which is what makes the breather's count the chapter's own and not one pass's.
         val placeOf = chapterPages.withIndex().associate { (i, page) -> page.id to i }
@@ -1605,6 +1612,25 @@ class StudioTranslator @Inject constructor(
      * [on] is this run's answer - the sheet's when it has one, the stored setting otherwise - and [asked] says which of
      * the two it was, so the line names the thing that turned it off.
      */
+    /**
+     * Whether the unit on this boundary is already answered: a line stored for it, or a join he accepted or ignored.
+     *
+     * A page a unit joins is read again on every run so the unit can exist at all, but a unit that is already answered
+     * has nothing to be read for - and reading a page clears its TRANSLATED and CLEANED stages, so the page is translated
+     * and cleaned again for a join nothing is owed on. Pressing ignore on the last two units of a chapter re-ran thirteen
+     * pages of it, LaMa included. An answered unit leaves the run the way an ignored one always did.
+     */
+    private suspend fun unitAnswered(pages: List<StudioPage>, scan: ScannedSeams, hit: SeamScanStage.SeamHit): Boolean {
+        val unit = hit.ownership.unit ?: return false
+        val host = pages.getOrNull(scan.indexOf[hit.candidate.above] ?: return false) ?: return false
+        val below = pages.getOrNull(scan.indexOf[hit.candidate.below] ?: -1)
+        // By the join and not by the box to the pixel: an ordinary re-read moves a box a pixel or two, and a unit he
+        // answered is the same join whichever box this scan gave it.
+        val row = seamRowFor(host, below, unit.line) ?: return false
+        if (row.accepted || row.ignored) return true
+        return SeamLayers(repo.files).read(host.file).any { it.id == row.unitId && it.target.isNotBlank() }
+    }
+
     private suspend fun scanSeams(
         pages: List<StudioPage>, cfg: TranslateConfig, on: Boolean, asked: Boolean,
     ): ScannedSeams? {
