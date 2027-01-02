@@ -2745,9 +2745,13 @@ class StudioTranslator @Inject constructor(
         }
         val bubble = unitCanvasBubble(canvas, aboveTop, cropLeft, above, below, outline, target)
         val bitmap = Bitmap.createBitmap(canvas.width, canvas.rows, Bitmap.Config.ARGB_8888)
+        // The same clean a page gets, timed the same way: the unit is a page between its two pages, so its numbers are
+        // the page's numbers - the eraser's fills and the model's masks - and a unit that cleaned nothing is a number in
+        // the run's log rather than a page that came out with its source lettering still on it.
+        val timing = CleanTiming()
         return try {
             bitmap.setPixels(canvas.pixels, 0, canvas.width, 0, 0, canvas.width, canvas.rows)
-            val cleaned = stages.clean(bitmap, listOf(bubble), emptyList())
+            val cleaned = stages.clean(bitmap, listOf(bubble), emptyList(), timing)
             val pixels = IntArray(cleaned.width * cleaned.height)
             cleaned.getPixels(pixels, 0, cleaned.width, 0, 0, cleaned.width, cleaned.height)
             if (cleaned !== bitmap) cleaned.recycle()
@@ -2757,7 +2761,9 @@ class StudioTranslator @Inject constructor(
             // number, and nobody could see it.
             val changed = pixels.indices.count { pixels[it] != canvas.pixels[it] }
             RunLog.add(
-                "seam: page ${work.unit.above.label} canvas clean changed $changed pixel(s) of ${pixels.size}",
+                "seam: page ${work.unit.above.label} canvas clean changed $changed pixel(s) of ${pixels.size} " +
+                    "pixels=${timing.pixelsMs}ms erase=${timing.eraseMs}ms lama=${timing.lamaMs}ms " +
+                    "fill=${timing.fill} mask=${timing.mask} rejected=${timing.rejected} none=${timing.none}",
             )
             SeamCanvas(cleaned.width, cleaned.height, canvas.seamRow, pixels) to bubble
         } finally {
